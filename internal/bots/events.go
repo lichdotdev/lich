@@ -52,6 +52,9 @@ func (s *Service) considerEvent(r store.StoredRoutine, bot api.Bot, due, now tim
 		return
 	}
 	news, err := s.lookAt(r, now)
+	if _, on := s.stillOn(r.ID); !on {
+		return
+	}
 	if err != nil {
 		s.fail(r, now, err.Error())
 		return
@@ -67,6 +70,9 @@ func (s *Service) considerEvent(r store.StoredRoutine, bot api.Bot, due, now tim
 	lang := s.relay.Lang()
 	summary := s.routineSummary(r, due, now) + " " + prompt.For(lang).RoutineNews
 	fresh = s.forge.Detailed(s.sessionDir(r.SessionID), r.Event, fresh)
+	if _, on := s.stillOn(r.ID); !on {
+		return
+	}
 	told, held := fitting(fresh)
 	body := []relay.Element{{Tag: "prompt", Text: r.Prompt}, {Tag: "news", Text: newsLines(told)}}
 	if s.deliverRun(r, summary, now, body) {

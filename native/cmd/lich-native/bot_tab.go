@@ -62,10 +62,14 @@ type botTab struct {
 	openMCPSettings func()
 	libraryReads    func() int
 	corner          func(gtx C, th *ui.Theme, sv *sessionView) D
+	// rename gives a session another name, everywhere it is shown.
+	rename func(id, name string)
 
 	id                string
 	list              widget.List
-	role              widget.Editor
+	name, role        widget.Editor
+	nameFocused       bool
+	nameShown         string
 	roleFocused       bool
 	roleShown         string
 	limit             widget.Editor
@@ -77,10 +81,13 @@ type botTab struct {
 	gear              ui.IconActionState
 	settings          botSettings
 	form              routineForm
-	rows              map[string]*ui.Clickable
-	look              lookState
-	seats             map[string]*ui.Clickable
-	runtime           runtimePick
+	// switched is closed once the last click on a routine's switch was
+	// answered, which the next one waits for.
+	switched chan struct{}
+	rows     map[string]*ui.Clickable
+	look     lookState
+	seats    map[string]*ui.Clickable
+	runtime  runtimePick
 	// runs are the Today rows, opened the one unfolded (0 for none), openRun
 	// its way to its session; md draws its report and link opens a link in it.
 	// moreRuns shows the rows past runsShown, which
@@ -133,7 +140,7 @@ func (t *botTab) holdsKeys(gtx C) bool {
 	if t == nil {
 		return false
 	}
-	for _, e := range []*widget.Editor{&t.role, &t.limit, &t.spend.Editor, &t.form.name, &t.form.value, &t.form.from, &t.form.to, &t.form.prompt, &t.form.check, &t.form.base, &t.form.label} {
+	for _, e := range append(t.form.editors(), &t.name, &t.role, &t.limit, &t.spend.Editor) {
 		if gtx.Focused(e) {
 			return true
 		}
@@ -149,6 +156,9 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	}
 	t.id = id
 	t.list.Axis = layout.Vertical
+	t.name.SingleLine, t.name.Submit = true, true
+	t.name.SetText("")
+	t.nameShown = ""
 	t.role.SingleLine, t.role.Submit = true, true
 	t.limit.SingleLine, t.limit.Submit = true, true
 	t.role.SetText(bot.Role)
@@ -176,9 +186,9 @@ func (t *botTab) do(id string, what func(context.Context, *backend.Client) error
 	}()
 }
 
-// readHistory reads the bot's runs again when a run starts or ends.
+// readHistory reads the bot's runs again when one starts, waits or ends.
 func (t *botTab) readHistory(id string, bot api.Bot) {
-	state := bot.Running + bot.RunState + strconv.Itoa(len(bot.Routines))
+	state := bot.Running + bot.RunState + strconv.Itoa(len(bot.Routines)) + " " + strconv.Itoa(t.bots.runGeneration(id))
 	if t.seen == state {
 		return
 	}
@@ -200,16 +210,18 @@ func (t *botTab) readHistory(id string, bot api.Bot) {
 }
 
 func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
-	if id == "" {
-		return t.noSession(gtx, th)
-	}
 	// A seat is the bot answering in a channel, or running a routine of its
 	// own: its tab is the bot's.
 	if _, m, ok := t.seatOf(id); ok {
 		id = m.SessionID
 	}
-	if r, ok := t.bots.ofRoutineSeat(id); ok {
+	if r, ok := t.bots.ofRoutineSeat(id); ok && id != "" {
 		id = r.SessionID
+	}
+	id = t.kept(id)
+	if id == "" {
+		t.form.open = false
+		return t.noSession(gtx, th)
 	}
 	bot, isBot := t.bots.of(id)
 	t.follow(id, bot)
@@ -226,7 +238,7 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	case t.form.open:
 		sv, _ := t.session(id)
 		t.form.chip = func(gtx C) D { return t.routineChip(gtx, th, root, sv) }
-		return t.inset(gtx, func(gtx C) D { return t.form.layout(gtx, th, root, id, bot.Running) })
+		return t.inset(gtx, func(gtx C) D { return t.routinePage(gtx, th, root, id, bot) })
 	case t.settings.open:
 		return t.inset(gtx, func(gtx C) D { return t.settingsPage(gtx, th, root, id, bot) })
 	}
@@ -365,38 +377,24 @@ func (t *botTab) handle(gtx C, id string, bot api.Bot) {
 		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.ResumeBot(ctx, id) })
 	}
 	if t.add.Clicked(gtx) {
-		t.form.start(api.Routine{})
+		t.openForm(api.Routine{})
 	}
 	if t.gear.Click.Clicked(gtx) {
 		t.openSettings()
 	}
 	t.handleSettings(gtx, id)
-	t.handleForm(gtx, id)
+	t.handleForm(gtx, id, bot)
 	for _, r := range bot.Routines {
 		if t.row(r.ID).Clicked(gtx) {
-			t.form.start(r)
+			t.openForm(r)
 		}
 	}
 }
 
-func (t *botTab) handleForm(gtx C, id string) {
-	f := &t.form
-	rid := f.editing
-	if f.cancel.Clicked(gtx) || f.back.Clicked(gtx) {
-		f.open = false
-	}
-	if f.run.Clicked(gtx) {
-		f.open = false
-		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.RunRoutineNow(ctx, rid) })
-	}
-	if f.remove.Clicked(gtx) {
-		f.open = false
-		t.do(id, func(ctx context.Context, c *backend.Client) error { return c.DeleteRoutine(ctx, rid) })
-	}
-	if r, ok := f.routine(id); f.save.Clicked(gtx) && ok {
-		f.open = false
-		t.do(id, func(ctx context.Context, c *backend.Client) error { _, err := c.SaveRoutine(ctx, r); return err })
-	}
+// openForm opens the page of r, or of a new routine.
+func (t *botTab) openForm(r api.Routine) {
+	t.opened = 0
+	t.form.start(r)
 }
 
 // syncRole fills the role field with a role the store changed, unless the

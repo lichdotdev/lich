@@ -603,7 +603,9 @@ func (m *model) followFrom(ctx context.Context, server string, events <-chan bac
 			}
 		case api.BotRunEvent.Name:
 			if r, err := backend.Decode(ev, api.BotRunEvent); err == nil {
+				m.bots.ran(r.SessionID)
 				m.runEvent(ctx, r)
+				m.invalidate()
 			}
 		case api.BotMemoryEvent.Name:
 			if c, err := backend.Decode(ev, api.BotMemoryEvent); err == nil {

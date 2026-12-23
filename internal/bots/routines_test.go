@@ -2,6 +2,7 @@ package bots
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -455,5 +456,215 @@ func runStopsWaitingOnceAnswered(t *testing.T, kind string) {
 	}
 	if len(r.f.notified) != 1 {
 		t.Errorf("notified %q, want the first wait alone", r.f.notified)
+	}
+}
+
+// A routine switched off runs only by hand. Switched on again it waits for its
+// next time, with nothing of what it missed, and switching on one already on
+// loses nothing it owes.
+func TestARoutineSwitchedOffRunsOnlyByHand(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	rt := r.routine(t, "atlas", api.Routine{Every: 30})
+	turnRoutine := func(on bool) {
+		t.Helper()
+		if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: rt.ID, On: on}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := func() api.Routine {
+		t.Helper()
+		bots, err := r.List(t.Context(), api.None{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return bots[0].Routines[0]
+	}
+	turnRoutine(false)
+	if got := listed(); !got.Off || got.Next != 0 {
+		t.Errorf("off, it is listed as %+v, want off with no next run", got)
+	}
+	r.advance(2 * time.Hour)
+	if runs := r.runs(t, "atlas"); len(runs) != 0 {
+		t.Fatalf("off, it ran: %+v", runs)
+	}
+	if _, err := r.RunNow(t.Context(), api.RoutineIDOptions{ID: rt.ID}); err != nil {
+		t.Fatal(err)
+	}
+	r.turn("atlas", "done", stateDone)
+	if runs := r.runs(t, "atlas"); len(runs) != 1 {
+		t.Fatalf("Run now while off left runs %+v, want one", runs)
+	}
+
+	r.advance(10 * time.Minute)
+	turnRoutine(true)
+	r.advance(10 * time.Minute)
+	if runs := r.runs(t, "atlas"); len(runs) != 1 {
+		t.Fatalf("on again, it caught up on what it missed: %+v", runs)
+	}
+	if got := listed(); got.Off || got.Next == 0 {
+		t.Errorf("on again, it is listed as %+v, want its next run", got)
+	}
+	r.advance(10 * time.Minute)
+	if runs := r.runs(t, "atlas"); len(runs) != 2 {
+		t.Fatalf("on again, its next time left runs %+v, want two", runs)
+	}
+	r.turn("atlas", "done", stateDone)
+
+	r.f.set(&r.f.busy, "atlas", true)
+	r.advance(30 * time.Minute)
+	turnRoutine(true)
+	r.f.set(&r.f.busy, "atlas", false)
+	r.advance(time.Minute)
+	if runs := r.runs(t, "atlas"); len(runs) != 3 {
+		t.Errorf("switched on while on, it dropped the run it owed: %+v", runs)
+	}
+}
+
+// A routine switched off while the sweep waits on a check, another bot's or its
+// own, does not run in that sweep; run by hand, its check does not stop it.
+func TestARoutineSwitchedOffDuringACheckDoesNotRun(t *testing.T) {
+	off := func(t *testing.T, r *rig, id string) {
+		t.Helper()
+		if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: id, On: false}); err != nil {
+			t.Error(err)
+		}
+	}
+	t.Run("another's", func(t *testing.T) {
+		r := newRig(t, "ada", "bob")
+		r.bot(t, "ada")
+		r.bot(t, "bob")
+		r.routine(t, "ada", api.Routine{Every: 30, Check: "slow"})
+		later := r.routine(t, "bob", api.Routine{Every: 30})
+		r.check = func(context.Context, string, string) checkResult {
+			off(t, r, later.ID)
+			return checkResult{checkWake, ""}
+		}
+		r.advance(31 * time.Minute)
+		if ada, bob := r.runs(t, "ada"), r.runs(t, "bob"); len(ada) != 1 || len(bob) != 0 {
+			t.Errorf("runs %+v and %+v, want only the one still on", ada, bob)
+		}
+	})
+	for name, verdict := range map[string]int{"wakes": checkWake, "quiet": checkQuiet, "fails": checkFailed} {
+		t.Run("its own "+name, func(t *testing.T) {
+			r := newRig(t, "ada")
+			r.bot(t, "ada")
+			rt := r.routine(t, "ada", api.Routine{Every: 30, Check: "slow"})
+			r.check = func(context.Context, string, string) checkResult {
+				off(t, r, rt.ID)
+				return checkResult{verdict, "out"}
+			}
+			r.advance(31 * time.Minute)
+			if got := r.runs(t, "ada"); len(got) != 0 || len(wakes(r)) != 0 {
+				t.Errorf("runs %+v, wakes %q, want none", got, wakes(r))
+			}
+		})
+	}
+	t.Run("by hand", func(t *testing.T) {
+		r := newRig(t, "ada")
+		r.bot(t, "ada")
+		rt := r.routine(t, "ada", api.Routine{Every: 30, Check: "slow"})
+		r.check = func(context.Context, string, string) checkResult { off(t, r, rt.ID); return checkResult{checkWake, ""} }
+		if _, err := r.RunNow(t.Context(), api.RoutineIDOptions{ID: rt.ID}); err != nil {
+			t.Fatal(err)
+		}
+		if got := wakes(r); len(got) != 1 {
+			t.Errorf("Run now woke it %d times, want once", len(got))
+		}
+	})
+}
+
+// hookedForge calls back during a look, or while it fills the news in.
+type hookedForge struct {
+	*fakeForge
+	look, detail func()
+}
+
+func (h hookedForge) Events(path, event string) ([]api.ForgeNews, error) {
+	h.look()
+	return h.fakeForge.Events(path, event)
+}
+
+func (h hookedForge) Detailed(path, event string, news []api.ForgeNews) []api.ForgeNews {
+	h.detail()
+	return h.fakeForge.Detailed(path, event, news)
+}
+
+func TestARoutineSwitchedOffDuringALookDoesNotRun(t *testing.T) {
+	for _, during := range []string{"look", "detail", "failing look"} {
+		t.Run(during, func(t *testing.T) {
+			r, ff := eventRig(t, api.RoutineFilter{})
+			r.advance(2 * time.Minute)
+			ff.set(pr(1, "main", false))
+			if during == "failing look" {
+				ff.err = errors.New("no answer")
+			}
+			off := func() {
+				bots, err := r.List(t.Context(), api.None{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: bots[0].Routines[0].ID, On: false}); err != nil {
+					t.Error(err)
+				}
+			}
+			h := hookedForge{fakeForge: ff, look: off, detail: func() {}}
+			if during == "detail" {
+				h.look, h.detail = func() {}, off
+			}
+			r.SetForge(h)
+			r.advance(2 * time.Minute)
+			if got := r.runs(t, "ada"); len(got) != 0 || len(wakes(r)) != 0 {
+				t.Errorf("runs %+v, wakes %q, want none", got, wakes(r))
+			}
+		})
+	}
+}
+
+// A clock routine an older lich kept from running by its hours owes nothing from
+// then: the store starts it from the update (store.ownNoClockRuns), and it first
+// runs at its next time. From there one missed while lich was closed is caught up.
+func TestAClockRoutineOutsideItsHoursStartsAtItsNextTime(t *testing.T) {
+	r := newRig(t, "ada")
+	r.bot(t, "ada")
+	rt := r.routine(t, "ada", api.Routine{Clock: "09:00", ActiveFrom: "10:00", ActiveTo: "18:00"})
+	r.now = r.now.Add(3 * 24 * time.Hour)
+	if err := r.db.SetRoutineDue(rt.ID, r.now.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		wait time.Duration
+		want int
+	}{{time.Minute, 0}, {22*time.Hour + 58*time.Minute, 0}, {time.Minute, 1}, {50 * time.Hour, 2}} {
+		r.advance(step.wait)
+		if got := r.runs(t, "ada"); len(got) != step.want {
+			t.Fatalf("at %v: %d runs, want %d", r.now, len(got), step.want)
+		}
+		r.turn("ada", "done", stateDone)
+	}
+}
+
+// Saving a routine, by the person or by its bot, leaves its switch alone: only
+// the switch turns it back on.
+func TestSavingARoutineKeepsItsSwitch(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	rt := r.routine(t, "atlas", api.Routine{Every: 30})
+	if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: rt.ID}); err != nil {
+		t.Fatal(err)
+	}
+	rt.Prompt, rt.Off = "look twice", false
+	saved, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "atlas", Routine: rt})
+	if err != nil || !saved.Off || saved.Next != 0 {
+		t.Errorf("saved by its bot: %+v %v, want it off still", saved, err)
+	}
+	if _, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: rt}); err != nil {
+		t.Fatal(err)
+	}
+	if stored, _, err := r.db.Routine(rt.ID); err != nil || !stored.Off || stored.Prompt != "look twice" {
+		t.Errorf("saved by the person: %+v %v, want the new prompt and off still", stored, err)
+	}
+	if _, err := r.SwitchRoutine(t.Context(), api.SwitchRoutineOptions{ID: "gone", On: true}); err == nil {
+		t.Error("switched a routine there is none of")
 	}
 }

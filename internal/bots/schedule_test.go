@@ -45,6 +45,16 @@ func TestNextAtClockSkipsDaysNotListed(t *testing.T) {
 	}
 }
 
+// Hours bound an interval alone: a clock time runs in them or out, on its days.
+func TestNextAtClockIgnoresHours(t *testing.T) {
+	for _, clock := range []string{"08:59", "09:00", "18:00", "20:00"} {
+		r := api.Routine{Clock: clock, Days: []int{3}, ActiveFrom: "09:00", ActiveTo: "18:00"}
+		if got, ok := next(r, time.Time{}, at(7, "00:00")); !ok || !got.Equal(at(9, clock)) {
+			t.Errorf("at %s on wednesdays: next = %v %v", clock, got, ok)
+		}
+	}
+}
+
 // A routine that missed several runs while lich was closed runs once, for the
 // last of them.
 func TestLatestCollapsesMissedRuns(t *testing.T) {

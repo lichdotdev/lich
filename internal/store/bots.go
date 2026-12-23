@@ -192,7 +192,7 @@ func (s *Service) SetBotLimit(sessionID string, limit int) error {
 }
 
 const routineColumns = `id, session_id, name, every_min, clock, days, active_from, active_to, prompt, check_cmd, by, anchor, last_due,
-	event, filter_base, filter_label, filter_drafts, seen, model, effort, seat`
+	event, filter_base, filter_label, filter_drafts, seen, model, effort, seat, off`
 
 func scanRoutine(row interface{ Scan(...any) error }) (StoredRoutine, error) {
 	var r StoredRoutine
@@ -200,7 +200,7 @@ func scanRoutine(row interface{ Scan(...any) error }) (StoredRoutine, error) {
 	var seen string
 	err := row.Scan(&r.ID, &r.SessionID, &r.Name, &r.Every, &r.Clock, &days, &r.ActiveFrom, &r.ActiveTo,
 		&r.Prompt, &r.Check, &r.By, &r.Anchor, &r.LastDue,
-		&r.Event, &r.Filter.Base, &r.Filter.Label, &r.Filter.Drafts, &seen, &r.Model, &r.Effort, &r.Seat)
+		&r.Event, &r.Filter.Base, &r.Filter.Label, &r.Filter.Drafts, &seen, &r.Model, &r.Effort, &r.Seat, &r.Off)
 	r.Days = daysOf(days)
 	if err == nil && seen != "" {
 		r.Looked = true
@@ -246,7 +246,7 @@ func (s *Service) Routine(id string) (StoredRoutine, bool, error) {
 // handled: the schedule it moves to starts from where the old one was.
 func (s *Service) SaveRoutine(r StoredRoutine) error {
 	_, err := s.db.Exec(
-		`INSERT INTO routines (`+routineColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '')
+		`INSERT INTO routines (`+routineColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', 0)
 		 ON CONFLICT (id) DO UPDATE SET name = excluded.name, every_min = excluded.every_min,
 		     clock = excluded.clock, days = excluded.days, active_from = excluded.active_from,
 		     active_to = excluded.active_to, prompt = excluded.prompt, check_cmd = excluded.check_cmd,
@@ -283,6 +283,19 @@ func (s *Service) SetRoutineSeen(id string, keys []string) error {
 	}
 	if _, err := s.db.Exec(`UPDATE routines SET seen = ? WHERE id = ?`, string(raw), id); err != nil {
 		return fmt.Errorf("record what routine saw: %w", err)
+	}
+	return nil
+}
+
+// SwitchRoutine turns routine id off, or on again from now: what came due while
+// it was off counts as handled, and an event routine learns anew what is there.
+func (s *Service) SwitchRoutine(id string, on bool, now int64) error {
+	stmt, args := `UPDATE routines SET off = 1 WHERE id = ?`, []any{id}
+	if on {
+		stmt, args = `UPDATE routines SET off = 0, last_due = ?, seen = '' WHERE id = ?`, []any{now, id}
+	}
+	if _, err := s.db.Exec(stmt, args...); err != nil {
+		return fmt.Errorf("switch routine: %w", err)
 	}
 	return nil
 }

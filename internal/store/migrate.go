@@ -53,6 +53,26 @@ var migrations = []func(*sql.Tx) error{
 	addBotGit,
 	addSessionGitKept,
 	addBotSpendLimit,
+	addRoutineOff,
+	ownNoClockRuns,
+}
+
+// ownNoClockRuns is version 38: active hours stopped bounding a clock time, so
+// one outside them, which never ran, has its occurrences counted from now.
+// Without it the scheduler would take the last as missed and run it at once.
+func ownNoClockRuns(tx *sql.Tx) error {
+	_, err := tx.Exec(`UPDATE routines SET last_due = unixepoch()
+		WHERE clock != '' AND active_from != '' AND (clock < active_from OR clock >= active_to)`)
+	return err
+}
+
+// addRoutineOff is version 37: whether the person switched a routine off
+// (SwitchRoutine). Every routine there was stays on.
+func addRoutineOff(tx *sql.Tx) error {
+	if _, err := tx.Exec(`ALTER TABLE routines ADD COLUMN off INTEGER NOT NULL DEFAULT 0`); err != nil && !migrationApplied(err) {
+		return err
+	}
+	return nil
 }
 
 // addBotGit is version 34: the git actions a bot's sessions may not run, as a

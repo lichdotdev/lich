@@ -5,6 +5,9 @@ var (
 	BotsSetRole       = define[SetBotRoleOptions, None]("bots.SetRole")
 	BotsSaveRoutine   = define[SaveRoutineOptions, Routine]("bots.SaveRoutine")
 	BotsDeleteRoutine = define[RoutineIDOptions, None]("bots.DeleteRoutine")
+	// BotsSwitchRoutine is the window's alone: no agent tool turns back on a
+	// routine the person turned off.
+	BotsSwitchRoutine = define[SwitchRoutineOptions, None]("bots.SwitchRoutine")
 	BotsRunNow        = define[RoutineIDOptions, None]("bots.RunNow")
 	BotsRuns          = define[BotRunsOptions, []RoutineRun]("bots.Runs")
 	BotsResume        = define[SessionIDOptions, None]("bots.Resume")
@@ -267,8 +270,8 @@ type BotSkill struct {
 
 // Routine is a prompt typed at a bot again and again: every Every minutes, or
 // at Clock (HH:MM) on Days (0 is Sunday; empty is every day). ActiveFrom and
-// ActiveTo (HH:MM, both or neither) bound when it may run. Check is a command
-// run first: exit 0 wakes the agent with its output, 1 skips quietly, anything
+// ActiveTo (HH:MM, both or neither) bound when an interval may run and mean
+// nothing to a clock time. Check is a command run first: exit 0 wakes the agent with its output, 1 skips quietly, anything
 // else is a failure. By is "" for the person, ScheduledByAgent for the bot.
 type Routine struct {
 	ID         string `json:"id"`
@@ -282,6 +285,9 @@ type Routine struct {
 	Prompt     string `json:"prompt"`
 	Check      string `json:"check"`
 	By         string `json:"by"`
+	// Off is a routine the person switched off (BotsSwitchRoutine): it runs only
+	// on BotsRunNow. Saving a routine leaves it as it is.
+	Off bool `json:"off"`
 	// Event is what wakes an event routine, one of RoutineEvents, "" for a
 	// schedule. An event routine looks every Every minutes and wakes the bot
 	// only on something it has not seen; Filter narrows what counts.
@@ -399,6 +405,12 @@ type SaveRoutineOptions struct {
 // RoutineIDOptions names a routine.
 type RoutineIDOptions struct {
 	ID string `json:"id"`
+}
+
+// SwitchRoutineOptions turns routine ID on or off.
+type SwitchRoutineOptions struct {
+	ID string `json:"id"`
+	On bool   `json:"on"`
 }
 
 // BotRunsOptions pages a bot's history, newest first.

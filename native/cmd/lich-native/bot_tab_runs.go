@@ -10,6 +10,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -73,51 +74,66 @@ func (t *botTab) todayRows(th *ui.Theme, today []api.RoutineRun) []layout.Widget
 		rows = append(rows, func(gtx C) D { return t.runRow(gtx, th, run) })
 	}
 	if hidden := len(today) - shown; hidden > 0 {
-		rows = append(rows, func(gtx C) D {
-			if t.moreRuns.Clicked(gtx) {
-				t.allRuns = true
-				gtx.Execute(op.InvalidateCmd{})
-			}
-			more := i18n.T("bots.tab.moreRuns", i18n.Args{"count": hidden})
-			return layout.Inset{Left: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
-				return layout.W.Layout(gtx, func(gtx C) D { return th.GhostTextButton(gtx, &t.moreRuns, more, th.MutedForeground) })
-			})
-		})
+		rows = append(rows, moreRunsRow(th, &t.moreRuns, &t.allRuns, hidden))
 	}
 	return rows
 }
 
+// moreRunsRow brings out the hidden runs of a list.
+func moreRunsRow(th *ui.Theme, click *ui.Clickable, all *bool, hidden int) layout.Widget {
+	return func(gtx C) D {
+		if click.Clicked(gtx) {
+			*all = true
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		more := i18n.T("bots.tab.moreRuns", i18n.Args{"count": hidden})
+		return layout.W.Layout(gtx, func(gtx C) D { return th.GhostTextButton(gtx, click, more, th.MutedForeground) })
+	}
+}
+
 // shownRuns is how many of today's rows are out.
 func (t *botTab) shownRuns(today []api.RoutineRun) int {
-	if t.allRuns {
-		return len(today)
+	return shownRuns(today, runsShown, t.allRuns, t.opened)
+}
+
+// shownRuns is how many of runs are out: the first few, down to the one
+// unfolded, or all of them.
+func shownRuns(runs []api.RoutineRun, few int, all bool, opened int64) int {
+	if all {
+		return len(runs)
 	}
-	shown := min(runsShown, len(today))
-	for i, run := range today {
-		if run.ID == t.opened {
+	shown := min(few, len(runs))
+	for i, run := range runs {
+		if run.ID == opened {
 			shown = max(shown, i+1)
 		}
 	}
 	return shown
 }
 
-// runRow is one run of today; a click grows it to all it said, on one ground.
-func (t *botTab) runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
+// runClick is run id's row, which a click unfolds or folds.
+func (t *botTab) runClick(gtx C, id int64) *ui.Clickable {
 	if t.runs == nil {
 		t.runs = map[int64]*ui.Clickable{}
 	}
-	click := t.runs[run.ID]
+	click := t.runs[id]
 	if click == nil {
 		click = &ui.Clickable{}
-		t.runs[run.ID] = click
+		t.runs[id] = click
 	}
 	if click.Clicked(gtx) {
-		if t.opened == run.ID {
+		if t.opened == id {
 			t.opened = 0
 		} else {
-			t.opened = run.ID
+			t.opened = id
 		}
 	}
+	return click
+}
+
+// runRow is one run of today; a click grows it to all it said, on one ground.
+func (t *botTab) runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
+	click := t.runClick(gtx, run.ID)
 	open := t.opened == run.ID
 	line := func(end string) layout.Widget {
 		return func(gtx C) D {
@@ -136,12 +152,18 @@ func (t *botTab) runRow(gtx C, th *ui.Theme, run api.RoutineRun) D {
 	if used := runNameLeft + botRowPad + ui.Space(2); textWidth(gtx, runName(th, run))+textWidth(gtx, th.Text(ui.TextXS, beside)) > gtx.Constraints.Max.X-gtx.Dp(used) {
 		beside, under = "", beside
 	}
+	return t.unfoldedRun(gtx, th, run, line(beside), under, runNameLeft)
+}
+
+// unfoldedRun is a run's row over its report, whose text starts at left, on one
+// ground.
+func (t *botTab) unfoldedRun(gtx C, th *ui.Theme, run api.RoutineRun, line layout.Widget, facts string, left unit.Dp) D {
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D { return ui.Fill(gtx, th.Card, ui.RadiusLG) },
 		func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(line(beside)),
-				layout.Rigid(func(gtx C) D { return t.runReport(gtx, th.On(th.Card), run, under) }),
+				layout.Rigid(line),
+				layout.Rigid(func(gtx C) D { return t.runReport(gtx, th.On(th.Card), run, facts, left) }),
 			)
 		})
 }
@@ -169,8 +191,8 @@ func runName(th *ui.Theme, run api.RoutineRun) ui.LabelStyle {
 
 // runReport is a run's whole final message under its name, after the facts its
 // line had no room for and how it ended, and the way to the session it ran in
-// while that one is still there.
-func (t *botTab) runReport(gtx C, th *ui.Theme, run api.RoutineRun, facts string) D {
+// while that one is still there, its text from left.
+func (t *botTab) runReport(gtx C, th *ui.Theme, run api.RoutineRun, facts string, left unit.Dp) D {
 	chat := cmp.Or(run.Chat, run.SessionID)
 	sv, there := t.session(chat)
 	if t.openRun.Clicked(gtx) && there {
@@ -198,7 +220,7 @@ func (t *botTab) runReport(gtx C, th *ui.Theme, run api.RoutineRun, facts string
 			return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return layout.W.Layout(gtx, b.Layout) })
 		})
 	}
-	return layout.Inset{Left: runNameLeft, Right: botRowPad, Top: ui.Space(0.5), Bottom: ui.Space(2)}.Layout(gtx, ui.Stack(1.5, parts...))
+	return layout.Inset{Left: left, Right: botRowPad, Top: ui.Space(0.5), Bottom: ui.Space(2)}.Layout(gtx, ui.Stack(1.5, parts...))
 }
 
 // runFacts is what a run ran on and for how long; a model or effort it took
@@ -207,7 +229,7 @@ func (t *botTab) runFacts(run api.RoutineRun) string {
 	var facts []string
 	kind := cmp.Or(t.kindOf(run.Chat), t.kindOf(run.SessionID))
 	if run.Model != "" {
-		facts = append(facts, chatPrefLabel(t.providers.chatChoices(kind, api.OptionModel), run.Model, ""))
+		facts = append(facts, modelLabel(t.providers, kind, run.Model))
 	}
 	if run.Effort != "" {
 		facts = append(facts, chatPrefLabel(t.providers.chatChoices(kind, api.OptionEffort), run.Effort, ""))
@@ -254,6 +276,8 @@ func runEnded(outcome string) string {
 func runWords(run api.RoutineRun, said string) string {
 	ended := runEnded(run.Outcome)
 	switch {
+	case run.Outcome == api.RunFailed && said != "":
+		return i18n.T("bots.tab.failedWhy", i18n.Args{"why": said})
 	case ended != "" && said != "":
 		return ended + " · " + said
 	case ended != "" || said != "":

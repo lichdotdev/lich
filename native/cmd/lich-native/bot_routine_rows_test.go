@@ -14,17 +14,26 @@ func rowGtx(w, h int) C {
 	return C{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(w, h)}}
 }
 
-// Every labelled row hands its field the same room, whatever its label says:
-// the labels share one fixed column.
-func TestLabelledRowsShareOneLabelColumn(t *testing.T) {
+// Every row of the schedule hands its field the same room, whatever its label
+// says: the labels share one column, as wide as the longest and no wider than
+// whenLabelMax.
+func TestScheduleRowsShareOneLabelColumn(t *testing.T) {
 	th := newFrameRig(image.Pt(1, 1), nil).theme
-	var got []int
-	for _, label := range []string{"Days", "Wake if", "A label much longer than the others"} {
-		field := func(gtx C) D { got = append(got, gtx.Constraints.Max.X); return D{} }
-		labelledRow(th, label, field)(rowGtx(400, 100))
+	room := func(labels ...string) (got []int) {
+		var rows []whenRow
+		for _, label := range labels {
+			rows = append(rows, whenRow{label: label, field: func(gtx C) D { got = append(got, gtx.Constraints.Max.X); return D{} }})
+		}
+		for _, row := range laidRows(rowGtx(400, 100), th, false, rows) {
+			row(rowGtx(400, 100))
+		}
+		return got
 	}
-	if got[0] != got[1] || got[1] != got[2] || got[0] >= 400-60 {
-		t.Fatalf("fields got %v of 400, want one width after the label column", got)
+	if got := room("Days", "Hours"); got[0] != got[1] || got[0] != 400-int(whenLabelW) {
+		t.Errorf("short labels leave %v of 400", got)
+	}
+	if got := room("Days", "A label much longer than the others"); got[0] != got[1] || got[0] != 400-int(whenLabelMax) {
+		t.Errorf("a long label leaves %v of 400", got)
 	}
 }
 

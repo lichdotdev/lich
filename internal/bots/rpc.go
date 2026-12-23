@@ -69,7 +69,8 @@ func (s *Service) list() ([]api.Bot, error) {
 
 func withNext(r store.StoredRoutine, now time.Time) api.Routine {
 	out := r.Routine
-	if t, ok := next(r.Routine, time.Unix(r.Anchor, 0), now); ok {
+	out.Next = 0
+	if t, ok := next(r.Routine, time.Unix(r.Anchor, 0), now); ok && !r.Off {
 		out.Next = t.Unix()
 	}
 	return out
@@ -250,6 +251,7 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 		}
 	}
 	r.By = by
+	r.Off = false
 	stored := store.StoredRoutine{Routine: r, Anchor: s.now().Unix()}
 	if r.ID == "" {
 		id, err := newID()
@@ -262,7 +264,7 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 		if err != nil {
 			return api.Routine{}, err
 		}
-		stored.Anchor, stored.LastDue, stored.By = old.Anchor, old.LastDue, old.By
+		stored.Anchor, stored.LastDue, stored.By, stored.Off = old.Anchor, old.LastDue, old.By, old.Off
 		if old.Model != r.Model || old.Effort != r.Effort {
 			s.closeSeat(old.Seat)
 		}
@@ -323,6 +325,29 @@ func (s *Service) deleteRoutine(id, sessionID, by string) error {
 	return nil
 }
 
+// SwitchRoutine turns a routine off, or on again: on, it waits for its next
+// occurrence and runs none it missed. A run in flight goes on.
+func (s *Service) SwitchRoutine(_ context.Context, o api.SwitchRoutineOptions) (api.None, error) {
+	r, ok, err := s.store.Routine(o.ID)
+	if err != nil {
+		return api.None{}, err
+	}
+	if !ok {
+		return api.None{}, fmt.Errorf("no routine %q", o.ID)
+	}
+	if r.Off != o.On {
+		return api.None{}, nil
+	}
+	s.mu.Lock()
+	delete(s.pending, o.ID)
+	s.mu.Unlock()
+	if err := s.store.SwitchRoutine(o.ID, o.On, s.now().Unix()); err != nil {
+		return api.None{}, err
+	}
+	s.emitBots()
+	return api.None{}, nil
+}
+
 // OwnRoutines is the calling bot's routines.
 func (s *Service) OwnRoutines(_ context.Context, o api.FromOptions) ([]api.Routine, error) {
 	bot, err := s.actsFor(o.From)
@@ -342,7 +367,7 @@ func (s *Service) OwnRoutines(_ context.Context, o api.FromOptions) ([]api.Routi
 	return out, nil
 }
 
-// RunNow runs a routine at once, paused or not, when its session is free.
+// RunNow runs a routine at once, paused or off as it may be, when its session is free.
 func (s *Service) RunNow(_ context.Context, o api.RoutineIDOptions) (api.None, error) {
 	r, ok, err := s.store.Routine(o.ID)
 	if err != nil || !ok {
@@ -352,7 +377,7 @@ func (s *Service) RunNow(_ context.Context, o api.RoutineIDOptions) (api.None, e
 		return api.None{}, errors.New("the session is busy or not running; try again once its turn is over")
 	}
 	now := s.now()
-	s.start(r, now, now)
+	s.startChecked(r, s.checked(r), now, now)
 	return api.None{}, nil
 }
 

@@ -151,7 +151,7 @@ func TestRunReportIsMarkdownWithLinks(t *testing.T) {
 	tab := &botTab{md: markdown.Cache{}, link: func(url string) { links = append(links, url) },
 		session: func(string) (sessionView, bool) { return sessionView{}, false }}
 	run := api.RoutineRun{ID: 7, Outcome: api.RunFailed, Summary: "[the failed run](https://example.com/run/1)"}
-	rig := newFrameRig(image.Pt(400, 100), func(gtx C, th *ui.Theme) { tab.runReport(gtx, th, run, "") })
+	rig := newFrameRig(image.Pt(400, 100), func(gtx C, th *ui.Theme) { tab.runReport(gtx, th, run, "", runNameLeft) })
 	rig.frame()
 	if rig.shows(run.Summary) || !rig.shows("Failed") {
 		t.Fatalf("the report shows its source, or not how the run ended")

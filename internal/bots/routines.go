@@ -155,8 +155,23 @@ func (s *Service) endStaleRuns(now time.Time) {
 	}
 }
 
+// stillOn is routine id as the store has it now, false once it is off or gone:
+// a check or a look at the forge holds the sweep long enough for the person to
+// switch it off meanwhile.
+func (s *Service) stillOn(id string) (store.StoredRoutine, bool) {
+	r, ok, err := s.store.Routine(id)
+	if err != nil {
+		slog.Warn("bots: read routine", "routine", id, "err", err)
+	}
+	return r, ok && err == nil && !r.Off
+}
+
 // consider runs r if an occurrence of it came due and its session can take it.
 func (s *Service) consider(r store.StoredRoutine, now time.Time) {
+	r, on := s.stillOn(r.ID)
+	if !on {
+		return
+	}
 	since := time.Unix(max(r.LastDue, r.Anchor), 0)
 	due, ok := latest(r.Routine, time.Unix(r.Anchor, 0), since, now)
 	if !ok {
@@ -192,7 +207,10 @@ func (s *Service) consider(r store.StoredRoutine, now time.Time) {
 	delete(s.pending, r.ID)
 	s.mu.Unlock()
 	s.handled(r, due)
-	s.start(r, due, now)
+	res := s.checked(r)
+	if _, on := s.stillOn(r.ID); on {
+		s.startChecked(r, res, due, now)
+	}
 }
 
 // free is whether a session can take a routine now: no run of its own in
@@ -258,24 +276,29 @@ func (s *Service) pauseForToday(bot string, day time.Time, reason, why string) {
 	s.emitBots()
 }
 
-// start runs r's check, then hands its prompt to the session.
-func (s *Service) start(r store.StoredRoutine, due, now time.Time) {
+// checked is what r's check says, that it runs when it has none.
+func (s *Service) checked(r store.StoredRoutine) checkResult {
+	if r.Check == "" {
+		return checkResult{verdict: checkWake}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+	defer cancel()
+	return s.check(ctx, s.sessionDir(r.SessionID), r.Check)
+}
+
+// startChecked hands r's prompt to the session, as its check res allows.
+func (s *Service) startChecked(r store.StoredRoutine, res checkResult, due, now time.Time) {
+	switch res.verdict {
+	case checkQuiet:
+		s.record(r, now, api.RunSkipped, res.output)
+		return
+	case checkFailed:
+		s.fail(r, now, res.output)
+		return
+	}
 	body := []relay.Element{{Tag: "prompt", Text: r.Prompt}}
-	if r.Check != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
-		res := s.check(ctx, s.sessionDir(r.SessionID), r.Check)
-		cancel()
-		switch res.verdict {
-		case checkQuiet:
-			s.record(r, now, api.RunSkipped, res.output)
-			return
-		case checkFailed:
-			s.fail(r, now, res.output)
-			return
-		}
-		if res.output != "" {
-			body = append(body, relay.Element{Tag: "check", Text: res.output})
-		}
+	if res.output != "" {
+		body = append(body, relay.Element{Tag: "check", Text: res.output})
 	}
 	s.deliverRun(r, s.routineSummary(r, due, now), now, body)
 }

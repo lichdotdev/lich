@@ -143,6 +143,7 @@ func TestModelNameReadsAClaudeIDAsPeopleDo(t *testing.T) {
 		"claude-opus-5-5":           "Opus 5.5",
 		"claude-haiku-4-5-20251001": "Haiku 4.5",
 		"gpt-5.6":                   "gpt-5.6",
+		"claude-":                   "claude-",
 	} {
 		if got := modelName(id); got != want {
 			t.Errorf("modelName(%q) = %q, want %q", id, got, want)

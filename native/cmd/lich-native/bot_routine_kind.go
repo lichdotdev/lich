@@ -1,6 +1,8 @@
 package main
 
 import (
+	"image/color"
+
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
@@ -47,7 +49,9 @@ func (f *routineForm) eventPick(th *ui.Theme, root *ui.Root) layout.Widget {
 		}
 		panel := th.DropdownPanel(root, &f.event, eventPickW, f.eventList)
 		return panel.Layout(gtx, func(gtx C) D {
-			return buttonFace(gtx, th, true, f.event.Opened(), false, optionContent(eventIcons[f.mode], eventTitle(f.mode)))
+			return hungLeft(func(gtx C) D {
+				return buttonFace(gtx, th, true, f.event.Opened(), false, eventChip(eventTitle(f.mode)))
+			})(gtx)
 		})
 	}
 }
@@ -63,4 +67,17 @@ func (f *routineForm) eventList(gtx C, th *ui.Theme) D {
 		}).Layout)
 	}
 	return ui.Stack(0, rows...)(gtx)
+}
+
+// eventChip is the picked event's words and a chevron.
+func eventChip(title string) footerContent {
+	return func(gtx C, th *ui.Theme, _ color.NRGBA) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.X = 0
+				return th.Text(ui.TextXS, title).Truncated().Layout(gtx)
+			}),
+			ui.Gap(1.5),
+			layout.Rigid(func(gtx C) D { return icPullDown.Layout(gtx, chatCrumbGlyph, th.Dim()) }))
+	}
 }

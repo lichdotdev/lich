@@ -13,8 +13,8 @@ var (
 	flagChannel = flag.String("channel", "", "open this channel (its id, or its name in the shown project) at start, for -shot")
 	flagBotTab  = flag.String("bot-tab", "", "open the dock's Bot tab on this session (its id) at start, for -shot")
 	flagBotForm = flag.Bool("bot-form", false, "with -bot-tab, open New routine, for -shot")
-	flagBotKind = flag.String("bot-kind", "", "with -bot-form, what wakes the routine (an event, every or at), for -shot")
-	flagBotPage = flag.String("bot-page", "", "with -bot-tab, open its settings, its newest run (run) or its first routine (routine), for -shot")
+	flagBotKind = flag.String("bot-kind", "", "with -bot-form or -bot-page when, what wakes the routine (an event, every or at), for -shot")
+	flagBotPage = flag.String("bot-page", "", "with -bot-tab, open its settings, its newest run (run), its first routine (routine), with its newest run unfolded (report), with its schedule changed (when) or asked to leave with that (ask), or the first one off (off), for -shot")
 	flagBotOpen = flag.String("bot-unfold", "", "with -bot-page settings, unfold this note's diff (MEMORY.md), for -shot")
 	flagNewChan = flag.Bool("new-channel", false, "open New channel at start, for -shot")
 	flagNewBot  = flag.Bool("new-bot", false, "open New bot at start, for -shot")
@@ -29,7 +29,7 @@ func (u *window) newBotTab() *botTab {
 		},
 		session:  u.model.sessionViewOf,
 		channels: u.model.channels.withMember, thread: u.model.channels.thread, readThread: u.readThread, seatOf: u.model.channels.seatOf,
-		open: u.openSession, newBot: u.newBotHere, nextLook: u.nextLook, openMCPSettings: u.showMCPSettings, libraryReads: u.model.library.generation, providers: u.model.providers, logins: u.model.loggedIn,
+		open: u.openSession, rename: func(id, name string) { go renameSession(u.ctx, u.client, u.toaster.Show, id, name) }, newBot: u.newBotHere, nextLook: u.nextLook, openMCPSettings: u.showMCPSettings, libraryReads: u.model.library.generation, providers: u.model.providers, logins: u.model.loggedIn,
 		codeFont: u.codeFontOf, md: markdown.Cache{},
 		link:   func(url string) { openLink(u.client, func(t ui.Toast) { u.toaster.Show(t) }, url) },
 		corner: func(gtx C, th *ui.Theme, sv *sessionView) D { d, _ := u.sidebar.statusCorner(gtx, th, sv); return d },
@@ -83,6 +83,17 @@ func (u *window) botsShot() {
 	}
 }
 
+// newestRun is the last run of bot id, or of one of its routines, 0 for none.
+func (t *botTab) newestRun(id, routine string) int64 {
+	runs, _ := t.client(id).BotRuns(t.ctx, id, botHistory)
+	for _, r := range runs {
+		if routine == "" || r.RoutineID == routine {
+			return r.ID
+		}
+	}
+	return 0
+}
+
 // openForShot puts the tab of bot id on page, with the note unfold unfolded;
 // the page is kept when the tab follows the bot on screen.
 func (t *botTab) openForShot(id, page, unfold string) {
@@ -94,12 +105,26 @@ func (t *botTab) openForShot(id, page, unfold string) {
 	case "settings":
 		t.openSettings()
 	case "run":
-		if runs, err := t.client(id).BotRuns(t.ctx, id, 1); err == nil && len(runs) > 0 {
-			t.opened = runs[0].ID
+		t.opened = t.newestRun(id, "")
+	case "routine", "report", "when", "ask", "off":
+		for _, r := range bot.Routines {
+			if r.Off == (page == "off") {
+				t.openForm(r)
+				break
+			}
 		}
-	case "routine":
-		if len(bot.Routines) > 0 {
-			t.form.start(bot.Routines[0])
+		if page == "when" || page == "ask" {
+			t.form.value.SetText("1h")
+			t.form.whenOpen = page == "when"
+		}
+		if page == "when" && *flagBotKind != "" {
+			t.form.pick(*flagBotKind)
+		}
+		if page == "report" {
+			t.opened = t.newestRun(id, t.form.editing)
+		}
+		if page == "ask" {
+			t.form.leave(nil)
 		}
 	}
 	if unfold != "" {

@@ -158,21 +158,21 @@ func TestRoutineDropsTheFilterItsEventDoesNotTake(t *testing.T) {
 // days and hours of a schedule.
 func TestEventFormAsksWhatTheEventTakes(t *testing.T) {
 	for _, event := range api.RoutineEvents {
-		want := []string{"Only pull requests", "Base branch, any", "Label, any", "Skip drafts"}
+		want := []string{"Only", "Base branch, any", "Label, any", "Skip drafts"}
 		switch event {
 		case api.EventIssueOpened:
-			want = []string{"Only issues", "Label, any"}
+			want = []string{"Only", "Label, any"}
 		case api.EventRunFinished:
-			want = []string{"Only runs", "Branch, any", "Workflow, any"}
+			want = []string{"Only", "Branch, any", "Workflow, any"}
 		}
 		var form routineForm
 		form.start(api.Routine{})
 		form.pick(event)
 		var root ui.Root
-		rig := newFrameRig(image.Pt(484, 900), func(gtx C, th *ui.Theme) { form.layout(gtx, th, &root, "s1", "") })
+		rig := newFrameRig(image.Pt(484, 900), func(gtx C, th *ui.Theme) { ui.Stack(4, form.fields(th, &root)...)(gtx) })
 		rig.frame()
 		var got []string
-		for _, l := range []string{"Only pull requests", "Only issues", "Only runs", "Base branch, any", "Branch, any", "Label, any", "Workflow, any", "Skip drafts", "Days", "Hours"} {
+		for _, l := range []string{"Only", "Base branch, any", "Branch, any", "Label, any", "Workflow, any", "Skip drafts", "Days", "Hours"} {
 			if rig.shows(l) {
 				got = append(got, l)
 			}
@@ -212,7 +212,7 @@ func TestRunWords(t *testing.T) {
 		{api.RunReported, "", "It said nothing."},
 		{api.RunQuiet, "", "Nothing new"},
 		{api.RunSkipped, "", "Skipped"},
-		{api.RunFailed, "gh: not logged in", "Failed · gh: not logged in"},
+		{api.RunFailed, "gh: not logged in", "Failed: gh: not logged in"},
 		{api.RunWaiting, "", "Waiting for you"},
 		{api.RunRunning, "", "Working"},
 		{api.RunStopped, "half", "Stopped · half"},

@@ -115,16 +115,21 @@ func nextAtClock(r api.Routine, after time.Time) (time.Time, bool) {
 	for d := range 8 {
 		day := after.AddDate(0, 0, d)
 		t := time.Date(day.Year(), day.Month(), day.Day(), c.Hour(), c.Minute(), 0, 0, after.Location())
-		if t.After(after) && allowed(r, t) {
+		if t.After(after) && onDay(r, t) {
 			return t, true
 		}
 	}
 	return time.Time{}, false
 }
 
-// allowed is whether r may run at t: on one of its days, inside its hours.
+func onDay(r api.Routine, t time.Time) bool {
+	return len(r.Days) == 0 || slices.Contains(r.Days, int(t.Weekday()))
+}
+
+// allowed is whether r, an interval, may run at t: on one of its days, inside
+// its hours, which bound no clock time.
 func allowed(r api.Routine, t time.Time) bool {
-	if len(r.Days) > 0 && !slices.Contains(r.Days, int(t.Weekday())) {
+	if !onDay(r, t) {
 		return false
 	}
 	if r.ActiveFrom == "" {

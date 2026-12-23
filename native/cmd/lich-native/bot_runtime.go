@@ -252,6 +252,20 @@ func runtimeChip(gtx C, th *ui.Theme, root *ui.Root, pk *runtimePick, book *prov
 	return dims
 }
 
+// runtimeRoom is what a runtimeChip leaves its label of the width it is given.
+func runtimeRoom(gtx C) int {
+	return min(gtx.Constraints.Max.X-2*gtx.Dp(chipPad), gtx.Dp(modelMaxWidth)) - gtx.Dp(footerGlyph) - gtx.Dp(chatCrumbGlyph) - gtx.Dp(ui.Space(2.5))
+}
+
+// modelLabel is a model by its provider's name for it, or as people read its id
+// while no chat of the provider listed it.
+func modelLabel(book *providerBook, kind, model string) string {
+	if label := chatPrefLabel(book.chatChoices(kind, api.OptionModel), model, ""); label != model {
+		return label
+	}
+	return modelName(model)
+}
+
 // runtimeLabel is a runtime's model by its provider's name for it, then its
 // effort.
 func runtimeLabel(book *providerBook, r botRuntime) string {
@@ -268,7 +282,7 @@ func runtimeRowLabel(book *providerBook, r botRuntime) string {
 func runtimeWords(book *providerBook, r botRuntime, unpicked string) string {
 	parts := []string{unpicked}
 	if r.model != "" {
-		parts[0] = chatPrefLabel(book.chatChoices(r.kind, api.OptionModel), r.model, "")
+		parts[0] = modelLabel(book, r.kind, r.model)
 	}
 	if r.effort != "" {
 		parts = append(parts, chatPrefLabel(book.chatChoices(r.kind, api.OptionEffort), r.effort, ""))
