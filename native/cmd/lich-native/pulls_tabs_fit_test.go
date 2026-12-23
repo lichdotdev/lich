@@ -12,8 +12,8 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// narrowIsland is the island's width in a 900 wide window.
-const narrowIsland = 588
+// narrowPullsIsland is the island's width in a 900 wide window.
+const narrowPullsIsland = 588
 
 func TestThePullTabsStayWholeBesideAThreeDigitPlace(t *testing.T) {
 	rows := make([]backend.PRSummary, 150)
@@ -42,7 +42,7 @@ func TestThePullTabsStayWholeBesideAThreeDigitPlace(t *testing.T) {
 	v.init()
 	th := appTheme(t)
 	inEveryLocale(t, func(t *testing.T) {
-		gtx := fitContext(narrowIsland)
+		gtx := fitContext(narrowPullsIsland)
 		natural := naturalWidth(gtx, func(gtx C) D { return v.tabStrip(gtx, th, p, d) })
 		var drawn, aside int
 		tabs := func(gtx C) D {
@@ -57,7 +57,7 @@ func TestThePullTabsStayWholeBesideAThreeDigitPlace(t *testing.T) {
 			return D{}
 		}
 		v.withToolbar(gtx, th, p, heading, tabs, func(C) D { return D{} })
-		room := narrowIsland - 2*gtx.Dp(pullsToolbarPad)
+		room := narrowPullsIsland - 2*gtx.Dp(pullsToolbarPad)
 		if drawn != natural {
 			t.Errorf("tabs drew %dpx of their %d", drawn, natural)
 		}

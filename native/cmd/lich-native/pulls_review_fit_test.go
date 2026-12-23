@@ -32,7 +32,7 @@ func TestALogAloneKeepsItsWayBack(t *testing.T) {
 	v.init()
 	check := backend.CheckItem{Name: "windows", URL: "https://github.com/o/r/runs/1"}
 	v.log.show(check.URL)
-	r := newFrameRig(image.Pt(narrowIsland, 600), func(gtx C, th *ui.Theme) {
+	r := newFrameRig(image.Pt(narrowPullsIsland, 600), func(gtx C, th *ui.Theme) {
 		v.logLayout(gtx, th, p, backend.PRDetail{Number: 7}, check, &pullsAction{})
 	})
 	r.frame()
@@ -49,17 +49,17 @@ func TestALongFileNameLeavesTheConflictCountWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := &reviewPanel{root: new(ui.Root)}
-	r := newFrameRig(image.Pt(narrowIsland, 80), func(gtx C, th *ui.Theme) {
+	r := newFrameRig(image.Pt(narrowPullsIsland, 80), func(gtx C, th *ui.Theme) {
 		layout.N.Layout(gtx, func(gtx C) D { return res.header(gtx, th, p) })
 	})
 	r.frame()
 	// A label's bounds start where it does and run past it, so its own width
 	// is measured and held against the first button after it.
-	at, next := -1, narrowIsland
+	at, next := -1, narrowPullsIsland
 	for _, n := range r.nodes() {
 		if strings.HasSuffix(n.Desc.Label, " left") {
 			at = n.Desc.Bounds.Min.X
-			width := naturalWidth(fitContext(narrowIsland), r.theme.Text(ui.TextXS, n.Desc.Label).Weight(font.Medium).Layout)
+			width := naturalWidth(fitContext(narrowPullsIsland), r.theme.Text(ui.TextXS, n.Desc.Label).Weight(font.Medium).Layout)
 			defer func() {
 				if at+width > next {
 					t.Errorf("the count runs to %d, over the button at %d", at+width, next)
@@ -76,7 +76,7 @@ func TestALongFileNameLeavesTheConflictCountWhole(t *testing.T) {
 }
 
 func TestConversationSkeletonRowsStandWhereTheLoadedOnesDo(t *testing.T) {
-	th, gtx := rowMetaTheme(t), fitContext(narrowIsland)
+	th, gtx := rowMetaTheme(t), fitContext(narrowPullsIsland)
 	rows := skeletonTalkRows(th, 2)
 	bare := skeletonTalkEntry(gtx, th, 0).Size.Y
 	if got := rows[0](gtx).Size.Y - bare; got != gtx.Dp(talkTop) {
