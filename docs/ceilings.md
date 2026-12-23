@@ -3244,6 +3244,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   graphical session, build lich-browser from `native/`); the card's Browser item opens an empty pane, the error
   only in the window's log, which nothing on screen points at yet; a lich-browser that stops
   before it answers names its log file, which on Windows says the WebView2 runtime is missing.
+- **A narrow browser pane says less about its front page** (`native/cmd/lich-native/browser_tabs.go`): with the
+  capsule under 240 the address, the zoom off 100% and the kept-logins key are not drawn, the key's click into the
+  project's Settings › Browser with them; under a 342 pane the site's icon goes too, and with it the pause glyph of
+  a DevTools tab whose page is paused.
 - **A session's browser is one lich-browser page per card, beside its terminal** (`internal/browser`,
   `docs/browser-tab.md`). Where the pane draws it from frames (Wayland without X), a frame past what the window's
   `/events` socket reads, 8 MiB as base64 (`maxFrameData`), is not sent, since it would end that socket for every

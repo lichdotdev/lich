@@ -83,8 +83,10 @@ type browserPaneUI struct {
 	queue     *browserQueue
 	// copied is the page selection a copy read, for the next frame to write
 	// to the system clipboard.
-	copied                chan string
-	cursor                agentCursor
+	copied chan string
+	cursor agentCursor
+	// band is what the bar has room for, as last drawn.
+	band                  browserBand
 	onScreen, wasOnScreen bool
 	// flash is the toolbar or dialog button the agent's cursor pressed, and
 	// when; typing is the address it types into the field, from when.
@@ -583,10 +585,14 @@ func pagePoint(x, y float64, scale float32, page image.Rectangle) f32.Point {
 // toolbarPoint is where on a bar high the cursor plays action: the middle of
 // its navigation button, or into the address, on the front tab.
 func toolbarPoint(gtx C, p *browserPaneUI, action string, bar int) f32.Point {
-	nav, pages, _ := browserIslands(gtx, gtx.Constraints.Max.X)
+	nav, pages, win := browserIslands(gtx, gtx.Constraints.Max.X)
 	side, pad := gtx.Dp(ui.RowHeight), gtx.Dp(browserBarPad)
 	slot := map[string]int{"back": 0, "forward": 1, "reload": 2}
 	if i, ok := slot[action]; ok {
+		if nav.Empty() {
+			// They are rows of the ⋯ menu, the island's first button.
+			return f32.Pt(float32(win.Min.X+pad+side/2), float32(bar/2))
+		}
 		return f32.Pt(float32(nav.Min.X+pad+side*i+side/2), float32(bar/2))
 	}
 	if r := p.tabs.at[p.tabs.front]; !r.Empty() {

@@ -4,6 +4,8 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"slices"
+	"strconv"
 	"time"
 
 	"gioui.org/f32"
@@ -22,6 +24,7 @@ import (
 var (
 	icTabNew    = icons.Lucide("plus")
 	icTabNoIcon = icons.Lucide("globe")
+	icTabsMore  = icons.Lucide("chevron-down")
 )
 
 // A browser's tabs in the bar's middle island: the front page a capsule with
@@ -30,10 +33,11 @@ var (
 
 var (
 	browserTabGap = ui.Space(1)
-	// capsuleMin keeps the front page's title on screen; past it the icon tiles
-	// shrink, down to tabTileMin.
-	capsuleMin = ui.Space(24)
-	tabTileMin = ui.Space(3.5)
+	// capsuleMin keeps the front page's title on screen: past it the other
+	// pages go behind the counter. Under capsuleFull the capsule says its title
+	// alone. Both from the design, "Browser · 5, a narrow pane".
+	capsuleMin  = ui.Space(30)
+	capsuleFull = ui.Space(60)
 	// siteIcon is a page's icon in its capsule or tile, its corners clipped.
 	siteIcon       = ui.Space(3.5)
 	siteIconRadius = ui.RadiusSM
@@ -64,6 +68,10 @@ type browserTabsUI struct {
 	at, closeAt        map[string]image.Rectangle
 	newAt              image.Rectangle
 	front              string
+	// more is the counter of the pages with no tile, list what it opens.
+	more    ui.Clickable
+	list    ui.DropdownPanelState
+	moreTip ui.Tooltip
 }
 
 func (t *browserTabsUI) widgets(id string) (pick, closer *ui.Clickable, tip *ui.Tooltip) {
@@ -79,62 +87,113 @@ func (t *browserTabsUI) widgets(id string) (pick, closer *ui.Clickable, tip *ui.
 	return t.pick[id], t.close[id], t.closeTip[id]
 }
 
-// browserTabWidths shares width among n tabs and the new-tab button: the capsule
-// takes what the tiles and the gaps leave. Short of room the tiles shrink and
-// the gaps close, so the capsule keeps capMin.
-func browserTabWidths(width, side, gap, capMin, tileMin, n int) (capsule, tile, between int) {
-	others := max(n-1, 0)
-	tile, between = side, gap
-	capsule = width - side - between*max(n, 1) - tile*others
-	if capsule >= capMin || others == 0 {
-		return max(capsule, 0), tile, between
+// browserTabShare is the capsule's width and how many of the n-1 pages behind
+// the front one get a tile. Tiles keep side; once they do not all fit, the
+// counter of the rest takes its room first.
+func browserTabShare(width, side, gap, capMin, counter, n int) (capsule, tiles int) {
+	tiles = max(n-1, 0)
+	room := width - side - gap // the new-tab button
+	if room-tiles*(side+gap) < capMin {
+		room -= counter + gap
+		tiles = max(room-capMin, 0) / (side + gap)
 	}
-	tile = max((width-side-between*n-capMin)/others, tileMin)
-	if capsule = width - side - between*n - tile*others; capsule < capMin {
-		between = 0
-		tile = max(min((width-side-capMin)/others, side), tileMin)
-		capsule = width - side - tile*others
-	}
-	return max(capsule, 0), tile, between
+	return max(room-tiles*(side+gap), 0), tiles
 }
 
-// browserTabs is the middle island: the tabs, then the new-tab button, at
-// origin in the bar. It handles their clicks first.
-func (u *window) browserTabs(gtx C, p *browserPaneUI, session string, st api.BrowserState, origin image.Point, focused bool) D {
-	tabs := st.Tabs
+// browserTabs is the middle island: the front page's capsule and the tiles in
+// their order, the counter of the pages with none, then the new-tab button, at
+// origin in the bar.
+func (u *window) browserTabs(gtx C, p *browserPaneUI, tabs []api.BrowserTab, origin image.Point, focused bool) D {
 	th := u.theme.On(u.theme.Sidebar)
 	t := &p.tabs
 	size := gtx.Constraints.Max
-	side := size.Y
-	capW, tileW, gap := browserTabWidths(size.X, side, gtx.Dp(browserTabGap), gtx.Dp(capsuleMin), gtx.Dp(tabTileMin), len(tabs))
+	side, gap := size.Y, gtx.Dp(browserTabGap)
+	counter := u.counterWidth(gtx, len(tabs)-1)
+	capW, tiles := browserTabShare(size.X, side, gap, gtx.Dp(capsuleMin), counter, len(tabs))
+	var hidden []api.BrowserTab
 	x := 0
 	for _, tab := range tabs {
-		pick, closer, closeTip := t.widgets(tab.ID)
-		w := tileW
-		if tab.Front {
-			w, t.front = capW, tab.ID
+		if !tab.Front && tiles == 0 {
+			hidden = append(hidden, tab)
+			continue
 		}
-		at := image.Rect(x, 0, x+w, side).Add(origin)
-		t.at[tab.ID], t.closeAt[tab.ID] = at, at
-		off := op.Offset(image.Pt(x, 0)).Push(gtx.Ops)
-		tgtx := gtx
-		tgtx.Constraints = layout.Exact(image.Pt(w, side))
+		w := side
 		if tab.Front {
-			closeAt := u.tabCapsule(tgtx, p, tab, pick, closer, closeTip, focused)
-			if !closeAt.Empty() {
-				t.closeAt[tab.ID] = closeAt.Add(at.Min)
-			}
+			w = capW
 		} else {
+			tiles--
+		}
+		at := image.Rect(x, 0, x+w, side)
+		off := op.Offset(at.Min).Push(gtx.Ops)
+		tgtx := gtx
+		tgtx.Constraints = layout.Exact(at.Size())
+		if tab.Front {
+			u.frontCapsule(tgtx, p, tab, at.Add(origin), focused)
+		} else {
+			pick, _, _ := t.widgets(tab.ID)
+			t.at[tab.ID], t.closeAt[tab.ID] = at.Add(origin), at.Add(origin)
 			u.tabTile(tgtx, p, tab, pick)
 		}
 		off.Pop()
 		x += w + gap
+	}
+	if len(hidden) == 0 {
+		t.list.Close()
+	} else {
+		x += u.placeCounter(gtx, p, hidden, image.Pt(x, 0), origin) + gap
 	}
 	t.newAt = image.Rect(x, 0, x+side, side).Add(origin)
 	off := op.Offset(image.Pt(x, 0)).Push(gtx.Ops)
 	u.chromeButton(gtx, &t.newTab, icTabNew, i18n.T("layouts.browser.newTab"), th.MutedForeground, p.tabFlash(gtx, "new"))
 	off.Pop()
 	return D{Size: size}
+}
+
+// placeCounter draws the counter of the hidden pages at at in the island and
+// answers its width.
+func (u *window) placeCounter(gtx C, p *browserPaneUI, hidden []api.BrowserTab, at, origin image.Point) int {
+	size := image.Pt(u.counterWidth(gtx, len(hidden)), gtx.Constraints.Max.Y)
+	p.tabs.hide(hidden, image.Rectangle{Min: at, Max: at.Add(size)}.Add(origin))
+	defer op.Offset(at).Push(gtx.Ops).Pop()
+	gtx.Constraints = layout.Exact(size)
+	u.tabCounter(gtx, p, hidden)
+	return size.X
+}
+
+// browserFrontPage is the pages' island of the narrowest bar: the capsule
+// alone, the other pages and the new tab in the menu whose button is at menu.
+func (u *window) browserFrontPage(gtx C, p *browserPaneUI, tabs []api.BrowserTab, origin image.Point, menu image.Rectangle, focused bool) D {
+	size := gtx.Constraints.Max
+	p.tabs.list.Close()
+	p.tabs.newAt = menu
+	for _, tab := range tabs {
+		if !tab.Front {
+			p.tabs.hide([]api.BrowserTab{tab}, menu)
+			continue
+		}
+		u.frontCapsule(gtx, p, tab, image.Rectangle{Max: size}.Add(origin), focused)
+	}
+	return D{Size: size}
+}
+
+// hide records where the cursor plays on pages that have no place of their
+// own on the bar: the button that lists them.
+func (t *browserTabsUI) hide(tabs []api.BrowserTab, at image.Rectangle) {
+	for _, tab := range tabs {
+		t.widgets(tab.ID)
+		t.at[tab.ID], t.closeAt[tab.ID] = at, at
+	}
+}
+
+// frontCapsule draws the front tab's capsule, standing at in the bar.
+func (u *window) frontCapsule(gtx C, p *browserPaneUI, tab api.BrowserTab, at image.Rectangle, focused bool) {
+	t := &p.tabs
+	pick, closer, closeTip := t.widgets(tab.ID)
+	t.front = tab.ID
+	t.at[tab.ID], t.closeAt[tab.ID] = at, at
+	if closeAt := u.tabCapsule(gtx, p, tab, pick, closer, closeTip, focused); !closeAt.Empty() {
+		t.closeAt[tab.ID] = closeAt.Add(at.Min)
+	}
 }
 
 // tabTile draws a tab behind the front one: its icon over a raised square, its
@@ -179,7 +238,7 @@ func (u *window) siteMark(gtx C, th *ui.Theme, tab api.BrowserTab) D {
 
 // tabCapsule draws the front tab over gtx's exact size: its icon, title and
 // address on its page's color, or the address field while it is typed in. It
-// returns its close button's box, empty while the button is not up.
+// returns its close button's box, empty while there is none.
 func (u *window) tabCapsule(gtx C, p *browserPaneUI, tab api.BrowserTab, pick, closer *ui.Clickable, closeTip *ui.Tooltip, focused bool) image.Rectangle {
 	th := u.theme.On(u.theme.Sidebar)
 	size := gtx.Constraints.Max
@@ -202,8 +261,7 @@ func (u *window) tabCapsule(gtx C, p *browserPaneUI, tab api.BrowserTab, pick, c
 	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
 	ui.InsetBorder(gtx, size, radius, ui.Over(base, ui.Alpha(tone, siteEdge)))
 	pick.Layout(gtx, func(gtx C) D { return D{Size: size} })
-	closing := tab.ID != "" && (pick.Hovered() || closer.Hovered() || p.tabFlash(gtx, "close "+tab.ID))
-	closeAt := u.capsuleLine(gtx, p, th.On(bg), tab, closer, closeTip, closing, focused)
+	closeAt := u.capsuleLine(gtx, p, th.On(bg), tab, closer, closeTip, focused)
 	if tab.Loading {
 		defer shape.Push(gtx.Ops).Pop()
 		paintLoading(gtx, th, ui.MixOKLab(tone, th.Foreground, 0.3))
@@ -212,7 +270,7 @@ func (u *window) tabCapsule(gtx C, p *browserPaneUI, tab api.BrowserTab, pick, c
 }
 
 // capsuleLine is the capsule's words, marks and × on one line.
-func (u *window) capsuleLine(gtx C, p *browserPaneUI, th *ui.Theme, tab api.BrowserTab, closer *ui.Clickable, closeTip *ui.Tooltip, closing, focused bool) image.Rectangle {
+func (u *window) capsuleLine(gtx C, p *browserPaneUI, th *ui.Theme, tab api.BrowserTab, closer *ui.Clickable, closeTip *ui.Tooltip, focused bool) image.Rectangle {
 	size := gtx.Constraints.Max
 	pad := ui.Space(2)
 	// The title reads as the pane's focus.
@@ -221,23 +279,23 @@ func (u *window) capsuleLine(gtx C, p *browserPaneUI, th *ui.Theme, tab api.Brow
 		ink = th.MutedForeground
 	}
 	title, address := capsuleText(tab, p.url.Text())
-	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			if tab.Paused {
-				tip := th.Tooltip(&u.root, p.tabs.pausedTip[tab.ID], i18n.T("layouts.browser.paused"))
-				return tip.Layout(gtx, func(gtx C) D { return u.siteMark(gtx, th, tab) })
-			}
-			return u.siteMark(gtx, th, tab)
-		}),
-		ui.Gap(2),
-		layout.Flexed(1, func(gtx C) D { return capsuleWords(gtx, th, title, address, ink) }),
+	narrow := size.X < gtx.Dp(capsuleFull)
+	// Without a title the address is all the capsule says, so it stays.
+	if narrow && title != "" {
+		address = ""
 	}
-	children = append(children, u.capsuleMarks(p, th)...)
+	var children []layout.FlexChild
+	if p.band != bandMenu {
+		children = append(children, layout.Rigid(func(gtx C) D { return u.capsuleIcon(gtx, p, th, tab) }), ui.Gap(2))
+	}
+	most := size.X / 2
+	children = append(children, layout.Flexed(1, func(gtx C) D { return capsuleWords(gtx, th, title, address, ink, most) }))
+	if !narrow {
+		children = append(children, u.capsuleMarks(p, th)...)
+	}
 	closeSide := gtx.Dp(ui.Space(4))
-	// The ×'s room is there before it shows: what stands beside it must not
-	// move under the pointer.
 	children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
-		if !closing {
+		if tab.ID == "" {
 			return D{Size: image.Pt(closeSide, 0)}
 		}
 		tip := th.Tooltip(&u.root, closeTip, i18n.T("layouts.browser.closeTab"))
@@ -247,11 +305,20 @@ func (u *window) capsuleLine(gtx C, p *browserPaneUI, th *ui.Theme, tab api.Brow
 		gtx.Constraints.Min = gtx.Constraints.Max
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
-	if !closing {
+	if tab.ID == "" {
 		return image.Rectangle{}
 	}
 	right := size.X - gtx.Dp(pad)
 	return image.Rect(right-closeSide, (size.Y-closeSide)/2, right, (size.Y+closeSide)/2)
+}
+
+// capsuleIcon is the front page's mark, with why it is paused in a tooltip.
+func (u *window) capsuleIcon(gtx C, p *browserPaneUI, th *ui.Theme, tab api.BrowserTab) D {
+	if !tab.Paused {
+		return u.siteMark(gtx, th, tab)
+	}
+	tip := th.Tooltip(&u.root, p.tabs.pausedTip[tab.ID], i18n.T("layouts.browser.paused"))
+	return tip.Layout(gtx, func(gtx C) D { return u.siteMark(gtx, th, tab) })
 }
 
 // capsuleText is the capsule's title and address for a field reading typed: a
@@ -266,26 +333,20 @@ func capsuleText(tab api.BrowserTab, typed string) (title, address string) {
 	return tabLabel(tab), typed
 }
 
-// capsuleWords is the title and the address on one baseline. A long title is
-// cut where the address would have less than its own width, or half the line.
-func capsuleWords(gtx C, th *ui.Theme, title, address string, ink color.NRGBA) D {
+// capsuleWords is the title and the address on one baseline. With an address
+// beside it the title is cut at most wide.
+func capsuleWords(gtx C, th *ui.Theme, title, address string, ink color.NRGBA, most int) D {
 	gtx.Constraints.Min.Y = 0
-	shown := th.Text(ui.TextXS, address).Muted()
 	var line []layout.FlexChild
 	if title != "" {
-		room := gtx.Constraints.Max.X
-		unseen := op.Record(gtx.Ops)
-		probe := gtx
-		probe.Constraints.Min = image.Point{}
-		wide := shown.Layout(probe).Size.X
-		unseen.Stop()
-		most := max(room-wide-gtx.Dp(ui.Space(2)), room/2)
 		line = append(line, layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, most)
+			if address != "" {
+				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, most)
+			}
 			return th.Text(ui.TextXS, title).Weight(font.Medium).In(ink).Layout(gtx)
 		}), ui.Gap(2))
 	}
-	line = append(line, layout.Flexed(1, shown.Layout))
+	line = append(line, layout.Flexed(1, th.Text(ui.TextXS, address).Muted().Layout))
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, line...)
 }
 
@@ -360,6 +421,7 @@ func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.B
 		u.sendBrowser(session, "tab", func(ctx context.Context) error { return u.client.For(session).BrowserTabNav(ctx, session, action, tab) })
 	}
 	if p.tabs.newTab.Click.Clicked(gtx) {
+		p.menu.panel.Close()
 		nav(api.TabNew, "")
 		p.wantAddress = true
 	}
@@ -375,9 +437,99 @@ func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.B
 		if tab.Front {
 			p.wantAddress = true
 		} else {
+			p.menu.panel.Close()
+			p.tabs.list.Close()
 			nav(api.TabSelect, tab.ID)
 		}
 	}
+}
+
+// counterWidth is the counter's width for n pages: the capsule takes what it
+// leaves.
+func (u *window) counterWidth(gtx C, n int) int {
+	macro := op.Record(gtx.Ops)
+	gtx.Constraints.Min = image.Point{}
+	d := counterFace(gtx, u.theme, n, u.theme.MutedForeground)
+	macro.Stop()
+	return d.Size.X
+}
+
+// counterFace is how many pages have no tile, and the arrow that lists them.
+func counterFace(gtx C, th *ui.Theme, n int, ink color.NRGBA) D {
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(n)).Weight(font.Medium).In(ink).Layout),
+			ui.Gap(0.5),
+			layout.Rigid(func(gtx C) D { return icTabsMore.Layout(gtx, ui.Space(3), ink) }),
+		)
+	})
+}
+
+// tabCounter is the button for the pages with no tile, and the list it opens.
+func (u *window) tabCounter(gtx C, p *browserPaneUI, hidden []api.BrowserTab) D {
+	t := &p.tabs
+	if t.more.Clicked(gtx) {
+		t.list.OpenFromKeys()
+	}
+	th := u.theme.On(u.theme.Sidebar)
+	pop := u.theme.DropdownPanel(&u.root, &t.list, browserMenuWidth, func(gtx C, th *ui.Theme) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, u.pageRows(th, p, hidden)...)
+	})
+	size := gtx.Constraints.Max
+	return pop.Layout(gtx, func(gtx C) D {
+		tip := th.Tooltip(&u.root, &t.moreTip, i18n.T("layouts.pane.hidden", i18n.Args{"count": len(hidden)}))
+		return tip.Layout(gtx, func(gtx C) D {
+			return t.more.Layout(gtx, func(gtx C) D {
+				bg, ink := th.Raised(), th.MutedForeground
+				flashed := slices.ContainsFunc(hidden, func(tab api.BrowserTab) bool { return p.tabFlashed(gtx, tab.ID) })
+				if t.list.Opened() || t.more.Hovered() || flashed {
+					bg, ink = th.Accent, th.Foreground
+				}
+				gtx.Constraints = layout.Exact(size)
+				ui.Fill(gtx, bg, ui.RadiusLG)
+				return layout.Center.Layout(gtx, func(gtx C) D { return counterFace(gtx, th, len(hidden), ink) })
+			})
+		})
+	})
+}
+
+// pageRows are the pages the bar has no tile for, as a menu's rows: a row
+// brings its page to the front, its × closes it.
+func (u *window) pageRows(th *ui.Theme, p *browserPaneUI, tabs []api.BrowserTab) []layout.FlexChild {
+	rows := make([]layout.FlexChild, len(tabs))
+	for i, tab := range tabs {
+		rows[i] = layout.Rigid(func(gtx C) D { return u.pageRow(gtx, th, p, tab) })
+	}
+	return rows
+}
+
+func (u *window) pageRow(gtx C, th *ui.Theme, p *browserPaneUI, tab api.BrowserTab) D {
+	pick, closer, closeTip := p.tabs.widgets(tab.ID)
+	// The × shows on the row the pointer or the keyboard is on.
+	lit := pick.Hovered() || closer.Hovered() || pick.Focused(gtx) || closer.Focused(gtx)
+	bg := th.Surface
+	if lit {
+		bg = th.Accent
+	}
+	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(browserMenuRowHeight))
+	gtx.Constraints = layout.Exact(size)
+	ui.Fill(gtx, bg, ui.RadiusMD)
+	pick.Layout(gtx, func(C) D { return D{Size: size} })
+	th = th.On(bg)
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return u.siteMark(gtx, th, tab) }),
+			ui.Gap(2),
+			layout.Flexed(1, th.Text(ui.TextSM, tabLabel(tab)).Layout),
+			layout.Rigid(func(gtx C) D {
+				if !lit {
+					return D{Size: image.Pt(gtx.Dp(ui.Space(4)), 0)}
+				}
+				tip := th.Tooltip(&u.root, closeTip, i18n.T("layouts.browser.closeTab"))
+				return tip.Layout(gtx, th.CornerButton(closer, icTabClose, false).Layout)
+			}),
+		)
+	})
 }
 
 // headerActions are the agent's actions the cursor plays on the pane's
@@ -405,6 +557,11 @@ func tabPoint(gtx C, p *browserPaneUI, m browserMark) f32.Point {
 func middle(r image.Rectangle) f32.Point {
 	c := r.Min.Add(r.Size().Div(2))
 	return f32.Pt(float32(c.X), float32(c.Y))
+}
+
+// tabFlashed is whether the agent's cursor lit the tab or its close.
+func (p *browserPaneUI) tabFlashed(gtx C, id string) bool {
+	return p.tabFlash(gtx, id) || p.tabFlash(gtx, "close "+id)
 }
 
 // tabFlash reports whether the agent's cursor lit what: "new", a tab's id,

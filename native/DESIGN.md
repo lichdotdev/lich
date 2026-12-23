@@ -1254,21 +1254,34 @@ draws the block.
 
 A page pane (`browser_bar.go`, `browser_tabs.go`, `browser_pane.go`) is four islands on the canvas: a row of
 three, `Space(11)` (44) high whatever is open in them, and under it, a `gutter` away, the page in its own. Nothing
-moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`). In a pane too narrow for the
-three, the pages' island goes first, then navigation; the pane's controls stay. Each island of the row holds
+moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`). Each island of the row holds
 `RowHeight` controls inset `Space(2)`; an icon button is `RowHeight` square with a `Space(3.5)` glyph, filled
 `Accent` under the pointer.
+
+**What the row shows follows the pane's width alone**, never the number of pages (`browserBandOf`):
+
+| The pane | The row |
+| --- | --- |
+| 448 or more | navigation, the pages, the pane's controls |
+| 342 to 447 | the pages and the controls; Back, Forward and Reload head the `⋯` menu |
+| under 342 | the front page's capsule, with no icon, and `⋯`, which takes the rest |
+
+Under 342 the menu holds, in this order: every other page as a row with its ×, New tab, Back, Forward, Reload, the
+Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the browser, groups parted by a 1px line
+`Space(1)` clear of each. In a short window it scrolls.
 
 - **Navigation**: back, forward and reload, `MutedForeground`.
 - **The pages**, the middle island, taking what the other two leave: the tabs in their order, then the new-tab
   button, `Space(1)` between them. The front page is a capsule: its 14px icon (corners `RadiusSM`), its title in
   `TextXS` medium, its address muted (`shortURL`), then, only when they say something, the zoom off 100% and a
   `key-round` while the page keeps its logins ("Logins are kept" in its tooltip, a click opens the project's
-  Settings › Browser). The × is up only under the pointer, its room kept without it, so the key beside it holds
-  still. A long title is cut where the address would have less than its own width, or half the line. The title is
-  `Foreground` in the focused pane and `MutedForeground` in the others. Every other page is a `RowHeight` square on `Raised` with its icon, its name in
-  a tooltip; a click brings it into the capsule. Short of room the squares shrink and the gaps close before the
-  capsule does.
+  Settings › Browser). The × is always up. Beside an address a long title is cut at half the capsule; under
+  `Space(60)` (240) the capsule drops the address, the zoom and the key, and a click still opens the address. The
+  title is `Foreground` in the focused pane and `MutedForeground` in the others. Every other page is a `RowHeight`
+  square on `Raised` with its icon, its name in a tooltip; a click brings it into the capsule. The squares never
+  shrink and the capsule keeps `Space(30)` (120): the pages that do not fit go behind a button before `+`, their
+  number and a `chevron-down` ("{count} more" in its tooltip), `Accent` while open. Its list is a menu of 26 rows,
+  icon and title, the × on the row the pointer or the keyboard is on.
 - **The capsule's color** is its page's icon averaged over its colorful pixels (`iconTone`), held between 3:1 and
   8:1 against the island (`siteTone`), at 0.14 on `Raised` for the fill and 0.30 for the 1px edge, in dark and
   light alike; the text takes the theme's colors. A page with no icon is gray under a globe; a DevTools tab wears
@@ -1278,7 +1291,7 @@ three, the pages' island goes first, then navigation; the pane's controls stay. 
 - **The address** is typed in the capsule's place: a click on it shows the whole URL, selected, on a
   `Background` well edged in the page's color at 0.60. Esc drops what was not sent and gives the keys back to the
   page. A blank page and the new-tab page show the placeholder.
-- **The pane's own controls**: `⋯`, expand, minimize and close, the last three in `th.Dim`. The `⋯` menu is the
+- **The pane's own controls**: `⋯`, expand, minimize and close, the last three in `th.Dim`. At 448 or more the `⋯` menu is the
   page zoom (its reset wears the chord in a key cap) and Open DevTools, in a menu's 26 rows under the Zoom row's
   28. Open in a window is not here: it is an
   item of the browser row's menu in the sidebar.

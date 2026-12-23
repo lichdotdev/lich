@@ -106,7 +106,7 @@ func TestTheBrowserMenusRowsAreAMenus(t *testing.T) {
 	rig := newFrameRig(image.Pt(int(browserMenuWidth), 300), func(gtx C, th *ui.Theme) {
 		u.theme = th
 		gtx.Constraints.Min = image.Point{}
-		height = u.browserMenuPanel(gtx, th, p, "s").Size.Y
+		height = u.browserMenuPanel(gtx, th, p, "s", nil).Size.Y
 	})
 	rig.settle(t)
 	if want := 28 + 2 + 2*26; height != want {

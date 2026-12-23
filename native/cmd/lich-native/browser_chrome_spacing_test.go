@@ -53,36 +53,39 @@ func TestPageChromeKeepsItsPlaceAsPagesOpen(t *testing.T) {
 	}
 }
 
-// The bar's islands never cross: in a narrow pane the address goes first, then
-// navigation, and the pane's own controls stay.
-func TestANarrowPaneKeepsItsOwnControls(t *testing.T) {
+// The bar's islands never cross, and which stand follows the pane's width:
+// navigation from 448, the pane's four controls from 342, the ⋯ alone under it.
+func TestTheBarsBandsFollowThePaneWidth(t *testing.T) {
 	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
 	for width := 140; width <= 500; width++ {
 		nav, pages, win := browserIslands(gtx, width)
-		if win.Min.X < 0 || win.Max.X != width || nav.Overlaps(win) || pages.Overlaps(win) || pages.Overlaps(nav) {
+		if win.Max.X != width || pages.Empty() || nav.Overlaps(win) || pages.Overlaps(win) || pages.Overlaps(nav) {
 			t.Fatalf("%d wide: nav %v, pages %v, win %v", width, nav, pages, win)
 		}
-	}
-	if nav, pages, _ := browserIslands(gtx, 150); !nav.Empty() || !pages.Empty() {
-		t.Errorf("150 wide: nav %v, pages %v, want none", nav, pages)
+		if got, want := !nav.Empty(), width >= 448; got != want {
+			t.Fatalf("%d wide: navigation on the bar is %v", width, got)
+		}
+		if got, want := win.Dx(), map[bool]int{true: 128, false: 44}[width >= 342]; got != want {
+			t.Fatalf("%d wide: the controls' island is %d wide, want %d", width, got, want)
+		}
 	}
 }
 
-func TestTabWidthsKeepTheCapsule(t *testing.T) {
-	const width, side, gap, capMin, tileMin = 240, 28, 4, 96, 14
+// Tiles keep their 28: the pages that do not fit are left to the counter, and
+// the capsule keeps its least width.
+func TestTabShareKeepsTheCapsule(t *testing.T) {
+	const width, side, gap, capMin, counter = 192, 28, 4, 120, 33
 	for n := 1; n <= 10; n++ {
-		capsule, tile, between := browserTabWidths(width, side, gap, capMin, tileMin, n)
-		if used := capsule + (n-1)*tile + n*between + side; used > width {
-			t.Errorf("%d tabs take %d of %d", n, used, width)
+		capsule, tiles := browserTabShare(width, side, gap, capMin, counter, n)
+		used := capsule + tiles*(side+gap) + gap + side
+		if tiles < n-1 {
+			used += counter + gap
 		}
-		if n <= 2 && tile != side {
-			t.Errorf("%d tabs: tiles are %d with room to spare, want %d", n, tile, side)
+		if used > width || capsule < capMin {
+			t.Errorf("%d pages: capsule %d, %d tiles, %d of %d used", n, capsule, tiles, used, width)
 		}
-		if n <= 7 && capsule < capMin {
-			t.Errorf("%d tabs leave the capsule %d, want %d or more", n, capsule, capMin)
-		}
-		if tile < tileMin {
-			t.Errorf("%d tabs: tiles are %d, under %d", n, tile, tileMin)
+		if n <= 2 && tiles != n-1 {
+			t.Errorf("%d pages: %d tiles with room to spare, want %d", n, tiles, n-1)
 		}
 	}
 }

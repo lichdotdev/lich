@@ -11,6 +11,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -30,6 +31,35 @@ var (
 	browserGlyph     = ui.Space(3.5)
 )
 
+// browserBand is which of the bar's islands a pane's width has room for. It
+// follows the width alone, never the number of pages.
+type browserBand int
+
+const (
+	// bandFull is navigation, the pages and the pane's controls.
+	bandFull browserBand = iota
+	// bandPages keeps navigation in the ⋯ menu.
+	bandPages
+	// bandMenu is the front page and the menu, which takes the rest.
+	bandMenu
+)
+
+var (
+	// From the design: gockup lich, "Browser · 5, a narrow pane".
+	browserNavFrom   = unit.Dp(448)
+	browserPagesFrom = unit.Dp(342)
+)
+
+func browserBandOf(gtx C, width int) browserBand {
+	switch {
+	case width >= gtx.Dp(browserNavFrom):
+		return bandFull
+	case width >= gtx.Dp(browserPagesFrom):
+		return bandPages
+	}
+	return bandMenu
+}
+
 const (
 	browserNavButtons = 3
 	browserWinButtons = 4
@@ -43,22 +73,22 @@ func browserChrome(gtx C, size image.Point) (bar int, page image.Rectangle) {
 	return bar, image.Rect(0, top, size.X, max(size.Y, top))
 }
 
-// browserIslands are the bar's three boxes over a pane width wide. In a pane
-// too narrow for all of them one that does not fit is empty, the pane's own
-// controls last to go.
+// browserIslands are the bar's three boxes over a pane width wide, navigation
+// empty in a pane too narrow for it and win down to the ⋯ in a narrower one.
 func browserIslands(gtx C, width int) (nav, pages, win image.Rectangle) {
 	side, pad, gap := gtx.Dp(ui.RowHeight), gtx.Dp(browserBarPad), gtx.Dp(gutter)
 	height := gtx.Dp(browserBarHeight)
-	nav = image.Rect(0, 0, browserNavButtons*side+2*pad, height)
-	win = image.Rect(width-browserWinButtons*side-2*pad, 0, width, height)
-	// image.Rect swaps crossed bounds, so the room is weighed before it.
-	from, to := nav.Max.X+gap, win.Min.X-gap
-	if from+side+2*pad <= to {
-		pages = image.Rect(from, 0, to, height)
+	band := browserBandOf(gtx, width)
+	from, buttons := 0, browserWinButtons
+	if band == bandFull {
+		nav = image.Rect(0, 0, browserNavButtons*side+2*pad, height)
+		from = nav.Max.X + gap
 	}
-	if from > win.Min.X {
-		nav = image.Rectangle{}
+	if band == bandMenu {
+		buttons = 1
 	}
+	win = image.Rect(max(width-buttons*side-2*pad, 0), 0, width, height)
+	pages = image.Rect(from, 0, max(win.Min.X-gap, from), height)
 	return nav, pages, win
 }
 
@@ -103,6 +133,7 @@ func (u *window) chromeButton(gtx C, s *ui.IconActionState, ic *icons.Icon, labe
 // DevTools, the notes' tools go off and the rest acts on the page.
 func (u *window) browserBar(gtx C, p *browserPaneUI, session string, st api.BrowserState, focused bool) {
 	st.Tabs = frontedTabs(st)
+	p.band = browserBandOf(gtx, gtx.Constraints.Max.X)
 	u.browserBarInput(gtx, p, session, st)
 	th := u.theme
 	nav, pages, win := browserIslands(gtx, gtx.Constraints.Max.X)
@@ -120,20 +151,33 @@ func (u *window) browserBar(gtx C, p *browserPaneUI, session string, st api.Brow
 	})
 	u.browserIsland(gtx, pages, func(gtx C) {
 		u.spot(gtx, tourBrowserAddr, func(gtx C) D {
-			return u.browserTabs(gtx, p, session, st, pages.Min.Add(image.Pt(gtx.Dp(browserBarPad), gtx.Dp(browserBarPad))), focused)
+			origin := pages.Min.Add(image.Pt(gtx.Dp(browserBarPad), gtx.Dp(browserBarPad)))
+			if p.band == bandMenu {
+				dots := image.Rect(0, 0, gtx.Dp(ui.RowHeight), gtx.Dp(ui.RowHeight)).Add(win.Min.Add(image.Pt(gtx.Dp(browserBarPad), gtx.Dp(browserBarPad))))
+				return u.browserFrontPage(gtx, p, st.Tabs, origin, dots, focused)
+			}
+			return u.browserTabs(gtx, p, st.Tabs, origin, focused)
 		})
 	})
-	u.browserIsland(gtx, win, func(gtx C) {
-		button := func(s *ui.IconActionState, ic *icons.Icon, label string) layout.FlexChild {
-			return layout.Rigid(func(gtx C) D { return u.chromeButton(gtx, s, ic, label, th.Dim(), false) })
-		}
-		layout.Flex{}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return u.browserMenu(gtx, p, session) }),
+	u.browserIsland(gtx, win, func(gtx C) { u.browserPaneButtons(gtx, p, session, st.Tabs) })
+}
+
+// browserPaneButtons are the ⋯ and, where the bar has room for them, the
+// pane's three controls.
+func (u *window) browserPaneButtons(gtx C, p *browserPaneUI, session string, tabs []api.BrowserTab) {
+	th := u.theme
+	button := func(s *ui.IconActionState, ic *icons.Icon, label string) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D { return u.chromeButton(gtx, s, ic, label, th.Dim(), false) })
+	}
+	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return u.browserMenu(gtx, p, session, tabs) })}
+	if p.band != bandMenu {
+		children = append(children,
 			button(&p.zoom, icPaneZoom, i18n.T("layouts.pane.zoom")),
 			button(&p.minimize, icMinimize, i18n.T("layouts.browser.minimize")),
 			button(&p.close, icPaneUnsplit, i18n.T("layouts.browser.close")),
 		)
-	})
+	}
+	layout.Flex{}.Layout(gtx, children...)
 }
 
 // browserBarInput runs the bar's clicks of the last frame and the address
@@ -145,26 +189,34 @@ func (u *window) browserBarInput(gtx C, p *browserPaneUI, session string, st api
 
 func (u *window) browserBarClicks(gtx C, p *browserPaneUI, session string, st api.BrowserState) {
 	pane := browserPaneOf(session)
+	// In a narrow bar these are rows of the ⋯ menu, which a click closes.
+	clicked := func(s *ui.IconActionState) bool {
+		if !s.Click.Clicked(gtx) {
+			return false
+		}
+		p.menu.panel.Close()
+		return true
+	}
 	nav := func(action string) {
 		u.sendBrowser(session, action, func(ctx context.Context) error { return u.client.For(session).BrowserNav(ctx, session, action, "") })
 	}
-	if p.back.Click.Clicked(gtx) {
+	if clicked(&p.back) {
 		nav("back")
 	}
-	if p.forward.Click.Clicked(gtx) {
+	if clicked(&p.forward) {
 		nav("forward")
 	}
-	if p.reload.Click.Clicked(gtx) {
+	if clicked(&p.reload) {
 		nav("reload")
 	}
-	if p.zoom.Click.Clicked(gtx) {
+	if clicked(&p.zoom) {
 		u.layoutStage.focus, u.layoutStage.zoom = pane, true
 	}
-	if p.minimize.Click.Clicked(gtx) {
+	if clicked(&p.minimize) {
 		u.model.minimizePage(session)
 		u.model.invalidate()
 	}
-	if p.close.Click.Clicked(gtx) {
+	if clicked(&p.close) {
 		session := paneSession(pane)
 		u.sendBrowser(session, "close", func(ctx context.Context) error { return u.client.For(session).CloseBrowser(ctx, session) })
 	}
