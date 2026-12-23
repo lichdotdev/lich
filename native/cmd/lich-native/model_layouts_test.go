@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"image"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // layoutsBackend answers every call with null and keeps the last value
@@ -409,5 +411,44 @@ func TestALayoutsSidebarKeepsTheTreeOfMothersAndChildren(t *testing.T) {
 	want := []string{"0:orch.", "1:notes."}
 	if got := rowShape(rows); !slices.Equal(got, want) {
 		t.Fatalf("rows %v, want %v: the child under its mother, no checkout row", got, want)
+	}
+}
+
+// The layout's sidebar lights the focused pane's session, and the light
+// follows the focus.
+func TestALayoutsSidebarLightsTheFocusedPanesSession(t *testing.T) {
+	m, _ := newLayoutsModel(t)
+	ctx := context.Background()
+	m.splitBeside(ctx, "orch", "notes", edgeRight, false)
+	root := new(ui.Root)
+	s := newSidebar(root)
+	s.open, s.widthRem = true, 15
+	r := newFrameRig(image.Pt(300, 400), func(gtx C, th *ui.Theme) {
+		_, _, active := layoutScreen(t, m)
+		root.Layout(gtx, func(gtx C) D {
+			s.layout(gtx, th, m, active)
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
+	// litRow is the top of the row painted as the active one, down the rows'
+	// left padding.
+	litRow := func() int {
+		t.Helper()
+		img := renderRig(t, r)
+		for y := range r.size.Y {
+			if inkNear(img.RGBAAt(14, y), r.theme.Accent) {
+				return y
+			}
+		}
+		return -1
+	}
+	at := map[string]int{}
+	for _, focus := range []string{"orch", "notes"} {
+		m.focusPane(ctx, focus)
+		r.settle(t)
+		at[focus] = litRow()
+	}
+	if at["orch"] < 0 || at["notes"] <= at["orch"] {
+		t.Errorf("the lit row starts at y=%d with the first pane in focus and %d with the second, want it to move down to the second's", at["orch"], at["notes"])
 	}
 }

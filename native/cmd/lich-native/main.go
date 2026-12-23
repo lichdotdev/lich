@@ -1049,11 +1049,15 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	}
 	r := gtx.Dp(ui.RadiusIsland)
 	defer clip.UniformRRect(image.Rectangle{Max: size}, r).Push(gtx.Ops).Pop()
-	defer u.drawBalloons(gtx, v, gtx.Dp(balloonInset))
 	fill := u.islandColor(v)
 	paint.Fill(gtx.Ops, fill)
-	on := u.theme.On(fill)
-	defer on.IslandEdge(gtx, size, fill)
+	on := u.theme.Grounded(fill)
+	// Deferred, so run last to first: the footer, the drop hint over it, the
+	// edge over both. The edge is against the window's canvas, so it takes the
+	// window's own theme.
+	defer u.theme.On(fill).IslandEdge(gtx, size, fill)
+	defer u.loneDropHint(gtx, v, on)
+	defer u.drawBalloons(gtx, v, gtx.Dp(balloonInset))
 	switch {
 	case u.backdropStyle == backdropNone:
 	case v.hasEditor:
@@ -1115,7 +1119,7 @@ func (u *window) loneSession(gtx C, v stageView, fill color.NRGBA, termWidth, te
 		reveal = clip.Rect(frame)
 	}
 	area := reveal.Push(gtx.Ops)
-	err := u.bandedSession(term, v.active, band, fill, u.terminalTakesKeys(gtx))
+	err := u.bandedSession(term, v.active, band, u.ptyBand(gtx, v), fill, u.terminalTakesKeys(gtx))
 	area.Pop()
 	u.endPaneMotion(gtx)
 	if err != nil {
@@ -1125,11 +1129,19 @@ func (u *window) loneSession(gtx C, v stageView, fill color.NRGBA, termWidth, te
 	u.paneDropZones(gtx, v.active.ID, image.Rectangle{Max: size}, image.Rectangle{Max: size}.Add(u.islandAt), true)
 	if u.terms.has(v.active.ID) || v.active.View == api.ViewChat {
 		u.drop.add(v.active.ID, image.Rectangle{Min: u.islandAt, Max: u.islandAt.Add(size)})
-		if v.active.View != api.ViewChat && (u.drop.hinting(v.active.ID) || *flagDropHint) {
-			dropHintFor(u.theme.On(fill), v.active.Label, v.active.sandbox.Confined, u.model.hostOf(v.active.ID)).Layout(gtx)
-		}
 	}
 	return nil
+}
+
+// loneDropHint is the hint for a file dragged over the terminal of the session
+// alone on the stage, drawn over the whole island, its footer included.
+func (u *window) loneDropHint(gtx C, v stageView, th *ui.Theme) {
+	if v.home || v.hasConsole || v.hasEditor || !v.hasActive || v.active.View == api.ViewChat || !u.terms.has(v.active.ID) {
+		return
+	}
+	if u.drop.hinting(v.active.ID) || *flagDropHint {
+		dropHintFor(th, v.active.Label, v.active.sandbox.Confined, u.model.hostOf(v.active.ID)).Layout(gtx)
+	}
 }
 
 // focusedCard is the session whose terminal takes the keys, "" for none.

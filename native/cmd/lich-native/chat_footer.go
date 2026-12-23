@@ -93,8 +93,8 @@ func chatFootSlots(l footerLayout, in footerInput) chatFooter {
 }
 
 // chatChips is the foot of the composer's box: the attach "+", then the
-// provider's chips, on one line, and Send or Stop at the right. A chip that
-// does not fit is left out with the ones after it. In
+// provider's chips, on one line, and Send or Stop at the right. A chip short
+// of room is cut. In
 // shell mode the chips, which do not apply to a command, give their place to
 // the mode's name.
 func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bool, ft chatFooter) func(gtx C) D {
@@ -161,7 +161,7 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 			t.Pop()
 			chips = nil
 		}
-		items, _ := f.fit(gtx, chips, room, gap, itemH, draw)
+		items, _ := f.fitCut(gtx, chips, room, gap, itemH, draw)
 		for _, it := range items {
 			t := op.Offset(it.at.Add(image.Pt(left, (h-itemH)/2))).Push(gtx.Ops)
 			it.call.Add(gtx.Ops)
@@ -343,44 +343,50 @@ func (f *footer) crumb(gtx C, th *ui.Theme, id string, ic icons.Glyph, s footerS
 // switched on for no reason.
 func (f *footer) crumbChanges(gtx C, th *ui.Theme, s footerSlot, git backend.DiffStats, followed bool, size unit.Sp) D {
 	w := f.w(s.ID + s.Pane)
-	return th.Tooltip(f.root, &w.tip, i18n.T("shell.footerBar.reviewChanges")).Layout(gtx, func(gtx C) D {
-		// The hover fill grows outward from the text: the item takes the room
-		// of its text alone, so the text stands where the left side's does,
-		// chatFootPad in from the box's edge.
-		padX, padY := gtx.Dp(chatChangesPadX), gtx.Dp(chatChangesPadY)
-		m := op.Record(gtx.Ops)
-		out := op.Offset(image.Pt(-padX, -padY)).Push(gtx.Ops)
-		d := w.click.Layout(gtx, func(gtx C) D {
-			var bg color.NRGBA
-			if w.click.Hovered() {
-				bg = th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill))
-			}
-			return layout.Background{}.Layout(gtx,
-				func(gtx C) D {
-					if followed {
-						area := clip.Rect{Max: gtx.Constraints.Min}.Push(gtx.Ops)
-						pointer.CursorPointer.Add(gtx.Ops)
-						area.Pop()
-					}
-					return ui.FillIf(gtx, bg, ui.RadiusLG)
-				},
-				func(gtx C) D {
-					return layout.Inset{Left: chatChangesPadX, Right: chatChangesPadX, Top: chatChangesPadY, Bottom: chatChangesPadY}.Layout(gtx, func(gtx C) D {
-						if len(git.Conflicted) > 0 {
-							return changesBadge(th, git)(gtx)
+	chip := func(gtx C) D {
+		return th.Tooltip(f.root, &w.tip, i18n.T("shell.footerBar.reviewChanges")).Layout(gtx, func(gtx C) D {
+			// The hover fill grows outward from the text: the item takes the room
+			// of its text alone, so the text stands where the left side's does,
+			// chatFootPad in from the box's edge.
+			padX, padY := gtx.Dp(chatChangesPadX), gtx.Dp(chatChangesPadY)
+			m := op.Record(gtx.Ops)
+			out := op.Offset(image.Pt(-padX, -padY)).Push(gtx.Ops)
+			d := w.click.Layout(gtx, func(gtx C) D {
+				var bg color.NRGBA
+				if w.click.Hovered() {
+					bg = th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill))
+				}
+				return layout.Background{}.Layout(gtx,
+					func(gtx C) D {
+						if followed {
+							area := clip.Rect{Max: gtx.Constraints.Min}.Push(gtx.Ops)
+							pointer.CursorPointer.Add(gtx.Ops)
+							area.Pop()
 						}
-						stat := th.DiffStat(git.Added, git.Deleted)
-						stat.Size = size
-						return stat.Layout(gtx)
-					})
-				},
-			)
+						return ui.FillIf(gtx, bg, ui.RadiusLG)
+					},
+					func(gtx C) D {
+						return layout.Inset{Left: chatChangesPadX, Right: chatChangesPadX, Top: chatChangesPadY, Bottom: chatChangesPadY}.Layout(gtx, func(gtx C) D {
+							if len(git.Conflicted) > 0 {
+								return changesBadge(th, git)(gtx)
+							}
+							stat := th.DiffStat(git.Added, git.Deleted)
+							stat.Size = size
+							return stat.Layout(gtx)
+						})
+					},
+				)
+			})
+			out.Pop()
+			call := m.Stop()
+			call.Add(gtx.Ops)
+			return D{Size: image.Pt(d.Size.X-2*padX, d.Size.Y-2*padY), Baseline: d.Baseline - padY}
 		})
-		out.Pop()
-		call := m.Stop()
-		call.Add(gtx.Ops)
-		return D{Size: image.Pt(d.Size.X-2*padX, d.Size.Y-2*padY), Baseline: d.Baseline - padY}
-	})
+	}
+	if !followed {
+		return chip(gtx)
+	}
+	return f.tour.Anchor(gtx, tourReviewChip, chip)
 }
 
 // crumbText is an icon and a name in muted text, with no action.
@@ -509,7 +515,11 @@ func chipFace(gtx C, fg color.NRGBA, glyph layout.Widget, name ui.LabelStyle) D 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(glyph),
 		ui.Gap(1.5),
-		layout.Rigid(name.Truncated().Layout),
+		// flexed, so the name is cut short of the chevron
+		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			return name.Truncated().Layout(gtx)
+		}),
 		ui.Gap(1),
 		layout.Rigid(func(gtx C) D { return icPullDown.Layout(gtx, chatCrumbGlyph, fg) }),
 	)

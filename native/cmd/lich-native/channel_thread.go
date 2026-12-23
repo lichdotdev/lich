@@ -228,7 +228,7 @@ func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.Chann
 					}
 					return u.chatUser(gtx, th, p, key, m.Text)
 				}),
-				ui.VGap(1.5),
+				ui.VGap(1),
 				layout.Rigid(func(gtx C) D {
 					return layout.E.Layout(gtx, func(gtx C) D { return u.chatStampRow(gtx, th, cp, m.Text, stamp, over, true) })
 				}),

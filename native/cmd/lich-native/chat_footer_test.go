@@ -23,19 +23,21 @@ func TestAChatCarriesNoBalloonsAndNoBand(t *testing.T) {
 		name string
 		v    stageView
 		want int
+		// a layout's panes keep their own band, so the stage's is none
+		shown bool
 	}{
-		{"a chat", stageView{active: chat, hasActive: true}, 0},
-		{"a layout whose focus is a chat", stageView{active: chat, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "t": terminal}}, 42},
-		{"a layout of chats", stageView{active: chat, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "b": {ID: "b", Kind: "codex", View: api.ViewChat}}}, 0},
-		{"a layout whose focus is a terminal", stageView{active: terminal, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "t": terminal}}, 42},
-		{"the same agent as a terminal", stageView{active: terminal, hasActive: true}, 52},
+		{"a chat", stageView{active: chat, hasActive: true}, 0, false},
+		{"a layout whose focus is a chat", stageView{active: chat, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "t": terminal}}, 0, true},
+		{"a layout of chats", stageView{active: chat, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "b": {ID: "b", Kind: "codex", View: api.ViewChat}}}, 0, false},
+		{"a layout whose focus is a terminal", stageView{active: terminal, hasActive: true, hasLayout: true, panes: map[string]sessionView{"a": chat, "t": terminal}}, 0, true},
+		{"the same agent as a terminal", stageView{active: terminal, hasActive: true}, 44, true},
 	}
 	for _, c := range cases {
 		if got := u.ptyBand(pxGtx(), c.v); got != c.want {
 			t.Errorf("%s: band %d, want %d", c.name, got, c.want)
 		}
-		if got := u.balloonsShown(c.v); got != (c.want > 0) {
-			t.Errorf("%s: balloons shown %v with a band of %d", c.name, got, c.want)
+		if got := u.balloonsShown(c.v); got != c.shown {
+			t.Errorf("%s: balloons shown %v, want %v", c.name, got, c.shown)
 		}
 	}
 }
@@ -461,5 +463,23 @@ func TestTheChangesItemShowsConflicts(t *testing.T) {
 	r.click(t, r.at(t, "2"))
 	if !u.footer.git.open {
 		t.Error("the conflict count did not open Changes")
+	}
+}
+
+// A chat's chips are cut to the room, never left out as the footer's items
+// are: the mode says what the agent may do without asking.
+func TestANarrowChatKeepsItsModeChip(t *testing.T) {
+	for _, mode := range []backend.ChatChoice{
+		{ID: "bypassPermissions", Label: "Bypass permissions", Danger: true},
+		{ID: "plan", Label: "Plan mode"},
+	} {
+		u, r, _ := chatFramesIn(t, api.ViewChat, image.Pt(377, 700), busySession())
+		opts := chatOptions()
+		opts[2].Current, opts[2].Choices = mode.ID, []backend.ChatChoice{mode}
+		u.model.chat.setOptions("s1", opts)
+		r.settle(t)
+		if !r.shows(mode.Label) {
+			t.Errorf("%s is gone from a 377 wide chat:\n%s", mode.Label, r.drawn())
+		}
 	}
 }

@@ -31,7 +31,7 @@ type DropdownMenuStyle struct {
 }
 
 func (th *Theme) DropdownMenu(root *Root, state *MenuState, entries []MenuEntry) DropdownMenuStyle {
-	return DropdownMenuStyle{Root: root, State: state, Entries: entries, theme: th}
+	return DropdownMenuStyle{Root: root, State: state, Entries: entries, theme: th.Floating()}
 }
 
 // Layout lays out trigger, typically a Button, and the menu when open.
