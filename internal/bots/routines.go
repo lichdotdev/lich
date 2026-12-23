@@ -426,7 +426,14 @@ func (s *Service) finish(chat string, r *run, state string) {
 	}
 	s.delivering.Go(func() {
 		<-s.after(turnSettle)
-		fault, _ := s.term.TurnFault(chat)
+		// A failure known already stands: a message queued behind the turn has
+		// begun the next one, which forgets it.
+		late, _ := s.term.TurnFault(chat)
+		if fault.Failed {
+			fault.ResetsAt = late.ResetsAt
+		} else {
+			fault = late
+		}
 		s.conclude(chat, r, state, fault)
 	})
 }

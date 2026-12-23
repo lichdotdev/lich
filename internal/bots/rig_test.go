@@ -29,7 +29,9 @@ type fakes struct {
 	down      map[string]bool
 	final     map[string]string
 	// faults is how each session's last turn failed; unsettled is how many
-	// more reads find a session's turn end not on record yet.
+	// more reads find a session's turn end not on record yet, and early what
+	// those reads know of it.
+	early     map[string]terminal.TurnFault
 	faults    map[string]terminal.TurnFault
 	unsettled map[string]int
 	events    []string
@@ -116,7 +118,7 @@ func (f *fakes) TurnFault(id string) (terminal.TurnFault, bool) {
 	defer f.mu.Unlock()
 	if f.unsettled[id] > 0 {
 		f.unsettled[id]--
-		return terminal.TurnFault{}, false
+		return f.early[id], false
 	}
 	return f.faults[id], true
 }
@@ -347,7 +349,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, faults: map[string]terminal.TurnFault{}, unsettled: map[string]int{}, tokens: map[string]int{}, owes: map[string]bool{}, awaits: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, attached: true, db: db}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, early: map[string]terminal.TurnFault{}, faults: map[string]terminal.TurnFault{}, unsettled: map[string]int{}, tokens: map[string]int{}, owes: map[string]bool{}, awaits: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

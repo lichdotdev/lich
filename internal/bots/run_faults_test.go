@@ -133,3 +133,45 @@ func TestARunWaitsForItsTurnsEndOnRecord(t *testing.T) {
 		t.Fatalf("runs = %+v, want the failure read once on record", runs)
 	}
 }
+
+// A failure a chat already told stands while the run waits for the record: a
+// message queued behind the turn starts the next one, which forgets it. The
+// record only adds the reset.
+func TestAFailureKnownAtTheTurnsEndStands(t *testing.T) {
+	const before = 2
+	reset := time.Date(2026, 12, 7, 15, 0, 0, 0, time.Local).Unix()
+	login := terminal.TurnFault{Failed: true, Reason: "Not logged in", Login: true}
+	limit := terminal.TurnFault{Failed: true, Reason: "You've hit your session limit"}
+	onRecord := limit
+	onRecord.ResetsAt = reset
+	for _, c := range []struct {
+		name        string
+		early, late terminal.TurnFault
+		until       int64
+	}{
+		{"a missing login, the next turn begun", login, terminal.TurnFault{}, pausedForever},
+		{"a limit, the next turn begun", limit, terminal.TurnFault{}, 0},
+		{"a limit whose reset comes with the record", limit, onRecord, reset},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newRig(t, "atlas")
+			r.bot(t, "atlas")
+			r.routine(t, "atlas", api.Routine{Every: 30})
+			if err := r.db.SetBotFailures("atlas", before); err != nil {
+				t.Fatal(err)
+			}
+			r.advance(30 * time.Minute)
+			r.f.mu.Lock()
+			r.f.unsettled["atlas"], r.f.early["atlas"] = 1, c.early
+			r.f.mu.Unlock()
+			r.failTurn("atlas", stateDone, c.late)
+			r.delivering.Wait()
+			if runs := r.runs(t, "atlas"); len(runs) != 1 || runs[0].Outcome != api.RunFailed || runs[0].Summary != c.early.Reason {
+				t.Fatalf("runs = %+v, want one failed on %q", runs, c.early.Reason)
+			}
+			if b, _, _ := r.db.Bot("atlas"); b.Failures != before+1 || b.PausedUntil != c.until {
+				t.Errorf("bot has %d failures, paused until %d; want %d and %d", b.Failures, b.PausedUntil, before+1, c.until)
+			}
+		})
+	}
+}
