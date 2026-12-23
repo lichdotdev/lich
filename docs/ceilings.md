@@ -2596,7 +2596,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   on screen; the person opens it. The calls that only narrow by project (`projectFilter`) compare the path with the
   open projects and never ask the disk, for every caller, so they do not tell a missing folder from one nobody has
   open, and their errors name no open project to a confined session. `list_sessions` still names the project of each
-  live session. The token is minted per spawn and lives in the backend's memory: a respawn, a parked
+  live session. The relay's calls match a project's path for it by the spelling alone too (`sameDirectory`,
+  `internal/relay/insert.go`), so a project named through a link is found only from outside the sandbox. The token is minted per spawn and lives in the backend's memory: a respawn, a parked
   session resumed and a backend restart each issue a new one, and a caller that outlives its process (a
   background agent) is refused from then on and cannot fall back on `runtime.json`, which it cannot read; the
   `lich` CLI says so. The relay stays, held to one more rule where each method resolves its target

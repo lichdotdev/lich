@@ -124,7 +124,7 @@ func (s *Service) reportedState(id string) string {
 // one project. An ambiguous label is an error naming every match, because
 // guessing which session a prompt lands in is the one mistake this feature must
 // not make.
-func (s *Service) resolve(fromID, target, project string) (candidate, error) {
+func (s *Service) resolve(ctx context.Context, fromID, target, project string) (candidate, error) {
 	target = strings.TrimSpace(target)
 	if target == "" {
 		return candidate{}, fmt.Errorf("no target session given")
@@ -139,12 +139,12 @@ func (s *Service) resolve(fromID, target, project string) (candidate, error) {
 	// an agent may have been handed either — a mention writes the roster name at
 	// the prompt, list_sessions prints both. The label wins a tie because it is
 	// the name the user chose and the one every message and error quotes.
-	matches := matching(found, target, project, func(c candidate) string { return c.ID })
+	matches := matching(ctx, found, target, project, func(c candidate) string { return c.ID })
 	if len(matches) == 0 {
-		matches = matching(found, target, project, func(c candidate) string { return c.Peer.Label })
+		matches = matching(ctx, found, target, project, func(c candidate) string { return c.Peer.Label })
 	}
 	if len(matches) == 0 {
-		matches = matching(found, target, project, func(c candidate) string { return c.Peer.Name })
+		matches = matching(ctx, found, target, project, func(c candidate) string { return c.Peer.Name })
 	}
 
 	switch len(matches) {
@@ -194,13 +194,13 @@ func (s *Service) labelOf(id string) string {
 
 // matching returns the candidates whose name — read out by naming — is target,
 // narrowed to one project when one was given.
-func matching(found []candidate, target, project string, naming func(candidate) string) []candidate {
+func matching(ctx context.Context, found []candidate, target, project string, naming func(candidate) string) []candidate {
 	var matches []candidate
 	for _, c := range found {
 		if !strings.EqualFold(naming(c), target) {
 			continue
 		}
-		if !inProjectNamed(c.Peer, project) {
+		if !inProjectNamed(ctx, c.Peer, project) {
 			continue
 		}
 		matches = append(matches, c)

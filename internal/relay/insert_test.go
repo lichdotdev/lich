@@ -230,7 +230,7 @@ func TestSendNarrowsByProjectDirectory(t *testing.T) {
 	}}
 	svc := newRelay(work, newFakeTerminal("s1", "s2"), nil)
 
-	dest, err := svc.resolve("", "api", filepath.Join(root, "b"))
+	dest, err := svc.resolve(t.Context(), "", "api", filepath.Join(root, "b"))
 	if err != nil || dest.ID != "s2" {
 		t.Errorf("resolve by directory = %+v, %v, want the session of the project rooted there", dest, err)
 	}
