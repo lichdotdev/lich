@@ -214,3 +214,24 @@ func TestParseMountsReadsEscapedNames(t *testing.T) {
 		t.Fatal("a line cut short was read as a mount")
 	}
 }
+
+func TestWrapRefusesACheckoutThatIsNoLongerTheOneRead(t *testing.T) {
+	if !Available() {
+		t.Skip("bubblewrap is not installed")
+	}
+	home := lichHome(t)
+	repo, other := filepath.Join(home, "src", "repo"), filepath.Join(home, "src", "other")
+	for _, dir := range []string{repo, other} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	spec := Spec{Home: home, Cwd: repo, Checkout: identity(t, repo)}
+	if _, _, err := Wrap(spec, "true", nil); err != nil {
+		t.Fatalf("the checkout that was read: %v", err)
+	}
+	spec.Checkout = identity(t, other)
+	if _, _, err := Wrap(spec, "true", nil); !errors.Is(err, ErrOtherDir) {
+		t.Errorf("err = %v, want another directory refused", err)
+	}
+}

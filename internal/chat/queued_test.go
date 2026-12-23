@@ -150,6 +150,69 @@ func TestAWakeTurnDoesNotAnswerATaskThatRacedIt(t *testing.T) {
 	want(send("first"), "did first")
 }
 
+// The same with the task's turn open before lich hears the work ended, the work
+// ending with Claude Code idle or inside the turn before: that turn is still not
+// the task's. A Claude Code that names neither the messages nor the origin of a
+// turn leaves the task unanswered at worst.
+func TestAWakeTurnDoesNotAnswerATaskAlreadyOpen(t *testing.T) {
+	for _, tc := range []struct {
+		name, order string
+		names       bool
+	}{
+		{"idle", wakeBehind, true},
+		{"inside the turn before", wakeMidTurn, true},
+		{"idle, names nothing", wakeBehind, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if !tc.names {
+				t.Setenv(fakeNoIDsEnv, "1")
+			}
+			r := newChat(t, providers.Claude)
+			rl, send, want := relayTo(t, r, providers.Claude)
+			r.prompt(tc.order)
+			r.turnEnd(0)
+			r.shells("the gate shell", func(s []api.ChatShell) bool { return len(s) == 1 })
+			if _, err := r.svc.StopShell(t.Context(), api.ChatShellOptions{ID: "s1", Shell: "bgate"}); err != nil {
+				t.Fatalf("StopShell: %v", err)
+			}
+			if tc.order == wakeMidTurn {
+				r.prompt("between")
+				r.turnEnd(1)
+			}
+			ticket := send("first")
+			if tc.names {
+				want(ticket, "did first")
+				return
+			}
+			got, err := rl.Wait(t.Context(), relay.WaitOptions{Ticket: ticket, WaitSeconds: 10})
+			if err != nil || (got.Status != relay.StatusUnanswered && got.Answer != "did first") {
+				t.Errorf("result = %+v, %v, want unanswered or its own words", got, err)
+			}
+		})
+	}
+}
+
+// A turn Claude Code started before lich sent the message of the turn just
+// opened does not end it, though the turn before was Claude Code's own.
+func TestAWakeTurnDoesNotEndATurnNotSentYet(t *testing.T) {
+	r := newChat(t, providers.Claude)
+	r.prompt("wake")
+	r.turnEnd(0)
+	r.shells("the gate shell", func(s []api.ChatShell) bool { return len(s) == 1 })
+	if _, err := r.svc.StopShell(t.Context(), api.ChatShellOptions{ID: "s1", Shell: "bgate"}); err != nil {
+		t.Fatalf("StopShell: %v", err)
+	}
+	r.turnEnd(1)
+	c := r.svc.running("s1")
+	if err := c.beginTurn(); err != nil {
+		t.Fatal(err)
+	}
+	c.drv.handle([]byte(`{"type":"result","subtype":"success","result":"Gate green.","origin":{"kind":"task-notification"}}`))
+	if !c.turnRunning() {
+		t.Error("another turn's result ended the turn before its message went out")
+	}
+}
+
 // A Stop that lands on a leftover steer's turn still stops the turn the chat
 // has open behind it.
 func TestAStopDuringALeftoverSteerStopsTheChatsTurn(t *testing.T) {

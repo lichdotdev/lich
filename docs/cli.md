@@ -1102,7 +1102,8 @@ an element keeps its index while it lives, even after the page changes around it
 `click` and `press` print the same description of the page they left, once a
 navigation they started has its document; `type` prints nothing, as a field
 filled seldom changes the page. `screenshot` prints the PNG's path; its longest
-side is at most 1280 pixels, and `--x`/`--y` are that image's pixels. `--annotate`
+side is at most 1280 pixels, and `--x`/`--y` are that image's pixels. From a
+session in the sandbox, `path` is in its checkout or its artifact folder. `--annotate`
 draws each element's `info` index on the image, at its box, for a button with no label. `eval`
 runs the script in the page and prints its value, a string as it is and
 anything else as JSON, cut at 2000 characters.

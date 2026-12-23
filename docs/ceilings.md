@@ -1326,7 +1326,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   itself, on every provider that has one, runs one message a turn and says when each starts. Claude Code can still
   run a turn of its own ahead of it, for a message steered in after the last tool or for background work that
   ended: `internal/chat/claude.go`, `answersTurn`, tells its result apart by the message ids it lists (measured on
-  2.1.356). In a terminal the queue is the provider's, so at a turn's end lich looks for the task's envelope among
+  2.1.356) and by the `origin` `task-notification` of a turn background work started (2.1.354 to 2.1.357). A Codex
+  turn starts only from lich's message, and an ACP turn ends only on the response to its own `session/prompt`. In a
+  terminal the queue is the provider's, so at a turn's end lich looks for the task's envelope among
   the messages that provider's conversation says the agent was given, however it runs its queue: Claude Code joins
   a queued message into the turn running when a tool ends (measured), and for the others neither the order nor the
   joining was measured. What the person typed at that session is never reported to the relay in either view: it is
@@ -1339,7 +1341,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
     turn answers that one alone, and the worker is asked for the first.
   - A Claude Code whose results list no message ids gives no sign of which one a result answers. After a message
     steered in with no tool left to end, the tasks queued behind that turn come back `unanswered`, and so does one
-    that raced the turn background work starts.
+    that raced the turn background work starts. Where it names no `origin` either and the work ended inside the turn
+    before, the task right behind that turn still takes the words of the one the work started: nothing says whether
+    the notice was read in the turn it came in.
+  - An ACP agent (Antigravity, opencode, oh-my-pi, Kiro CLI) that starts a turn of its own while a task's is open
+    sends its words as updates nothing tells from the task's: they never end the task's turn, but with no tool call
+    between they join the start of its answer (read in `internal/chat/acp.go`, never seen from a real agent).
   - A task whose turn ended on background work, or on an errand of its own, stays open while the next one runs.
     That one's end answers it alone, and the worker is asked once for the first, whose work may have ended
     inside that turn; the turn after answers it, one the person starts included. Background work
@@ -3401,7 +3408,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   asks for. Screenshots are files, their longest side at most 1280 pixels, so a wide pane's is smaller than the
   page and x and y are read off it. An annotated screenshot draws its index labels into the page itself, so the
   person's pane shows them for the capture, and a label covers the start of its element's text; a dialog
-  opened during the capture leaves them up to 5 seconds, until the page's own timer removes them. It is not a
+  opened during the capture leaves them up to 5 seconds, until the page's own timer removes them. A session in the
+  sandbox saves a screenshot only in its checkout or its artifact folder, through no link that leaves them
+  (`confinedShot`, `internal/browser/confined_shot.go`), since lich writes the file from outside the sandbox: any
+  other path gets one refusal, a checkout whose path came to name another directory since the session started does
+  too (`sandbox.OpenSame`), and a checkout that holds what the sandbox hides, a project opened on the home,
+  leaves the artifact folder alone (`sandbox.HoldsHidden`). It is not a
   sandbox: the page runs as the user, its cookies and storage its own and gone when it closes, unless the project
   keeps its logins (below).
 - **Saved logins are Linux only, in plain text, and no confined session gets them** (`internal/browser/logins.go`,

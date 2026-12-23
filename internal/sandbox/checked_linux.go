@@ -122,6 +122,9 @@ func (s Spec) checked() (checks, error) {
 			return checks{}, fmt.Errorf("the sandbox cannot open the session's checkout: %w", err)
 		}
 		*dir.id, err = identify(f)
+		if err == nil && dir.id == &c.CwdID && s.Checkout != nil {
+			err = sameDir(f, s.Checkout)
+		}
 		_ = f.Close()
 		if err != nil {
 			return checks{}, fmt.Errorf("the sandbox cannot read the session's checkout: %w", err)
@@ -247,6 +250,14 @@ func openPath(path string) (*os.File, string, error) {
 		return nil, "", errors.Join(err, f.Close())
 	}
 	return f, real, nil
+}
+
+func sameDir(f *os.File, want os.FileInfo) error {
+	info, err := f.Stat()
+	if err == nil && !os.SameFile(info, want) {
+		err = ErrOtherDir
+	}
+	return err
 }
 
 func identify(f *os.File) (fileID, error) {

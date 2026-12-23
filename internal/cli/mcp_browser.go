@@ -130,7 +130,7 @@ var browserTools = []mcpTool{
 			"is at most 1280 pixels, and browser_click's x and y are this image's pixels. Optional " +
 			"path; otherwise lich picks one.",
 		Schema: schema(map[string]any{
-			"path":     property("string", "Destination PNG. Omit to let lich choose."),
+			"path":     property("string", "Destination PNG. Omit to let lich choose. If you run in the sandbox, it must be in your checkout or in $LICH_ARTIFACT_DIR."),
 			"annotate": property("boolean", "Draw each element's browser_click index on the image."),
 		}),
 		ReadOnly: true,

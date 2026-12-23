@@ -61,6 +61,7 @@ func wrapSandbox(
 	}
 	read := append(executables(spec.bin), reads...)
 	sb := sandbox.Describe(kind, home, spec.dir, gitCommon, read, creds.sshAgent)
+	sb.Checkout = spec.checkout
 	for _, dir := range writes {
 		if dir != "" {
 			sb.Write = append(sb.Write, dir)
