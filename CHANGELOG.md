@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A routine that hit an expired login or your plan's usage limit no longer reads as done.** It shows as failed in the Bot tab, with the reason the agent gave: a missing login pauses the bot until you press Resume, a usage limit until it resets, and any other error counts toward the five in a row that pause it. In a terminal only Claude Code says all of this and Codex only the limit; Crush says none of it.
 - **A bot waiting for your permission no longer runs out of time.** The 3 hours a routine or a channel turn may take stop while it waits on you and go on once you answer, so a question left overnight is still there in the morning.
 - **A routine lich closed in the middle of no longer shows as running forever.** After a crash or a quit, the run reads Stopped in the Bot tab when lich is back. It does not count as a failure, and the routine waits for its next time.
 - **A session that runs the computer out of memory no longer closes lich.** On a Linux desktop with systemd 254 or newer, each session and service now runs in a group of its own, so the system can end the one using the most and leave the window and the rest open. Reopen a session it ended to pick up its conversation.

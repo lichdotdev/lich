@@ -85,7 +85,7 @@ func parseClaudeUsageLimit(tail []byte) (usageLimit, bool) {
 		if entry.Type != "assistant" || entry.IsSidechain {
 			continue
 		}
-		if entry.Error != "rate_limit" || entry.QuotaLimits == nil {
+		if entry.Error != claudeLimitError || entry.QuotaLimits == nil {
 			return usageLimit{}, false
 		}
 		return usageLimit{

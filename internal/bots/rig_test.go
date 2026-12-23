@@ -16,6 +16,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/spawn"
 	"github.com/lichdotdev/lich/internal/store"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // fakes stand in for the relay, the terminal and the window: the boundary a
@@ -27,6 +28,10 @@ type fakes struct {
 	busy      map[string]bool
 	down      map[string]bool
 	final     map[string]string
+	// faults is how each session's last turn failed; unsettled is how many
+	// more reads find a session's turn end not on record yet.
+	faults    map[string]terminal.TurnFault
+	unsettled map[string]int
 	events    []string
 	// botsMoved is every bot announced in another session.
 	botsMoved []api.BotMoved
@@ -104,6 +109,16 @@ func (f *fakes) FinalMessage(id string) (string, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.final[id], true
+}
+
+func (f *fakes) TurnFault(id string) (terminal.TurnFault, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.unsettled[id] > 0 {
+		f.unsettled[id]--
+		return terminal.TurnFault{}, false
+	}
+	return f.faults[id], true
 }
 
 func (f *fakes) Emit(name string, data any) {
@@ -332,7 +347,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, tokens: map[string]int{}, owes: map[string]bool{}, awaits: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, attached: true, db: db}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, faults: map[string]terminal.TurnFault{}, unsettled: map[string]int{}, tokens: map[string]int{}, owes: map[string]bool{}, awaits: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

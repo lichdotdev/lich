@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // compactCommands are the commands a provider compacts its conversation on
@@ -201,6 +202,7 @@ func (c *chatSession) compactTyped(text string) {
 // failure says why the turn failed: on the compaction running in it, where
 // one is, and otherwise in a notice.
 func (c *chatSession) failure(text string) {
+	c.noteWhy(terminal.TurnFault{Reason: text})
 	if cc, ok := c.conv.openCompaction(); ok && cc.State == api.CompactionRunning {
 		c.conv.compaction(func(cc *api.ChatCompaction) { cc.State, cc.Error = api.CompactionFailed, text })
 		return
@@ -211,6 +213,13 @@ func (c *chatSession) failure(text string) {
 // loginFailure is failure for a turn the provider refused for want of a login:
 // a compaction running in it ends failed, and the notice offers the login.
 func (c *chatSession) loginFailure(text string) {
+	c.noteWhy(terminal.TurnFault{Reason: text, Login: true})
 	c.conv.compactClose(api.CompactionFailed)
 	c.conv.loginNotice(text)
+}
+
+func (c *chatSession) noteWhy(why terminal.TurnFault) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.why = why
 }

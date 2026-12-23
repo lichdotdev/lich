@@ -17,6 +17,7 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/store"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // Store is the persistence bots read and write; internal/store implements it.
@@ -100,6 +101,9 @@ type Relay interface {
 type Terminal interface {
 	Reachable(context.Context, api.SessionIDOptions) (bool, error)
 	FinalMessage(id string) (string, bool)
+	// TurnFault is how a session's last turn failed, settled false while its
+	// provider has not recorded that turn's end yet.
+	TurnFault(id string) (fault terminal.TurnFault, settled bool)
 	// CloseBy ends a session's process and keeps its row: an idle seat.
 	CloseBy(id, closerID string) error
 	// ForgetConversation has a session's next start open a new conversation.
@@ -147,6 +151,9 @@ const (
 	// reports none (docs/ceilings.md) would otherwise hold its bot's routines
 	// for good. The time it waits on the person is left out (heldTime).
 	maxRunLength = 3 * time.Hour
+	// turnSettle is how long a finished turn's end may take to be on record
+	// before its run is ended without it (relay's defaultFinalSettle).
+	turnSettle = 1500 * time.Millisecond
 )
 
 // Service runs routines and channels.
@@ -163,7 +170,8 @@ type Service struct {
 	files func(sessionID string) string
 	check func(ctx context.Context, dir, command string) checkResult
 	now   func() time.Time
-	// after is the clock a fresh wake waits wakeDebounce on (time.After).
+	// after is the clock a fresh wake waits wakeDebounce on, and a finished
+	// turn turnSettle (time.After).
 	after func(time.Duration) <-chan time.Time
 	// quit closes when Run returns, ending a fresh wake's wait.
 	quit chan struct{}
@@ -185,7 +193,8 @@ type Service struct {
 	looks map[string]look
 	// wakes is the channel wake in flight per channel and member (wakeKey).
 	wakes map[string]*wake
-	// delivering is the wake deliveries running (deliverWake). Shutdown does
+	// delivering is the wake deliveries running (deliverWake), and the runs
+	// waiting for their turn's end on record (finish). Shutdown does
 	// not wait for them: one may sit on a seat's spawn or the relay's wait
 	// for its first poll, and quitting must not stall on that.
 	delivering sync.WaitGroup

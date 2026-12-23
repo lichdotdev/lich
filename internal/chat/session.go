@@ -126,6 +126,9 @@ type chatSession struct {
 	// death: a turn that ends then was cut, whatever the agent says of it as it
 	// goes.
 	ending bool
+	// why is what failure said of the turn in flight, and fault how the last
+	// turn that ended failed (TurnFault).
+	why, fault terminal.TurnFault
 	// background is whether the agent has work running in the background.
 	background bool
 	// transcript is set when lich read the conversation from Claude Code's
@@ -240,6 +243,7 @@ func (c *chatSession) beginTurn() error {
 		return errTurnRunning
 	}
 	c.running, c.since, c.before, c.stopping = true, time.Now(), nil, false
+	c.why, c.fault = terminal.TurnFault{}, terminal.TurnFault{}
 	c.turns, c.offer = c.turns+1, 0
 	c.mu.Unlock()
 	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, api.ChatTurn{SessionID: c.id, Running: true})
@@ -282,6 +286,11 @@ func (c *chatSession) endTurn(reason string) {
 	took := time.Since(c.since).Milliseconds()
 	followed := len(c.next) > 0
 	stopping, cut := c.stopping, c.ending && !c.stopping
+	if reason == stopError && !stopping {
+		c.fault = c.why
+		c.fault.Failed = true
+	}
+	c.fault.Cut = cut
 	c.mu.Unlock()
 	c.offerAfter(reason, followed)
 	c.titleAfter(reason)

@@ -1622,6 +1622,20 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   routine was handed over, and is skipped; a provider that reports no busy leaves its run waiting for the same
   3 hours. Five failed runs in a row pause the bot until the person resumes it, and the daily limit (48 runs by
   default) pauses it until local midnight.
+- **A routine's failed turn is known in every chat, and in a terminal only on Claude Code and Codex**
+  (`internal/terminal/turnfault.go`, `internal/bots`, `conclude`). A provider reports a failed turn's end as any
+  other (`done`), so the cause is read where it is kept. A chat's driver has every error, in the provider's words;
+  a missing login is told apart as the Log in notice tells it (`loginFailure`), on the ACP providers by a code none
+  of them was measured sending. In a terminal, Claude Code's transcript names the error and Codex's rollout shows
+  only a usage limit, with no words for it, so that run reads failed with no reason: a Codex turn refused for its login, and any failed turn of Antigravity, opencode, oh-my-pi,
+  Crush, Cursor CLI and Kiro CLI, still ends its run as reported and clears the failures before it. A missing login
+  pauses the bot at the first failure until the person resumes it, even once logged in again; a usage limit pauses
+  it until its reset where lich reads one (Claude Code and Codex, `usageLimitFor`), and moving the bot to a login
+  with quota does not lift that pause: Resume does. Any other failure, a limit with no reset included, counts
+  toward the five in a row. The occurrences a pause covers are skipped. Claude Code writes a turn's last line after
+  its hook ran, so a run there ends up to 1.5 seconds after its turn (`turnSettle`), and a line later than that
+  reads as a turn that finished. A run whose chat process ended under it, by a crash or by lich quitting, is
+  stopped and counts neither way, since the two are not told apart. A channel's wake looks at none of this.
 - **A run lich ended under is stopped at the next start, with no length and no second try**
   (`internal/store/bots.go`, `StopOpenRuns`): nothing written on the way out is trusted, so when it was cut is not
   known and the run ends where it started. It neither counts as a failure nor clears the ones before it, and the
