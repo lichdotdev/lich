@@ -213,7 +213,8 @@ func (v *pullView) description(gtx C, th *ui.Theme, p *pullsScreen, d backend.PR
 		layout.Stacked(func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			if s.previewing {
-				return v.prose(gtx, th, d.URL, s.body.Text(), act)
+				// Wraps short of the toggle, as the editor's text does.
+				return layout.Inset{Right: previewRoom}.Layout(gtx, func(gtx C) D { return v.prose(gtx, th, d.URL, s.body.Text(), act) })
 			}
 			// What stands over the box in its message, and the room under it.
 			around := gtx.Dp(talkTop + authorAvatarSize + ui.Space(0.5) + pullsPadX)
@@ -283,8 +284,12 @@ func talkSpaced(rows []talkRow) []layout.Widget {
 	return out
 }
 
-// previewInset is the preview toggle's room in the description box's corner.
-var previewInset = ui.Space(1.5)
+// previewInset is the space around the preview toggle in the description
+// box's corner, previewRoom what the text keeps clear for it.
+var (
+	previewInset = ui.Space(1.5)
+	previewRoom  = previewInset + ui.Space(6) + previewInset
+)
 
 // pullsProseWidth is the reading width of what is written on a pull request.
 var pullsProseWidth = unit.Dp(748)

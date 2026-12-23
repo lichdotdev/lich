@@ -232,7 +232,7 @@ func (v *pullView) descriptionEditor(gtx C, th *ui.Theme, d backend.PRDetail, ac
 	ta := th.Textarea(&s.body, i18n.T("pulls.pullsOverview.descriptionPlaceholder"))
 	ta.Mono, ta.Disabled, ta.Scrollbar = true, busy, &s.bodyBar
 	ta.MinHeight, ta.MaxHeight = h, h
-	ta.PadRight = previewInset + ui.Space(6) + previewInset
+	ta.PadRight = previewRoom
 	return ta.Layout(gtx)
 }
 
