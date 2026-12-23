@@ -1271,6 +1271,10 @@ A terminal that does not have the keyboard (a split's other panes, any pane whil
 terminal while the window is out of focus) draws its cursor as a 1px outline in the cursor's color; the one that has it
 draws the block.
 
+A split's panes out of focus fade under a veil of their own ground (`paneVeil`): 35% on a dark ground, 6% on a light
+one, where a reply keeps 80% of its strength. Gio blends in linear light, so one share for both would wash out the
+light theme. A placeholder out of focus still reads at 4.5:1.
+
 ### The session's browser
 
 A page pane (`browser_bar.go`, `browser_tabs.go`, `browser_pane.go`) is four islands on the canvas: a row of

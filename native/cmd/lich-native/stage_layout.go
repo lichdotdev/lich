@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"image"
+	"image/color"
 
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
@@ -32,9 +33,22 @@ var (
 	paneHeader    = sessionBandHeight
 	paneRadius    = ui.RadiusIsland
 	// paneDim is how far an unfocused pane's terminal fades into its own
-	// ground, so the one that takes the keys reads first.
-	paneDim = float32(0.35)
+	// ground, so the one that takes the keys reads first. Gio blends it in
+	// linear light, where the same veil hides far more of dark text on a light
+	// ground: paneDimLight leaves a reply 80% of its strength there.
+	paneDim      = float32(0.35)
+	paneDimLight = float32(0.06)
+	// lightPaneGround is the luminance past which a pane's ground is light.
+	lightPaneGround = 0.4
 )
+
+// paneVeil is what fades an unfocused pane standing on bg.
+func paneVeil(bg color.NRGBA) color.NRGBA {
+	if luminance(bg) > lightPaneGround {
+		return ui.Alpha(bg, paneDimLight)
+	}
+	return ui.Alpha(bg, paneDim)
+}
 
 var (
 	icPaneZoom    = icons.Lucide("maximize-2")
@@ -212,7 +226,7 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	off := op.Offset(image.Pt(0, head)).Push(gtx.Ops)
 	err := u.content(body, sv, terminalInset(head, foot), focused && u.terminalTakesKeys(gtx))
 	if several && !focused {
-		paint.FillShape(gtx.Ops, ui.Alpha(bg, paneDim), clip.Rect{Max: body.Constraints.Max}.Op())
+		paint.FillShape(gtx.Ops, paneVeil(bg), clip.Rect{Max: body.Constraints.Max}.Op())
 	}
 	off.Pop()
 	if foot > 0 {

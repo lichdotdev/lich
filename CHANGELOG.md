@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A rail at the window's left opens Agents, Pull requests, Services, Usage, Notifications, Extensions, Guides and Settings.** These buttons left the top bar and its menu, and Extensions is no longer inside Settings. To leave a screen, click Agents in the rail; Escape also closes Usage, Services, Extensions and Settings.
 - **The chat and its message box are redrawn.** The box has no outline and lines up with your messages, and the files a turn changed sit together in one card.
 - **The terminal, layouts and channels are redrawn.** The terminal, its header and its footer share one background, each pane of a layout has a footer of its own, and channels line up with the chat.
+- **In the light theme, a split's pane out of focus stays easy to read.** It fades only a little beside the one that takes your keys, a chat next to its browser included.
 - **A pull request opens on Conversation, with its description as the first message.** Overview is gone: the facts stand beside the conversation, and the pencil on the title's line edits the description in place.
 - **In a conflict, each Accept stands over the side it takes, with Apply at the top.** The conflict takes the whole screen; its × or Escape goes back to Changes and keeps what you resolved.
 - **The session's browser, its page notes and the editor are redrawn.** The browser's tabs, address and controls stay in place in three bars over the page, and zoom and DevTools moved to the `⋯` menu.

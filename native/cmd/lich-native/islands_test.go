@@ -564,6 +564,49 @@ func TestALayoutOfChatsHasNoBand(t *testing.T) {
 	}
 }
 
+// The pane out of focus fades, and its quietest line still reads (WCAG AA), on
+// a light ground as on a dark one.
+func TestAPaneOutOfFocusStillReads(t *testing.T) {
+	for name, palette := range map[string]ui.Palette{"dark": ui.Dark, "light": ui.Light} {
+		t.Run(name, func(t *testing.T) {
+			root := &paneNode{Axis: splitRow, Ratio: 0.5, First: &paneNode{Session: "s1"}, Second: &paneNode{Session: "s3"}}
+			_, r, v := mixedFrames(t, root, "s1")
+			r.theme.Palette, r.theme.Surface, r.ground = palette, palette.Background, palette.Background
+			placeholder := func() float64 {
+				r.settle(t)
+				box := labelBox(t, r, startPlaceholder)
+				if box.Min.X >= r.size.X/2 {
+					t.Fatalf("the first placeholder is at %v, want it in the left pane", box)
+				}
+				// its line alone, past the caret: the label's box is the whole field
+				line := image.Rect(box.Min.X+4, box.Min.Y, box.Min.X+180, box.Min.Y+24)
+				return strongestInk(renderRig(t, r), line)
+			}
+			focused := placeholder()
+			v.layout.Focus, v.active = "s3", v.panes["s3"]
+			faded := placeholder()
+			if faded >= focused || faded < 4.5 {
+				t.Errorf("the placeholder reads at %.1f:1 out of focus and %.1f:1 in it, want it fainter but at 4.5:1 or more", faded, focused)
+			}
+		})
+	}
+}
+
+// strongestInk is the best contrast any pixel of box has with its corner.
+func strongestInk(img *image.RGBA, box image.Rectangle) float64 {
+	at := func(x, y int) color.NRGBA {
+		c := img.RGBAAt(x, y)
+		return color.NRGBA{R: c.R, G: c.G, B: c.B, A: 0xff}
+	}
+	ground, best := at(box.Min.X, box.Min.Y), 0.0
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		for x := box.Min.X; x < box.Max.X; x++ {
+			best = max(best, contrast(at(x, y), ground))
+		}
+	}
+	return best
+}
+
 // In a layout of several projects a pane's header leads with the project, in
 // the muted run before the name; in a layout of one it does not.
 func TestAMixedLayoutsPaneNamesItsProject(t *testing.T) {
