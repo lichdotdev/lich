@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	botLimitWidth = ui.Space(14)
+	botLimitWidth = ui.Space(18)
 	botFactHeight = ui.RowHeight
 )
 

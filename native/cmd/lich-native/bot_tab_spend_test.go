@@ -174,3 +174,42 @@ func TestSpendFieldSavesAndRefuses(t *testing.T) {
 		t.Errorf("calls %q, want two", calls())
 	}
 }
+
+// What to write instead stays beside the field in the narrowest dock, and goes
+// onto as many lines as it needs, in every language and for either limit. The
+// row grows past its field only from the third line on, so the wrap is measured
+// where every hint takes three.
+func TestSpendHintWrapsBesideItsField(t *testing.T) {
+	t.Cleanup(func() { i18n.SetCurrent(i18n.EN) })
+	for _, l := range i18n.Locales {
+		for unit, key := range map[string]string{api.SpendTokens: "bots.tab.tokenLimitHint", api.SpendUSD: "bots.tab.costLimitHint"} {
+			i18n.SetCurrent(l)
+			tab := &botTab{}
+			tab.spend.SetText("lots")
+			tab.spend.refused = "lots"
+			height := 0
+			at := func(width int) *frameRig {
+				rig := newFrameRig(image.Pt(width, 400), func(gtx C, th *ui.Theme) {
+					gtx.Constraints.Min = image.Point{}
+					height = tab.spendRows(th, "claude", api.BotSpend{Unit: unit})[0](gtx).Size.Y
+				})
+				rig.frame()
+				return rig
+			}
+			const dock = 288
+			found := false
+			for _, n := range at(dock).nodes() {
+				if b := n.Desc.Bounds; n.Desc.Label == i18n.T(key) {
+					found = b.Min.X == int(botLimitWidth)+8 && b.Max.X <= dock+1
+				}
+			}
+			if !found {
+				t.Errorf("%s: %q is not beside the field inside the dock", l, i18n.T(key))
+			}
+			narrow := height
+			if at(int(botLimitWidth) + 48); height <= narrow {
+				t.Errorf("%s: %q keeps the row %d tall with no room, want more lines", l, i18n.T(key), height)
+			}
+		}
+	}
+}

@@ -92,7 +92,11 @@ func (t *botTab) spendRows(th *ui.Theme, kind string, spend api.BotSpend) []layo
 	field := inSentence(th, in.Layout, sentence)
 	if t.spend.invalid() {
 		in.Invalid = true
-		field = ui.Row(2, in.Layout, th.Text(ui.TextXS, wrong).In(th.Destructive).Layout)
+		field = func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(in.Layout), ui.Gap(2),
+				layout.Flexed(1, th.Text(ui.TextXS, wrong).In(th.Destructive).Wrapped().Layout))
+		}
 	}
 	rows := []layout.Widget{labelledRow(th, label, field)}
 	if spend.Off == api.SpendOffUnitChanged {

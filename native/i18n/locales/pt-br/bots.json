@@ -100,7 +100,7 @@
     "dailyCostLimit": "Limite diário de custo",
     "tokensUsed": "{limit} tokens · {count} usados hoje",
     "costUsed": "{limit} {cost} usados hoje",
-    "noLimit": "sem",
+    "noLimit": "nenhum",
     "tokenLimitHint": "Escreva um número, como 50M",
     "costLimitHint": "Escreva um valor, como $ 5",
     "tokenLimitOff": "O limite de {limit} tokens não vale mais: o agente agora informa custo",
