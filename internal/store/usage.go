@@ -122,10 +122,11 @@ func (g usageGates) apply(d usageDelta) usageDelta {
 func usageDay() string { return now().Format(time.DateOnly) }
 
 // usageBotOf is the bot a session (aliased s) works for: the bot itself, a
-// session it opened, or one of its channel or routine seats.
+// session it opened, or one of its channel or routine seats. A bot another bot
+// opened is its own, not its creator's.
 const usageBotOf = `(SELECT b.session_id FROM bots b WHERE b.session_id IN (s.id, s.origin_session_id,
 	(SELECT cm.session_id FROM channel_members cm WHERE cm.seat = s.id),
-	(SELECT r.session_id FROM routines r WHERE r.seat = s.id)) LIMIT 1)`
+	(SELECT r.session_id FROM routines r WHERE r.seat = s.id)) ORDER BY b.session_id = s.id DESC LIMIT 1)`
 
 // addUsage files a delta under the session's day, provider and model, with the
 // project and bot it belongs to copied onto the row so it outlives the session.
