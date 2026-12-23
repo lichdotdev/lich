@@ -89,8 +89,17 @@ func pullsDetailShown(t *testing.T) (*window, *frameRig) {
 	return u, r
 }
 
-func TestPullsSubmitCancelClosesInTheFrameAfterTheClick(t *testing.T) {
+// pullsDetailUnderDialog is pullsDetailShown on a tab with no buttons of its
+// own: the rig reads a dialog's buttons and the page's under it as one row.
+func pullsDetailUnderDialog(t *testing.T) (*window, *frameRig) {
+	t.Helper()
 	u, r := pullsDetailShown(t)
+	u.pulls.view.tabs.Selected = int(tabCommits)
+	return u, r
+}
+
+func TestPullsSubmitCancelClosesInTheFrameAfterTheClick(t *testing.T) {
+	u, r := pullsDetailUnderDialog(t)
 	u.pulls.view.submit.verdict = "approve"
 	r.clickLabel(t, i18n.T("common.action.cancel"))
 	if u.pulls.view.submit.verdict != "" {
@@ -99,7 +108,7 @@ func TestPullsSubmitCancelClosesInTheFrameAfterTheClick(t *testing.T) {
 }
 
 func TestPullsMergeCancelClosesInTheFrameAfterTheClick(t *testing.T) {
-	u, r := pullsDetailShown(t)
+	u, r := pullsDetailUnderDialog(t)
 	u.pulls.view.mergeEdit.show("squash", false, *u.pulls.store.detail("/repo", 7).val)
 	r.clickLabel(t, i18n.T("common.action.cancel"))
 	if u.pulls.view.mergeEdit.open {
@@ -213,7 +222,7 @@ func TestPullsCommentEditTakesTheThreadsButtonsUntilCancel(t *testing.T) {
 }
 
 func TestPullsDeleteDialogWarnsTheThreadGoesAndCancelCloses(t *testing.T) {
-	u, r := pullsDetailShown(t)
+	u, r := pullsDetailUnderDialog(t)
 	conv := talkFixture()
 	target := threadTarget(conv.Threads[0], conv.Threads[0].Comments[0])
 	u.pulls.view.talk.deleting = &target
