@@ -58,16 +58,14 @@ const (
 
 // ScrollArea is shadcn's ScrollArea over a widget.List: the list with a thin
 // scrollbar that shows while its content overflows.
-func (th *Theme) ScrollArea(state *widget.List) material.ListStyle {
-	list := material.List(&material.Theme{Shaper: th.Shaper}, state)
-	list.ScrollbarStyle = th.scrollbar(&state.Scrollbar)
-	return list
+func (th *Theme) ScrollArea(state *widget.List) ListStyle {
+	return ListStyle{ScrollbarStyle: th.scrollbar(&state.Scrollbar), state: state}
 }
 
 // ThinScrollArea is ScrollArea with the window's list bar: an 8px thumb on a
 // transparent track laid over the rows, so the bar never pushes their right
 // edge in.
-func (th *Theme) ThinScrollArea(state *widget.List) material.ListStyle {
+func (th *Theme) ThinScrollArea(state *widget.List) ListStyle {
 	list := th.ScrollArea(state)
 	list.ScrollbarStyle = th.ThinScrollbar(&state.Scrollbar)
 	list.AnchorStrategy = material.Overlay
@@ -76,7 +74,7 @@ func (th *Theme) ThinScrollArea(state *widget.List) material.ListStyle {
 
 // ThinScrollbar is ThinScrollArea's bar alone, over state, for a widget that
 // scrolls itself.
-func (th *Theme) ThinScrollbar(state *widget.Scrollbar) material.ScrollbarStyle {
+func (th *Theme) ThinScrollbar(state *widget.Scrollbar) ScrollbarStyle {
 	bar := th.scrollbar(state)
 	bar.Indicator.MinorWidth = Space(2)
 	bar.Indicator.CornerRadius = Space(1)
@@ -86,11 +84,11 @@ func (th *Theme) ThinScrollbar(state *widget.Scrollbar) material.ScrollbarStyle 
 
 // scrollbar is ScrollArea's bar alone, over state, for a widget that scrolls
 // itself.
-func (th *Theme) scrollbar(state *widget.Scrollbar) material.ScrollbarStyle {
+func (th *Theme) scrollbar(state *widget.Scrollbar) ScrollbarStyle {
 	bar := material.Scrollbar(&material.Theme{Shaper: th.Shaper}, state)
 	bar.Indicator.Color = th.Over(Alpha(th.Foreground, scrollThumbOpacity))
 	bar.Indicator.HoverColor = th.Over(Alpha(th.Foreground, scrollThumbHoverOpacity))
-	return bar
+	return ScrollbarStyle{ScrollbarStyle: bar}
 }
 
 // FlexSpace takes what a horizontal line leaves, so what follows stands at its

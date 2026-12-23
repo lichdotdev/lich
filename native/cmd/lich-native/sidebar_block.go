@@ -179,7 +179,7 @@ func liveKeys(keys []string, leaving func(key string) bool) []string {
 // track that takes room only once the list overflows, as a classic scrollbar
 // does.
 // Overflow is read off the previous frame's list.
-func (s *sidebar) scrollColumn(gtx C, th *ui.Theme) material.ListStyle {
+func (s *sidebar) scrollColumn(gtx C, th *ui.Theme) ui.ListStyle {
 	list := th.ThinScrollArea(&s.list)
 	if s.list.Position.Length > gtx.Constraints.Max.Y {
 		list.AnchorStrategy = material.Occupy

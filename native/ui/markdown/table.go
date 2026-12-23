@@ -82,9 +82,6 @@ func (t *markdownTable) layout(gtx C, th *ui.Theme, l Links) D {
 	}
 	t.offset += t.scroll.Update(gtx.Metric, gtx.Source, gtx.Now, gesture.Horizontal,
 		pointer.ScrollRange{Min: -t.offset, Max: grid.Size.X - room - t.offset}, pointer.ScrollRange{})
-	if d := t.bar.ScrollDistance(); d != 0 {
-		t.offset += int(d * float32(grid.Size.X))
-	}
 	t.offset = min(max(t.offset, 0), grid.Size.X-room)
 	view := image.Pt(room, grid.Size.Y)
 	area := clip.Rect{Max: view}.Push(gtx.Ops)
@@ -99,6 +96,7 @@ func (t *markdownTable) layout(gtx C, th *ui.Theme, l Links) D {
 	defer op.Offset(image.Pt(0, view.Y+gtx.Dp(tableBarGap))).Push(gtx.Ops).Pop()
 	start := float32(t.offset) / float32(grid.Size.X)
 	d := bar.Layout(under, layout.Horizontal, start, start+float32(room)/float32(grid.Size.X))
+	t.offset += int(bar.ScrollDistance() * float32(grid.Size.X))
 	return D{Size: image.Pt(room, view.Y+gtx.Dp(tableBarGap)+d.Size.Y)}
 }
 

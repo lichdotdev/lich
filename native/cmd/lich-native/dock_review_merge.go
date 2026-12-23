@@ -205,19 +205,34 @@ func (p *reviewPanel) markResolved(rel string) {
 
 // conflictActions is a conflicted file's header: the state where the line
 // counts stand, and Mark resolved where the revert stands, held back while
-// the markers are still in.
-func (c *fileCard) conflictActions(th *ui.Theme, p *reviewPanel) []layout.FlexChild {
-	state := th.Text(ui.TextXS, i18n.T("git.merge.inConflict")).In(th.ToneWait)
+// the markers are still in. Where the state's words would cut the file's name,
+// its glyph says them in a tooltip.
+func (c *fileCard) conflictActions(gtx C, th *ui.Theme, p *reviewPanel) []layout.FlexChild {
+	said := i18n.T("git.merge.inConflict")
+	state := th.Text(ui.TextXS, said).In(th.ToneWait)
 	label := i18n.T("git.merge.markResolved")
 	if hasConflictMarkers(c.gitText) {
 		label = i18n.T("git.resolve.open")
 	}
 	act := th.Button(&c.resolve, label)
 	act.Size, act.Variant = ui.SizeXS, ui.VariantOutline
-	return []layout.FlexChild{
-		ui.Gap(2),
-		layout.Rigid(func(gtx C) D { return ui.IconLine(gtx, icConflict, state.Color, layout.Rigid(state.Layout)) }),
-		ui.Gap(2),
-		layout.Rigid(act.Layout),
+	actions := func(state layout.Widget) []layout.FlexChild {
+		return []layout.FlexChild{ui.Gap(2), layout.Rigid(state), ui.Gap(2), layout.Rigid(act.Layout)}
 	}
+	whole := actions(func(gtx C) D { return ui.IconLine(gtx, icConflict, state.Color, layout.Rigid(state.Layout)) })
+	// Attach counts whether or not it is there, or the words would come and go
+	// with the pointer.
+	taken := gtx.Dp(ui.Space(2)) + gtx.Dp(ui.Space(2)+ui.IconActionSize)
+	if c.previewsMarkdown() {
+		taken += gtx.Dp(ui.Space(2) + ui.IconActionSize)
+	}
+	full := append(c.name(th), whole...)
+	if taken+naturalWidth(gtx, func(gtx C) D { return layout.Flex{}.Layout(gtx, full...) }) <= gtx.Constraints.Max.X {
+		return whole
+	}
+	return actions(func(gtx C) D {
+		return th.Tooltip(p.root, &c.conflictTip, said).Layout(gtx, func(gtx C) D {
+			return icConflict.Layout(gtx, ui.Space(3), state.Color)
+		})
+	})
 }

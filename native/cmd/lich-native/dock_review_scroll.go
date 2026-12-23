@@ -92,7 +92,7 @@ func (p *reviewPanel) scrollArea(gtx C, th *ui.Theme, count int, item layout.Lis
 	start, end, total := scrollSpan(p.heights.px, pos.First, pos.Offset, dims.Size.Y)
 	gtx.Constraints.Min = image.Pt(dims.Size.X+barWidth, dims.Size.Y)
 	layout.E.Layout(gtx, func(gtx C) D { return bar.Layout(gtx, layout.Vertical, start, end) })
-	if d := p.list.ScrollDistance(); d != 0 {
+	if d := bar.ScrollDistance(); d != 0 {
 		p.list.Position.Offset += int(d * float32(total))
 	}
 }

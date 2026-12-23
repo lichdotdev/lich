@@ -556,7 +556,11 @@ func (u *window) trayParts(gtx C, n *browserNotes, room image.Point) ([]layout.F
 		why = record(free, func(gtx C) D { return noteRowInset.Layout(gtx, failureLabel(th, n).Layout) }).size.Y
 	}
 	whole := min(n.trayRows(), noteRowsShown) * gtx.Dp(noteRowHeight)
-	share := shareTray(gtx, room.Y-head.size.Y, whole, why)
+	below := room.Y - head.size.Y
+	if why > 0 {
+		below -= gtx.Dp(noteTrayPad)
+	}
+	share := shareTray(gtx, below, whole, why)
 	parts, height := []layout.FlexChild{layout.Rigid(head.layout)}, head.size.Y
 	add := func(gap unit.Dp, size int, w layout.Widget) {
 		parts = append(parts, layout.Rigid(layout.Spacer{Height: gap}.Layout), layout.Rigid(func(gtx C) D {
@@ -566,7 +570,7 @@ func (u *window) trayParts(gtx C, n *browserNotes, room image.Point) ([]layout.F
 		height += gtx.Dp(gap) + size
 	}
 	if share.failure > 0 {
-		add(0, share.failure, func(gtx C) D { return trayFailure(gtx, th, n, share.failure < why) })
+		add(noteTrayPad, share.failure, func(gtx C) D { return trayFailure(gtx, th, n, share.failure < why) })
 	}
 	var closing recorded
 	left := room.Y - height

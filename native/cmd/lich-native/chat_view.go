@@ -530,10 +530,9 @@ func (v *chatView) scrollbar(gtx C, th *ui.Theme, shown []string, room int, d D)
 	pos := v.list.Position
 	start, end, total := scrollSpan(px, pos.First, pos.Offset, d.Size.Y)
 	gtx.Constraints.Min = d.Size
-	layout.E.Layout(gtx, func(gtx C) D {
-		return th.ThinScrollArea(&v.list).ScrollbarStyle.Layout(gtx, layout.Vertical, start, end)
-	})
-	if delta := v.list.ScrollDistance(); delta != 0 {
+	bar := th.ThinScrollbar(&v.list.Scrollbar)
+	layout.E.Layout(gtx, func(gtx C) D { return bar.Layout(gtx, layout.Vertical, start, end) })
+	if delta := bar.ScrollDistance(); delta != 0 {
 		v.list.Position.Offset += int(delta * float32(total))
 		v.list.Position.BeforeEnd = true
 		gtx.Execute(op.InvalidateCmd{})

@@ -15,7 +15,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
-	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -392,7 +391,7 @@ func (s *settingsScreen) paneHeader(th *ui.Theme, sec settingsSection) layout.Wi
 
 // paneScroll is the pane's list with its scrollbar on the island's right
 // edge, over the padding.
-func paneScroll(th *ui.Theme, state *widget.List) material.ListStyle {
+func paneScroll(th *ui.Theme, state *widget.List) ui.ListStyle {
 	list := th.ThinScrollArea(state)
 	list.Track.MinorPadding = ui.Space(0.5)
 	return list

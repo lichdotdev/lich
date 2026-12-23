@@ -93,16 +93,13 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 	return D{Size: image.Pt(width, size.Y+more.Size.Y)}
 }
 
-// scrollFolded moves a folded block's lines by the wheel or its bar, total
+// scrollFolded moves a folded block's lines by the wheel, total
 // px of them behind a window of shown px, and reports how far down they are.
 // The wheel only takes what the block can still scroll, so the rest of a
 // turn of it scrolls the conversation.
 func (c *codePanel) scrollFolded(gtx C, total, shown int) int {
 	c.offset += c.scroll.Update(gtx.Metric, gtx.Source, gtx.Now, gesture.Vertical,
 		pointer.ScrollRange{}, pointer.ScrollRange{Min: -c.offset, Max: total - shown - c.offset})
-	if d := c.bar.ScrollDistance(); d != 0 {
-		c.offset += int(d * float32(total))
-	}
 	c.offset = min(max(c.offset, 0), total-shown)
 	return c.offset
 }
@@ -119,6 +116,7 @@ func (c *codePanel) layoutBar(gtx C, th *ui.Theme, size image.Point, pad, total,
 	defer op.Offset(image.Pt(size.X-pad, pad)).Push(gtx.Ops).Pop()
 	start := float32(c.offset) / float32(total)
 	bar.Layout(g, layout.Vertical, start, start+float32(shown)/float32(total))
+	c.offset += int(bar.ScrollDistance() * float32(total))
 }
 
 // paintDiffRows tints the added and removed lines of a diff block across the

@@ -7,7 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/font/gofont"
+	"gioui.org/io/input"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
@@ -129,6 +132,54 @@ func TestTreeRowsStopShortOfTheVerticalBar(t *testing.T) {
 	bar := gtx.Dp(th.ScrollArea(&rows.List).ScrollbarStyle.Width())
 	if want := rows.widest - (200 - bar); rows.offsetX != want {
 		t.Errorf("scrolled to the end at %dpx, want %dpx: the last %dpx of the widest row hide under the vertical bar", rows.offsetX, want, bar)
+	}
+}
+
+func TestDraggingTheTreesBarsReachesBothEnds(t *testing.T) {
+	paths := []string{"src/" + strings.Repeat("a", 120) + ".go"}
+	for i := range 2000 {
+		paths = append(paths, fmt.Sprintf("f%04d.go", i))
+	}
+	var rows Rows
+	rows.List.Axis = layout.Vertical
+	rows.Tree = Build(paths)
+	visible := VisibleRows(rows.Tree, func(string) bool { return true })
+	th := &ui.Theme{Palette: ui.Dark, Shaper: text.NewShaper(text.WithCollection(gofont.Collection())), Surface: ui.Dark.Background}
+	var ops op.Ops
+	var router input.Router
+	frame := func() {
+		ops.Reset()
+		gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(200, 300)), Source: router.Source()}
+		rows.Layout(gtx, th, visible, "")
+		router.Frame(&ops)
+	}
+	drag := func(from, to f32.Point) {
+		for _, e := range []pointer.Event{
+			{Kind: pointer.Press, Buttons: pointer.ButtonPrimary, Position: from},
+			{Kind: pointer.Move, Buttons: pointer.ButtonPrimary, Position: from.Add(to.Sub(from).Mul(0.1))},
+			{Kind: pointer.Move, Buttons: pointer.ButtonPrimary, Position: to},
+			{Kind: pointer.Release, Position: to},
+		} {
+			e.Source = pointer.Mouse
+			router.Queue(e)
+			frame()
+		}
+		frame()
+	}
+	for range 3 {
+		frame()
+	}
+	drag(f32.Pt(195, 20), f32.Pt(195, 299))
+	if pos := rows.List.Position; pos.First+pos.Count != len(visible) {
+		t.Errorf("dragged to the foot, the last row is %d of %d", pos.First+pos.Count, len(visible))
+	}
+	drag(f32.Pt(195, 290), f32.Pt(195, 0))
+	if pos := rows.List.Position; pos.First != 0 {
+		t.Errorf("dragged back, the first row is %d", pos.First)
+	}
+	drag(f32.Pt(20, 295), f32.Pt(199, 295))
+	if rows.offsetX < 100 {
+		t.Errorf("dragged sideways, the rows are %d along", rows.offsetX)
 	}
 }
 

@@ -153,9 +153,6 @@ func (d *chatEditDiff) layout(gtx C, th *ui.Theme, code godemirror.Theme, cell i
 func (d *chatEditDiff) layoutFolded(gtx C, th *ui.Theme, body layout.Widget, total, shown int) D {
 	d.offset += d.scroll.Update(gtx.Metric, gtx.Source, gtx.Now, gesture.Vertical,
 		pointer.ScrollRange{}, pointer.ScrollRange{Min: -d.offset, Max: total - shown - d.offset})
-	if dist := d.bar.ScrollDistance(); dist != 0 {
-		d.offset += int(dist * float32(total))
-	}
 	d.offset = min(max(d.offset, 0), total-shown)
 	size := image.Pt(gtx.Constraints.Max.X, shown)
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
@@ -170,6 +167,7 @@ func (d *chatEditDiff) layoutFolded(gtx C, th *ui.Theme, body layout.Widget, tot
 	defer op.Offset(image.Pt(size.X-g.Constraints.Max.X, 0)).Push(gtx.Ops).Pop()
 	start := float32(d.offset) / float32(total)
 	bar.Layout(g, layout.Vertical, start, start+float32(shown)/float32(total))
+	d.offset += int(bar.ScrollDistance() * float32(total))
 	return D{Size: size}
 }
 

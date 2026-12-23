@@ -105,6 +105,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A scrollbar no longer shrinks to a dot in a long list or a small box.** Its handle keeps a length you can see and grab everywhere in the window, from a long conversation to a pull request's description in a low window.
+- **A file in conflict keeps its name readable in Changes when the window is narrow.** Where there is no room for both, "In conflict" becomes its warning icon; rest the pointer on it to read the words.
 - **A worktree cleanup cut short no longer deletes commits that are on no branch.** In a project's Settings › Version Control, a removal interrupted before lich had read the worktree could go ahead as if there was nothing to lose; now the worktree is kept.
 - **The note tray over a narrow browser page always shows Send.** Clear and Send go to a line of their own when they do not fit, in every language, and a send that failed says why in full under them.
 - **An agent showing you a file no longer closes the screen you are on.** With Pull requests, Services, Usage, a channel or an extension open, lich offers the file in a notice; click it to open the file.
