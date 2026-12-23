@@ -64,6 +64,8 @@ var (
 	// refuses while the agent works, in the foreground or the background, and
 	// on a provider that cannot go back.
 	ChatRewind = define[ChatRewindOptions, ChatRewound]("chat.Rewind")
+	// ChatRewindKinds is the providers whose chat ChatRewind takes back.
+	ChatRewindKinds = define[None, []string]("chat.RewindKinds")
 	// ChatRewindFiles is what ChatRewind with Files would put back, read
 	// without changing anything.
 	ChatRewindFiles = define[ChatRewindOptions, ChatRewindPreview]("chat.RewindFiles")
@@ -85,7 +87,8 @@ var (
 	ChatSuggestionEvent = defineEvent[ChatSuggestion]("chat-suggestion")
 	// SessionViewEvent carries a session's view once the switch is done: the
 	// new process is up, not merely asked for. A chat resumed in a new process
-	// for an option sends it too, and its history is read again.
+	// for an option sends it too, and its history is read again; so does one a
+	// rewind took back that did not start again.
 	SessionViewEvent = defineEvent[SessionView]("session-view")
 )
 
@@ -132,13 +135,16 @@ type ChatRewindOptions struct {
 }
 
 // ChatRewound is the message a rewind took out of the conversation, which
-// goes back to the person's box. Failed says what went wrong once the
-// conversation was back: the files staying as they were, or the chat not
-// starting again.
+// goes back to the person's box. What went wrong once the conversation was
+// changed is told apart: Partial is why it was cut short of the message, which
+// is then still in it, with no Text and no file put back; Failed is why the
+// files did not go back, NotStarted why the chat did not start again.
 type ChatRewound struct {
-	Text   string   `json:"text"`
-	Files  []string `json:"files,omitempty"`
-	Failed string   `json:"failed,omitempty"`
+	Text       string   `json:"text"`
+	Files      []string `json:"files,omitempty"`
+	Partial    string   `json:"partial,omitempty"`
+	Failed     string   `json:"failed,omitempty"`
+	NotStarted string   `json:"notStarted,omitempty"`
 }
 
 // ChatRewindPreview is what a rewind with Files would put back. Restorable

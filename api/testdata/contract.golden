@@ -116,6 +116,7 @@ chat.Reply(ChatReplyOptions) None
 chat.Resume(ChatResumeOptions) None
 chat.Rewind(ChatRewindOptions) ChatRewound
 chat.RewindFiles(ChatRewindOptions) ChatRewindPreview
+chat.RewindKinds(None) []string
 chat.RunShell(ChatRunShellOptions) None
 chat.Running(None) []string
 chat.SetMemory(ChatSetMemoryOptions) None
@@ -1260,7 +1261,9 @@ ChatRewindOptions {
 ChatRewound {
 	text string
 	files,omitempty []string
+	partial,omitempty string
 	failed,omitempty string
+	notStarted,omitempty string
 }
 
 ChatRewindPreview {

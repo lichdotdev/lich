@@ -97,6 +97,7 @@ func (u *window) channelActs(gtx C, p *chatPane, c api.Channel, msgs []api.Chann
 	if submit {
 		u.postChannel(gtx, p, c.ID)
 	}
+	p.draftBack()
 }
 
 // walkSent runs ↑ and ↓ in the composer through the person's messages, as a
@@ -177,6 +178,7 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	ta := composerField(on, p, i18n.T("bots.channels.composer", i18n.Args{"name": c.Name}))
 	m := op.Record(gtx.Ops)
 	head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return p.composerDraft(gtx, on) }),
 		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
 		layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 	)
@@ -218,7 +220,7 @@ func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.Chann
 	key := channelKey(m)
 	cp := p.copyOf(key)
 	stamp := channelStamp(th, time.Unix(m.At, 0).Format("15:04"))
-	return u.messageMenu(gtx, th, p, cp, upTo, "user:"+key, m.Text, func(gtx C) D {
+	return u.messageMenu(gtx, th, p, cp, upTo, "user:"+key, m.Text, nil, func(gtx C) D {
 		return cp.hover(gtx, func(gtx C, over bool) D {
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.End}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return u.sentCards(gtx, th, p, key, m.Files) }),

@@ -155,7 +155,8 @@
     "placeholder": "Pergunte ao {provider} sobre este projeto",
     "send": "Enviar",
     "stop": "Parar",
-    "shell": "Modo shell"
+    "shell": "Modo shell",
+    "draftAside": "Seu rascunho volta quando este comando for enviado ou apagado."
   },
   "option": {
     "model": "Modelo",
@@ -437,6 +438,26 @@
       "other": "Os arquivos anexados não foram copiados, só os nomes deles."
     },
     "incomplete": "(incompleto)"
+  },
+  "rewind": {
+    "edit": "Editar a partir daqui",
+    "working": "enquanto trabalha",
+    "background": "trabalho em segundo plano",
+    "last": "Esta mensagem e a resposta dela saem da conversa.",
+    "leaves": {
+      "one": "Sua {count} mensagem daqui em diante e a resposta dela saem da conversa.",
+      "other": "Suas {count} mensagens daqui em diante e as respostas delas saem da conversa."
+    },
+    "files": {
+      "one": "Desfazer também o arquivo alterado desde então (+{added} −{deleted})",
+      "other": "Desfazer também os {count} arquivos alterados desde então (+{added} −{deleted})"
+    },
+    "counting": "Desfazer também os arquivos alterados desde então",
+    "filesStay": "Os arquivos alterados desde então ficam como estão.",
+    "refused": "{reason}. A conversa continua como estava.",
+    "partial": "{provider} parou antes de chegar à sua mensagem de {time}. As mensagens que aparecem aqui continuam na conversa.",
+    "notStarted": "A conversa voltou à sua mensagem de {time}, mas {provider} não iniciou de novo.",
+    "filesFailed": "A conversa voltou à sua mensagem de {time}, mas {provider} não desfez as alterações nos arquivos."
   },
   "plugins": {
     "title": "Plugins",

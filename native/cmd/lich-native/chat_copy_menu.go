@@ -36,8 +36,9 @@ const (
 // messageMenu lays out message w under its right-click menu: Copy takes text,
 // as the copy button does; upTo the conversation up to the message; and Quote
 // while the body drawn under mdKey holds a selection. Both copies show the
-// copy button's check.
-func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, c *chatCopy, upTo func() string, mdKey, text string, w layout.Widget) D {
+// copy button's check. more is the rows of the message's own under them, nil
+// for none.
+func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, c *chatCopy, upTo func() string, mdKey, text string, more func() []ui.MenuEntry, w layout.Widget) D {
 	// The press on Quote lets the selection go before the menu acts: Quote
 	// takes what was selected when the menu opened.
 	wasOpen := c.menu.Opened()
@@ -53,6 +54,9 @@ func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, c *chatCopy, upTo
 		if c.quoted != "" {
 			quoted := c.quoted
 			e = append(e, ui.MenuEntry{Kind: ui.MenuSeparator}, ui.MenuEntry{Label: i18n.T("chat.quote.add"), OnClick: func() { quoting = quoted }})
+		}
+		if more != nil {
+			e = append(e, more()...)
 		}
 		return e
 	}

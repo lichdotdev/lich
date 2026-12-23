@@ -31,6 +31,8 @@ type chatBackend struct {
 	answers map[string]any
 	// fails is each method that answers HTTP 500, by its name.
 	fails map[string]bool
+	// holds keeps a method's answer back until its channel closes.
+	holds map[string]chan struct{}
 	// blobs is what /blob serves, by the rel asked; 404 for any other.
 	blobs map[string][]byte
 }
@@ -47,6 +49,12 @@ func newChatBackend(t testing.TB) (*chatBackend, *backend.Client) {
 		f.mu.Lock()
 		method := strings.TrimPrefix(r.URL.Path, "/rpc/")
 		f.calls = append(f.calls, method+" "+string(body))
+		hold := f.holds[method]
+		f.mu.Unlock()
+		if hold != nil {
+			<-hold
+		}
+		f.mu.Lock()
 		answer, fail := f.answers[method], f.fails[method]
 		f.mu.Unlock()
 		if fail {

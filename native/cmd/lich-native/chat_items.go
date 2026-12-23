@@ -74,10 +74,14 @@ func (u *window) chatRowBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r
 			return u.chatTaskNotes(gtx, th, p, sv.Kind, it, notes)
 		}
 		c := p.copyOf(it.ID)
+		text, draw := it.Text, func(gtx C) D { return u.chatUserRow(gtx, th, p, c, it) }
 		if r.command {
-			return u.messageMenu(gtx, th, p, c, func() string { return u.conversationUpTo(sv, it.ID) }, "user:"+it.ID, commandText(it), func(gtx C) D { return u.chatCommand(gtx, th, p, c, r) })
+			text, draw = commandText(it), func(gtx C) D { return u.chatCommand(gtx, th, p, c, r) }
 		}
-		return u.messageMenu(gtx, th, p, c, func() string { return u.conversationUpTo(sv, it.ID) }, "user:"+it.ID, it.Text, func(gtx C) D { return u.chatUserRow(gtx, th, p, c, it) })
+		message := func(gtx C) D {
+			return u.messageMenu(gtx, th, p, c, func() string { return u.conversationUpTo(sv, it.ID) }, "user:"+it.ID, text, func() []ui.MenuEntry { return u.rewindEntry(p, sv, it) }, draw)
+		}
+		return u.chatRewindUnder(gtx, th, p, sv, it, message)
 	case api.ItemAgent:
 		if r.tucked != "" {
 			dim := *th
@@ -698,7 +702,7 @@ func (u *window) chatAgent(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r c
 	if r.runText != "" {
 		text = r.runText
 	}
-	return u.messageMenu(gtx, th, p, c, func() string { return u.conversationUpTo(sv, it.ID) }, it.ID, text, func(gtx C) D { return u.chatAnswer(gtx, th, p, sv, r, c) })
+	return u.messageMenu(gtx, th, p, c, func() string { return u.conversationUpTo(sv, it.ID) }, it.ID, text, nil, func(gtx C) D { return u.chatAnswer(gtx, th, p, sv, r, c) })
 }
 
 // chatAnswer is chatAgent's text and, under a finished turn's answer, its foot.

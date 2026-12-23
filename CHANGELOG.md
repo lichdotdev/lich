@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Go back to one of your messages in a chat and write it again.** Right-click the message and pick Edit from here: it and everything after it leave the conversation, and its text returns to the message box, unsent. Only on Claude Code, which can put back the files its own tools edited since too.
 - **See which sessions left something running in the background.** Once you have read its last answer, a session whose agent left a server, a long command or a subagent running keeps a mark on its card until that work stops. Only in Claude Code's chat.
 - **Pick up the turns lich closed in the middle of.** After a crash, a quit or an update, a session whose turn was cut no longer comes back as finished: its card is marked and its menu has Continue, and a notice at start continues them all. Crush needs 0.99.0.
 - **Give a session a role and it becomes a bot that wakes on its own.** Make it a bot, in the card's menu, names the role; the Bot dialog then adds routines that run every few minutes or at a set time, on the days and hours you pick, with an optional command that wakes the agent only when it finds something. A run with nothing for you ends quietly and leaves the card read.

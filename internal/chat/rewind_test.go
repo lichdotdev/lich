@@ -139,17 +139,14 @@ func TestClaudeRewindWaitsOutTheTurnClosing(t *testing.T) {
 	}
 }
 
-// A refusal before anything went back leaves the chat as it ran; one part way
-// says so and still starts the chat again, on what Claude Code resumes.
+// A refusal before anything went back leaves the chat as it ran.
 func TestClaudeRewindRefused(t *testing.T) {
 	for name, tc := range map[string]struct {
-		ids      []string
-		files    bool
-		restarts int
+		ids   []string
+		files bool
 	}{
 		"the newest message":             {ids: []string{"u1", "stale-2"}},
 		"the newest message, with files": {ids: []string{"u1", "stale-2"}, files: true},
-		"part way":                       {ids: []string{"u1", "stale-2", "u3"}, restarts: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newRewindChat(t, tc.ids...)
@@ -157,13 +154,107 @@ func TestClaudeRewindRefused(t *testing.T) {
 			if _, err := r.rewind(2, tc.files); err == nil || !strings.Contains(err.Error(), "Claude Code did not") {
 				t.Fatalf("Rewind = %v, want Claude Code's refusal", err)
 			}
-			if got := r.spawns() - before; got != tc.restarts {
-				t.Errorf("restarts = %d, want %d", got, tc.restarts)
+			if got := r.spawns() - before; got != 0 {
+				t.Errorf("restarts = %d, want none", got)
 			}
 			if put := r.fakeRequests("rewind_files", "user_message_id"); len(put) != 0 {
 				t.Errorf("the files went back with the conversation where it was: %v", put)
 			}
 		})
+	}
+}
+
+// A refusal part way is a result, not an error: it says the conversation was
+// cut short of the message, apart from whether the chat started again on what
+// is left, and puts no file back.
+func TestClaudeRewindPartWay(t *testing.T) {
+	for name, starts := range map[string]bool{"starts again": true, "does not start again": false} {
+		t.Run(name, func(t *testing.T) {
+			r := newRewindChat(t, "u1", "stale-2", "u3")
+			if !starts {
+				r.loseClaude()
+			}
+			before, views := r.spawns(), r.viewSends()
+			got, err := r.rewind(2, true)
+			if err != nil {
+				t.Fatalf("Rewind: %v", err)
+			}
+			if !strings.Contains(got.Partial, "Claude Code did not go back") || got.Text != "" || got.Failed != "" || (got.NotStarted == "") != starts {
+				t.Errorf("rewound = %+v, want why it stopped, no message, and started again = %v", got, starts)
+			}
+			if restarted := r.spawns() == before+1; restarted != starts {
+				t.Errorf("restarted = %v, want %v", restarted, starts)
+			}
+			if r.viewSends() == views {
+				t.Error("no window was told to read the conversation again")
+			}
+			if put := r.fakeRequests("rewind_files", "user_message_id"); len(put) != 0 {
+				t.Errorf("the files went back with the conversation cut part way: %v", put)
+			}
+		})
+	}
+}
+
+// A window that reads a conversation whose agent does not start is given what
+// the transcript holds, a rewind's cut included, and why there is no agent;
+// with no conversation to show, the failure alone.
+func TestClaudeHistoryWithoutItsAgent(t *testing.T) {
+	r := newRewindChat(t, "u1", "u2")
+	r.loseClaude()
+	if got, err := r.rewind(2, false); err != nil || got.NotStarted == "" {
+		t.Fatalf("Rewind = %+v, %v; want a chat that did not start again", got, err)
+	}
+	r.writeClaudeTranscript("conv-r", append(rewindTranscript("u1", "u2"),
+		`{"type":"last-prompt","leafUuid":"a1","rewound":true,"cutUuid":"u2"}`)...)
+	items, err := r.svc.History(t.Context(), api.SessionIDOptions{ID: "s1"})
+	if err != nil {
+		t.Fatalf("History: %v", err)
+	}
+	var kinds []string
+	for _, it := range items {
+		kinds = append(kinds, it.Kind)
+	}
+	if !slices.Equal(kinds, []string{api.ItemUser, api.ItemAgent, api.ItemNotice}) || items[0].Text != "message 1" || items[2].Text == "" {
+		t.Errorf("read back %+v, want message 1, its answer and why no agent runs", items)
+	}
+
+	_ = r.db.SetProviderSession("s1", "conv-none")
+	if items, err := r.svc.History(t.Context(), api.SessionIDOptions{ID: "s1"}); err == nil {
+		t.Errorf("read back %+v of a conversation with no transcript, want the failure", items)
+	}
+}
+
+// loseClaude points lich at a Claude Code that is not there, so no chat starts.
+func (r *rig) loseClaude() {
+	r.t.Helper()
+	if _, err := r.db.SetSetting(r.t.Context(), api.SetSettingOptions{Key: "claude.bin", Value: r.home + "/gone"}); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// A message of images alone is one of the conversation's when it is read back,
+// so a rewind past it is no transcript that disagrees; stopped before an
+// answer, it is taken back as it was live.
+func TestClaudeRewindPastAMessageOfImagesAlone(t *testing.T) {
+	const image = `{"type":"user","uuid":"u2","parentUuid":"a1","message":{"content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA=="}}]}}`
+	r := newRewindChat(t, "u1")
+	png := writeAttachment(t, "a.png", pngHead)
+	r.promptWith("", png)
+	r.writeClaudeTranscript("conv-r", append(rewindTranscript("u1"), image)...)
+	got, err := r.rewind(2, false)
+	if err != nil {
+		t.Fatalf("Rewind: %v", err)
+	}
+	if !slices.Equal(got.Files, []string{png}) {
+		t.Errorf("handed back %+v, want the image", got)
+	}
+
+	c := &chatSession{conv: newConversation(func(api.ChatItem) {})}
+	r.writeClaudeTranscript("conv-i", append(rewindTranscript("u1"), image,
+		`{"type":"user","uuid":"i2","parentUuid":"u2","message":{"content":[{"type":"text","text":"[Request interrupted by user]"}]}}`)...)
+	readClaudeHistory(c, "conv-i")
+	if n := c.conv.turns(); n != 1 {
+		t.Errorf("%d messages after the image was stopped unanswered, want 1", n)
 	}
 }
 
@@ -497,6 +588,43 @@ func TestRelayedMessageWaitsOutTheSwitch(t *testing.T) {
 				t.Fatalf("Take: %v", err)
 			}
 			r.eventually("the relayed message at the agent", func() bool { return strings.Contains(r.fakeLog(), "relayed while switching") })
+		})
+	}
+}
+
+// A chat that went back and could not start again hands the message back
+// saying so, apart from the files, and still has every window read the
+// conversation: the messages it took out are gone.
+func TestClaudeRewindWhoseChatDoesNotStartAgain(t *testing.T) {
+	for id, filesFailed := range map[string]bool{"u2": false, "nocheck-2": true} {
+		t.Run(id, func(t *testing.T) {
+			r := newRewindChat(t, "u1", id)
+			r.loseClaude()
+			views := r.viewSends()
+			got, err := r.rewind(2, true)
+			if err != nil {
+				t.Fatalf("Rewind: %v", err)
+			}
+			if r.viewSends() == views {
+				t.Error("no window was told to read the conversation again")
+			}
+			if got.Text != "message 2" || got.NotStarted == "" || (got.Failed != "") != filesFailed {
+				t.Errorf("rewound = %+v, want message 2, why the chat did not start, and the files' failure %v", got, filesFailed)
+			}
+		})
+	}
+}
+
+// The providers the window offers a rewind on are those whose driver has one.
+func TestRewindKindsAreTheDriversThatGoBack(t *testing.T) {
+	for _, kind := range Kinds {
+		t.Run(kind, func(t *testing.T) {
+			r := newChat(t, kind)
+			_, can := r.svc.running("s1").drv.(rewindDriver)
+			listed, err := r.svc.RewindKinds(t.Context(), api.None{})
+			if err != nil || slices.Contains(listed, kind) != can {
+				t.Errorf("RewindKinds = %v, %v; the driver goes back = %v", listed, err, can)
+			}
 		})
 	}
 }
