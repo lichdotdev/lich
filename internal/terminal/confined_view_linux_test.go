@@ -34,7 +34,7 @@ func TestAConfinedSessionSeesNothingHiddenThroughLich(t *testing.T) {
 					}
 				}
 				bin := filepath.Join(t.TempDir(), "agent")
-				if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+				if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = --version ] || : > \"$HOME/up\"\nexec sleep 30\n"), 0o755); err != nil {
 					t.Fatal(err)
 				}
 				svc := New(stubBins{bin: bin, sandboxOn: true}, nil, events.New())
@@ -54,6 +54,12 @@ func TestAConfinedSessionSeesNothingHiddenThroughLich(t *testing.T) {
 					}
 					t.Cleanup(func() { _, _ = svc.Close(t.Context(), api.SessionIDOptions{ID: "s1"}) })
 				}
+				// Written by the agent alone: some providers are asked their
+				// --version before the spawn, outside the sandbox.
+				waitFor(t, func() bool {
+					_, err := os.Stat(filepath.Join(home, "up"))
+					return err == nil
+				}, "the agent never started")
 				proj := project.New(nil)
 				proj.SetSessionCheckout(func(string) string { return home })
 				proj.SetConfinedView(svc.ConfinedView)
