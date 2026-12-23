@@ -27,6 +27,10 @@ const fakeEnv = "LICH_CHAT_FAKE"
 // that checks what lich sent.
 const fakeLogEnv = "LICH_CHAT_FAKE_LOG"
 
+// fakeNoIDsEnv has the fake list no ids in its results, as a Claude Code that
+// does not know them.
+const fakeNoIDsEnv = "LICH_CHAT_FAKE_NOIDS"
+
 type fake struct {
 	in   *bufio.Reader
 	log  *os.File
@@ -36,6 +40,10 @@ type fake struct {
 	// person's answer.
 	asks    atomic.Int64
 	answers chan string
+	// back are messages a turn read and left for the turns after it.
+	back []map[string]any
+	// answering is the id of the message a Claude Code turn answers.
+	answering string
 	// out keeps a line the server writes whole beside the reader's.
 	out sync.Mutex
 }
@@ -118,6 +126,11 @@ func (f *fake) send(v any) {
 
 // next reads one message, nil at EOF.
 func (f *fake) next() map[string]any {
+	if len(f.back) > 0 {
+		m := f.back[0]
+		f.back = f.back[1:]
+		return m
+	}
 	for {
 		line, err := f.in.ReadString('\n')
 		if strings.TrimSpace(line) != "" {
@@ -166,6 +179,7 @@ func (f *fake) claude(args []string) {
 		case "user":
 			f.send(map[string]any{"type": "system", "subtype": "init", "session_id": session, "model": run.model, "permissionMode": run.mode,
 				"skills": []any{"deploy"}, "terminal_slash_commands": []any{"doctor"}})
+			f.answering = str(m, "uuid")
 			f.claudeTurn(run, claudeText(m))
 		}
 	}
@@ -215,7 +229,11 @@ func (f *fake) claudeShell(command string) {
 }
 
 func (f *fake) claudeResult(isError bool, terminal, text string) {
-	f.send(map[string]any{"type": "result", "subtype": "success", "is_error": isError, "terminal_reason": terminal, "result": text})
+	result := map[string]any{"type": "result", "subtype": "success", "is_error": isError, "terminal_reason": terminal, "result": text}
+	if f.answering != "" && os.Getenv(fakeNoIDsEnv) == "" {
+		result["user_message_uuids"] = []any{f.answering}
+	}
+	f.send(result)
 }
 
 func (f *fake) claudeTurn(run *fakeClaude, text string) {
@@ -289,7 +307,14 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 	case "background":
 		f.claudeStoppedTurn(msg)
 	case "wake":
-		f.claudeWakeTurn(msg)
+		f.claudeWakeTurn(msg, false)
+	case "wake-late":
+		f.claudeWakeTurn(msg, true)
+	case "nap":
+		// a turn with no tool left to end: what is steered in is the next one's
+		msg("m-nap", map[string]any{"type": "text", "text": "napping"})
+		f.back = append(f.back, f.next())
+		f.claudeResult(false, "completed", "napping")
 	case "subagents":
 		for line := range bytes.Lines(claudeSubagentLines) {
 			f.send(json.RawMessage(bytes.TrimSpace(line)))
@@ -348,6 +373,14 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 		if m := f.next(); str(m, "request", "subtype") == "interrupt" {
 			f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id")}})
 		}
+		f.claudeResult(true, "aborted_streaming", "")
+	case "slow-steer":
+		// a turn stopped with the next message already written behind it
+		behind := f.next()
+		msg("m6", map[string]any{"type": "text", "text": "steered"})
+		m := f.next()
+		f.back = append(f.back, behind)
+		f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id")}})
 		f.claudeResult(true, "aborted_streaming", "")
 	case "slow":
 		msg("m5", map[string]any{"type": "text", "text": "counting"})

@@ -19,8 +19,8 @@ const (
 )
 
 // Every provider whose terminal conversation lich reads: a message its agent
-// took is found in the shape that provider files it in, and one only quoted by
-// the agent or still queued is not.
+// took is found in the shape that provider files it in. One still queued, or
+// only quoted by the agent, is not.
 func TestTookReadsEveryTranscript(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -62,23 +62,32 @@ func TestTookReadsEveryTranscript(t *testing.T) {
 
 func TestTookReadsTheDatabases(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ kind, path, id, insert string }{
-		{providers.OpenCode, opencodeMessageDB(t), "ses_1", `INSERT INTO part VALUES ('p9','m1','ses_1',9,'{"type":"text","text":"` + tookTask + `"}')`},
-		{providers.Crush, crushMessageDB(t), "crush-1", `INSERT INTO messages VALUES ('m9','crush-1','user','[{"type":"text","data":{"text":"` + tookTask + `"}}]',9,0)`},
+	for _, tc := range []struct{ kind, path, id, quote, insert string }{
+		{providers.OpenCode, opencodeMessageDB(t), "ses_1",
+			`INSERT INTO part VALUES ('p8','m2','ses_1',8,'{"type":"text","text":"` + tookTask + `"}')`,
+			`INSERT INTO part VALUES ('p9','m1','ses_1',9,'{"type":"text","text":"` + tookTask + `"}')`},
+		{providers.Crush, crushMessageDB(t), "crush-1",
+			`INSERT INTO messages VALUES ('m8','crush-1','assistant','[{"type":"text","data":{"text":"` + tookTask + `"}}]',8,0)`,
+			`INSERT INTO messages VALUES ('m9','crush-1','user','[{"type":"text","data":{"text":"` + tookTask + `"}}]',9,0)`},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			src := usageSource{kind: tc.kind, path: tc.path, id: tc.id}
+			insert := func(statement string) {
+				t.Helper()
+				db, err := sql.Open("sqlite", tc.path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = db.Exec(statement)
+				if closeErr := db.Close(); err != nil || closeErr != nil {
+					t.Fatal(err, closeErr)
+				}
+			}
+			insert(tc.quote)
 			if took, known := tookIn(src, tookMark); took || !known {
-				t.Errorf("before = %v, %v, want false, true", took, known)
+				t.Errorf("quoted by the agent = %v, %v, want false, true", took, known)
 			}
-			db, err := sql.Open("sqlite", tc.path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = db.Exec(tc.insert)
-			if closeErr := db.Close(); err != nil || closeErr != nil {
-				t.Fatal(err, closeErr)
-			}
+			insert(tc.insert)
 			if took, known := tookIn(src, tookMark); !took || !known {
 				t.Errorf("after = %v, %v, want true, true", took, known)
 			}
@@ -91,6 +100,9 @@ func TestTookReadsOpencode2(t *testing.T) {
 	plantOpencode2DB(t)
 	if took, known := tookIn(opencode2Source(t, "ses_new"), "port the worktree hash"); !took || !known {
 		t.Errorf("tookIn = %v, %v, want true, true", took, known)
+	}
+	if took, known := tookIn(opencode2Source(t, "ses_new"), "The worktree port is a hash."); took || !known {
+		t.Errorf("tookIn of the agent's words = %v, %v, want false, true", took, known)
 	}
 }
 

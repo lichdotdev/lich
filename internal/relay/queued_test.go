@@ -212,15 +212,7 @@ func TestATaskWaitingOnBackgroundWorkIsNotFailedByTheNextOne(t *testing.T) {
 		w.end("one more thing done")
 		w.wantAnswer(second, "one more thing done")
 		w.wantOpen(first)
-
-		asked := func() bool {
-			return strings.Contains(w.term.written("s2")+strings.Join(w.term.promptsTo("s2"), ""), "lich reply "+first)
-		}
-		for deadline := time.Now().Add(2 * time.Second); !asked(); time.Sleep(time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatal("the worker was never asked for the task it left open")
-			}
-		}
+		w.wantAsked(first)
 		w.turn("CI is green")
 		w.wantAnswer(first, "CI is green")
 	})
@@ -285,4 +277,64 @@ func TestAQueuedTaskAtATerminalLichCannotReadIsTheNextTurns(t *testing.T) {
 	w.wantOpen(task)
 	w.turn("the docs are written")
 	w.wantAnswer(task, "the docs are written")
+}
+
+// wantAsked fails unless the worker was asked for the task it left open.
+func (w *queueWorker) wantAsked(ticket string) {
+	w.t.Helper()
+	asked := func() bool {
+		return strings.Contains(w.term.written("s2")+strings.Join(w.term.promptsTo("s2"), ""), "lich reply "+ticket)
+	}
+	for deadline := time.Now().Add(2 * time.Second); !asked(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			w.t.Fatal("the worker was never asked for the task it left open")
+		}
+	}
+}
+
+// A task joined into the turn another one started does not take that turn from
+// it: the first is answered by the turn's end, the second asked for.
+func TestATaskJoinedIntoAnothersTurnLeavesItItsAnswer(t *testing.T) {
+	t.Parallel()
+	w := newQueueWorker(t, false)
+	first := w.send("first")
+	w.begin(first)
+	second := w.send("second")
+	w.read(second)
+	w.end("both done")
+	w.wantAnswer(first, "both done")
+	w.wantOpen(second)
+	w.wantAsked(second)
+	w.turn("second done")
+	w.wantAnswer(second, "second done")
+}
+
+// Stopped, a task's turn answers nothing and has still read it: the end of the
+// next task's turn is that one's alone.
+func TestAStoppedTaskIsNotFailedWithTheNextOne(t *testing.T) {
+	t.Parallel()
+	eachQueueSurface(t, func(t *testing.T, w *queueWorker) {
+		first := w.send("first")
+		w.begin(first)
+		second := w.send("second")
+		w.svc.Observe("s2", stateInterrupted)
+		w.wantOpen(first)
+		w.turn("second done", second)
+		w.wantAnswer(second, "second done")
+		w.wantOpen(first)
+		w.wantAsked(first)
+	})
+}
+
+// A task may go in while the session still reads as idle, behind a message the
+// person has just sent: that turn never read it, and does not end it.
+func TestATaskSentToASessionReadAsIdleWaitsForItsTurn(t *testing.T) {
+	t.Parallel()
+	eachQueueSurface(t, func(t *testing.T, w *queueWorker) {
+		task := w.send("write the docs")
+		w.turn("what the person asked")
+		w.wantOpen(task)
+		w.turn("the docs are written", task)
+		w.wantAnswer(task, "the docs are written")
+	})
 }

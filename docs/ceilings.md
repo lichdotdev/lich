@@ -1319,18 +1319,27 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   answers neither, as before.
 - **Which turn a queued task runs in is exact in a chat and read off the conversation in a terminal**
   (`internal/relay/observe.go`, `turnCandidates`, `begins`; `chat.Take`, `terminal.Took`): a chat keeps the queue
-  itself, on every provider that has one, runs one message a turn and says when each starts. In a terminal the
-  queue is the provider's, so at a turn's end lich looks for the task's envelope among the messages that
-  provider's conversation says the agent was given, however it runs its queue: Claude Code joins a queued message
-  into the turn running when a tool ends (measured), and for the others neither the order nor the joining was
-  measured. What the person typed at that session is never reported to the relay
-  in either view: it is only known not to be the task, so its turn ends no task still queued behind it. What stays:
-  - Two tasks read inside one turn cannot be told apart by its end. Both come back `unanswered` and the worker is
-    asked to name each ticket, which still takes its answer.
+  itself, on every provider that has one, runs one message a turn and says when each starts. Claude Code can still
+  run a turn of its own ahead of it, for a message steered in after the last tool or for background work that
+  ended: `internal/chat/claude.go`, `answersTurn`, tells its result apart by the message ids it lists (measured on
+  2.1.356). In a terminal the queue is the provider's, so at a turn's end lich looks for the task's envelope among
+  the messages that provider's conversation says the agent was given, however it runs its queue: Claude Code joins
+  a queued message into the turn running when a tool ends (measured), and for the others neither the order nor the
+  joining was measured. What the person typed at that session is never reported to the relay in either view: it is
+  only known not to be the task, so its turn ends no task still queued behind it. What stays:
+  - A task read inside a turn that was already another's leaves that turn's answer to the first
+    (`ownTurnLocked`): it stays open and the worker is asked for it once. Two tasks read inside a turn that was
+    neither's cannot be told apart by its end: both come back `unanswered` and the worker is asked to name each
+    ticket, which still takes its answer.
+  - A turn stopped by the person answers nothing, and the task it had read stays open: the end of the next task's
+    turn answers that one alone, and the worker is asked for the first.
+  - A Claude Code whose results list no message ids gives no sign of which one a result answers. After a message
+    steered in with no tool left to end, the tasks queued behind that turn come back `unanswered`, and so does one
+    that raced the turn background work starts.
   - A task whose turn ended on background work, or on an errand of its own, stays open while the next one runs.
     That one's end answers it alone, and the worker is asked once for the first, whose work may have ended
-    inside that turn; the turn after answers it, one the person starts included. Two left waiting that way at
-    once are the case above.
+    inside that turn; the turn after answers it, one the person starts included. Background work
+    that outlives the next task's turn too leaves both waiting, and two waiting at once both end `unanswered`.
   - Cursor CLI in a terminal keeps no conversation lich reads, so there only the turn running when the task went in
     is discounted: behind another queued message, a task can still come back `unanswered` before it is read. Not
     discounted further because a queue that joins would then leave the ticket open for good.

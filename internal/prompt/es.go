@@ -26,7 +26,7 @@ var es = Catalog{
 		"decir cuál de ellas era ese turno, y por eso ninguna pudo responderse por ti. Una en la " +
 		"que sigues trabajando todavía acepta su respuesta, y toda respuesta a partir de ahora " +
 		"tiene que nombrar su ticket: lich reply <ticket> \"<respuesta>\".",
-	LeftOpenNudge: "Tu turno respondió a otra petición, y lo que aparece aquí sigue abierto, de un turno anterior:\n%[1]s\n" +
+	LeftOpenNudge: "Tu turno respondió a otra petición, y lo que aparece aquí sigue abierto:\n%[1]s\n" +
 		"Si ese trabajo ya está hecho, responde ahora por su ticket. Si no, termínalo primero.",
 	CompactReminder: Plural{
 		One: "Tu conversación acaba de compactarse, y %[1]d petición enviada a esta sesión " +

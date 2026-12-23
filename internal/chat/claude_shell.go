@@ -102,7 +102,7 @@ func (d *claudeDriver) shellEnded(command string, out []string) {
 			{"type": "text", "text": "<bash-input>" + claudeEscape.Replace(command) + "</bash-input>"},
 			{"type": "text", "text": "<bash-stdout>" + shortenTo(out[2], claudeShellToModel) + "</bash-stdout><bash-stderr>" + shortenTo(out[3], claudeShellToModel) + "</bash-stderr>"},
 		}
-		if err := d.c.out.send(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": lines}}); err != nil {
+		if err := d.sendTurn(lines); err != nil {
 			d.c.conv.notice(err.Error())
 			d.c.endTurn(stopError)
 		}

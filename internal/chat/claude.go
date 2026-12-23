@@ -1,11 +1,14 @@
 package chat
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -56,6 +59,19 @@ type claudeDriver struct {
 	// follows opens the turn Claude Code starts on its own (claudeWake).
 	bgTasks int
 	wake    bool
+	// sent is the id of the message the chat's turn went out with, "" for a
+	// turn Claude Code started on its own, and woke is whether one of those
+	// runs ahead of it: a result is the chat's turn's only when it says so
+	// (answersTurn).
+	sent string
+	woke bool
+	// listsIDs is whether this Claude Code's results list the messages they
+	// answer. One that does not needs a guess: steered is whether a message
+	// written into the turn running has had no tool end since, and behind
+	// whether one like it was left over with more queued behind it, its turn
+	// then running ahead of theirs.
+	listsIDs        bool
+	steered, behind bool
 	// loggedOut is a turn Claude Code refused for want of a login, until the
 	// result that ends it.
 	loggedOut bool
@@ -116,6 +132,10 @@ type claudeLine struct {
 	Result   string   `json:"result"`
 	Errors   []string `json:"errors"`
 	Terminal string   `json:"terminal_reason"`
+	// Answered are the ids of the messages the turn answered, those it took in
+	// as it ran included; none for a turn Claude Code started on its own
+	// (measured on 2.1.356).
+	Answered []string `json:"user_message_uuids"`
 	// prompt_suggestion
 	Suggestion string `json:"suggestion"`
 	// the tool's own reading of its result, live and in the transcript
@@ -234,11 +254,29 @@ func (d *claudeDriver) control(ctx context.Context, request map[string]any) (cla
 	}
 }
 
-func (d *claudeDriver) prompt(m message) error {
+func (d *claudeDriver) prompt(m message) error { return d.sendTurn(claudeContent(m)) }
+
+// sendTurn sends the message the chat's turn is about.
+func (d *claudeDriver) sendTurn(content any) error {
+	id := messageID()
 	d.mu.Lock()
-	d.interrupted = false
+	d.interrupted, d.sent = false, id
 	d.mu.Unlock()
-	return d.c.out.send(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": claudeContent(m)}})
+	return d.write(id, content)
+}
+
+// write sends content as a user message under id, which the result of the turn
+// that answers it lists.
+func (d *claudeDriver) write(id string, content any) error {
+	return d.c.out.send(map[string]any{"type": "user", "uuid": id, "message": map[string]any{"role": "user", "content": content}})
+}
+
+// messageID is a random UUID, the form Claude Code takes a message's id in.
+func messageID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
 // claudeContent is m as a user message's content: its text alone, or the
@@ -263,8 +301,14 @@ func claudeContent(m message) any {
 }
 
 // follow writes the message during the turn: Claude Code takes it into the
-// turn running, after the denied question (measured on 2.1.328).
-func (d *claudeDriver) follow(m message) error { return d.prompt(m) }
+// turn running, after the denied question (measured on 2.1.328). With no tool
+// left to end in it, the message is Claude Code's next turn instead.
+func (d *claudeDriver) follow(m message) error {
+	d.mu.Lock()
+	d.interrupted, d.steered = false, true
+	d.mu.Unlock()
+	return d.write(messageID(), claudeContent(m))
+}
 
 func (d *claudeDriver) cancel() error {
 	d.mu.Lock()
@@ -351,6 +395,11 @@ func (d *claudeDriver) handle(raw []byte) {
 	default:
 		if line.Type == "user" {
 			d.shellResults(line)
+			if bytes.Contains(line.Message.Content, []byte(`"tool_result"`)) {
+				d.mu.Lock()
+				d.steered = false
+				d.mu.Unlock()
+			}
 		}
 		readClaudeMessage(d.c, line, false)
 	}
@@ -579,6 +628,32 @@ func blockText(raw json.RawMessage) string {
 	return strings.Join(parts, "\n")
 }
 
+// answersTurn is whether a result ends the turn the chat has open. Claude Code
+// may first run a turn of its own: a message steered in after the last tool
+// ended, or a background task's end, each while lich already began the next
+// turn (measured on 2.1.356). A Claude Code that lists no ids leaves nothing to
+// tell those apart, and the turn ends without words rather than with another's.
+func (d *claudeDriver) answersTurn(line claudeLine) bool {
+	queued := d.c.queued()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	raced := d.woke && d.sent != ""
+	d.woke = false
+	if len(line.Answered) > 0 {
+		d.listsIDs = true
+		return d.sent == "" || slices.Contains(line.Answered, d.sent)
+	}
+	if d.listsIDs {
+		return !raced
+	}
+	if raced || d.behind {
+		d.c.disown()
+	}
+	d.behind = queued && (d.behind || d.steered)
+	d.steered = false
+	return true
+}
+
 // result ends the turn. An interrupt ends it as an error during execution
 // (measured), which is the person's cancel, not a failure.
 func (d *claudeDriver) result(line claudeLine) {
@@ -587,6 +662,17 @@ func (d *claudeDriver) result(line claudeLine) {
 	d.interrupted, d.loggedOut = false, false
 	d.mu.Unlock()
 	text := strings.TrimSpace(strings.Join(append([]string{line.Result}, line.Errors...), "\n"))
+	if !d.answersTurn(line) {
+		d.c.disown()
+		switch {
+		case interrupted:
+			// The stop was meant for the chat's turn, which starts now.
+			_ = d.cancel()
+		case line.IsError && text != "":
+			d.c.failure(text)
+		}
+		return
+	}
 	switch {
 	case !line.IsError:
 		d.compactResult(text)

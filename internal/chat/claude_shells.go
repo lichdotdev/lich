@@ -367,7 +367,17 @@ func (d *claudeDriver) claudeWake() {
 	wake := d.wake
 	d.wake = false
 	d.mu.Unlock()
-	if wake && d.c.beginTurn() == nil {
+	if !wake {
+		return
+	}
+	began := d.c.beginTurn() == nil
+	d.mu.Lock()
+	if began {
+		d.sent = ""
+	}
+	d.woke = !began
+	d.mu.Unlock()
+	if began {
 		d.c.markStart()
 	}
 }

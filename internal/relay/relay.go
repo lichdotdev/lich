@@ -374,19 +374,18 @@ type ticket struct {
 	// began; a turn that ends without it never started here.
 	sawBusy bool
 	// skipTurns is how many turn endings belong to work that was already running
-	// when the message was delivered. Every provider queues typed input, so a
-	// message handed to a busy session is answered a turn later — and the ending
-	// of the turn in progress says nothing about this request.
+	// when the message was delivered, which say nothing about this request. It
+	// decides only where lich cannot tell what the agent has read (readBy).
 	skipTurns int
-	// queued is whether the message went in behind a turn, or behind another
-	// errand's message no turn has read yet.
-	queued bool
 	// began closes when the target's chat starts the turn carrying the message,
 	// nil in a terminal.
 	began <-chan struct{}
 	// begun is whether a turn that read the message has ended. The errand is
 	// still open after it when that turn was left waiting (turnCandidates).
 	begun bool
+	// owns is whether the turn running was already this errand's when another
+	// message came in behind it (ownTurnLocked).
+	owns bool
 	// askedFor is whether the worker was asked for an errand left open that way
 	// (leftOpenLocked).
 	askedFor bool
@@ -855,6 +854,7 @@ func (s *Service) handOff(id string, t *ticket, kind string) error {
 // stampDelivery stamps the ticket as delivered now and reports whether the
 // target was busy, which decides the turn this message lands in.
 func (s *Service) stampDelivery(t *ticket) bool {
+	read := s.readOpen(t.targetID)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Read here rather than at Send: a queued message can wait out a whole setup
@@ -863,12 +863,7 @@ func (s *Service) stampDelivery(t *ticket) bool {
 	busy := s.state[t.targetID] == stateBusy
 	if busy {
 		t.skipTurns = 1
-	}
-	t.queued = busy
-	for _, other := range s.tickets {
-		if other != t && other.targetID == t.targetID && !other.delivered.IsZero() && !other.begun {
-			t.queued = true
-		}
+		s.ownTurnLocked(t.targetID, read)
 	}
 	// Stamped before the write, not after: a delivery is two writes a beat apart
 	// (see typeIn), and turn accounting ignores an undelivered ticket. A target

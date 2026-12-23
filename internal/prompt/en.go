@@ -31,7 +31,7 @@ var en = Catalog{
 		"which is why none of them could be answered for you. One you are still working on " +
 		"still takes its answer, and every answer from here on has to name its ticket: " +
 		"lich reply <ticket> \"<answer>\".",
-	LeftOpenNudge: "Your turn answered another request, and what is listed here is still open, from an earlier turn:\n%[1]s\n" +
+	LeftOpenNudge: "Your turn answered another request, and what is listed here is still open:\n%[1]s\n" +
 		"If its work is done, answer it now by its ticket. If not, finish it first.",
 	CompactReminder: Plural{
 		One: "Your conversation was just compacted, and %[1]d request relayed to this session " +

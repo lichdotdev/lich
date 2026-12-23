@@ -39,7 +39,7 @@ func tookIn(src usageSource, mark string) (took, known bool) {
 		}
 		return transcriptTook(path, read, mark)
 	}
-	texts := sessionDBTexts(src.path, queriesFor(src).search, src.id)
+	texts := sessionDBTexts(src.path, queriesFor(src).asked, src.id)
 	return slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(text, mark) }), len(texts) > 0
 }
 

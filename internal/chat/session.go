@@ -358,6 +358,22 @@ func (c *chatSession) holdForNext(m message) bool {
 	return c.hold(pending{msg: m})
 }
 
+// queued is whether a message waits for the turn running to end.
+func (c *chatSession) queued() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.next) > 0
+}
+
+// disown leaves what the agent said so far out of the turn's final message: it
+// answered something else.
+func (c *chatSession) disown() {
+	from := len(c.conv.snapshot())
+	c.mu.Lock()
+	c.from = from
+	c.mu.Unlock()
+}
+
 // holdFirst is hold ahead of the messages already waiting.
 func (c *chatSession) holdFirst(p pending) bool {
 	c.mu.Lock()
