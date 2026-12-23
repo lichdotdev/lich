@@ -124,7 +124,7 @@ func (r *conflictResolver) layout(gtx C, th *ui.Theme, p *reviewPanel) (closed b
 	well := th.On(th.Background)
 	r.result.OnUpdate = func(u godemirror.Update) { r.updated(u, well) }
 	r.redecorate(well)
-	closed = r.actions(gtx, p)
+	closed = r.actions(gtx, th, p)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return r.header(gtx, th, p) }),
 		layout.Flexed(1, func(gtx C) D { return r.panes(gtx, th, p) }),
@@ -134,7 +134,7 @@ func (r *conflictResolver) layout(gtx C, th *ui.Theme, p *reviewPanel) (closed b
 }
 
 // actions runs what the header's and the gutters' buttons asked for.
-func (r *conflictResolver) actions(gtx C, p *reviewPanel) bool {
+func (r *conflictResolver) actions(gtx C, th *ui.Theme, p *reviewPanel) bool {
 	doc := r.doc()
 	var changes []godemirror.ChangeSpec
 	acted := !r.focused
@@ -184,12 +184,17 @@ func (r *conflictResolver) actions(gtx C, p *reviewPanel) bool {
 	if left, _ := r.model.unresolved(doc); r.apply.Clicked(gtx) && left == 0 {
 		p.saveResolution(r)
 	}
-	return r.closeAsked(gtx)
+	return r.closeAsked(gtx, th)
 }
 
 // closeAsked is the header's × or Esc.
-func (r *conflictResolver) closeAsked(gtx C) bool {
+func (r *conflictResolver) closeAsked(gtx C, th *ui.Theme) bool {
 	closed := r.close.Click.Clicked(gtx)
+	// Esc is an open menu's or dialog's first, then the editor's while it
+	// has more than one cursor.
+	if th.Overlays.Open() || len(r.result.State().Selection().Ranges()) > 1 {
+		return closed
+	}
 	for {
 		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
 		if !ok {

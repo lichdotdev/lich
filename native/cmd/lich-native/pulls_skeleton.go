@@ -11,23 +11,23 @@ import (
 
 // skeletonHeading is titleRow: the title beside the actions Open in Session,
 // Merge and ⋯ as blocks of their size.
-func skeletonHeading(gtx C, th *ui.Theme) D {
+func skeletonHeading(gtx C, th *ui.Theme, below layout.Widget) D {
 	var session, merge, more ui.Clickable
 	sessionB := th.Button(&session, i18n.T("pulls.pulls.openInSession"))
-	sessionB.Icon, sessionB.Size = icPullSession, ui.SizeSM
+	sessionB.Icon, sessionB.Variant, sessionB.Size = icPullSession, ui.VariantSecondary, ui.SizeSM
 	mergeB := th.Button(&merge, i18n.T("pulls.pullRequestView.merge"))
-	mergeB.Icon, mergeB.Size = icPullMerged, ui.SizeSM
+	mergeB.Icon, mergeB.Variant, mergeB.Size = icPullMerged, ui.VariantOutline, ui.SizeSM
 	moreB := th.Button(&more, "")
-	moreB.Icon, moreB.Size = icPullMore, ui.SizeIconSM
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Flexed(1, ui.Spanning(th.SkeletonText(ui.TextSM, ui.Space(64)).Layout)),
-		ui.Gap(4),
-		layout.Rigid(th.SkeletonShape(sessionB.Layout).Layout),
-		ui.Gap(2),
-		layout.Rigid(th.SkeletonShape(mergeB.Layout).Layout),
-		ui.Gap(2),
-		layout.Rigid(th.SkeletonShape(moreB.Layout).Layout),
-	)
+	moreB.Icon, moreB.Variant, moreB.Size = icPullMore, ui.VariantGhost, ui.SizeIconSM
+	actions := func(gtx C) D {
+		return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(2), Justify: ui.JustifyEnd}.Layout(gtx,
+			ui.WrapItem(th.SkeletonShape(sessionB.Layout).Layout),
+			ui.WrapItem(th.SkeletonShape(mergeB.Layout).Layout),
+			ui.WrapItem(th.SkeletonShape(moreB.Layout).Layout),
+		)
+	}
+	title := func(gtx C) D { return th.SkeletonText(ui.TextSM, ui.Space(64)).Layout(gtx) }
+	return pullHead(gtx, title, actions, below)
 }
 
 // skeletonTabOrder is every tab a pull request can show, as tabsOf lists them.

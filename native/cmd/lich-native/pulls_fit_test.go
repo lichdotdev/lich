@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"image"
+	"net/http"
 	"testing"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/fonts"
 	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -68,6 +71,26 @@ func TestAPullsRowsAgeFitsItsColumn(t *testing.T) {
 			age := shortAge(now.Add(-ago).Format(time.RFC3339), now)
 			if got, room := naturalWidth(gtx, th.Text(ui.TextXS, age).Mono().Layout), gtx.Dp(lineWhenWidth); got > room {
 				t.Errorf("%q is %dpx in a %dpx column", age, got, room)
+			}
+		}
+	})
+}
+
+// The head's skeleton stacks its buttons where the loaded head does, so
+// nothing under it moves when the pull request arrives.
+func TestThePullHeadSkeletonIsAsTallAsTheLoadedOne(t *testing.T) {
+	stub := &rpcStub{answer: func(string, []json.RawMessage) (any, int) { return nil, http.StatusNotFound }}
+	p := newPullsScreen(newPullsStore(t.Context(), stub.client(t), newForgeStore(stub.client(t), func() {}), func() {}), new(ui.Root))
+	p.show(backend.Project{ID: "p", Path: "/repo"}, "main", 0)
+	d := backend.PRDetail{Number: 7, Title: "A title", URL: "https://github.com/o/r/pull/7", State: "OPEN"}
+	var v pullView
+	v.init()
+	th := appTheme(t)
+	inEveryLocale(t, func(t *testing.T) {
+		for width := 400; width <= 900; width++ {
+			loaded := v.titleRow(fitContext(width), th, p, d, &pullsAction{}, nil).Size.Y
+			if got := skeletonHeading(fitContext(width), th, nil).Size.Y; got != loaded {
+				t.Fatalf("%d wide: the skeleton head is %dpx tall, the loaded one %dpx", width, got, loaded)
 			}
 		}
 	})

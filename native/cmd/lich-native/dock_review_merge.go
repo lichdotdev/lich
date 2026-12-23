@@ -109,12 +109,14 @@ func (p *reviewPanel) layoutMerge(gtx C, th *ui.Theme) D {
 		func(gtx C) D { return ui.Fill(gtx, fill, 0) },
 		func(gtx C) D {
 			return layout.Inset{Left: ui.Space(3), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, p.mergeRow(th, tone, left)...)
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, p.mergeRow(gtx, th, tone, left)...)
 			})
 		})
 }
 
-func (p *reviewPanel) mergeRow(th *ui.Theme, tone color.NRGBA, left int) []layout.FlexChild {
+// mergeRow is the strip's content: the buttons go under the text where the two
+// do not fit on one line, or the text is squeezed into pieces of words.
+func (p *reviewPanel) mergeRow(gtx C, th *ui.Theme, tone color.NRGBA, left int) []layout.FlexChild {
 	m := &p.merge
 	if m.asking {
 		abort := th.Button(&m.confirm, i18n.T("git.merge.abort"))
@@ -140,12 +142,25 @@ func (p *reviewPanel) mergeRow(th *ui.Theme, tone color.NRGBA, left int) []layou
 	if left > 0 {
 		blocked = i18n.T("git.merge.commitBlocked")
 	}
-	return []layout.FlexChild{
-		layout.Flexed(1, para(th.Text(ui.TextSM, mergingText(p.git)).In(tone)).Layout),
-		ui.Gap(2),
-		layout.Rigid(abort.Layout), ui.Gap(2),
-		layout.Rigid(func(gtx C) D { return th.Tooltip(p.root, &m.commitTip, blocked).Layout(gtx, commit.Layout) }),
+	text := para(th.Text(ui.TextSM, mergingText(p.git)).In(tone)).Layout
+	buttons := func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(abort.Layout), ui.Gap(2),
+			layout.Rigid(func(gtx C) D { return th.Tooltip(p.root, &m.commitTip, blocked).Layout(gtx, commit.Layout) }),
+		)
 	}
+	if naturalWidth(gtx, text)+gtx.Dp(ui.Space(2))+naturalWidth(gtx, buttons) <= gtx.Constraints.Max.X {
+		return []layout.FlexChild{layout.Flexed(1, text), ui.Gap(2), layout.Rigid(buttons)}
+	}
+	return []layout.FlexChild{layout.Flexed(1, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(text), ui.VGap(1.5),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return layout.E.Layout(gtx, buttons)
+			}),
+		)
+	})}
 }
 
 // endMerge commits the merge, or aborts it.

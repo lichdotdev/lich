@@ -87,3 +87,41 @@ func TestConversationSkeletonRowsStandWhereTheLoadedOnesDo(t *testing.T) {
 		t.Errorf("rows stand %dpx apart, want %d", got, gtx.Dp(talkSaidGap))
 	}
 }
+
+// firstInk is the first row of pixels w paints in a panel of the island's.
+func firstInk(t *testing.T, w func(gtx C, th *ui.Theme)) int {
+	t.Helper()
+	r := newFrameRig(image.Pt(narrowPullsIsland, 400), w)
+	r.ground = ui.Dark.Background
+	r.frame()
+	img := renderRig(t, r)
+	for y := range r.size.Y {
+		for x := range r.size.X {
+			if img.RGBAAt(x, y) != img.RGBAAt(r.size.X-1, r.size.Y-1) {
+				return y
+			}
+		}
+	}
+	t.Fatal("nothing was painted")
+	return 0
+}
+
+// The first skeleton row stands where the loaded tab's first one does: a line
+// at the panel's top, the conversation's talkTop down.
+func TestTabSkeletonsStartWhereTheLoadedTabsDo(t *testing.T) {
+	line := firstInk(t, func(gtx C, th *ui.Theme) {
+		gtx.Constraints.Min.Y = 0
+		skeletonLine(gtx, th, skeletonTitles[0])
+	})
+	if got := firstInk(t, func(gtx C, th *ui.Theme) { skeletonList(gtx, th) }); got != line {
+		t.Errorf("the list skeleton starts at %d, a line at the panel's top at %d", got, line)
+	}
+	entry := firstInk(t, func(gtx C, th *ui.Theme) {
+		gtx.Constraints.Min.Y = 0
+		skeletonTalkEntry(gtx, th, 0)
+	})
+	want := entry + int(talkTop)
+	if got := firstInk(t, func(gtx C, th *ui.Theme) { skeletonConversation(gtx, th) }); got != want {
+		t.Errorf("the conversation skeleton starts at %d, want %d", got, want)
+	}
+}

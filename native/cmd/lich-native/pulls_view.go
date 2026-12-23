@@ -198,16 +198,7 @@ func (v *pullView) layout(gtx C, th *ui.Theme, p *pullsScreen, act *pullsAction)
 
 // loadingLayout is the pull request while it is read.
 func (v *pullView) loadingLayout(gtx C, th *ui.Theme, p *pullsScreen) D {
-	heading := func(gtx C, below layout.Widget) D {
-		if below == nil {
-			return skeletonHeading(gtx, th)
-		}
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return skeletonHeading(gtx, th) }),
-			ui.VGap(1),
-			layout.Rigid(below),
-		)
-	}
+	heading := func(gtx C, below layout.Widget) D { return skeletonHeading(gtx, th, below) }
 	return v.withToolbar(gtx, th, p, heading,
 		func(gtx C) D { return v.skeletonTabs(gtx, th) }, func(gtx C) D { return v.skeletonTab(gtx, th) })
 }
@@ -279,21 +270,29 @@ func (v *pullView) backButton(gtx C, th *ui.Theme, p *pullsScreen) D {
 	return v.withTip(gtx, th, p, "back", i18n.T(forgeKey(v.forge, "pulls.pullsNav.back", "pulls.pullsNav.backGitLab")), b.Layout)
 }
 
-// titleRow is the title beside the actions, or over them where both do not
-// fit; below, when there is one, stands under the title at the left.
+// titleRow is the pull request's title and actions, as pullHead places them.
 func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, below layout.Widget) D {
 	v.editClicks(gtx, d, act)
+	title := func(gtx C) D { return v.heading(gtx, th, p, d, act) }
+	actions := func(gtx C) D { return v.actions(gtx, th, p, d, act) }
+	return pullHead(gtx, title, actions, below)
+}
+
+// pullHead is the title beside the actions, or over them where both do not
+// fit; below, when there is one, stands under the title at the left. The
+// loading head is laid out by it too, so nothing moves when the read lands.
+func pullHead(gtx C, title, actions, below layout.Widget) D {
 	heading := func(gtx C) D {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
-		return layout.W.Layout(gtx, func(gtx C) D { return v.heading(gtx, th, p, d, act) })
+		return layout.W.Layout(gtx, title)
 	}
-	actions, size := v.recordActions(gtx, th, p, d, act)
+	line, size := recordActions(gtx, actions)
 	stacked := size.Y > gtx.Dp(ui.Space(8)) || gtx.Constraints.Max.X-size.X < gtx.Dp(pullsTitleMinWidth)
 	if stacked {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(heading),
 			ui.VGap(1),
-			layout.Rigid(func(gtx C) D { return v.actionsLine(gtx, th, p, d, act, size.Y, below) }),
+			layout.Rigid(func(gtx C) D { return actionsLine(gtx, actions, size.Y, below) }),
 		)
 	}
 	beside := func(gtx C) D {
@@ -301,7 +300,7 @@ func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 			layout.Flexed(1, heading),
 			ui.Gap(4),
 			layout.Rigid(func(gtx C) D {
-				actions.Add(gtx.Ops)
+				line.Add(gtx.Ops)
 				return D{Size: size}
 			}),
 		)
@@ -314,16 +313,15 @@ func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 
 // actionsLine is the actions on their own line, with below in the room at
 // their left when that wraps them no further than height, or under them.
-func (v *pullView) actionsLine(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, height int, below layout.Widget) D {
+func actionsLine(gtx C, actions layout.Widget, height int, below layout.Widget) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	actions := func(gtx C) D { return v.actions(gtx, th, p, d, act) }
 	if below == nil {
 		return actions(gtx)
 	}
 	room := gtx
 	room.Constraints.Max.X -= naturalWidth(gtx, below) + gtx.Dp(ui.Space(2))
 	room.Constraints.Min.X = room.Constraints.Max.X
-	if _, narrowed := v.recordActions(room, th, p, d, act); narrowed.Y > height {
+	if _, narrowed := recordActions(room, actions); narrowed.Y > height {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(actions), ui.VGap(1), layout.Rigid(below))
 	}
 	return layout.Flex{}.Layout(gtx,
@@ -375,11 +373,11 @@ func (v *pullView) stepper(gtx C, th *ui.Theme, p *pullsScreen) D {
 }
 
 // recordActions lays the actions at the width they want on one line, for
-// withToolbar to place or to drop for the stacked layout.
-func (v *pullView) recordActions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) (op.CallOp, image.Point) {
+// pullHead to place or to drop for the stacked layout.
+func recordActions(gtx C, actions layout.Widget) (op.CallOp, image.Point) {
 	macro := op.Record(gtx.Ops)
 	gtx.Constraints.Min = image.Point{}
-	size := v.actions(gtx, th, p, d, act).Size
+	size := actions(gtx).Size
 	return macro.Stop(), size
 }
 
