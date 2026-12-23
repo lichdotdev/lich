@@ -1617,7 +1617,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`internal/bots`, `observeRun`). Quiet by `[[quiet]]` reads the final message, which lich cannot read for
   Cursor CLI in a terminal (only `routine_quiet` works there) nor for Crush below 0.99.0, which reports no turn
   end at all: its run stays in flight until `maxRunLength` (3 hours) ends it as failed, holding that bot's
-  routines meanwhile. A done that arrives before the session reported busy is the turn already running when the
+  routines meanwhile. The 3 hours leave out the time the turn waits on the person (`heldTime`), so a question
+  nobody answers holds the bot's routines until somebody does or the session's process ends. A done that arrives before the session reported busy is the turn already running when the
   routine was handed over, and is skipped; a provider that reports no busy leaves its run waiting for the same
   3 hours. Five failed runs in a row pause the bot until the person resumes it, and the daily limit (48 runs by
   default) pauses it until local midnight.
@@ -1649,7 +1650,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   needs the final message lich reads for a relayed task: Cursor CLI in a terminal and Crush below 0.99.0 post
   only by calling `channel_post`, and stay silent otherwise. A member's turn ends when its seat reports the end
   after a start, its process exits, or a deadline passes (`endStaleWakes`): 10 minutes with no start seen, 3 hours
-  with no end. A seat that reports no status (Crush below 0.99.0), or whose start the hooks lost, holds the
+  with no end. The time it waits on the person is left out of the 3 hours, so a question nobody answers keeps the
+  slot until somebody does or the seat's process ends. A seat that reports no status (Crush below 0.99.0), or whose start the hooks lost, holds the
   member's slot until that deadline, so messages meanwhile reach it at most once every 10 minutes, and a turn
   longer than that can be handed the next wake while it still runs. Members are sessions of the channel's project.
 - **A bot that waits on someone in a channel is chased only if it says so, twice, and lich forgets it on

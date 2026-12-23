@@ -85,6 +85,7 @@ type wake struct {
 	posted    bool
 	woken     time.Time
 	started   time.Time
+	held      heldTime
 }
 
 func wakeKey(channelID, member string) string { return channelID + "/" + member }
@@ -731,13 +732,13 @@ func (s *Service) dropWake(w *wake) {
 }
 
 // endStaleWakes frees the slot of every wake whose turn was not seen starting
-// within wakeStartLimit, or ending within maxRunLength: the next message
-// wakes its member again.
+// within wakeStartLimit, or ending within maxRunLength of work (heldTime): the
+// next message wakes its member again.
 func (s *Service) endStaleWakes(now time.Time) {
 	s.mu.Lock()
 	var stale []*wake
 	for _, w := range s.wakes {
-		if age := now.Sub(w.woken); !w.busy && age >= wakeStartLimit || age >= maxRunLength {
+		if !w.busy && now.Sub(w.woken) >= wakeStartLimit || w.held.worked(w.woken, now) >= maxRunLength {
 			// Not idle: the turn may still run, and its end or exit says so.
 			stale = append(stale, w)
 		}
@@ -780,10 +781,16 @@ func (s *Service) observeWake(seat, state string) {
 		s.mu.Unlock()
 		return
 	}
-	if state == stateBusy {
+	switch state {
+	case stateBusy:
+		w.held.resume(s.now())
 		if !w.busy {
 			w.busy, w.started = true, s.now()
 		}
+		s.mu.Unlock()
+		return
+	case stateWaiting:
+		w.held.stop(s.now())
 		s.mu.Unlock()
 		return
 	}

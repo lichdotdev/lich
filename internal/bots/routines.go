@@ -45,13 +45,44 @@ type run struct {
 	// was delivered to, the bot's own or its routine's (routineChat).
 	bot     string
 	started time.Time
+	held    heldTime
 	// busy is whether the session started working after the delivery: the
 	// first done before it ends the turn already running, not this one.
 	busy  bool
 	quiet bool
-	// waiting is whether the turn is stopped on the person; told, whether they
-	// were notified, which happens once a run.
-	waiting, told bool
+	// told is whether the person was notified that the turn waits on them,
+	// which happens once a run.
+	told bool
+}
+
+// heldTime is the time a turn spent stopped on the person, which maxRunLength
+// does not count: since is when the stop it is in began, zero for none.
+type heldTime struct {
+	since time.Time
+	total time.Duration
+}
+
+func (h *heldTime) waiting() bool { return !h.since.IsZero() }
+
+func (h *heldTime) stop(now time.Time) {
+	if !h.waiting() {
+		h.since = now
+	}
+}
+
+func (h *heldTime) resume(now time.Time) {
+	if h.waiting() {
+		h.total += now.Sub(h.since)
+		h.since = time.Time{}
+	}
+}
+
+// worked is how long a turn begun at started has run, its stops left out.
+func (h *heldTime) worked(started, now time.Time) time.Duration {
+	if h.waiting() {
+		now = h.since
+	}
+	return now.Sub(started) - h.total
 }
 
 // tick looks at every routine once.
@@ -62,6 +93,7 @@ func (s *Service) tick() {
 		return
 	}
 	now := s.now()
+	s.resumeUnanswerable(now)
 	s.endStaleRuns(now)
 	s.endStaleWakes(now)
 	s.stopIdleSeats(now)
@@ -71,11 +103,37 @@ func (s *Service) tick() {
 	}
 }
 
+// resumeUnanswerable counts time again for a turn waiting in a session with no
+// process, where nobody can answer it any more.
+func (s *Service) resumeUnanswerable(now time.Time) {
+	s.mu.Lock()
+	waiting := map[string]*heldTime{}
+	for id, r := range s.runs {
+		if r.held.waiting() {
+			waiting[id] = &r.held
+		}
+	}
+	for _, w := range s.wakes {
+		if w.held.waiting() {
+			waiting[w.seat] = &w.held
+		}
+	}
+	s.mu.Unlock()
+	for id, held := range waiting {
+		if s.reachable(id) {
+			continue
+		}
+		s.mu.Lock()
+		held.resume(now)
+		s.mu.Unlock()
+	}
+}
+
 func (s *Service) endStaleRuns(now time.Time) {
 	s.mu.Lock()
 	var stale []string
 	for id, r := range s.runs {
-		if now.Sub(r.started) > maxRunLength {
+		if r.held.worked(r.started, now) > maxRunLength {
 			stale = append(stale, id)
 		}
 	}
@@ -306,16 +364,17 @@ func (s *Service) observeRun(sessionID, state string) {
 	switch state {
 	case stateBusy:
 		r.busy = true
-		answered := r.waiting
-		r.waiting = false
+		answered := r.held.waiting()
+		r.held.resume(s.now())
 		s.mu.Unlock()
 		if answered {
 			s.emitRun(r.inFlight(sessionID, api.RunRunning))
 		}
 		return
 	case stateWaiting:
-		stopped, untold := !r.waiting, !r.told
-		r.waiting, r.told = true, true
+		stopped, untold := !r.held.waiting(), !r.told
+		r.held.stop(s.now())
+		r.told = true
 		s.mu.Unlock()
 		if stopped {
 			s.emitRun(r.inFlight(sessionID, api.RunWaiting))

@@ -3,6 +3,7 @@ package bots
 import (
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -162,6 +163,30 @@ func TestUnendedTurnFreesItsSlotAfterMaxRunLength(t *testing.T) {
 	r.settle(t, c, "ada")
 	r.post(t, c, "@ada again?")
 	r.wokeWith(t, c, "ada", "again?")
+}
+
+// The time a turn waits on the person does not count toward maxRunLength: a
+// member keeps its slot through the wait, and what was left of its time after.
+func TestATurnWaitingOnThePersonKeepsItsSlot(t *testing.T) {
+	r, c := pairRig(t)
+	r.post(t, c, "@ada status?")
+	seat := r.wokeWith(t, c, "ada", "status?")
+	r.Observe(seat, stateBusy)
+	r.advance(time.Hour)
+	r.Observe(seat, stateWaiting)
+	r.advance(2 * maxRunLength)
+	if r.wakeOf(c, "ada") == nil {
+		t.Fatal("a turn waiting on the person lost its slot")
+	}
+	r.Observe(seat, stateBusy)
+	r.advance(maxRunLength - time.Hour - time.Minute)
+	if r.wakeOf(c, "ada") == nil {
+		t.Fatal("an answered turn lost its slot with time left")
+	}
+	r.advance(time.Minute)
+	if r.wakeOf(c, "ada") != nil {
+		t.Fatal("an answered turn kept its slot past its time")
+	}
 }
 
 // A timed-out wake leaves its seat's process alone: the turn may still run

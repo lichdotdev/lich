@@ -145,7 +145,7 @@ const (
 	pausedForever = int64(1) << 62
 	// maxRunLength ends a run whose turn end never came: a provider that
 	// reports none (docs/ceilings.md) would otherwise hold its bot's routines
-	// for good.
+	// for good. The time it waits on the person is left out (heldTime).
 	maxRunLength = 3 * time.Hour
 )
 

@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A bot waiting for your permission no longer runs out of time.** The 3 hours a routine or a channel turn may take stop while it waits on you and go on once you answer, so a question left overnight is still there in the morning.
 - **A routine lich closed in the middle of no longer shows as running forever.** After a crash or a quit, the run reads Stopped in the Bot tab when lich is back. It does not count as a failure, and the routine waits for its next time.
 - **A session that runs the computer out of memory no longer closes lich.** On a Linux desktop with systemd 254 or newer, each session and service now runs in a group of its own, so the system can end the one using the most and leave the window and the rest open. Reopen a session it ended to pick up its conversation.
 - **A channel on screen no longer keeps the computer busy listing your files.** With two messages of one bot in view, lich listed the project's files again on every redraw and filled its log with errors. The paths in those messages now open with Ctrl+click as they should.

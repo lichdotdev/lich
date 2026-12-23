@@ -285,6 +285,55 @@ func TestARunLichDiedUnderIsStoppedAtTheNextStart(t *testing.T) {
 	}
 }
 
+// The time a turn waits on the person is not the routine's: only what it worked
+// counts toward maxRunLength, before the question and after the answer.
+func TestARunWaitingOnThePersonKeepsItsTime(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	started := r.runs(t, "atlas")[0].ID
+	outcome := func() string {
+		runs := r.runs(t, "atlas")
+		return runs[slices.IndexFunc(runs, func(rr api.RoutineRun) bool { return rr.ID == started })].Outcome
+	}
+	r.Observe("atlas", stateBusy)
+	r.advance(time.Hour)
+	r.Observe("atlas", stateWaiting)
+	r.advance(maxRunLength)
+	r.Observe("atlas", stateWaiting)
+	r.advance(maxRunLength)
+	if got := outcome(); got != api.RunWaiting {
+		t.Fatalf("a run waiting on the person = %s, want it still waiting", got)
+	}
+	r.Observe("atlas", stateBusy)
+	r.advance(maxRunLength - time.Hour)
+	if got := outcome(); got != api.RunRunning {
+		t.Fatalf("an answered run with its time not up = %s, want running", got)
+	}
+	r.advance(time.Minute)
+	if got := outcome(); got != api.RunFailed {
+		t.Fatalf("an answered run past its time = %s, want failed", got)
+	}
+}
+
+// Nobody can answer a session whose process is gone, so its run's time counts
+// again instead of holding the bot's routines for good.
+func TestARunWaitingInADeadSessionStillEnds(t *testing.T) {
+	r := newRig(t, "atlas")
+	r.bot(t, "atlas")
+	r.routine(t, "atlas", api.Routine{Every: 30})
+	r.advance(30 * time.Minute)
+	r.Observe("atlas", stateBusy)
+	r.Observe("atlas", stateWaiting)
+	r.f.set(&r.f.down, "atlas", true)
+	r.advance(tick)
+	r.advance(maxRunLength + tick)
+	if runs := r.runs(t, "atlas"); runs[len(runs)-1].Outcome != api.RunFailed {
+		t.Fatalf("runs = %+v, want the abandoned one failed", runs)
+	}
+}
+
 func TestStaleRunEndsAsFailure(t *testing.T) {
 	r := newRig(t, "atlas")
 	r.bot(t, "atlas")

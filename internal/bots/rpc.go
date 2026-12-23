@@ -53,7 +53,7 @@ func (s *Service) list() ([]api.Bot, error) {
 				continue
 			}
 			bots[i].Running, bots[i].RunState = r.routine.Name, api.RunRunning
-			if r.waiting {
+			if r.held.waiting() {
 				bots[i].RunState = api.RunWaiting
 			}
 		}
@@ -364,7 +364,7 @@ func (s *Service) Runs(_ context.Context, o api.BotRunsOptions) ([]api.RoutineRu
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, r := range s.runs {
-		if i := slices.IndexFunc(runs, func(rr api.RoutineRun) bool { return rr.ID == r.id }); i >= 0 && r.waiting {
+		if i := slices.IndexFunc(runs, func(rr api.RoutineRun) bool { return rr.ID == r.id }); i >= 0 && r.held.waiting() {
 			runs[i].Outcome = api.RunWaiting
 		}
 	}
