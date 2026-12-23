@@ -45,6 +45,17 @@ func TestNextAtClockSkipsDaysNotListed(t *testing.T) {
 	}
 }
 
+// A clock time outside the routine's hours never comes due, the closing hour
+// included.
+func TestNextAtClockOutsideItsHoursIsNever(t *testing.T) {
+	for clock, want := range map[string]bool{"08:59": false, "09:00": true, "18:00": false, "20:00": false} {
+		r := api.Routine{Clock: clock, ActiveFrom: "09:00", ActiveTo: "18:00"}
+		if got, ok := next(r, time.Time{}, at(7, "00:00")); ok != want {
+			t.Errorf("at %s: next = %v %v, want %v", clock, got, ok, want)
+		}
+	}
+}
+
 // A routine that missed several runs while lich was closed runs once, for the
 // last of them.
 func TestLatestCollapsesMissedRuns(t *testing.T) {

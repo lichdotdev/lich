@@ -2257,8 +2257,8 @@ end, hung out by its padding so its words end where the fields do. When it runs 
 schedule's sentence behind the routine's glyph, 36dp, which a click unfolds in place; a new routine opens unfolded, and
 a schedule that cannot be one stays so. Unfolded, a `ToggleGroup` of Every, At and On an event with the interval or the
 clock in mono beside it (each keeps what was typed while another is tried), then rows with their labels in one column,
-as wide as the longest: Days, the seven `Toggle`s, Monday first; Hours, two mono fields around an en dash, 09:00 to
-18:00 on a new routine that repeats; and "Only when a command exits 0" behind a chevron, open when the routine has one:
+as wide as the longest: Days, the seven `Toggle`s, Monday first; Hours, on Every alone, two mono fields around an en dash,
+09:00 to 18:00 on a new routine; and "Only when a command exits 0" behind a chevron, open when the routine has one:
 a mono field one line tall that grows to four (`checkRows`) with what each exit status does under it. On an event drops
 Days, Hours and the command for When, a chip over a 320dp panel of the eight events, each over its muted detail; Only,
 what narrows it (base and label with Skip drafts for a pull request, label alone for an issue, branch and workflow for a

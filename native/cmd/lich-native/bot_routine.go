@@ -135,6 +135,8 @@ func (f *routineForm) fill(r api.Routine) {
 	f.from.SetText(r.ActiveFrom)
 	f.to.SetText(r.ActiveTo)
 	if r.ID == "" {
+		f.from.SetText(newFrom)
+		f.to.SetText(newTo)
 		f.pick(routineEvery)
 	} else {
 		f.pick(routineMode(r))
@@ -203,23 +205,6 @@ func (f *routineForm) pick(mode string) {
 		value = suggested[now]
 	}
 	f.value.SetText(value)
-	if f.editing == "" {
-		f.suggestHours()
-	}
-}
-
-// suggestHours puts a new routine's hours on an interval, and takes them off a
-// clock time: one outside them would never run.
-func (f *routineForm) suggestHours() {
-	from, to := f.from.Text(), f.to.Text()
-	switch {
-	case f.mode == routineEvery && from == "" && to == "":
-		f.from.SetText(newFrom)
-		f.to.SetText(newTo)
-	case f.mode == routineAt && from == newFrom && to == newTo:
-		f.from.SetText("")
-		f.to.SetText("")
-	}
 }
 
 func (f *routineForm) picked() []int {
@@ -298,6 +283,10 @@ func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool)
 		r.Event, r.Every, r.Check, r.Days, r.ActiveFrom, r.ActiveTo = in.mode, every, "", nil, "", ""
 		r.Filter = eventFilter(in)
 		return r, err == nil && every >= api.EventEveryMin && r.Name != "" && r.Prompt != ""
+	}
+	if in.mode == routineAt {
+		// A clock time outside the hours would never run.
+		r.ActiveFrom, r.ActiveTo = "", ""
 	}
 	every, clock, ok := parseRoutineWhen(in.value)
 	if !ok || r.Name == "" || r.Prompt == "" || (in.mode == routineAt) != (clock != "") {

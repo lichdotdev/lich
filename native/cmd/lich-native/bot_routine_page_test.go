@@ -317,16 +317,12 @@ func TestLastRunsAreTheRoutinesOwn(t *testing.T) {
 }
 
 // A new routine saved as it opens runs on weekdays from 09:00 to 18:00; emptied
-// hours are none, and a clock time is not tied to hours it may be out of.
+// hours are none.
 func TestANewRoutineStartsWithItsHours(t *testing.T) {
-	open := func() *routineForm {
-		f := new(routineForm)
-		f.start(api.Routine{})
-		f.name.SetText("Heartbeat")
-		f.prompt.SetText("look")
-		return f
-	}
-	f := open()
+	var f routineForm
+	f.start(api.Routine{})
+	f.name.SetText("Heartbeat")
+	f.prompt.SetText("look")
 	want := heartbeat()
 	want.ID = ""
 	if r, ok := f.routine("s1"); !ok || !reflect.DeepEqual(r, want) {
@@ -337,20 +333,65 @@ func TestANewRoutineStartsWithItsHours(t *testing.T) {
 	if r, ok := f.routine("s1"); !ok || r.ActiveFrom != "" || r.ActiveTo != "" {
 		t.Errorf("with the hours emptied: %+v, %v", r, ok)
 	}
-	f = open()
-	f.pick(routineAt)
-	f.value.SetText("20:00")
-	if r, ok := f.routine("s1"); !ok || r.Clock != "20:00" || r.ActiveFrom != "" {
-		t.Errorf("at 20:00: %+v, %v, want no hours to keep it from running", r, ok)
+}
+
+// At has no hours: a clock time outside them would never run. They come back
+// with Every, as they were.
+func TestAClockTimeIsSavedWithoutHours(t *testing.T) {
+	var f routineForm
+	f.start(api.Routine{})
+	f.name.SetText("Heartbeat")
+	f.prompt.SetText("look")
+	for _, hours := range [][2]string{{"09:00", "18:00"}, {"10:00", "11:30"}, {"10:00", ""}} {
+		f.pick(routineEvery)
+		f.from.SetText(hours[0])
+		f.to.SetText(hours[1])
+		f.pick(routineAt)
+		f.value.SetText("20:00")
+		if r, ok := f.routine("s1"); !ok || r.Clock != "20:00" || r.ActiveFrom != "" || r.ActiveTo != "" {
+			t.Errorf("at 20:00 after %q: %+v, %v", hours, r, ok)
+		}
+		f.pick(routineEvery)
+		if f.from.Text() != hours[0] || f.to.Text() != hours[1] {
+			t.Errorf("back on Every: %q to %q, want %q", f.from.Text(), f.to.Text(), hours)
+		}
 	}
-	f.pick(routineEvery)
-	if f.from.Text() != "09:00" || f.to.Text() != "18:00" {
-		t.Errorf("back on Every: %q to %q", f.from.Text(), f.to.Text())
+	var root ui.Root
+	rig := newFrameRig(image.Pt(484, 900), func(gtx C, th *ui.Theme) { ui.Stack(4, f.fields(th, &root)...)(gtx) })
+	for mode, want := range map[string]bool{routineEvery: true, routineAt: false} {
+		f.pick(mode)
+		rig.frame()
+		if rig.shows("Hours") != want || !rig.showsAll("Days", "Only when a command exits 0") {
+			t.Errorf("%s: drew\n%s", mode, rig.drawn())
+		}
 	}
-	f.from.SetText("10:00")
-	f.pick(routineAt)
-	if f.from.Text() != "10:00" {
-		t.Errorf("At dropped hours the person typed: %q", f.from.Text())
+}
+
+// A clock routine saved with hours opens unchanged, claims no next run when
+// they keep it from running, and loses them with the first change saved.
+func TestAClockRoutineWithHoursOpensUnchanged(t *testing.T) {
+	f := newRoutineFrames(t, 484)
+	r := heartbeat()
+	r.Every, r.Clock = 0, "20:00"
+	f.bot.Routines = []api.Routine{r}
+	f.tab.bots.set("", []api.Bot{f.bot})
+	f.frame()
+	f.click(t, f.at(t, "Heartbeat"))
+	f.frame()
+	if f.tab.form.changed() || f.shows("Save") || !f.showsAll("On", "At 20:00, weekdays, 09:00 to 18:00") {
+		t.Fatalf("opened untouched: drew\n%s", f.drawn())
+	}
+	for _, n := range f.nodes() {
+		if strings.HasPrefix(n.Desc.Label, "next run") {
+			t.Errorf("it claims %q", n.Desc.Label)
+		}
+	}
+	f.tab.form.prompt.SetText("look twice")
+	f.frame()
+	f.click(t, f.at(t, "Save"))
+	f.await(t, "the save", func() bool { return len(f.called()) == 1 })
+	if got := f.called()[0]; !strings.Contains(got, `"clock":"20:00"`) || !strings.Contains(got, `"activeFrom":"","activeTo":""`) {
+		t.Errorf("saved %s, want the time with no hours", got)
 	}
 }
 

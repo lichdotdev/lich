@@ -112,7 +112,10 @@ func (f *routineForm) when(th *ui.Theme, root *ui.Root) layout.Widget {
 }
 
 func (f *routineForm) whenSaid(gtx C, th *ui.Theme) D {
-	r, _ := f.routine(f.opened.SessionID)
+	r := f.stored
+	if f.changed() {
+		r, _ = f.routine(f.opened.SessionID)
+	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return f.whenFold.Layout(gtx, func(gtx C) D {
 		on := th.On(th.Raised())
@@ -174,7 +177,7 @@ type whenRow struct {
 }
 
 // whenRows are the rows under the schedule's kind: an event's, or a clock's
-// days, hours and check.
+// days, an interval's hours and its check.
 func (f *routineForm) whenRows(gtx C, th *ui.Theme, root *ui.Root, narrow bool) []layout.Widget {
 	if isEvent(f.mode) {
 		return laidRows(gtx, th, narrow, f.eventRows(th, root, narrow))
@@ -189,12 +192,13 @@ func (f *routineForm) whenRows(gtx C, th *ui.Theme, root *ui.Root, narrow bool) 
 		}
 		rows = append(rows, whenRow{label: label, field: f.valueField(th, width)})
 	}
-	rows = append(rows,
-		whenRow{label: i18n.T("bots.tab.days"), field: func(gtx C) D { return f.dayToggles(gtx, th, narrow) }},
-		whenRow{label: i18n.T("bots.tab.hours"), field: ui.Row(gap,
+	rows = append(rows, whenRow{label: i18n.T("bots.tab.days"), field: func(gtx C) D { return f.dayToggles(gtx, th, narrow) }})
+	if f.mode == routineEvery {
+		rows = append(rows, whenRow{label: i18n.T("bots.tab.hours"), field: ui.Row(gap,
 			smallInput(th, &f.from, newFrom, width),
 			th.Text(ui.TextXS, "–").Muted().Layout,
 			smallInput(th, &f.to, newTo, width))})
+	}
 	return append(laidRows(gtx, th, narrow, rows), f.checkFold(th))
 }
 
