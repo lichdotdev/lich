@@ -45,6 +45,7 @@ import (
 	"github.com/lichdotdev/lich/internal/restart"
 	"github.com/lichdotdev/lich/internal/routes"
 	"github.com/lichdotdev/lich/internal/rpc"
+	"github.com/lichdotdev/lich/internal/sandbox"
 	"github.com/lichdotdev/lich/internal/servers"
 	"github.com/lichdotdev/lich/internal/services"
 	"github.com/lichdotdev/lich/internal/shellintegration"
@@ -299,6 +300,17 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		}
 		dir, port := term.SessionCheckout(owner)
 		return previews.URL(dir, port, raw)
+	})
+	brows.SetShotDirs(func(owner string) []string {
+		var dirs []string
+		home, err := os.UserHomeDir()
+		if dir, _ := term.SessionCheckout(owner); err == nil && dir != "" && !sandbox.HoldsHidden(home, dir) {
+			dirs = append(dirs, dir)
+		}
+		if dir := artifact.SessionDir(artifacts, db.SessionFilesKey(owner)); dir != "" {
+			dirs = append(dirs, dir)
+		}
+		return dirs
 	})
 	brows.SetPicker(project.ZenityPicker{}.PickFile, project.ZenityPicker{}.PickFiles)
 	// Beside lich's database: the sandbox hides this directory from a confined

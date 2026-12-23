@@ -410,6 +410,14 @@ func shownBy(paths, hidden []string) []string {
 	return out
 }
 
+// HoldsHidden reports whether the directory at path holds one the sandbox hides:
+// a checkout opened on the home or on ~/.config, part of which its session does
+// not see. Code outside the sandbox that writes there for the session cannot
+// take the whole checkout as the session's.
+func HoldsHidden(home, path string) bool {
+	return len(shownBy([]string{path}, hidden(home))) > 0
+}
+
 // below keeps the paths that are inside one of dirs.
 func below(paths, dirs []string) []string {
 	var out []string

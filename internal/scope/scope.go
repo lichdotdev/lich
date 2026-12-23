@@ -81,7 +81,8 @@ var allowed = map[string]string{
 	"spawn.Project":      "from",
 
 	// The session's own browser. A local file it opens is served from its
-	// own checkout only (internal/preview), which the sandbox mounts anyway.
+	// own checkout only (internal/preview), which the sandbox mounts anyway,
+	// and a screenshot is saved there or in its artifact folder.
 	"browser.Open":         "id",
 	"browser.Info":         "id",
 	"browser.Click":        "id",

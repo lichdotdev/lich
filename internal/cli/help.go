@@ -186,7 +186,8 @@ var commands = []command{
 		about: "Drive this session's browser — the page its tab in the lich window shows.\n" +
 			"Verbs: open [url], info, click, type, press <key>, screenshot [--annotate] [path], navigate <url>,\n" +
 			"reload, back, forward, scroll, eval <script>, dialog [--text t] accept|dismiss, list, close,\n" +
-			"tabs, tab new [url] | select <index> | close <index>.",
+			"tabs, tab new [url] | select <index> | close <index>.\n" +
+			"A session in the sandbox saves a screenshot in its checkout or $LICH_ARTIFACT_DIR.",
 	},
 	{
 		name: "worktrees",
