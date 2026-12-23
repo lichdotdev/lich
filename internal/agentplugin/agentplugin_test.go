@@ -407,9 +407,9 @@ func TestMain(m *testing.M) {
 
 // stubBin is a BinResolver naming a fixed binary for every provider, standing in
 // for the store.
-// runIsolated runs the suite with the plugin releases under a directory of its
-// own, so a test that never asked for one reads none from the machine running
-// it (bundleHome gives a test its own).
+// runIsolated runs the suite with the plugin releases, the home and the config
+// directory under a directory of its own, so a test that never asked for one
+// reads none from the machine running it (bundleHome gives a test its own).
 func runIsolated(m *testing.M) int {
 	dir, err := os.MkdirTemp("", "agentplugin-config-")
 	if err != nil {
@@ -417,6 +417,13 @@ func runIsolated(m *testing.M) int {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	userConfigDir = func() (string, error) { return dir, nil }
+	// profilestore reads os.UserConfigDir itself: XDG_CONFIG_HOME on Linux,
+	// HOME on macOS, AppData on Windows, whose home is USERPROFILE.
+	for _, name := range []string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "AppData"} {
+		if err := os.Setenv(name, dir); err != nil {
+			return 2
+		}
+	}
 	return m.Run()
 }
 
