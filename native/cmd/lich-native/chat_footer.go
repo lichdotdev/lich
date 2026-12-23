@@ -230,6 +230,8 @@ func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput,
 				s.Pane = suffix
 			}
 		}
+		// nor may they look as if they did: no hover fill, no tooltip
+		gtx = gtx.Disabled()
 	}
 	tail, reserve := u.crumbsTail(gtx, th, sv, in, ft, followed, size)
 	var left []layout.FlexChild

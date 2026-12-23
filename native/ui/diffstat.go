@@ -18,9 +18,9 @@ var (
 )
 
 // diffStatColors picks the shades by how light the ground the counts stand on
-// is, a terminal's included. On a ground of the other palette than the
-// interface's they are also deepened until they read there; on the interface's
-// own they stay the fixed shades.
+// is, a terminal's included. Where Grounded had to change a color for that
+// ground, they are also deepened until they read there; elsewhere they stay
+// the fixed shades.
 func diffStatColors(th *Theme) (added, deleted color.NRGBA) {
 	ground := th.Surface
 	if ground.A != 255 {

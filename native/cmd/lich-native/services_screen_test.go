@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"testing"
 
@@ -226,6 +227,43 @@ func TestTheConsoleBarsDotIsNeverUnderItsButtons(t *testing.T) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// A service's console takes its terminal's ground, so its bar reads there under
+// an interface of the other palette.
+func TestTheConsoleBarReadsOnItsTerminalsGround(t *testing.T) {
+	for name, c := range map[string]struct {
+		palette ui.Palette
+		ground  color.NRGBA
+	}{
+		"light terminal, dark interface": {ui.Dark, rgb(0xffffff)},
+		"dark terminal, light interface": {ui.Light, rgb(0x141414)},
+	} {
+		u, r := stageFrames(t, dockArtifacts)
+		v := svc("web", "p", api.ServiceStopped)
+		u.terms.byID[v.Terminal] = &termView{id: v.Terminal, background: c.ground}
+		r.draw = func(gtx C, th *ui.Theme) {
+			on := *th
+			on.Palette, on.Surface = c.palette, c.palette.Sidebar
+			u.theme = &on
+			if err := u.consolePanel(gtx, v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.frame()
+		img := renderRig(t, r)
+		at := r.glyph(t, "web")
+		best := 1.0
+		for y := at.Y - 8; y < at.Y+8; y++ {
+			for x := at.X - 4; x < at.X+24; x++ {
+				p := img.RGBAAt(x, y)
+				best = max(best, ui.Contrast(color.NRGBA{R: p.R, G: p.G, B: p.B, A: 0xff}, c.ground))
+			}
+		}
+		if best < 4.5 {
+			t.Errorf("%s: the service's name reads at %.2f:1, want 4.5", name, best)
 		}
 	}
 }

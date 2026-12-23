@@ -189,8 +189,8 @@ type Theme struct {
 	// Code is the code views' palette, which a Markdown code block is
 	// highlighted with so it matches them; with no Highlight, blocks stay plain.
 	Code godemirror.Theme
-	// ungrounded is the interface's theme, kept where Grounded took another
-	// palette.
+	// ungrounded is the interface's theme, kept where Grounded changed a
+	// color of it.
 	ungrounded *Theme
 }
 
@@ -203,8 +203,9 @@ func (th *Theme) On(surface color.NRGBA) *Theme {
 }
 
 // Grounded is th for what stands straight on ground, a color the palette need
-// not have been made for, as a terminal theme's is: where its text or its
-// quiet text would not read there, it takes the bundled palette that does.
+// not have been made for, as a terminal theme's is. Its colors stay while its
+// text reads there, the quiet text deepened as far as it must to read too;
+// where the text itself would not, it takes the bundled palette that does.
 func (th *Theme) Grounded(ground color.NRGBA) *Theme {
 	on := th.On(ground)
 	if ground == th.Sidebar {
@@ -212,12 +213,17 @@ func (th *Theme) Grounded(ground color.NRGBA) *Theme {
 	}
 	on.Sidebar = ground
 	// a segmented control's track is the quiet text's worst ground
-	if Contrast(on.Foreground, ground) >= textContrast && Contrast(on.MutedForeground, on.Raised()) >= textContrast {
+	track := on.Raised()
+	if Contrast(on.Foreground, ground) >= textContrast && Contrast(on.MutedForeground, track) >= textContrast {
+		return on
+	}
+	on.ungrounded = th.Floating()
+	if Contrast(on.Foreground, ground) >= textContrast && Contrast(on.Foreground, track) >= textContrast {
+		on.MutedForeground = on.readable(on.MutedForeground, track)
 		return on
 	}
 	// shortcut: a ground near mid gray reads under neither palette; push the
 	// tones apart if a theme ever ships one.
-	on.ungrounded = th.Floating()
 	on.Palette = Dark
 	if Contrast(Light.Foreground, ground) > Contrast(Dark.Foreground, ground) {
 		on.Palette = Light
@@ -315,7 +321,8 @@ func (th *Theme) Ink(c color.NRGBA) color.NRGBA {
 // readable is c deepened toward Foreground until it reads on ground.
 func (th *Theme) readable(c, ground color.NRGBA) color.NRGBA {
 	ink := c
-	for mix := inkStep; Contrast(ink, ground) < textContrast && mix <= 1; mix += inkStep {
+	// half a step past 1, which the additions fall short of or overshoot
+	for mix := inkStep; Contrast(ink, ground) < textContrast && mix <= 1+inkStep/2; mix += inkStep {
 		ink = MixOKLab(c, th.Foreground, mix)
 	}
 	return ink
