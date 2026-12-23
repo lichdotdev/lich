@@ -1653,6 +1653,21 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   before the session reported busy is the turn already running when the routine was handed over, and is skipped; a
   provider that reports no busy leaves its run waiting for the same 3 hours. Five failed runs in a row pause the bot
   until the person resumes it, and the daily limit (48 runs by default) pauses it until local midnight.
+- **A bot's daily spend limit holds what the usage ledger filed, after it filed it** (`internal/store/bot_spend.go`,
+  `internal/bots/spend.go`). `spendUnit` decides the unit from the provider of the bot's own session, its view and
+  `usage.cost`: tokens on Codex, oh-my-pi and Claude Code, but dollars in a Claude Code chat with the cost readout on, whose
+  report carries no tokens; dollars on Antigravity, opencode and Crush with the readout on; nothing on Cursor CLI and
+  Kiro CLI, nor on those three with it off. So the readout, the view or the agent changing under a saved limit turns it off
+  (`api.BotSpend.Off`) until it is set again or the unit is back, while a pause it had already set stays until
+  midnight or Resume. The limit is looked at when a routine comes due and never cuts a turn, so a run, or a worker
+  the bot opened, can go past it by any amount. A turn's tokens are read as its end is reported and again 0.5
+  seconds later (`turnEndFlushLag`), and routines are looked at every 30 seconds, so a look landing in that gap
+  starts one more run; a chat's reported cost lands only at a turn's end, and a turn read after a restart of lich
+  counts on that day. Only the bot's unit is added up: a worker on an agent that does not record it, or a Claude
+  Code seat drawn the other way with the readout on, is left out. So is a session a seat or a worker opened, which
+  the ledger files under no bot (`usageBotOf`, one level deep). A session made a bot mid-day has that whole day
+  counted, and a chat a bot left for another agent still counts under the bot until midnight when it had spent
+  that day. The window hears of new spend within a tick (`noteSpend`).
 - **A routine's failed turn is known in every chat, and in a terminal only on Claude Code and Codex**
   (`internal/terminal/turnfault.go`, `internal/bots`, `conclude`). A provider reports a failed turn's end as any
   other (`done`), so the cause is read where it is kept. A chat's driver has every error, in the provider's words;

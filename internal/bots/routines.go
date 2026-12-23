@@ -102,6 +102,7 @@ func (s *Service) tick() {
 	for _, r := range routines {
 		s.consider(r, now)
 	}
+	s.noteSpend(now)
 }
 
 // resumeUnanswerable counts time again for a turn waiting in a session with no
@@ -237,20 +238,34 @@ func (s *Service) handled(r store.StoredRoutine, due time.Time) {
 	}
 }
 
-// overLimit pauses a bot that already started its daily limit of runs, until
-// the next local midnight.
+// overLimit pauses a bot that already started its daily limit of runs, or
+// spent its daily limit, until the next local midnight.
 func (s *Service) overLimit(bot api.Bot, now time.Time) bool {
 	day := startOfDay(now)
 	n, err := s.store.RunsSince(bot.SessionID, day.Unix())
-	if err != nil || n < bot.DailyLimit {
+	if err == nil && n >= bot.DailyLimit {
+		s.pauseForToday(bot.SessionID, day, api.PausedLimit, fmt.Sprintf("daily limit of %d routine runs reached", bot.DailyLimit))
+		return true
+	}
+	spends, err := s.spends(now)
+	if err != nil {
+		slog.Warn("bots: read what the bots spent", "err", err)
 		return false
 	}
-	if err := s.store.SetBotPause(bot.SessionID, day.AddDate(0, 0, 1).Unix(), api.PausedLimit); err != nil {
+	spend := spends[bot.SessionID]
+	if !overSpend(spend) {
+		return false
+	}
+	s.pauseForToday(bot.SessionID, day, api.PausedSpend, fmt.Sprintf("daily limit of %s reached", spendText(spend.Limit, spend.Unit)))
+	return true
+}
+
+func (s *Service) pauseForToday(bot string, day time.Time, reason, why string) {
+	if err := s.store.SetBotPause(bot, day.AddDate(0, 0, 1).Unix(), reason); err != nil {
 		slog.Warn("bots: pause bot", "err", err)
 	}
-	s.tell(bot.SessionID, fmt.Sprintf("daily limit of %d routine runs reached", bot.DailyLimit))
+	s.tell(bot, why)
 	s.emitBots()
-	return true
 }
 
 // start runs r's check, then hands its prompt to the session.

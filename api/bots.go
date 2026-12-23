@@ -9,6 +9,7 @@ var (
 	BotsRuns          = define[BotRunsOptions, []RoutineRun]("bots.Runs")
 	BotsResume        = define[SessionIDOptions, None]("bots.Resume")
 	BotsSetLimit      = define[SetBotLimitOptions, None]("bots.SetLimit")
+	BotsSetSpendLimit = define[SetBotSpendLimitOptions, None]("bots.SetSpendLimit")
 	BotsSetLook       = define[SetBotLookOptions, None]("bots.SetLook")
 	BotsFiles         = define[SessionIDOptions, BotFiles]("bots.Files")
 	BotsSetMCP        = define[SetBotMCPOptions, None]("bots.SetMCP")
@@ -47,7 +48,42 @@ const (
 const (
 	PausedLimit    = "limit"
 	PausedFailures = "failures"
+	// PausedSpend: the day's BotSpend.Limit, in BotSpend.LimitUnit.
+	PausedSpend = "spend"
 )
+
+// The units a bot's daily spend is counted and limited in.
+const (
+	SpendTokens = "tokens"
+	SpendUSD    = "usd"
+)
+
+// Why no spend limit holds a bot (BotSpend.Off).
+const (
+	// SpendOffCostHidden: its provider records only a cost, and the cost
+	// readout (usage.cost) is off.
+	SpendOffCostHidden = "cost-hidden"
+	// SpendOffNotRecorded: its provider records neither tokens nor a cost.
+	SpendOffNotRecorded = "not-recorded"
+	// SpendOffUnitChanged: Limit was set in LimitUnit, which its sessions no
+	// longer record.
+	SpendOffUnitChanged = "unit-changed"
+	// SpendOffResumed: the person resumed it past the limit, until midnight.
+	SpendOffResumed = "resumed"
+)
+
+// BotSpend is what a bot spent today, every session that works for it
+// included, and the limit on it. Unit is what Used is in and a new limit must
+// be set in, "" when nothing its sessions record can be limited. Limit is the
+// saved one, 0 for none, in LimitUnit. Off is why no limit can hold or the
+// saved one does not, "" when it does or there is none to hold.
+type BotSpend struct {
+	Unit      string  `json:"unit"`
+	Used      float64 `json:"used"`
+	Limit     float64 `json:"limit"`
+	LimitUnit string  `json:"limitUnit"`
+	Off       string  `json:"off"`
+}
 
 // QuietMarker is the final message a routine's turn ends with to stay quiet,
 // for the agents lich's MCP tools do not reach.
@@ -65,7 +101,9 @@ type Bot struct {
 	DailyLimit   int    `json:"dailyLimit"`
 	PausedUntil  int64  `json:"pausedUntil"`
 	PausedReason string `json:"pausedReason"`
-	Failures     int    `json:"failures"`
+	// Spend is the day's tokens or dollars, beside DailyLimit's runs.
+	Spend    BotSpend `json:"spend"`
+	Failures int      `json:"failures"`
 	// Look is the character the bot is drawn as, one of Looks.
 	Look string `json:"look"`
 	// Home is the bot's own directory, its instructions, memory, channel
@@ -390,6 +428,14 @@ type SetBotMCPOptions struct {
 type SetBotLimitOptions struct {
 	SessionID  string `json:"sessionId"`
 	DailyLimit int    `json:"dailyLimit"`
+}
+
+// SetBotSpendLimitOptions caps what a bot spends per day, in the unit its
+// BotSpend.Unit names; a Limit of 0 turns the cap off.
+type SetBotSpendLimitOptions struct {
+	SessionID string  `json:"sessionId"`
+	Limit     float64 `json:"limit"`
+	Unit      string  `json:"unit"`
 }
 
 // FromOptions names the calling agent's session.

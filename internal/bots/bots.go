@@ -41,6 +41,9 @@ type Store interface {
 	SetBotPause(sessionID string, until int64, reason string) error
 	SetBotFailures(sessionID string, n int) error
 	SetBotLimit(sessionID string, limit int) error
+	BotSpends(day string) (map[string]api.BotSpend, error)
+	SetBotSpendLimit(sessionID string, limit float64, unit string) error
+	ResumeBotSpend(sessionID, day string) error
 	SetBotHome(sessionID, home string) error
 	BotHomes(projectID string) ([]string, error)
 	SetBotLook(sessionID, look string) error
@@ -239,6 +242,8 @@ type Service struct {
 	// memory is the digest of each bot home's changed files as last emitted
 	// (memory.go), keyed by home.
 	memory map[string]string
+	// spent is each bot's spend as the last tick saw it (noteSpend).
+	spent map[string]api.BotSpend
 }
 
 // New wires the service. notify raises a desktop notification; root is

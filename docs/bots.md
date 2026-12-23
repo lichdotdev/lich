@@ -177,8 +177,8 @@ succeed also lists its jobs that did not, skipped ones included, grouped by thei
 build-linux; cancelled: build-macos (0 steps); skipped: release`; the first 10, then a count). `(0 steps)` marks a
 GitHub job that ran no step, cancelled before a runner took it; GitLab lists no steps, so it never shows there. A GitHub run that is re-run wakes the bot again when it ends; a GitLab
 pipeline retried wakes it again only when it ends another way. A look reads the newest 30 of the list; routines of
-one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past its
-daily limit leaves the news for the next look. An event routine takes no clock and no check.
+one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past one of
+its daily limits leaves the news for the next look. An event routine takes no clock and no check.
 
 ### When a routine runs
 
@@ -207,6 +207,22 @@ recorded as stopped. A run whose turn end never arrives ends as failed after 3 h
 
 - **Daily limit**: 48 runs a day by default, the number of a half-hour heartbeat around the clock. Reaching it
   pauses the bot's routines until local midnight. Skipped runs do not count.
+- **Daily spend limit**: none by default. A number of tokens a day, or of dollars where lich records only a
+  cost; whichever of it and the runs is reached first pauses the routines until local midnight. It counts what
+  the usage history files under the bot that day: its own session, the ones it opened and its channel and
+  routine seats, tokens added up as the Usage screen adds them, cache included. The run that reaches it ends as
+  usual and the next does not start; the bot still answers you and its channels.
+
+  | Agent | A limit in |
+  |---|---|
+  | Codex, oh-my-pi | tokens |
+  | Claude Code | tokens; dollars in a chat while the cost readout (`usage.cost`) is on |
+  | Antigravity, opencode, Crush | dollars, only while the cost readout is on |
+  | Cursor CLI, Kiro CLI | none: they record neither, so only the runs can be limited |
+
+  A limit that cannot be counted is refused. One saved before that (the cost readout switched since, the bot
+  moved to another agent) pauses nothing and is listed with why. Resume on a bot past it lets the bot run
+  for the rest of the day, and the limit is back at midnight; setting the limit again brings it back at once.
 - **Failures**: five failed runs in a row (a check that errors, a delivery that fails, a run that never ends)
   pause the bot until you resume it.
 
