@@ -16,6 +16,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/sandbox"
 	"github.com/lichdotdev/lich/internal/subagent"
 
 	"github.com/lichdotdev/lich/internal/events"
@@ -199,7 +200,7 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 	s.sessions[opts.ID] = sess
 	// Outside mu's protection by design (see Service.spawns), and stored with the
 	// registration so no report can arrive for a session whose kind is unknown.
-	s.spawns.Store(opts.ID, spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), plugin: l.plugin})
+	s.spawns.Store(opts.ID, spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), plugin: l.plugin, checkout: l.spec.checkout})
 	go s.stream(opts.ID, sess)
 	return sess, opts.Cwd, nil
 }
@@ -348,6 +349,12 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	if err != nil {
 		return spawnLaunch{}, err
 	}
+	if inSandbox {
+		// One that cannot be read is the spawn's own failure to report.
+		if spec.checkout, err = sandbox.Identity(opts.Cwd); err != nil {
+			slog.Warn("identify a confined checkout", "session", opts.ID, "dir", opts.Cwd, "err", err)
+		}
+	}
 	creds := s.sandboxCredentials(opts.ProjectID, opts.Cwd, inSandbox)
 	reads := []string{sessionDropDir(s.dropDir, filesKey, inSandbox), s.shellIntegrationDir}
 	writes := []string{artifacts, botHome}
@@ -386,6 +393,9 @@ type spawn struct {
 	// plugin is the plugin release directory the process was handed, "" for
 	// none; it is in use for as long as this record lives.
 	plugin string
+	// checkout is the directory cwd named when a confined session was started
+	// (ptySpec.checkout), nil for any other.
+	checkout os.FileInfo
 }
 
 // spawnOf is how a live session's PTY was started, or the zero spawn once it is

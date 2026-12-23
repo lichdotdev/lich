@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -23,6 +24,9 @@ type ptySpec struct {
 	dir        string
 	env        []string
 	cols, rows int
+	// checkout is the directory dir named when a confined spawn was prepared
+	// (sandbox.Identity), nil for any other spawn.
+	checkout os.FileInfo
 }
 
 // noExitStatus is the code Wait reports for a child that left none behind — one

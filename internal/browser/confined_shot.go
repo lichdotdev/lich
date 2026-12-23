@@ -4,16 +4,25 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 
 	"github.com/lichdotdev/lich/internal/relpath"
 )
 
+// ShotDir is a folder a confined session's screenshot may be saved in. Open
+// opens it, and refuses a path that no longer names the folder the session was
+// given.
+type ShotDir struct {
+	Path string
+	Open func() (*os.Root, error)
+}
+
 // SetShotDirs sets the folders a confined session's screenshot may be saved in,
 // its checkout first, which a relative path starts from. Startup wiring; unset,
 // a confined session saves only where lich picks.
-func (s *Service) SetShotDirs(dirs func(owner string) []string) { s.shotDirs = dirs }
+func (s *Service) SetShotDirs(dirs func(owner string) []ShotDir) { s.shotDirs = dirs }
 
 func shotOutside(dest string) error {
 	return fmt.Errorf(
@@ -40,15 +49,16 @@ func (s *Service) confinedShot(id, dest string, shoot func(id, dest string) (str
 	if err != nil {
 		return "", err
 	}
-	root, err := os.OpenRoot(dir)
+	root, err := dir.Open()
 	if err != nil {
-		return "", fmt.Errorf("open %s: %w", dir, err)
+		slog.Warn("browser: open the folder of a confined screenshot", "session", id, "dir", dir.Path, "err", err)
+		return "", shotOutside(dest)
 	}
 	defer func() { _ = root.Close() }()
 	err = root.WriteFile(rel, data, 0o600)
 	switch {
 	case err == nil:
-		return filepath.Join(dir, rel), nil
+		return filepath.Join(dir.Path, rel), nil
 	case errors.Is(err, fs.ErrNotExist):
 		return "", fmt.Errorf("no such folder to save a screenshot in: %s", filepath.Dir(dest))
 	case errors.Is(err, fs.ErrPermission):
@@ -58,28 +68,26 @@ func (s *Service) confinedShot(id, dest string, shoot func(id, dest string) (str
 }
 
 // placeShot is the folder of id's that dest is in and dest relative to it, by
-// the spelling alone, from the folder's own path or the one its links resolve to.
-func (s *Service) placeShot(id, dest string) (dir, rel string, ok bool) {
+// the spelling alone, from the folder's own path or the one its links resolve
+// to. A relative dest starts from the first folder.
+func (s *Service) placeShot(id, dest string) (dir ShotDir, rel string, ok bool) {
 	if s.shotDirs == nil {
-		return "", "", false
+		return ShotDir{}, "", false
 	}
 	for _, dir := range s.shotDirs(id) {
-		full := dest
 		if !filepath.IsAbs(dest) {
-			full = filepath.Join(dir, dest)
+			rel := filepath.Clean(dest)
+			return dir, rel, !relpath.Escapes(rel)
 		}
-		resolved, err := filepath.EvalSymlinks(dir)
-		if err != nil {
-			continue
+		bases := []string{dir.Path}
+		if resolved, err := filepath.EvalSymlinks(dir.Path); err == nil {
+			bases = append(bases, resolved)
 		}
-		for _, base := range []string{dir, resolved} {
-			if rel, err := filepath.Rel(base, full); err == nil && !relpath.Escapes(rel) {
+		for _, base := range bases {
+			if rel, err := filepath.Rel(base, dest); err == nil && !relpath.Escapes(rel) {
 				return dir, rel, true
 			}
 		}
-		if !filepath.IsAbs(dest) {
-			break
-		}
 	}
-	return "", "", false
+	return ShotDir{}, "", false
 }

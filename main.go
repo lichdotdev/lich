@@ -301,14 +301,14 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		dir, port := term.SessionCheckout(owner)
 		return previews.URL(dir, port, raw)
 	})
-	brows.SetShotDirs(func(owner string) []string {
-		var dirs []string
+	brows.SetShotDirs(func(owner string) []browser.ShotDir {
+		var dirs []browser.ShotDir
 		home, err := os.UserHomeDir()
-		if dir, _ := term.SessionCheckout(owner); err == nil && dir != "" && !sandbox.HoldsHidden(home, dir) {
-			dirs = append(dirs, dir)
+		if dir, born := term.ConfinedCheckout(owner); err == nil && born != nil && !sandbox.HoldsHidden(home, born) {
+			dirs = append(dirs, browser.ShotDir{Path: dir, Open: func() (*os.Root, error) { return sandbox.OpenSame(dir, born) }})
 		}
 		if dir := artifact.SessionDir(artifacts, db.SessionFilesKey(owner)); dir != "" {
-			dirs = append(dirs, dir)
+			dirs = append(dirs, browser.ShotDir{Path: dir, Open: func() (*os.Root, error) { return os.OpenRoot(dir) }})
 		}
 		return dirs
 	})

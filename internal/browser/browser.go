@@ -70,7 +70,7 @@ type Service struct {
 	isLocal func(raw string) bool
 	local   func(owner, raw string) (string, error)
 	// shotDirs is SetShotDirs's.
-	shotDirs func(owner string) []string
+	shotDirs func(owner string) []ShotDir
 	// newTab is SetNewTab's.
 	newTab NewTab
 	// pickFile and pickFiles are SetPicker's.

@@ -45,6 +45,9 @@ type Spec struct {
 	Home string
 	// Cwd is the checkout the session works in, writable.
 	Cwd string
+	// Checkout is the directory Cwd named when the spawn began, nil when it was
+	// not read: a Cwd that names another by the time it is mounted is refused.
+	Checkout os.FileInfo
 	// GitCommon is the repository's common git directory when Cwd is a linked
 	// worktree, writable, and empty when Cwd is a repository of its own. Without
 	// it every git command in a worktree session fails: the worktree's `.git` is
@@ -410,12 +413,56 @@ func shownBy(paths, hidden []string) []string {
 	return out
 }
 
-// HoldsHidden reports whether the directory at path holds one the sandbox hides:
-// a checkout opened on the home or on ~/.config, part of which its session does
+// HoldsHidden reports whether dir is, or holds, a directory the sandbox hides: a
+// checkout opened on the home or on ~/.config, part of which its session does
 // not see. Code outside the sandbox that writes there for the session cannot
 // take the whole checkout as the session's.
-func HoldsHidden(home, path string) bool {
-	return len(shownBy([]string{path}, hidden(home))) > 0
+func HoldsHidden(home string, dir os.FileInfo) bool {
+	for _, path := range hidden(home) {
+		for ; ; path = filepath.Dir(path) {
+			if info, err := os.Stat(path); err == nil && os.SameFile(info, dir) {
+				return true
+			}
+			if path == filepath.Dir(path) {
+				break
+			}
+		}
+	}
+	return false
+}
+
+// ErrOtherDir is a path that came to name another directory since a session was
+// started in it.
+var ErrOtherDir = errors.New("the path names another directory than the one the session was started in")
+
+// Identity is the directory at path, whatever comes to its name later. Read
+// off a descriptor: Windows leaves os.Stat's to be looked up by path when it is
+// compared.
+func Identity(path string) (os.FileInfo, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return f.Stat()
+}
+
+// OpenSame opens the directory at path when it is still born (Identity). The one
+// opened is compared, not the path, so nothing can change between the check and
+// the use.
+func OpenSame(path string, born os.FileInfo) (*os.Root, error) {
+	root, err := os.OpenRoot(path)
+	if err != nil {
+		return nil, err
+	}
+	info, err := root.Stat(".")
+	if err == nil && !os.SameFile(info, born) {
+		err = ErrOtherDir
+	}
+	if err != nil {
+		return nil, errors.Join(err, root.Close())
+	}
+	return root, nil
 }
 
 // below keeps the paths that are inside one of dirs.

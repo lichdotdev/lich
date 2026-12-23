@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/sandbox"
 	"github.com/lichdotdev/lich/internal/scope"
 )
 
@@ -19,13 +20,22 @@ func shotRig(t *testing.T) (s *Service, checkout, artifacts, out string) {
 		t.Fatal(err)
 	}
 	checkout, artifacts, out = t.TempDir(), t.TempDir(), t.TempDir()
-	s.SetShotDirs(func(owner string) []string {
+	born, err := sandbox.Identity(checkout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetShotDirs(func(owner string) []ShotDir {
 		if owner != "s" {
 			return nil
 		}
-		return []string{checkout, artifacts}
+		return []ShotDir{shotDirAt(checkout, born), {Path: artifacts, Open: func() (*os.Root, error) { return os.OpenRoot(artifacts) }}}
 	})
 	return s, checkout, artifacts, out
+}
+
+// shotDirAt is the checkout at path, opened while it is still the folder born.
+func shotDirAt(path string, born os.FileInfo) ShotDir {
+	return ShotDir{Path: path, Open: func() (*os.Root, error) { return sandbox.OpenSame(path, born) }}
 }
 
 func confinedCapture(t *testing.T, s *Service, dest string) (string, error) {
@@ -114,10 +124,48 @@ func TestAConfinedScreenshotReachesTheSessionsFolders(t *testing.T) {
 	if err := os.Symlink(checkout, linked); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	s.SetShotDirs(func(string) []string { return []string{linked} })
+	born, err := sandbox.Identity(linked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetShotDirs(func(string) []ShotDir { return []ShotDir{shotDirAt(linked, born)} })
 	for _, dir := range []string{linked, resolved} {
 		if _, err := confinedCapture(t, s, filepath.Join(dir, "f.png")); err != nil {
 			t.Errorf("a checkout reached through a link, asked by %s: %v", dir, err)
+		}
+	}
+}
+
+// The checkout's own path can come to name another folder while the session
+// runs; the answer is the one any path outside gets, whatever is there.
+func TestAConfinedScreenshotIsRefusedOnceItsCheckoutIsAnotherFolder(t *testing.T) {
+	s, checkout, artifacts, out := shotRig(t)
+	file := filepath.Join(out, "file")
+	if err := os.WriteFile(file, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(checkout, checkout+".was"); err != nil {
+		t.Fatal(err)
+	}
+	for _, to := range []string{out, filepath.Join(out, "missing")} {
+		if err := os.Symlink(to, checkout); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		for _, dest := range []string{"file", "new.png", filepath.Join(checkout, "file"), filepath.Join(checkout, "new.png"), filepath.Join(to, "new.png")} {
+			if _, err := confinedCapture(t, s, dest); err == nil || err.Error() != shotOutside(dest).Error() {
+				t.Errorf("%s, the checkout now %s: err = %v, want %v", dest, to, err, shotOutside(dest))
+			}
+		}
+		if err := os.Remove(checkout); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := os.ReadFile(file); string(got) != "mine" {
+		t.Errorf("a file outside now holds %q", got)
+	}
+	for dir, want := range map[string]int{out: 1, artifacts: 0} {
+		if left, _ := os.ReadDir(dir); len(left) != want {
+			t.Errorf("%s holds %v", dir, left)
 		}
 	}
 }
