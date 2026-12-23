@@ -4,7 +4,9 @@ package chat
 
 import (
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
@@ -55,6 +57,39 @@ func TestATurnsFaultIsKnownAtItsEnd(t *testing.T) {
 			if got := <-ends; !got.Cut {
 				t.Errorf("fault of a turn lich quit under = %+v, want it cut", got)
 			}
+		})
+	}
+}
+
+// A turn's end is told while its chat is still there, though lich quits under
+// the telling: an ACP turn ends off the goroutine that sees the process die, and
+// a chat forgotten by then would answer that nothing went wrong.
+func TestAChatOutlivesTheTellingOfItsTurnsEnd(t *testing.T) {
+	const quitTime = 300 * time.Millisecond
+	for _, kind := range Kinds {
+		t.Run(kind, func(t *testing.T) {
+			r := newRig(t, kind)
+			ends := make(chan terminal.TurnFault, 1)
+			var quit sync.WaitGroup
+			r.term.SetSessionState(func(id, state string) {
+				if state != stateDone {
+					return
+				}
+				quit.Go(r.svc.Shutdown)
+				for deadline := time.Now().Add(quitTime); r.svc.running(id) != nil && time.Now().Before(deadline); {
+					time.Sleep(time.Millisecond)
+				}
+				fault, _ := r.term.TurnFault(id)
+				ends <- fault
+			})
+			if err := r.setView(api.ViewChat); err != nil {
+				t.Fatalf("SetView: %v", err)
+			}
+			r.prompt("noauth")
+			if got := <-ends; !got.Login {
+				t.Errorf("fault = %+v, want the missing login", got)
+			}
+			quit.Wait()
 		})
 	}
 }

@@ -189,10 +189,14 @@ func (c *chatSession) read() {
 // died closes the chat after its process exited, telling the window why when
 // it took a turn with it.
 func (c *chatSession) died() {
+	// An ACP turn ends on another goroutine: the chat stays until that end is
+	// told, since whoever hears it asks the chat how the turn went (TurnFault).
+	c.reportMu.Lock()
 	c.mu.Lock()
 	running := c.running
 	c.ending = true
 	c.mu.Unlock()
+	c.reportMu.Unlock()
 	if running {
 		c.failure(exitNotice(c.proc.Stderr()))
 		c.endTurn(stopError)
