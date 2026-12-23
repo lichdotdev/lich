@@ -463,6 +463,29 @@ func TestSettingsResumeABotPausedByItsLimit(t *testing.T) {
 	}
 }
 
+// A bot whose spend cannot be counted says only its runs hold it, but not while
+// a spend limit is what pauses it.
+func TestAPauseHidesThatOnlyRunsHoldTheBot(t *testing.T) {
+	for off, why := range map[string]string{
+		api.SpendOffCostHidden:  "Cost is hidden, and claude reports no tokens: only runs a day holds this bot",
+		api.SpendOffNotRecorded: "claude reports no tokens or cost: only runs a day holds this bot",
+	} {
+		for _, paused := range []bool{false, true} {
+			f := newRoutineFrames(t, 484)
+			f.bot.Spend = api.BotSpend{Off: off, Limit: 12, LimitUnit: api.SpendUSD}
+			if paused {
+				f.bot.PausedReason, f.bot.PausedUntil = api.PausedSpend, time.Now().Add(time.Hour).Unix()
+			}
+			f.tab.bots.set("", []api.Bot{f.bot})
+			f.tab.openSettings()
+			f.frame()
+			if f.shows(why) == paused || f.shows("Paused until midnight · $12 today") != paused {
+				t.Errorf("%s, paused %v: drew\n%s", off, paused, f.drawn())
+			}
+		}
+	}
+}
+
 // The chip of a narrow dock drops the provider's name, which its mark says,
 // before the model or the effort.
 func TestTheBotsChipKeepsModelAndEffort(t *testing.T) {

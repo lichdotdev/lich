@@ -2282,7 +2282,8 @@ saving on Enter or on leaving it. Runs is first, then the spend limit (`bot_tab_
 ("$5", "*$1.80* used today"), "none" while empty; what is no limit stays in the field, `Invalid`, with how to write one in `Destructive`
 in place of what the day used, wrapping. Both limits' fields are 72dp (`botLimitWidth`). A bot that can have none gets a `Stat` in `ToneWait` with `info` in the row's place, and so does, under the row, a saved
 limit in a unit its agent no longer reports, and one Resume switched off until midnight, whose Turn on (`VariantSecondary` `xs`) stays whole at the right while the words wrap. A bot either spend limit
-paused has the header's line there, "Paused until midnight · 50M tokens today", with Resume in the same place (`limitNote`). Change opens a 316dp panel of the
+paused has the header's line there, "Paused until midnight · 50M tokens today", with Resume in the same place (`limitNote`), which stands
+alone where the bot can have no spend limit. Change opens a 316dp panel of the
 eight looks as 70dp `NavRow` tiles, four a row, the bot's lit. Runs on is a chip of the agent, model and effort, the agent's name dropped first in a narrow dock since its mark says it, whose picker (`bot_runtime.go`) hangs under the chip like any `DropdownPanel`, kept inside the window. It goes in two steps: first the agents alone, a 256dp column under an AGENT label, a
 row each (mark, name, then the one in force with its "*model* · *effort*" muted ("Default" for no model picked, the name being beside it) and a check, the rest with a
 chevron); an agent with more than one logged-in profile is a row for each, naming the login in muted `TextXS` in place of the model, the one in force checked; a click on any of them replaces it with the composer's model panel (`chat_picker.go`) for that agent,

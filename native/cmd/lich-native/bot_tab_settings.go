@@ -77,8 +77,14 @@ func (t *botTab) settingsPage(gtx C, th *ui.Theme, root *ui.Root, id string, bot
 		botSection(th, i18n.T("bots.tab.dailyLimits"), ""),
 		t.runLimitRow(th),
 	}
-	rows = append(rows, t.spendRows(th, sv.Kind, bot.Spend)...)
-	if now := time.Now(); botPaused(bot, now) && bot.PausedReason == api.PausedSpend {
+	now := time.Now()
+	paused := botPaused(bot, now) && bot.PausedReason == api.PausedSpend
+	uncounted := bot.Spend.Off == api.SpendOffCostHidden || bot.Spend.Off == api.SpendOffNotRecorded
+	// "Only runs a day holds this bot" is not so while a spend limit pauses it.
+	if !paused || !uncounted {
+		rows = append(rows, t.spendRows(th, sv.Kind, bot.Spend)...)
+	}
+	if paused {
 		rows = append(rows, limitNote(th, t.pausedWhy(bot, now), &t.resume, i18n.T("bots.tab.resume")))
 	}
 	rows = append(rows, t.accessRows(th, id, bot)...)
