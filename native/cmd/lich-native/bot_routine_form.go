@@ -179,7 +179,7 @@ func (f *routineForm) foot(th *ui.Theme, ok bool) layout.Widget {
 		label = i18n.T("bots.tab.save")
 	}
 	save := th.Button(&f.save, label)
-	save.Variant, save.Disabled = ui.VariantPrimary, !ok
+	save.Disabled = !ok
 	return func(gtx C) D {
 		remove := layout.Spacer{}.Layout
 		if f.editing != "" {
