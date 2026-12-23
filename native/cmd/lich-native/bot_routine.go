@@ -45,6 +45,9 @@ const (
 	routineOnEvent = "event"
 )
 
+// newFrom and newTo are the hours a new routine that repeats starts with.
+const newFrom, newTo = "09:00", "18:00"
+
 // weekOrder is the form's day toggles, Monday first, as time.Weekday numbers:
 // the order a week reads in the languages lich ships.
 var weekOrder = []int{1, 2, 3, 4, 5, 6, 0}
@@ -129,6 +132,8 @@ func (f *routineForm) fill(r api.Routine) {
 	if r.Event != "" && r.Name == eventTitle(r.Event) {
 		f.name.SetText("")
 	}
+	f.from.SetText(r.ActiveFrom)
+	f.to.SetText(r.ActiveTo)
 	if r.ID == "" {
 		f.pick(routineEvery)
 	} else {
@@ -141,8 +146,6 @@ func (f *routineForm) fill(r api.Routine) {
 	f.base.SetText(r.Filter.Base)
 	f.label.SetText(r.Filter.Label)
 	f.skipDrafts.Value = !r.Filter.Drafts
-	f.from.SetText(r.ActiveFrom)
-	f.to.SetText(r.ActiveTo)
 	f.prompt.SetText(r.Prompt)
 	f.check.SetText(r.Check)
 	days := r.Days
@@ -200,6 +203,23 @@ func (f *routineForm) pick(mode string) {
 		value = suggested[now]
 	}
 	f.value.SetText(value)
+	if f.editing == "" {
+		f.suggestHours()
+	}
+}
+
+// suggestHours puts a new routine's hours on an interval, and takes them off a
+// clock time: one outside them would never run.
+func (f *routineForm) suggestHours() {
+	from, to := f.from.Text(), f.to.Text()
+	switch {
+	case f.mode == routineEvery && from == "" && to == "":
+		f.from.SetText(newFrom)
+		f.to.SetText(newTo)
+	case f.mode == routineAt && from == newFrom && to == newTo:
+		f.from.SetText("")
+		f.to.SetText("")
+	}
 }
 
 func (f *routineForm) picked() []int {

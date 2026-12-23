@@ -4,7 +4,7 @@
     "days": "Вс,Пн,Вт,Ср,Чт,Пт,Сб",
     "checked": "когда проверка проходит",
     "addedBy": "добавил {name}",
-    "inMinutes": "через {count} мин",
+    "inMinutes": "через {count} мин",
     "tomorrow": "завтра {time}",
     "looks": "смотрит каждые {count} мин",
     "into": "в {base}",

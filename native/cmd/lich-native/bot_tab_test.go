@@ -19,7 +19,6 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
-	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -100,6 +99,8 @@ func pageRig(t *testing.T, size image.Point, bot api.Bot) (*botTab, *frameRig, f
 	return tab, rig, calls
 }
 
+func noSession(string) (sessionView, bool) { return sessionView{}, false }
+
 func waitCall(t *testing.T, calls func() []string, want string) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -128,7 +129,7 @@ func TestBotPageAndItsSettings(t *testing.T) {
 	gear := rig.smallestClickIn(t, image.Rect(440, 0, 484, 80))
 	rig.click(t, gear)
 	rig.frame()
-	for _, want := range []string{"Atlas settings", "Look", "Role", "Runs on", "Daily limit", "runs · 0 used today", "GIT", "Push branches"} {
+	for _, want := range []string{"Atlas settings", "Name", "Role", "Runs on", "DAILY LIMITS", "Runs", "0 used today", "GIT", "Push branches"} {
 		rig.at(t, want)
 	}
 	rig.click(t, rig.at(t, "Remove bot role"))
@@ -219,24 +220,12 @@ func TestRoutineOpensItsFormToRunOrDelete(t *testing.T) {
 	rig.frame()
 	rig.click(t, rig.at(t, "Run now"))
 	waitCall(t, calls, api.BotsRunNow.Name)
-	if tab.form.open {
-		t.Error("Run now left the form open")
+	if !tab.form.open {
+		t.Error("Run now left the page, whose last runs show the run")
 	}
 	rig.frame()
-	open()
 	rig.click(t, rig.at(t, "Delete"))
 	waitCall(t, calls, api.BotsDeleteRoutine.Name)
-}
-
-// The usage row cuts its sentence around the limit to put the field there, so
-// every language must name the limit exactly once.
-func TestUsageNamesTheLimitOnceInEveryLanguage(t *testing.T) {
-	for _, l := range i18n.Locales {
-		text := i18n.In(l, "bots.tab.usage", i18n.Args{"count": 14, "limit": "{limit}"})
-		if strings.Count(text, "{limit}") != 1 || !strings.Contains(text, "14") {
-			t.Errorf("%s: usage %q", l, text)
-		}
-	}
 }
 
 // What the bot knows lists its notes, then its skills, each marked as one; a
@@ -358,7 +347,7 @@ func botCalls(t *testing.T) (*backend.Client, func() []string) {
 // What the person does type is still sent.
 func TestUntouchedFieldKeepsWhatTheAgentSet(t *testing.T) {
 	c, calls := botCalls(t)
-	tab := &botTab{client: func(string) *backend.Client { return c }, ctx: t.Context(), fail: func(error) {}}
+	tab := &botTab{client: func(string) *backend.Client { return c }, ctx: t.Context(), fail: func(error) {}, session: noSession}
 	bot := api.Bot{SessionID: "s1", Role: "A", DailyLimit: 50}
 	tab.follow("s1", bot)
 	var focus *widget.Editor

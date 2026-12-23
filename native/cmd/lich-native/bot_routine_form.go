@@ -34,6 +34,8 @@ var (
 	// dayNarrow is a day's side in a narrow dock, less where the labels leave
 	// no room.
 	dayNarrow = ui.Space(7)
+	// smallInputH is the height of a field on the bot's pages.
+	smallInputH = ui.Space(8)
 )
 
 var icFoldUp = icons.Lucide("chevron-up")
@@ -163,10 +165,12 @@ func (f *routineForm) valueField(th *ui.Theme, width unit.Dp) layout.Widget {
 }
 
 // whenRow is a row of the schedule: a label in the column they share, then its
-// field, a chip hanging left to stand its words on the column.
+// field, a chip hanging left to stand its words on the column. stacked is a
+// field of several lines, the label on its first.
 type whenRow struct {
-	label string
-	field layout.Widget
+	label   string
+	field   layout.Widget
+	stacked bool
 }
 
 // whenRows are the rows under the schedule's kind: an event's, or a clock's
@@ -183,14 +187,14 @@ func (f *routineForm) whenRows(gtx C, th *ui.Theme, root *ui.Root, narrow bool) 
 		if f.mode == routineAt {
 			label = i18n.T("bots.tab.time")
 		}
-		rows = append(rows, whenRow{label, f.valueField(th, width)})
+		rows = append(rows, whenRow{label: label, field: f.valueField(th, width)})
 	}
 	rows = append(rows,
-		whenRow{i18n.T("bots.tab.days"), func(gtx C) D { return f.dayToggles(gtx, th, narrow) }},
-		whenRow{i18n.T("bots.tab.hours"), ui.Row(gap,
-			smallInput(th, &f.from, "09:00", width),
+		whenRow{label: i18n.T("bots.tab.days"), field: func(gtx C) D { return f.dayToggles(gtx, th, narrow) }},
+		whenRow{label: i18n.T("bots.tab.hours"), field: ui.Row(gap,
+			smallInput(th, &f.from, newFrom, width),
 			th.Text(ui.TextXS, "–").Muted().Layout,
-			smallInput(th, &f.to, "18:00", width))})
+			smallInput(th, &f.to, newTo, width))})
 	return append(laidRows(gtx, th, narrow, rows), f.checkFold(th))
 }
 
@@ -207,11 +211,18 @@ func laidRows(gtx C, th *ui.Theme, narrow bool, rows []whenRow) []layout.Widget 
 	column = min(column, gtx.Dp(whenLabelMax))
 	out := make([]layout.Widget, len(rows))
 	for i, r := range rows {
+		align, first := layout.Middle, 0
+		if r.stacked {
+			align, first = layout.Start, gtx.Dp(smallInputH)
+		}
 		out[i] = func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			return layout.Flex{Alignment: align}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Min.X, gtx.Constraints.Max.X = column, column
-					return layout.Inset{Right: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, r.label).Muted().Wrapped().Layout)
+					gtx.Constraints.Min = image.Pt(column, first)
+					gtx.Constraints.Max.X = column
+					return layout.W.Layout(gtx, func(gtx C) D {
+						return layout.Inset{Right: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, r.label).Muted().Wrapped().Layout)
+					})
 				}),
 				layout.Flexed(1, func(gtx C) D {
 					gtx.Constraints.Min.Y = 0
@@ -233,17 +244,17 @@ func (f *routineForm) eventRows(th *ui.Theme, root *ui.Root, narrow bool) []when
 		return ui.Columns(2, filter(&f.base, base), filter(&f.label, label))
 	}
 	only := i18n.T("bots.kind.only")
-	rows := []whenRow{{i18n.T("bots.kind.when"), f.eventPick(th, root)}}
+	rows := []whenRow{{label: i18n.T("bots.kind.when"), field: f.eventPick(th, root)}}
 	switch f.mode {
 	case api.EventIssueOpened:
-		rows = append(rows, whenRow{only, filter(&f.label, i18n.T("bots.kind.label"))})
+		rows = append(rows, whenRow{label: only, field: filter(&f.label, i18n.T("bots.kind.label"))})
 	case api.EventRunFinished:
-		rows = append(rows, whenRow{only, both(i18n.T("bots.kind.branch"), i18n.T("bots.kind.workflow"))})
+		rows = append(rows, whenRow{label: only, field: both(i18n.T("bots.kind.branch"), i18n.T("bots.kind.workflow")), stacked: narrow})
 	default:
-		rows = append(rows, whenRow{only, both(i18n.T("bots.kind.base"), i18n.T("bots.kind.label"))},
-			whenRow{"", func(gtx C) D { return checkLine(gtx, th, &f.skipDrafts, i18n.T("bots.kind.skipDrafts")) }})
+		rows = append(rows, whenRow{label: only, field: both(i18n.T("bots.kind.base"), i18n.T("bots.kind.label")), stacked: narrow},
+			whenRow{label: "", field: func(gtx C) D { return checkLine(gtx, th, &f.skipDrafts, i18n.T("bots.kind.skipDrafts")) }})
 	}
-	return append(rows, whenRow{i18n.T("bots.kind.lookEvery"), func(gtx C) D {
+	return append(rows, whenRow{label: i18n.T("bots.kind.lookEvery"), field: func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(smallInput(th, &f.value, strconv.Itoa(api.EventEveryDefault), ui.Space(14))), ui.Gap(2),
 			layout.Flexed(1, th.Text(ui.TextXS, i18n.T("bots.kind.minutes")).Muted().Wrapped().Layout))
@@ -352,6 +363,6 @@ func hungLeft(chip layout.Widget) layout.Widget {
 
 func smallInput(th *ui.Theme, e *widget.Editor, hint string, width unit.Dp) layout.Widget {
 	in := th.Input(e, hint)
-	in.Height, in.TextSize, in.Mono, in.Width = ui.Space(8), ui.TextXS, width != 0, width
+	in.Height, in.TextSize, in.Mono, in.Width = smallInputH, ui.TextXS, width != 0, width
 	return in.Layout
 }

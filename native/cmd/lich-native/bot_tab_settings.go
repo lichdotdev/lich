@@ -63,7 +63,7 @@ func (t *botTab) handleSettings(gtx C, id string) {
 // syncName fills the name field with a name the session took elsewhere, unless
 // the person is typing in it.
 func (t *botTab) syncName(gtx C, name string) {
-	if (name != t.nameShown || t.name.Text() == "") && !gtx.Focused(&t.name) {
+	if (name != t.nameShown || strings.TrimSpace(t.name.Text()) == "") && !gtx.Focused(&t.name) {
 		t.name.SetText(name)
 		t.nameShown = name
 	}

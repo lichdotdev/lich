@@ -106,7 +106,8 @@ func (t *botTab) mcpNone(gtx C, th *ui.Theme) D {
 	if t.mcp.settings.Clicked(gtx) && t.openMCPSettings != nil {
 		t.openMCPSettings()
 	}
-	return layout.Inset{Left: botRowPad, Right: botRowPad}.Layout(gtx, func(gtx C) D {
+	// The room under its words that a server's row has under its own.
+	return layout.Inset{Left: botRowPad, Right: botRowPad, Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return ui.Wrap{GapX: ui.Space(1.5)}.Layout(gtx,
 			ui.WrapItem(th.Text(ui.TextXS, i18n.T("bots.tab.mcpNone")).Muted().Layout),
 			ui.WrapItem(func(gtx C) D { return th.HoverLink(gtx, &t.mcp.settings, i18n.T("bots.tab.mcpAddInSettings")) }))

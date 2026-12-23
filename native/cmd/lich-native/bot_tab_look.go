@@ -46,7 +46,10 @@ func (t *botTab) botChip(gtx C, th *ui.Theme, root *ui.Root, sv sessionView) D {
 	t.aimRuntime(sv)
 	label := runtimeLabel(t.providers, sessionRuntime(sv))
 	if sv.Model != "" {
-		label = t.providers.nameOf(sv.Kind) + " · " + label
+		// The mark says the provider already: its name goes first.
+		if full := t.providers.nameOf(sv.Kind) + " · " + label; textWidth(gtx, th.Text(ui.TextXS, full)) <= runtimeRoom(gtx) {
+			label = full
+		}
 	}
 	return runtimeChip(gtx, th, root, &t.runtime, t.providers, sv.Kind, label, i18n.T("bots.runtime.agentAndModel"))
 }

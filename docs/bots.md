@@ -129,6 +129,14 @@ A routine with a **model or effort** of its own (Runs on in its form, or `model`
 check that mostly finds nothing, a strong one for a review. It reads the bot's home like the bot does but not the
 bot's conversation, and its runs are the bot's, in its Today with the model and effort they ran on.
 
+### Switching a routine off
+
+The switch at the top of a routine's page takes effect at once, with no Save. An off routine keeps its settings and
+history and is not due again until it is on; Run now still runs it. Switched back on it waits for its next occurrence:
+what came due while it was off is not caught up, and an event routine starts over from what the forge holds then.
+Editing a routine, from the page or by the bot, leaves its switch as it is, and `list_routines` says which are off.
+Routines from before the switch existed are on.
+
 ### Which agent, model and effort a bot runs on
 
 Runs on, in the settings behind the Bot tab's gear, names them and opens the picker, with the agent beside the model and
@@ -190,6 +198,7 @@ lich looks every 30 seconds. An occurrence that came due runs when the session c
 - **Session not running** (lich was closed, the project is closed). The occurrence waits for the session to be
   back and then runs once, the latest one, saying how late it is. Missed runs never queue.
 - **Paused bot.** Nothing runs, and nothing is caught up on resume.
+- **Routine switched off.** Nothing runs until it is on again, and nothing is caught up.
 
 The prompt arrives as a `notice` envelope with topic `routine` ([hooks/notification.md](hooks/notification.md)):
 its summary names the routine, the role and the two files, then `<prompt>`, then `<check>` when a check printed
@@ -234,7 +243,8 @@ recorded as stopped. A run whose turn end never arrives ends as failed after 3 h
 - **Failures**: five failed runs in a row (a check that errors, a delivery that fails, a run that never ends)
   pause the bot until you resume it.
 
-Each run is kept in the bot's history for 30 days, up to 500 runs.
+Each run is kept in the bot's history for 30 days, up to 500 runs. A routine's page lists its own under Last runs, a
+failed one with why.
 
 ## Channels
 

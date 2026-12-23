@@ -4,7 +4,7 @@
     "days": "Dom,Seg,Ter,Qua,Qui,Sex,Sáb",
     "checked": "quando a verificação passa",
     "addedBy": "criada por {name}",
-    "inMinutes": "em {count} min",
+    "inMinutes": "em {count} min",
     "tomorrow": "amanhã {time}",
     "looks": "olha a cada {count} min",
     "into": "para {base}",

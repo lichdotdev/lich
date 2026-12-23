@@ -91,14 +91,14 @@ func TestBotSpendRows(t *testing.T) {
 		want  []string
 		gone  []string
 	}{
-		"tokens":           {api.BotSpend{Unit: api.SpendTokens, Used: 1.3e6, Limit: 2e6, LimitUnit: api.SpendTokens}, []string{"Daily token limit", "tokens · 1.3M used today"}, []string{"Daily cost limit"}},
-		"cost":             {api.BotSpend{Unit: api.SpendUSD, Used: 1.8, Limit: 5, LimitUnit: api.SpendUSD}, []string{"Daily cost limit", "$1.80 used today"}, []string{"Daily token limit"}},
-		"cost hidden":      {api.BotSpend{Off: api.SpendOffCostHidden}, []string{"Cost is hidden, and claude reports no tokens: only runs a day holds this bot"}, []string{"Daily token limit", "Daily cost limit"}},
-		"nothing recorded": {api.BotSpend{Off: api.SpendOffNotRecorded}, []string{"claude reports no tokens or cost: only runs a day holds this bot"}, []string{"Daily token limit", "Daily cost limit"}},
-		"cost now":         {api.BotSpend{Unit: api.SpendUSD, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffUnitChanged}, []string{"Daily cost limit", "The 2M token limit is off: its agent now reports cost"}, nil},
-		"tokens now":       {api.BotSpend{Unit: api.SpendTokens, Limit: 5, LimitUnit: api.SpendUSD, Off: api.SpendOffUnitChanged}, []string{"Daily token limit", "The $5 limit is off: its agent now reports tokens"}, nil},
-		"resumed":          {api.BotSpend{Unit: api.SpendTokens, Used: 3e6, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffResumed}, []string{"Daily token limit", "Off until midnight: you resumed this bot", "Turn on"}, nil},
-		"an older backend": {api.BotSpend{}, []string{"Daily limit"}, []string{"Daily token limit", "Daily cost limit"}},
+		"tokens":           {api.BotSpend{Unit: api.SpendTokens, Used: 1.3e6, Limit: 2e6, LimitUnit: api.SpendTokens}, []string{"Tokens", "1.3M used today"}, []string{"Cost"}},
+		"cost":             {api.BotSpend{Unit: api.SpendUSD, Used: 1.8, Limit: 5, LimitUnit: api.SpendUSD}, []string{"Cost", "$1.80 used today"}, []string{"Tokens"}},
+		"cost hidden":      {api.BotSpend{Off: api.SpendOffCostHidden}, []string{"Cost is hidden, and claude reports no tokens: only runs a day holds this bot"}, []string{"Tokens", "Cost"}},
+		"nothing recorded": {api.BotSpend{Off: api.SpendOffNotRecorded}, []string{"claude reports no tokens or cost: only runs a day holds this bot"}, []string{"Tokens", "Cost"}},
+		"cost now":         {api.BotSpend{Unit: api.SpendUSD, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffUnitChanged}, []string{"Cost", "The 2M token limit is off: its agent now reports cost"}, nil},
+		"tokens now":       {api.BotSpend{Unit: api.SpendTokens, Limit: 5, LimitUnit: api.SpendUSD, Off: api.SpendOffUnitChanged}, []string{"Tokens", "The $5 limit is off: its agent now reports tokens"}, nil},
+		"resumed":          {api.BotSpend{Unit: api.SpendTokens, Used: 3e6, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffResumed}, []string{"Tokens", "Off until midnight: you resumed this bot", "Turn on"}, nil},
+		"an older backend": {api.BotSpend{}, []string{"DAILY LIMITS", "Runs"}, []string{"Tokens", "Cost"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			tab, rig, _ := pageRig(t, image.Pt(484, 1000), api.Bot{SessionID: "s1", Role: "Lead", Look: "king", DailyLimit: 48, Spend: c.spend})
@@ -136,7 +136,7 @@ func TestPausedBySpendNamesTheLimit(t *testing.T) {
 func TestSpendFieldSavesAndRefuses(t *testing.T) {
 	bot := api.Bot{SessionID: "s1", Role: "Lead", Look: "king", DailyLimit: 48, Spend: api.BotSpend{Unit: api.SpendTokens, Limit: 2e6, LimitUnit: api.SpendTokens}}
 	c, calls := botCalls(t)
-	tab := &botTab{providers: newProviderBook(nil, func() {}), client: func(string) *backend.Client { return c }, ctx: t.Context(), fail: func(error) {}}
+	tab := &botTab{providers: newProviderBook(nil, func() {}), client: func(string) *backend.Client { return c }, ctx: t.Context(), fail: func(error) {}, session: noSession}
 	tab.follow("s1", bot)
 	var focus *widget.Editor
 	refocus := false
@@ -212,7 +212,7 @@ func TestSpendFieldSetsAgainALimitThatIsOff(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			bot := api.Bot{SessionID: "s1", Role: "Lead", Look: "king", DailyLimit: 48, Spend: c.spend}
 			client, calls := botCalls(t)
-			tab := &botTab{providers: newProviderBook(nil, func() {}), client: func(string) *backend.Client { return client }, ctx: t.Context(), fail: func(error) {}}
+			tab := &botTab{providers: newProviderBook(nil, func() {}), client: func(string) *backend.Client { return client }, ctx: t.Context(), fail: func(error) {}, session: noSession}
 			tab.follow("s1", bot)
 			rig := newFrameRig(image.Pt(480, 200), func(gtx C, th *ui.Theme) {
 				tab.handle(gtx, "s1", bot)
@@ -261,7 +261,7 @@ func TestTurnOnSetsTheLimitAgain(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			bot := api.Bot{SessionID: "s1", Role: "Lead", Look: "king", DailyLimit: 48, Spend: c.spend}
 			client, calls := botCalls(t)
-			tab := &botTab{providers: newProviderBook(nil, func() {}), client: func(string) *backend.Client { return client }, ctx: t.Context(), fail: func(error) {}}
+			tab := &botTab{providers: newProviderBook(nil, func() {}), client: func(string) *backend.Client { return client }, ctx: t.Context(), fail: func(error) {}, session: noSession}
 			tab.follow("s1", bot)
 			rig := newFrameRig(image.Pt(480, 200), func(gtx C, th *ui.Theme) {
 				tab.handle(gtx, "s1", bot)
@@ -315,7 +315,7 @@ func TestTurnOnStaysWholeInTheNarrowDock(t *testing.T) {
 		}
 		_, roomy := at(900)
 		words, button := at(dock)
-		if words.Empty() || button.Empty() || button.Dx() != roomy.Dx() || button.Max.X != dock || words.Max.X > button.Min.X {
+		if words.Empty() || button.Empty() || button.Dx() != roomy.Dx() || button.Max.X != dock-int(botRowPad) || words.Max.X > button.Min.X {
 			t.Errorf("%s: words %v, button %v in %d, want it %d wide", l, words, button, dock, roomy.Dx())
 		}
 	}
@@ -346,7 +346,7 @@ func TestSpendHintWrapsBesideItsField(t *testing.T) {
 			found := false
 			for _, n := range at(dock).nodes() {
 				if b := n.Desc.Bounds; n.Desc.Label == i18n.T(key) {
-					found = b.Min.X == int(botLimitWidth)+8 && b.Max.X <= dock+1
+					found = b.Min.X > int(botRowPad) && b.Max.X <= dock-int(botRowPad)-int(botLimitWidth)
 				}
 			}
 			if !found {

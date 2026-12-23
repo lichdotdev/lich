@@ -229,7 +229,7 @@ func (t *botTab) runFacts(run api.RoutineRun) string {
 	var facts []string
 	kind := cmp.Or(t.kindOf(run.Chat), t.kindOf(run.SessionID))
 	if run.Model != "" {
-		facts = append(facts, chatPrefLabel(t.providers.chatChoices(kind, api.OptionModel), run.Model, ""))
+		facts = append(facts, modelLabel(t.providers, kind, run.Model))
 	}
 	if run.Effort != "" {
 		facts = append(facts, chatPrefLabel(t.providers.chatChoices(kind, api.OptionEffort), run.Effort, ""))
