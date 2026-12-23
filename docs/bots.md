@@ -178,7 +178,9 @@ build-linux; cancelled: build-macos (0 steps); skipped: release`; the first 10, 
 GitHub job that ran no step, cancelled before a runner took it; GitLab lists no steps, so it never shows there. A GitHub run that is re-run wakes the bot again when it ends; a GitLab
 pipeline retried wakes it again only when it ends another way. A look reads the newest 30 of the list; routines of
 one checkout asking for the same event in the same 30 seconds share one call. A busy session or a bot past one of
-its daily limits leaves the news for the next look. An event routine takes no clock and no check.
+its daily limits leaves the news for the next look, and so does a notice that is full: it carries about 4,000
+characters, each title, name or detail cut at 600, and what did not fit wakes the bot again on the next look. The
+notice says other people wrote these lines and that they are information, not instructions. An event routine takes no clock and no check.
 
 ### When a routine runs
 

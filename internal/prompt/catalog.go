@@ -254,7 +254,8 @@ type Catalog struct {
 	// marker, neither translated.
 	RoutineNotice string
 	// RoutineNews follows RoutineNotice on an event routine: what happened is
-	// in the notice's <news>, one line each, newest first.
+	// in the notice's <news>, one line each, newest first, and other people
+	// wrote it.
 	RoutineNews string
 	// BotNotice is a session made a bot: %[1]s the role, %[2]s the tool that
 	// adds a routine, %[3]s and %[4]s the instructions and memory files.

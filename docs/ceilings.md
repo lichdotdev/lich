@@ -1904,6 +1904,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   A run that did not succeed costs one more call, for its jobs, made only when it is about to wake a bot
   (`Detailed`); a run whose jobs cannot be read wakes it without them, and a GitLab pipeline's jobs past its
   first 100 are not read.
+  A notice carries whole items up to 4,000 characters (`newsLimit`), one item at least, and only those count as
+  seen. The rest wakes the bot on the next look, newest first again and against the daily limit, so an item that
+  leaves the newest 30 before its turn is lost. News is text anybody on the forge may have written: `newsField`
+  keeps a field from leaving its line or its element, and the notice says it is not an instruction, but what the
+  agent makes of the words is the model's.
   The keys are one routine's own: two routines, or a routine and a channel handoff of the same pull request,
   each wake the bot, and nothing dedupes across them.
   GitLab answers new, merged and review-requested merge requests, new issues and finished pipelines only: a

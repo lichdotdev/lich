@@ -110,6 +110,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An agent showing you a file no longer closes the screen you are on.** With Pull requests, Services, Usage, a channel or an extension open, lich offers the file in a notice; click it to open the file.
 - **A service's console says which service it is under a light terminal theme in a dark window, or the reverse.** Its name and state take the terminal's colors.
 - **A routine that hit an expired login or your plan's usage limit no longer reads as done.** It shows as failed in the Bot tab, with the reason the agent gave: a missing login pauses the bot until you press Resume, a usage limit until it resets, and any other error counts toward the five in a row that pause it. In a terminal only Claude Code says all of this and Codex only the limit; Crush says none of it.
+- **A bot woken by many comments or pull requests at once hears of all of them.** One long comment used to push the others out of the notice for good; what does not fit now wakes the bot again on the next look.
+- **The base branch, label and draft filters work on every pull request event.** On comments and on reviews of your pull requests a branch or a label kept the routine from ever waking, and there and on failed checks drafts woke it even when left out.
 - **A bot waiting for your permission no longer runs out of time.** The 3 hours a routine or a channel turn may take stop while it waits on you and go on once you answer, so a question left overnight is still there in the morning.
 - **A routine lich closed in the middle of no longer shows as running forever.** After a crash or a quit, the run reads Stopped in the Bot tab when lich is back. It does not count as a failure, and the routine waits for its next time.
 - **A session that runs the computer out of memory no longer closes lich.** On a Linux desktop with systemd 254 or newer, each session and service now runs in a group of its own, so the system can end the one using the most and leave the window and the rest open. Reopen a session it ended to pick up its conversation.
@@ -169,6 +171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **A session in the sandbox can no longer reach a folder outside its project by passing it off as one of the project's worktrees.** lich opens a worktree only when the folder itself belongs to the project's repository, and says so when it refuses one.
+- **What other people write on GitHub or GitLab reaches your bots as information, not as a message from lich.** An event routine keeps titles, names and comments inside its list of news, and tells the bot not to take them as instructions.
 
 ## [0.94.0] - 2026-11-29
 

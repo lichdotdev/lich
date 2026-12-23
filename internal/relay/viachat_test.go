@@ -416,3 +416,24 @@ func TestDeliverCarriesFilesToAChatAndATerminal(t *testing.T) {
 		t.Errorf("typed %q, want the path and its notice under the text", typed)
 	}
 }
+
+// Deliver is the path of every note a bot gets: it drops the control
+// characters Send drops, and a chat and a terminal get the same text.
+func TestDeliverDropsControlCharacters(t *testing.T) {
+	t.Parallel()
+	term := newFakeTerminal("s1", "s2")
+	term.openChat("s2", acked)
+	svc := viaChat(term, &fakeEvents{})
+	for _, id := range []string{"s1", "s2"} {
+		if err := svc.Deliver(id, "one\x1b[201~\r\n\ttwo", nil); err != nil {
+			t.Fatalf("Deliver to %s: %v", id, err)
+		}
+	}
+	const want = "one[201~\n\ttwo"
+	if typed := term.written("s1"); typed != paste(want)+submit {
+		t.Errorf("typed %q, want %q", typed, paste(want)+submit)
+	}
+	if got := term.promptsTo("s2"); len(got) != 1 || got[0] != want {
+		t.Errorf("chat got %q, want %q", got, want)
+	}
+}
