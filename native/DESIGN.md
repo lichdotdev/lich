@@ -79,7 +79,7 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
   Spacing lists. A `unit.Dp` literal is for a measure that is not a space (a 1px border, a ring's radius, a
   glyph's size), named in a constant.
 - Text sizes are `ui.Text2XS` (10.5), `ui.TextXS` (12), `ui.TextSM` (14) and `ui.TextBase` (16). A size off
-  the scale is a named `unit.Sp` constant beside the screen that uses it (`pullsTitleSize`, `settingsTitle`),
+  the scale is a named `unit.Sp` constant beside the screen that uses it (`pullsTitleSize`),
   declared once: a second constant of the same value for the same role is a bug.
 - Radius is `ui.RadiusSM` (4), `ui.RadiusMD` (6), `ui.RadiusLG` (8) and `ui.RadiusXL` (12). Islands, floating
   panels, dialogs, the composer's box and the person's message are `RadiusXL`; rows, buttons, fields, the
@@ -2333,7 +2333,6 @@ under it, then the tree in one column, and at its foot the filter and the accoun
 as the open ones do, and every node keeps its place across the morph. The list is
 the open one in one column: rows of the same heights, a folder or the pinned block led by its glyph, named in a
 tooltip, a bot drawn as its look, a child's mark drawn smaller (a child bot keeps its look's size), and a folder on its tray, with no line between the nodes. A folded
-A folded
 block or mother keeps only its node. A session's row is lit whole, `Accent` while active. The filter's
 button opens the sidebar with the keyboard in its field.
 
@@ -2357,7 +2356,7 @@ window across that edge still counts as on it until it comes back onto the stage
 the rail's tree brings the sidebar out: over expand or the footer's buttons it would cover the button on its way
 to a click. The button that collapses a panel keeps it open from the peek, in place, with no morph or slide. The
 dock never closes: it is docked or collapsed, and opens on the tab of lich's it was last on (`lich.dock.tab`,
-Review until one is stored; an extension's tab is not stored, as its surface is placed only after the first
+Code until one is stored; an extension's tab is not stored, as its surface is placed only after the first
 frames). A tab opened from a balloon brings a collapsed dock out until the pointer has been in it.
 
 ## Motion
@@ -2401,8 +2400,8 @@ at once, whatever its row is still doing.
 ## Fixed by decision: do not "fix" these
 
 - **The bundled themes stay achromatic.** A colored palette is a custom theme, not a widget's color.
-- **The layout**: top tabs, left sidebar, terminal, right dock always there (docked or collapsed), the footer's
-  balloons over the stage's foot, and Changes over the whole stage. An extension's panel rises from the stage's
+- **The layout**: top tabs, left sidebar, terminal, right dock always there (docked or collapsed), the footer a
+  line at the foot of each session's island, and Changes over the whole stage. An extension's panel rises from the stage's
   foot, one panel at a time, and its dock surface is a tab of the dock. It takes height, never width: fewer
   terminal rows repaint, while fewer columns would rewrap what the agent printed.
 - **Pinned project tabs** stay at the left of the top strip, grouped before unpinned tabs with a wider gap

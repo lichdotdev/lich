@@ -303,22 +303,6 @@ func footerWindow(plan backend.QuotaPlan) (backend.QuotaWindow, bool) {
 	return hottestWindow(plan)
 }
 
-// planReadout is the plan quota's strip text and tooltip title; the tooltip
-// body is usageBlocks and accountLine.
-func planReadout(plan backend.QuotaPlan) (footerReadout, bool) {
-	w, ok := footerWindow(plan)
-	if !ok {
-		return footerReadout{}, false
-	}
-	r := footerReadout{Label: i18n.T("shell.planQuota.planUsage"), Title: planTitle(plan), Tone: toneOf(float64(w.Percent))}
-	reading := fmt.Sprintf("%d%%", w.Percent)
-	if w.LockedReason != "" {
-		reading, r.Tone = i18n.T("shell.planQuota.locked"), toneDestructive
-	}
-	r.Text = joinNonEmpty(" ", shortWindow(w.Seconds), reading)
-	return r, true
-}
-
 // planTitle names a plan as the tooltips head it: "Claude Code · Max 5x".
 func planTitle(plan backend.QuotaPlan) string { return joinNonEmpty(" · ", plan.Name, plan.Plan) }
 

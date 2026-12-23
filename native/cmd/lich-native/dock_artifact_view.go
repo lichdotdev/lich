@@ -59,11 +59,11 @@ type artifactView struct {
 }
 
 type artifactViewUI struct {
-	list, pick, back, clip, outside ui.Clickable
-	clipTip, outsideTip, listTip    ui.Tooltip
-	backAct                         ui.IconActionState
-	menu                            ui.DropdownPanelState
-	rows                            map[string]*ui.Clickable
+	list, pick, clip, outside    ui.Clickable
+	clipTip, outsideTip, listTip ui.Tooltip
+	backAct                      ui.IconActionState
+	menu                         ui.DropdownPanelState
+	rows                         map[string]*ui.Clickable
 }
 
 // viewing is the artifact open over session active's list, nil for the list:
