@@ -336,6 +336,7 @@ plugins call.
   added after it, which is where it was meant to go.
 - A session in `waiting` — blocked on a permission prompt — is refused: what is
   typed there is read by the dialog, not the prompt.
+- A session in the sandbox inserts only into the sessions of its own project.
 - A session drawn as a chat is refused: it has no terminal prompt, and its
   message box is the window's. `send` reaches it as a message.
 - Prints `Inserted <n> bytes at the prompt of "<label>" (<project>). Nothing was
@@ -446,6 +447,8 @@ It answers to "auth-fix" and to "auth-fix-9f8e". Its agent may still be starting
   name, never as a path.
   A session in the sandbox opens in its own project only, worktrees included: any
   other name or path is refused, with nothing opened ([ceilings](ceilings.md)).
+  `close`, `rename`, `file`, `control`, `rename-folder` and `color-folder` are held
+  to the same rule there, and `close-project` closes nothing.
   Every other `--project` — `close`, `rename`, `worktrees`, `folders`, `file`,
   `rename-folder`, `color-folder` — takes a path in the
   same spelling, but only narrows with it: opening a project is something only
@@ -660,6 +663,8 @@ conversation back up.
   remote.
 - **A checkout with another worktree inside it is never removed**, `--force` or not:
   the inner one's work would go with it. Remove that one first.
+- **Nor is one another open project is using**, as its folder or a session's. The
+  refusal does not say which project; `keep` still closes the session.
 - A session sharing its checkout with another, or living in the project's own
   directory, has nothing at stake and closes on the spot — parked like every
   other close, so the palette's History tab still finds it and a resume still
@@ -1617,7 +1622,8 @@ whoever asked.
   writes, `lich quit` and the window's own calls are refused, a session it opens
   is confined, and `send`, `insert`, `submit`, `control` and `ask` reach only
   sessions that are themselves confined, since the target carries the text out
-  as its task; `reply` reaches anyone.
+  as its task, `insert`, `submit` and `control` only those of its own project;
+  `reply` reaches anyone.
 - **The tools cost context in every session, used or not.** Fourteen tool
   definitions are in the prompt of every Claude Code and Codex session lich
   spawns, whether or not that session ever talks to another one. The command

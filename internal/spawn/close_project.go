@@ -36,6 +36,9 @@ func (s *Service) CloseProject(ctx context.Context, opts CloseProjectOptions) (C
 	if err != nil {
 		return ClosedProject{}, fmt.Errorf("read the workspace: %w", err)
 	}
+	if projects, err = changeable(ctx, projects, opts.Project); err != nil {
+		return ClosedProject{}, err
+	}
 	target, err := resolveProject(ctx, projects, opts.From, opts.Project)
 	if err != nil {
 		return ClosedProject{}, err

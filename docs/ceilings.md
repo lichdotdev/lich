@@ -1506,7 +1506,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   its card or by another session, the asker is told it `stopped`. Who closed it is the session `lich close` runs
   in (`terminal.CloseBy`), so a TaskStop run from anywhere but the asker's own process reads as someone else's. A worker in
   the asker's checkout is parked once it answered and the turn it answered in ended (`relay.SetWorkerFinished`,
-  `spawn.CloseFinishedWorker`) with nothing it sent still out, so typing into its card after its report means resuming it from the history; one
+  `spawn.CloseFinishedWorker`) with nothing it sent still out, only when the asker is the session that opened it, so typing into its card after its report means resuming it from the history; one
   on its own worktree, pinned, stopped with Esc, holding another errand, or whose asker is gone stays open. Esc in
   the asker leaves its workers running, as it leaves Claude Code's own background agents (measured on 2.1.289);
   under a lich-plugin older than 0.22.0 the mod's TaskStop stops one and Claude Code's `ctrl+x ctrl+k` does not.
@@ -2024,6 +2024,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
     forced or not (`project.RemoveWorktree`): git deletes the inner one's files without a word. Only worktrees
     registered in the same repository are seen; a clone of something else in an ignored folder goes as any ignored
     file does.
+  - `lich close` and `close_session` refuse to remove a worktree another open project sits in, or has a session in
+    (`usedElsewhere`, `internal/spawn/close.go`), whoever asks and forced or not. The refusal does not name the
+    project. The window's own removals after a close and from Pulls look at the sessions of their project alone.
   - Uncommitted files are counted with `--untracked-files=normal` whatever the user's `status.showUntrackedFiles` says,
     before any unforced removal: git's own refusal follows that setting and deletes the files it hides.
   - Commits "outside main" are counted against `origin/HEAD` as it is on disk, with no fetch: a branch merged on the
@@ -2628,7 +2631,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   new session's checkout is mounted writable, so a project the agent picked would be its way out. The project is
   read off the row of the token's session, and any other name or path gets one refusal, whether or not the folder
   exists, before anything is written. The cost: a confined agent cannot open another project, not even one already
-  on screen; the person opens it. The calls that only narrow by project (`projectFilter`) compare the path with the
+  on screen; the person opens it. What changes a session, a folder or a project is held to the same rule
+  (`changeable`, same file): `spawn.Close`, `Control`, `File`, `Rename`, `RenameFolder` and `ColorFolder` reach the
+  caller's own project only, a session in another getting the answer of one that does not exist, and `CloseProject`
+  closes nothing, since a caller's own was always refused. So is raw text at a prompt, `relay.Submit` and `Insert`
+  (`rawTargets`, `internal/relay/roster.go`): a slash command in it runs as one, an inserted one as soon as anything
+  sends the line. Reading other projects (`Worktrees`, `Folders`, `Peers`) and messages to their confined sessions
+  stay, since a message arrives in lich's own envelope. The calls that only narrow by project (`projectFilter`) compare the path with the
   open projects and never ask the disk, for every caller, so they do not tell a missing folder from one nobody has
   open, and their errors name no open project to a confined session. `list_sessions` still names the project of each
   live session. The relay's calls match a project's path for it by the spelling alone too (`sameDirectory`,

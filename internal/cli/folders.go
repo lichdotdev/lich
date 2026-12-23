@@ -214,7 +214,7 @@ var folderTools = []mcpTool{
 					"file the session you are running in."),
 			"project": property("string",
 				"Project to narrow to, by name or by directory path, when the same label "+
-					"exists in more than one."),
+					"exists in more than one. In the sandbox, your own only."),
 		}, "folder"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			// Required here too, because the empty name means something: a call
@@ -243,7 +243,7 @@ var folderTools = []mcpTool{
 			"folder": property("string", "The folder to rename, exactly as list_folders names it."),
 			"to":     property("string", "Its new name. An empty string takes the folder apart."),
 			"project": property("string",
-				"Project the folder is in, by name or by directory path. Defaults to your own."),
+				"Project the folder is in, by name or by directory path. Defaults to your own, the only one in the sandbox."),
 		}, "folder", "to"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			// For file_session's reason: an empty new name takes the folder apart.
@@ -272,7 +272,7 @@ var folderTools = []mcpTool{
 				"One of red, orange, amber, green, teal, blue, violet, pink. An empty string "+
 					"clears it."),
 			"project": property("string",
-				"Project the folder is in, by name or by directory path. Defaults to your own."),
+				"Project the folder is in, by name or by directory path. Defaults to your own, the only one in the sandbox."),
 		}, "folder", "color"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
 			// For file_session's reason: an empty color clears the folder's.

@@ -65,7 +65,7 @@ func (s *Service) Control(ctx context.Context, opts ControlOptions) (Controlled,
 	if err != nil {
 		return Controlled{}, err
 	}
-	found, err := s.chatTarget(opts.Target, opts.Project)
+	found, err := s.chatTarget(ctx, opts.Target, opts.Project)
 	if err != nil {
 		return Controlled{}, err
 	}
@@ -293,7 +293,7 @@ func named(label string, err error) error { return fmt.Errorf("%q: %w", label, e
 // chatTarget finds the session target names, refusing one that does not run
 // as a chat: lich drives a session through its chat, and a TUI has no channel
 // in but typing.
-func (s *Service) chatTarget(target, projectName string) (located, error) {
+func (s *Service) chatTarget(ctx context.Context, target, projectName string) (located, error) {
 	if strings.TrimSpace(target) == "" {
 		return located{}, errors.New("name the session to control")
 	}
@@ -301,7 +301,7 @@ func (s *Service) chatTarget(target, projectName string) (located, error) {
 	if err != nil {
 		return located{}, fmt.Errorf("read the workspace: %w", err)
 	}
-	found, err := findSession(projects, s.term.AgentName, target, projectName)
+	found, err := sessionToChange(ctx, projects, s.term.AgentName, target, projectName)
 	if err != nil {
 		return located{}, err
 	}

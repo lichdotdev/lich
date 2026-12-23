@@ -317,6 +317,9 @@ type ticket struct {
 	// subagent is a ticket sent with SendSubagent: its worker is the sender's
 	// subagent, and its errand lives as long as the worker does.
 	subagent bool
+	// borrowed is a subagent errand at a session its sender did not open, which
+	// its answer does not end (noteWorkerReportedLocked).
+	borrowed bool
 	// turnAnswers is an errand its worker answers by finishing its turn: the
 	// turn's final message is the answer (answerByTurn). saidBefore is that
 	// session's final message when the task was handed over, which a turn that
@@ -773,6 +776,7 @@ func (s *Service) send(ctx context.Context, opts SendOptions, mode errandMode, w
 		depth:         depth,
 		private:       mode == errandPrivate,
 		subagent:      mode == errandSubagent,
+		borrowed:      dest.OriginID != fromID,
 		done:          make(chan struct{}),
 		stalled:       make(chan struct{}),
 		unread:        make(chan struct{}),

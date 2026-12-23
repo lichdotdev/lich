@@ -43,7 +43,9 @@ type InsertOptions = api.InsertTextOptions
 // session is the one live there: the directory of a session itself wins over
 // the root of its project, so an editor open on a worktree reaches the session
 // in that worktree and not one beside it. Two candidates are an error naming
-// both, never a guess.
+// both, never a guess. A confined caller finds only the sessions of its own
+// project (rawTargets): the text waits at the prompt, and the next message lich
+// delivers there sends it.
 //
 // The text goes in whole or not at all. A session in the middle of a
 // permission prompt is refused: what is typed there is read by the dialog, not
@@ -95,16 +97,18 @@ func (s *Service) insert(ctx context.Context, fromID, target, project, text stri
 
 // insertTarget is resolve for a call that may name no session at all.
 func (s *Service) insertTarget(ctx context.Context, fromID, target, project string) (candidate, error) {
-	if strings.TrimSpace(target) != "" {
-		return s.resolve(ctx, fromID, target, project)
-	}
-	if strings.TrimSpace(project) == "" {
+	named := strings.TrimSpace(target) != ""
+	if !named && strings.TrimSpace(project) == "" {
 		return candidate{}, errors.New("no session or project given: name the session, " +
 			"or the project (or its directory) to find one in")
 	}
 	found, err := s.roster(fromID)
 	if err != nil {
 		return candidate{}, err
+	}
+	found = s.rawTargets(ctx, found)
+	if named {
+		return pick(ctx, found, target, project)
 	}
 	matches := narrowToDirectory(ctx, found, project)
 	switch len(matches) {
