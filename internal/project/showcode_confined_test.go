@@ -88,16 +88,20 @@ func TestShowCodeStillShowsAConfinedSessionItsCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.SetSessionCheckout(func(string) string { return linked })
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for path, rel := range map[string]string{
 		"src/a.go": "src/a.go", "./src/../src/a.go": "src/a.go", "in.go": "in.go",
-		filepath.Join(dir, "src", "a.go"): "src/a.go", filepath.Join(linked, "src", "a.go"): "src/a.go",
+		filepath.Join(resolved, "src", "a.go"): "src/a.go", filepath.Join(linked, "src", "a.go"): "src/a.go",
 	} {
 		got, err := s.ShowCode(ctx, api.ShowCodeOptions{ID: "s1", Path: path, Line: 3})
 		if err != nil || got.Rel != rel {
 			t.Errorf("%s: got %+v, %v, want %s", path, got, err, rel)
 		}
 	}
-	for _, path := range []string{"src/b.go", filepath.Join(dir, "src", "b.go"), filepath.Join(linked, "src", "b.go")} {
+	for _, path := range []string{"src/b.go", filepath.Join(resolved, "src", "b.go"), filepath.Join(linked, "src", "b.go")} {
 		if _, err := s.ShowCode(ctx, api.ShowCodeOptions{ID: "s1", Path: path}); err == nil || err.Error() != "no such file in this checkout: src/b.go" {
 			t.Errorf("%s: err = %v, want it missing", path, err)
 		}
