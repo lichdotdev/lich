@@ -75,7 +75,9 @@ message once the conversation lost it, so a refused cut leaves the files alone. 
 counts as deletions, measured on 2.1.357). Once the conversation went back, the message comes back for the box
 even when the files or the restart failed, with what failed (`ChatRewound.Failed` for the files, `NotStarted` for
 the restart, after which the windows are still told to read the conversation again): an RPC error would carry no
-text. While a rewind runs, the chat takes no message, `!` command or steer.
+text. Cut part way it is `Partial`, with no text, since the message is still in the conversation: an error means
+nothing changed. A conversation whose agent does not start is read from the transcript all the same, with why it
+did not at its end (`Service.transcriptOf`). While a rewind runs, the chat takes no message, `!` command or steer.
 
 Files come back only from checkpoints: the chat is spawned with `CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING=true`
 (without it, "File rewinding is not enabled."), and only Write and Edit are checkpointed, so an edit made

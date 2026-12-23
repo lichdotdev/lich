@@ -131,12 +131,11 @@ func (d *claudeDriver) targets(turn int) ([]string, error) {
 	d.c.mu.Lock()
 	conversation := d.c.bound
 	d.c.mu.Unlock()
-	read := &chatSession{id: d.c.id, conv: newConversation(func(api.ChatItem) {})}
-	readClaudeHistory(read, conversation)
-	if read.conv.turns() != d.c.conv.turns() {
+	read := readTranscript(d.c.id, conversation)
+	if read.turns() != d.c.conv.turns() {
 		return nil, errors.New("Claude Code's transcript does not hold the messages this chat shows; open the chat again and retry")
 	}
-	key := read.conv.key(turn)
+	key := read.key(turn)
 	targets := claudeTargets(conversation)
 	i := slices.Index(targets, key)
 	if key == "" || i < 0 {

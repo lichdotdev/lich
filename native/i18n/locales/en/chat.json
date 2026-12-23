@@ -155,7 +155,8 @@
     "placeholder": "Ask {provider} about this project",
     "send": "Send",
     "stop": "Stop",
-    "shell": "Shell mode"
+    "shell": "Shell mode",
+    "draftAside": "Your draft comes back once this command is sent or cleared."
   },
   "option": {
     "model": "Model",

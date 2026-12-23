@@ -7,8 +7,17 @@ import (
 	"os"
 	"strings"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/terminal"
 )
+
+// readTranscript is conversation transcript, session id's, as Claude Code's transcript
+// holds it, apart from any chat running on it.
+func readTranscript(id, transcript string) *conversation {
+	c := &chatSession{id: id, conv: newConversation(func(api.ChatItem) {})}
+	readClaudeHistory(c, transcript)
+	return c.conv
+}
 
 // readClaudeHistory reads conversation id back from Claude Code's transcript
 // into the chat. Claude Code's stream-json does not replay a resumed

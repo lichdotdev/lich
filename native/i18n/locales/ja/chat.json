@@ -137,7 +137,8 @@
     "placeholder": "このプロジェクトについて{provider}に質問",
     "send": "送信",
     "stop": "停止",
-    "shell": "シェルモード"
+    "shell": "シェルモード",
+    "draftAside": "このコマンドを送信するか消すと、下書きが戻ります。"
   },
   "option": {
     "model": "モデル",

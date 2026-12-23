@@ -137,7 +137,8 @@
     "placeholder": "이 프로젝트에 대해 {provider}에게 물어보세요",
     "send": "보내기",
     "stop": "중지",
-    "shell": "셸 모드"
+    "shell": "셸 모드",
+    "draftAside": "이 명령을 보내거나 지우면 초안이 돌아옵니다."
   },
   "option": {
     "model": "모델",

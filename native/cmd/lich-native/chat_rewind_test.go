@@ -248,8 +248,15 @@ func TestACountLandingAfterTheClickAndASecondClick(t *testing.T) {
 	if !p.rewind.asks() || r.shows(filesLine()) {
 		t.Errorf("the strip changed under a rewind on its way:\n%s", r.drawn())
 	}
+	if stay := i18n.T("chat.rewind.filesStay"); !r.shows(stay) || r.shows(i18n.T("chat.rewind.counting")) {
+		t.Errorf("the strip does not say the uncounted files stay:\n%s", r.drawn())
+	}
 	letRewind()
 	r.until(t, "the rewind", func() bool { return p.rewind == nil })
+	r.playOut()
+	if !r.shows(i18n.T("chat.rewind.filesStay")) {
+		t.Errorf("the conversation does not say the uncounted files stay:\n%s", r.drawn())
+	}
 	if n := f.callsOf(api.ChatRewind.Name); n != 1 {
 		t.Errorf("%d rewinds asked, want one", n)
 	}
@@ -290,6 +297,77 @@ func TestATurnStartingHoldsTheStrip(t *testing.T) {
 	f.waitCall(t, api.ChatRewind.Name)
 }
 
+// Unchecked, the files' box stays so when they are counted again.
+func TestTheFilesStayUncheckedWhenCountedAgain(t *testing.T) {
+	u, r, f, p := rewindFrames(t, rewindTwoFiles)
+	openStrip(t, r, p, rewindSecond)
+	box := labelBox(t, r, filesLine())
+	r.click(t, f32.Pt(float32(box.Min.X-14), float32(box.Min.Y+9)))
+	u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true})
+	r.frames(2)
+	u.model.chat.turn(api.ChatTurn{SessionID: "s1", StopReason: "end_turn"})
+	r.until(t, "a second count", func() bool { return f.callsOf(api.ChatRewindFiles.Name) == 2 && p.rewind.preview != nil })
+	r.playOut()
+	r.confirmRewind(t)
+	if body := f.waitCall(t, api.ChatRewind.Name); strings.Contains(body, `"files":true`) {
+		t.Errorf("asked %s, want the files left alone", body)
+	}
+}
+
+// A command that comes back is alone in the box, or the draft there would run
+// with it; the draft waits, said over the box, and returns once it is empty.
+func TestACommandComesBackApartFromTheDraft(t *testing.T) {
+	aside := i18n.T("chat.composer.draftAside")
+	for name, empty := range map[string]func(r *frameRig, p *chatPane){
+		"sent":    func(r *frameRig, _ *chatPane) { r.press(key.NameReturn) },
+		"cleared": func(r *frameRig, p *chatPane) { typeIn(r, p, "") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, r, f, p := rewindFrames(t, rewindTwoFiles)
+			f.answers[api.ChatRewind.Name] = api.ChatRewound{Text: "!ls"}
+			typeIn(r, p, "a draft")
+			p.attached, p.quotes, p.quoteRows = []backend.Attachment{{Path: "/tmp/a.txt"}}, []string{"quoted"}, make([]chatQuoteRow, 1)
+			r.playOut()
+			openStrip(t, r, p, rewindSecond)
+			r.confirmRewind(t)
+			r.until(t, "the rewind", func() bool { return p.rewind == nil })
+			r.playOut()
+			if p.editor.Text() != "!ls" || len(p.attached)+len(p.quotes) != 0 || !r.shows(aside) {
+				t.Fatalf("box %q with %v and %v, want the command alone and the draft said to wait:\n%s", p.editor.Text(), p.attached, p.quotes, r.drawn())
+			}
+			empty(r, p)
+			r.playOut()
+			if p.editor.Text() != "a draft" || len(p.attached) != 1 || len(p.quotes) != 1 || r.shows(aside) {
+				t.Errorf("box %q with %v and %v, want the draft back", p.editor.Text(), p.attached, p.quotes)
+			}
+			if name == "sent" {
+				if body := f.waitCall(t, api.ChatRunShell.Name); !strings.Contains(body, `"command":"ls"`) {
+					t.Errorf("ran %s, want ls alone", body)
+				}
+			}
+		})
+	}
+}
+
+// With no answer, nothing says how the conversation is: the strip stays, and
+// a message found gone later comes back to the box.
+func TestARewindThatIsNeverAnswered(t *testing.T) {
+	u, r, f, p := rewindFrames(t, rewindTwoFiles)
+	f.answers[api.ChatRewind.Name] = "no answer of a rewind's"
+	openStrip(t, r, p, rewindSecond)
+	r.confirmRewind(t)
+	r.until(t, "the failure", func() bool { return p.rewind.unanswered })
+	r.playOut()
+	if !p.rewind.asks() || p.rewind.busy() || p.editor.Text() != "" {
+		t.Fatalf("strip asks = %v, busy = %v, box %q; want it asking again", p.rewind.asks(), p.rewind.busy(), p.editor.Text())
+	}
+	u.model.chat.history("s1", rewindTalk()[:2])
+	r.playOut()
+	if p.rewind != nil || p.editor.Text() != rewindSecond {
+		t.Errorf("box %q, want the message that went", p.editor.Text())
+	}
+}
+
 // Another window going back past the message takes the strip away.
 func TestTheStripLeavesWithItsMessage(t *testing.T) {
 	u, r, _, p := rewindFrames(t, rewindTwoFiles)
@@ -310,12 +388,11 @@ func TestEachFailureSaysWhatIsKnown(t *testing.T) {
 	for name, tc := range map[string]struct {
 		fail    bool
 		rewound api.ChatRewound
-		left    []backend.ChatItem
 		says    string
 		boxed   bool
 	}{
-		"refused":     {fail: true, left: rewindTalk(), says: i18n.T("chat.rewind.refused", i18n.Args{"reason": "Exec: \"claude\": executable file not found in $PATH"})},
-		"part way":    {fail: true, left: rewindTalk()[:5], says: i18n.T("chat.rewind.partial", args)},
+		"refused":     {fail: true, says: i18n.T("chat.rewind.refused", i18n.Args{"reason": "Exec: \"claude\": executable file not found in $PATH"})},
+		"part way":    {rewound: api.ChatRewound{Partial: "stale", NotStarted: "exec"}, says: i18n.T("chat.rewind.partial", args) + "\n" + i18n.T("chat.rewind.filesStay")},
 		"not started": {rewound: api.ChatRewound{Text: rewindSecond, NotStarted: "exec"}, says: notStarted, boxed: true},
 		"files left":  {rewound: api.ChatRewound{Text: rewindSecond, Failed: "no"}, says: filesFailed, boxed: true},
 		"both":        {rewound: api.ChatRewound{Text: rewindSecond, Failed: "no", NotStarted: "exec"}, says: notStarted + "\n" + i18n.T("chat.rewind.filesStay"), boxed: true},
@@ -323,7 +400,7 @@ func TestEachFailureSaysWhatIsKnown(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			u, r, f, p := rewindFrames(t, rewindTwoFiles)
 			f.fails = map[string]bool{api.ChatRewind.Name: tc.fail}
-			f.answers[api.ChatRewind.Name], f.answers[api.ChatHistory.Name] = tc.rewound, tc.left
+			f.answers[api.ChatRewind.Name] = tc.rewound
 			openStrip(t, r, p, rewindSecond)
 			r.confirmRewind(t)
 			r.until(t, "the failure", func() bool { return !p.rewind.asks() })
@@ -348,7 +425,6 @@ func TestEachFailureSaysWhatIsKnown(t *testing.T) {
 					t.Error("the note left with the conversation read again")
 				}
 				u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true})
-				u.model.chat.history("s1", rewindTalk()[:2])
 				r.playOut()
 			}
 			if r.shows(tc.says) {

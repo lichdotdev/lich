@@ -155,7 +155,8 @@
     "placeholder": "Pregúntale a {provider} sobre este proyecto",
     "send": "Enviar",
     "stop": "Detener",
-    "shell": "Modo shell"
+    "shell": "Modo shell",
+    "draftAside": "Tu borrador vuelve cuando envíes o borres este comando."
   },
   "option": {
     "model": "Modelo",

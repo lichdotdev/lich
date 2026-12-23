@@ -1261,6 +1261,7 @@ ChatRewindOptions {
 ChatRewound {
 	text string
 	files,omitempty []string
+	partial,omitempty string
 	failed,omitempty string
 	notStarted,omitempty string
 }

@@ -199,6 +199,9 @@ type chatView struct {
 	quotes    []string
 	quoteRows []chatQuoteRow
 	quoteSel  ui.Clickable
+	// drafts are what the box held when a "!" command came back to it, the
+	// last one the first to return.
+	drafts []chatDraft
 	// rewind is Edit from here on one of the person's messages, nil for none.
 	rewind *chatRewind
 	// unsent is a message the backend refused, handed back to the composer,
@@ -659,6 +662,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 			u.answerChat(sv.ID, k.item, k.option)
 		}
 	}
+	p.draftBack()
 }
 
 // submitChat is Enter in the box: it queues the text while a turn runs, and
@@ -810,6 +814,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, fill) }),
 				layout.Rigid(func(gtx C) D { return u.composerShells(gtx, th, p, sv) }),
+				layout.Rigid(func(gtx C) D { return p.composerDraft(gtx, on) }),
 				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 			)

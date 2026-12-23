@@ -40,7 +40,9 @@ func (s *Service) RewindKinds(context.Context, api.None) ([]string, error) {
 
 // Rewind answers api.ChatRewind. Once the provider went back, the chat is
 // started again on the conversation, which the window then reads anew: what
-// it shows is what the provider resumes, a cut part way included.
+// it shows is what the provider resumes, a cut part way included. A rewind that
+// changed the conversation is never an error, which would not carry what it
+// left.
 func (s *Service) Rewind(ctx context.Context, opts api.ChatRewindOptions) (api.ChatRewound, error) {
 	c, d, err := s.rewinder(ctx, opts)
 	if err != nil {
@@ -71,13 +73,11 @@ func (s *Service) Rewind(ctx context.Context, opts api.ChatRewindOptions) (api.C
 		// either way.
 		events.Send(s.hub.Emit, api.SessionViewEvent, api.SessionView{ID: c.id, View: api.ViewChat})
 	}
-	if !whole {
-		return api.ChatRewound{}, errors.Join(err, serr)
-	}
-	// The conversation went back: the message goes back to the box whatever
-	// failed after, which an error would not carry.
 	got := msg
-	if err != nil {
+	switch {
+	case !whole:
+		got = api.ChatRewound{Partial: err.Error()}
+	case err != nil:
 		got.Failed = err.Error()
 	}
 	if serr != nil {

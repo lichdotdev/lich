@@ -155,7 +155,8 @@
     "placeholder": "Pergunte ao {provider} sobre este projeto",
     "send": "Enviar",
     "stop": "Parar",
-    "shell": "Modo shell"
+    "shell": "Modo shell",
+    "draftAside": "Seu rascunho volta quando este comando for enviado ou apagado."
   },
   "option": {
     "model": "Modelo",

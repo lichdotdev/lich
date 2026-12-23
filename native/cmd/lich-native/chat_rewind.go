@@ -29,11 +29,17 @@ type chatRewind struct {
 	preview *api.ChatRewindPreview
 	counted chan *api.ChatRewindPreview
 	stale   bool
+	// offered is that a count checked the files' box once: from then on it is
+	// as the person left it.
+	offered bool
+	// filesStay is that the rewind was asked for before the files changed
+	// since were counted, which leaves them alone.
+	filesStay bool
 	// done is where the rewind asked for answers, nil until it is.
 	done chan rewindEnd
-	// sent is how many messages the chat held from r's on when it was asked:
-	// fewer after an error is a conversation cut part way.
-	sent int
+	// unanswered is that the rewind was asked for and no answer came: the
+	// message may be out of the conversation, and is nowhere but here then.
+	unanswered bool
 	// refused is what the line says in the strip's place once the agent
 	// refused, "" while the strip asks.
 	refused string
@@ -42,12 +48,10 @@ type chatRewind struct {
 	reveal, drawn bool
 }
 
-// rewindEnd is how a rewind went: got when err is nil. left is the
-// conversation read again after an error, nil when it could not be.
+// rewindEnd is how a rewind went: got when err is nil.
 type rewindEnd struct {
-	got  api.ChatRewound
-	err  error
-	left []backend.ChatItem
+	got api.ChatRewound
+	err error
 }
 
 func (r *chatRewind) busy() bool { return r.done != nil }
@@ -144,6 +148,10 @@ func (u *window) rewindActs(gtx C, p *chatPane, sv sessionView) {
 	// conversation.
 	if i < 0 || r.refused != "" && blocked {
 		p.rewind = nil
+		if i < 0 && r.unanswered {
+			p.restore(rewoundMessage(r.item.Text, r.item.Files))
+			p.undo.Reset()
+		}
 		return
 	}
 	if r.refused != "" {
@@ -156,7 +164,9 @@ func (u *window) rewindActs(gtx C, p *chatPane, sv sessionView) {
 	}
 	select {
 	case r.preview = <-r.counted:
-		r.files.Value = r.preview.Restorable
+		if r.preview.Restorable && !r.offered {
+			r.files.Value, r.offered = true, true
+		}
 	default:
 	}
 	if blocked {
@@ -182,7 +192,8 @@ func rewindAt(items []backend.ChatItem, it backend.ChatItem) int {
 // counted and their box is checked.
 func (u *window) confirmRewind(r *chatRewind, id string) {
 	done := make(chan rewindEnd, 1)
-	r.done, r.sent = done, sentFrom(u.model.chat.of(id), r.item.Turn)
+	r.done = done
+	r.filesStay = r.preview == nil && filesChangedFrom(u.model.chat.of(id), r.item.Turn)
 	files := r.preview != nil && r.preview.Restorable && r.files.Value
 	client := u.client.For(id)
 	go func() {
@@ -190,12 +201,13 @@ func (u *window) confirmRewind(r *chatRewind, id string) {
 		end.got, end.err = client.ChatRewind(u.ctx, id, r.item.Turn, files)
 		if end.err != nil {
 			log.Printf("chat rewind of %s: %v", id, end.err)
-			var err error
-			if end.left, err = client.ChatHistory(u.ctx, id); err != nil {
-				log.Printf("chat history of %s: %v", id, err)
-				end.left = nil
-			} else if end.left == nil {
-				end.left = []backend.ChatItem{}
+			if !rewindRefused(end.err) {
+				// It may have gone back all the same: the conversation tells.
+				if items, err := client.ChatHistory(u.ctx, id); err != nil {
+					log.Printf("chat history of %s: %v", id, err)
+				} else {
+					u.model.chat.history(id, items)
+				}
 			}
 		}
 		done <- end
@@ -203,62 +215,56 @@ func (u *window) confirmRewind(r *chatRewind, id string) {
 	}()
 }
 
-// endRewind lands a rewind: the message goes to the composer ahead of what is
-// written there, and what failed is said in the conversation.
-func (u *window) endRewind(now time.Time, p *chatPane, sv sessionView, r *chatRewind, end rewindEnd) {
-	if end.err != nil {
-		u.rewindFailed(now, p, sv, r, end)
-		return
-	}
-	u.model.chat.rewound(sv.ID, r.item)
-	p.list.Position.BeforeEnd = false
-	p.restore(rewoundMessage(end.got.Text, end.got.Files))
-	p.undo.Reset()
-	args := i18n.Args{"provider": u.providerName(sv), "time": rewindTime(r.item, now)}
-	note := ""
-	switch {
-	case end.got.NotStarted != "" && end.got.Failed != "":
-		note = i18n.T("chat.rewind.notStarted", args) + "\n" + i18n.T("chat.rewind.filesStay")
-	case end.got.NotStarted != "":
-		note = i18n.T("chat.rewind.notStarted", args)
-	case end.got.Failed != "":
-		note = i18n.T("chat.rewind.filesFailed", args)
-	}
-	u.model.chat.noteRewind(sv.ID, note)
+// rewindRefused is whether err is the backend's own answer, which it gives
+// only when nothing changed, rather than an answer that never came.
+func rewindRefused(err error) bool {
+	_, ok := errors.AsType[*backend.RemoteError](err)
+	return ok
 }
 
-// rewindFailed says how a rewind that answered an error left the conversation,
-// as far as reading it again tells.
-func (u *window) rewindFailed(now time.Time, p *chatPane, sv sessionView, r *chatRewind, end rewindEnd) {
-	_, refused := errors.AsType[*backend.RemoteError](end.err)
+// endRewind lands a rewind: the message goes to the composer ahead of what is
+// written there, and what failed is said in the conversation. Cut part way,
+// the message is still in the conversation, which the backend has the window
+// read again.
+func (u *window) endRewind(now time.Time, p *chatPane, sv sessionView, r *chatRewind, end rewindEnd) {
 	switch {
-	case end.left == nil:
-		u.chatFailed(end.err)
-	case rewindAt(end.left, r.item) < 0:
-		// Gone though no answer came: the message is nowhere but here.
-		if !refused {
-			p.restore(rewoundMessage(r.item.Text, r.item.Files))
-			p.undo.Reset()
-		}
-		u.chatFailed(end.err)
-	case sentFrom(end.left, r.item.Turn) < r.sent:
-		u.model.chat.noteRewind(sv.ID, i18n.T("chat.rewind.partial", i18n.Args{"provider": u.providerName(sv), "time": rewindTime(r.item, now)}))
-	default:
+	case end.err != nil && rewindRefused(end.err):
 		r.done, r.refused = nil, i18n.T("chat.rewind.refused", i18n.Args{"reason": raiseFirst(strings.TrimRight(backend.ErrorText(end.err), ". \n"))})
 		p.rewind = r
+		return
+	case end.err != nil:
+		r.done, r.unanswered = nil, true
+		p.rewind = r
+		u.chatFailed(end.err)
+		return
+	case end.got.Partial == "":
+		u.model.chat.rewound(sv.ID, r.item)
+		p.list.Position.BeforeEnd = false
+		p.restore(rewoundMessage(end.got.Text, end.got.Files))
+		p.undo.Reset()
 	}
+	u.model.chat.noteRewind(sv.ID, rewindNote(r, end.got, i18n.Args{"provider": u.providerName(sv), "time": rewindTime(r.item, now)}))
 }
 
-// sentFrom is how many messages items hold from turn on, those handed to the
-// agent by lich or its harness included.
-func sentFrom(items []backend.ChatItem, turn int) int {
-	n := 0
-	for _, it := range items {
-		if it.Kind == api.ItemUser && it.Turn >= turn {
-			n++
-		}
+// rewindNote is what the conversation says of a rewind that did not go as
+// asked, "" for one that did. args name the provider and the message.
+func rewindNote(r *chatRewind, got api.ChatRewound, args i18n.Args) string {
+	var lines []string
+	stay := r.filesStay
+	switch {
+	case got.Partial != "":
+		lines = append(lines, i18n.T("chat.rewind.partial", args))
+		stay = stay || r.files.Value
+	case got.NotStarted != "":
+		lines = append(lines, i18n.T("chat.rewind.notStarted", args))
+		stay = stay || got.Failed != ""
+	case got.Failed != "":
+		lines = append(lines, i18n.T("chat.rewind.filesFailed", args))
 	}
-	return n
+	if stay {
+		lines = append(lines, i18n.T("chat.rewind.filesStay"))
+	}
+	return strings.Join(lines, "\n")
 }
 
 func rewoundMessage(text string, files []string) chatMessage {

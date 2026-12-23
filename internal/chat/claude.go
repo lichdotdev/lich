@@ -556,6 +556,11 @@ func readClaudeUserText(c *chatSession, text string, at int64) {
 		c.conv.withdraw()
 		return
 	}
+	if text == "" {
+		// Images alone, which the chat does not read back: a turn all the same.
+		c.conv.skipTurn()
+		return
+	}
 	c.conv.userMessageAt(text, nil, at)
 }
 
@@ -609,6 +614,13 @@ func readClaudeUser(c *chatSession, line claudeLine, history bool) {
 			readClaudeUserText(c, b.Text, stamp(line.Timestamp))
 		}
 	}
+	if history && imagesAlone(blocks) {
+		readClaudeUserText(c, "", stamp(line.Timestamp))
+	}
+}
+
+func imagesAlone(blocks []claudeBlock) bool {
+	return len(blocks) > 0 && !slices.ContainsFunc(blocks, func(b claudeBlock) bool { return b.Type != "image" })
 }
 
 // blockText reads a tool result's content, a string or a list of blocks.

@@ -137,7 +137,8 @@
     "placeholder": "向 {provider} 询问有关此项目的问题",
     "send": "发送",
     "stop": "停止",
-    "shell": "Shell 模式"
+    "shell": "Shell 模式",
+    "draftAside": "发送或清除此命令后，草稿会恢复。"
   },
   "option": {
     "model": "模型",

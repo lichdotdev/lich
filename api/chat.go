@@ -136,11 +136,13 @@ type ChatRewindOptions struct {
 
 // ChatRewound is the message a rewind took out of the conversation, which
 // goes back to the person's box. What went wrong once the conversation was
-// back is told apart: Failed is why the files did not go back, NotStarted why
-// the chat did not start again.
+// changed is told apart: Partial is why it was cut short of the message, which
+// is then still in it, with no Text and no file put back; Failed is why the
+// files did not go back, NotStarted why the chat did not start again.
 type ChatRewound struct {
 	Text       string   `json:"text"`
 	Files      []string `json:"files,omitempty"`
+	Partial    string   `json:"partial,omitempty"`
 	Failed     string   `json:"failed,omitempty"`
 	NotStarted string   `json:"notStarted,omitempty"`
 }

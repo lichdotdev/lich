@@ -78,6 +78,11 @@ func rewindLeaves(items []backend.ChatItem, it backend.ChatItem) string {
 // them, the box that puts them back, or that they stay; nil when none changed.
 func rewindFiles(th *ui.Theme, r *chatRewind, items []backend.ChatItem) layout.Widget {
 	switch {
+	case r.preview == nil && r.busy():
+		if !r.filesStay {
+			return nil
+		}
+		return th.Text(ui.TextSM, i18n.T("chat.rewind.filesStay")).Muted().Wrapped().Layout
 	case r.preview == nil:
 		return func(gtx C) D { return rewindCounting(gtx, th, r) }
 	case r.preview.Restorable:

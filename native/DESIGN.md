@@ -1188,7 +1188,8 @@ never makes the Latest pill show.
   person's, so it and all it printed are one balloon on their side (`chat_command.go`), never a call on the agent's:
   the terminal glyph in the mark's place and the command in mono `TextSM` medium, the output under it in muted mono
   `TextXS`, 20 lines and "Show N more lines". It shimmers while it runs; failed, the glyph and the output are
-  `Destructive`. How long it took stands before the message's time, "2s · 14:41", and not under a second. Shift+Tab walks the mode chip's choices in the provider's order, never onto a `Danger` one.
+  `Destructive`. A command that comes back to a box holding a draft is alone in it: a muted `TextXS` line over the text
+  says the draft returns once the box is empty (`composerDraft`). How long it took stands before the message's time, "2s · 14:41", and not under a second. Shift+Tab walks the mode chip's choices in the provider's order, never onto a `Danger` one.
 - **Background shells** (`chat_shells*.go`): they stand in the box over its text, above the files and the quotes,
   a 28dp line each in the order they started, while one runs and after one fails until its × dismisses it; one
   that completed or was stopped leaves, and no chip or panel lists them. A line is the program's file icon where
@@ -1242,7 +1243,9 @@ never makes the Latest pill show.
   `+a −b`, dead with a spinner after its words while they are counted, a muted line when they cannot come back, or
   nothing when none changed. Cancel, a ghost wearing Esc, and Edit from here, destructive and busy until it is
   answered, stand at the right. What would leave is drawn at 0.45 (`chatLeavingOpacity`), the message itself whole.
-  The strip opens in view. Then the message is in the box, unsent, ahead of a draft already there. A refusal that
+  The strip opens in view. Then the message is in the box, unsent, ahead of a draft already there. The box is
+  checked by the first count that finds files, and is the person's from then on. Asked for before the count came,
+  the files stay, which the strip says in the count's place and the notice after. A refusal that
   changed nothing is a muted `TextSM` line in the strip's place until Esc or the next turn; one that did change the
   conversation is a muted notice at its end, until the next turn.
 - **A message's time** is a `Text2XS` mono line in `Faint`, the window's short clock ("14:32") under a tooltip that holds

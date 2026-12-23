@@ -137,8 +137,25 @@ func (p *chatPane) clearComposer() {
 	p.quotes = nil
 }
 
-// restore puts m back in the composer, ahead of what was written since.
+// chatDraft is what the box held when a command came back to it.
+type chatDraft struct {
+	text   string
+	files  []backend.Attachment
+	quotes []string
+}
+
+func (p *chatPane) boxEmpty() bool {
+	return p.editor.Len() == 0 && len(p.attached) == 0 && len(p.quotes) == 0
+}
+
+// restore puts m back in the composer, ahead of what was written since. A "!"
+// command is one alone: joined with a draft, both would run in the shell, so
+// the draft waits for the box to be empty (draftBack).
 func (p *chatPane) restore(m chatMessage) {
+	if strings.HasPrefix(m.text, chatShellMark) && len(m.files) == 0 && !p.boxEmpty() {
+		p.drafts = append(p.drafts, chatDraft{text: p.editor.Text(), files: p.attached, quotes: p.quotes})
+		p.clearComposer()
+	}
 	text := m.text
 	if typed := strings.TrimSpace(p.editor.Text()); typed != "" {
 		text = joinMessages([]chatMessage{{text: text}, {text: typed}}).text
@@ -146,6 +163,28 @@ func (p *chatPane) restore(m chatMessage) {
 	p.editor.SetText(text)
 	p.editor.SetCaret(len([]rune(text)), len([]rune(text)))
 	p.attached = addFiles(addFiles(nil, m.files), p.attached)
+}
+
+// draftBack puts the last draft set aside in the box once it is empty.
+func (p *chatPane) draftBack() {
+	if len(p.drafts) == 0 || !p.boxEmpty() {
+		return
+	}
+	d := p.drafts[len(p.drafts)-1]
+	p.drafts = p.drafts[:len(p.drafts)-1]
+	p.editor.SetText(d.text)
+	p.editor.SetCaret(len([]rune(d.text)), len([]rune(d.text)))
+	p.undo.Reset()
+	p.attached, p.quotes = d.files, d.quotes
+}
+
+// composerDraft says a draft waits for the box, nothing when none does.
+func (p *chatPane) composerDraft(gtx C, th *ui.Theme) D {
+	if len(p.drafts) == 0 {
+		return D{}
+	}
+	return layout.Inset{Top: chatComposerPadY, Left: chatComposerPadX, Right: chatComposerPadX}.Layout(gtx,
+		th.Text(ui.TextXS, i18n.T("chat.composer.draftAside")).Muted().Wrapped().Layout)
 }
 
 func (p *chatPane) card(key string) *chatFileCard {

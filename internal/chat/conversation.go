@@ -78,6 +78,13 @@ func (c *conversation) userMessageAt(text string, files []string, at int64) int 
 	return turn
 }
 
+// skipTurn counts a message of the person's the chat has nothing to show of.
+func (c *conversation) skipTurn() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.turn++
+}
+
 // turnText is the turn in flight and the person's text that opened it.
 func (c *conversation) turnText() (int, string) {
 	c.mu.Lock()
@@ -95,6 +102,11 @@ func (c *conversation) withdraw() (api.ChatItem, bool) {
 	defer c.mu.Unlock()
 	id := "user-" + strconv.Itoa(c.turn)
 	i, ok := c.index[id]
+	if !ok && c.turn > 0 && (len(c.items) == 0 || c.items[len(c.items)-1].Turn < c.turn) {
+		// One skipTurn counted.
+		delete(c.keys, c.turn)
+		c.turn--
+	}
 	if !ok || i != len(c.items)-1 {
 		return api.ChatItem{}, false
 	}

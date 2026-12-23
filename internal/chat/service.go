@@ -349,6 +349,9 @@ func (s *Service) begin(ctx context.Context, id string) (*chatSession, error) {
 func (s *Service) History(ctx context.Context, opts api.SessionIDOptions) ([]api.ChatItem, error) {
 	c, err := s.begin(ctx, opts.ID)
 	if err != nil {
+		if items := s.transcriptOf(ctx, opts.ID, err); items != nil {
+			return items, nil
+		}
 		return nil, err
 	}
 	// A transcript lich read itself is the conversation already; a provider
@@ -359,6 +362,26 @@ func (s *Service) History(ctx context.Context, opts api.SessionIDOptions) ([]api
 		}
 	}
 	return c.conv.snapshot(), nil
+}
+
+// transcriptOf is the conversation of session id, whose agent did not start for
+// why, as Claude Code's transcript holds it, with why at its end; nil where
+// there is none to show, or the session is no chat.
+func (s *Service) transcriptOf(ctx context.Context, id string, why error) []api.ChatItem {
+	_, kind, _, err := s.store.SessionSpawn(id)
+	if err != nil || kind != providers.Claude || ctx.Err() != nil || s.store.SessionView(id) != api.ViewChat {
+		return nil
+	}
+	conversation, err := s.store.ProviderSession(id)
+	if err != nil {
+		return nil
+	}
+	read := readTranscript(id, conversation)
+	if len(read.snapshot()) == 0 {
+		return nil
+	}
+	read.notice(why.Error())
+	return read.snapshot()
 }
 
 // Prompt answers api.ChatPrompt. The attachments are read before anything

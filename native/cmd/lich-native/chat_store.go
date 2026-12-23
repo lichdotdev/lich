@@ -242,7 +242,10 @@ func (s *chatStore) turn(t api.ChatTurn) {
 	}
 	s.running[t.SessionID] = t.Running
 	if t.Running {
-		delete(s.rewindNotes, t.SessionID)
+		if s.rewindNotes[t.SessionID] != "" {
+			delete(s.rewindNotes, t.SessionID)
+			s.putRewindNote(t.SessionID)
+		}
 		return
 	}
 	s.forgetSent(t.SessionID)
