@@ -106,6 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A task handed to a busy Claude Code chat no longer comes back with another turn's answer.** When a command or subagent it left in the background ended just as the task arrived, the task could be answered with what the agent said about that work; now it waits for its own answer.
 - **A scrollbar no longer shrinks to a dot in a long list or a small box.** Its handle keeps a length you can see and grab everywhere in the window, from a long conversation to a pull request's description in a low window.
 - **A file in conflict keeps its name readable in Changes when the window is narrow.** Where there is no room for both, "In conflict" becomes its warning icon; rest the pointer on it to read the words.
 - **A worktree cleanup cut short no longer deletes commits that are on no branch.** In a project's Settings › Version Control, a removal interrupted before lich had read the worktree could go ahead as if there was nothing to lose; now the worktree is kept.

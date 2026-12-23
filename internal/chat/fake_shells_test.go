@@ -32,9 +32,10 @@ func (f *fake) claudeShellTurn(msg func(string, map[string]any)) {
 // and the turn Claude Code starts on its own once it ends, as 2.1.330 writes
 // them (measured): background_tasks_changed listing the shell, the turn's
 // result; then, here once the test stops the shell, its notification, the
-// list emptied, and system/init opening a turn no message started. raced has a
-// message come in before that turn, which runs after it.
-func (f *fake) claudeWakeTurn(msg func(string, map[string]any), raced bool) {
+// list emptied, and system/init opening a turn no message started. until says
+// how far into that a message comes in, which runs after that turn (measured on
+// 2.1.357).
+func (f *fake) claudeWakeTurn(msg func(string, map[string]any), until string) {
 	msg("m2", map[string]any{"type": "tool_use", "id": "toolu_gate", "name": "Bash", "input": map[string]any{"command": "task gate", "run_in_background": true}})
 	f.send(map[string]any{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{map[string]any{"task_id": "bgate", "task_type": "local_bash", "description": "Run the gate"}}})
 	f.send(map[string]any{"type": "system", "subtype": "task_started", "task_id": "bgate", "tool_use_id": "toolu_gate", "description": "Run the gate", "is_backgrounded": true, "task_type": "local_bash"})
@@ -45,16 +46,40 @@ func (f *fake) claudeWakeTurn(msg func(string, map[string]any), raced bool) {
 		return
 	}
 	f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id"), "response": map[string]any{}}})
+	waitFor := func(point string) {
+		if until == point {
+			f.back = append(f.back, f.next())
+		}
+	}
+	if until == wakeMidTurn {
+		m := f.next()
+		f.send(map[string]any{"type": "system", "subtype": "init", "session_id": "claude-new"})
+		f.answering = str(m, "uuid")
+	} else {
+		waitFor(wakeBehind)
+	}
 	f.send(map[string]any{"type": "system", "subtype": "task_notification", "task_id": "bgate", "status": "completed"})
 	f.send(map[string]any{"type": "system", "subtype": "background_tasks_changed", "tasks": []any{}})
-	if raced {
-		f.back = append(f.back, f.next())
+	if until == wakeMidTurn {
+		msg("m-mid", map[string]any{"type": "text", "text": "Between."})
+		f.claudeResult(false, "completed", "Between.")
 	}
-	f.answering = ""
+	waitFor(wakeLate)
+	waitFor(wakeMidTurn)
+	f.answering = claudeOwnTurn
 	f.send(map[string]any{"type": "system", "subtype": "init", "session_id": "claude-new"})
 	msg("m4", map[string]any{"type": "text", "text": "Gate green."})
 	f.claudeResult(false, "completed", "Gate green.")
 }
+
+// The points a message comes in at around the turn a background task's end
+// starts: once the list emptied, before the task ended, and after a turn of the
+// person's that the task ended inside.
+const (
+	wakeLate    = "wake-late"
+	wakeBehind  = "wake-behind"
+	wakeMidTurn = "wake-mid-turn"
+)
 
 // claudeStoppedTurn is a turn that ends with a command still in the
 // background, which the person then stops: 2.1.346 says the list emptied and

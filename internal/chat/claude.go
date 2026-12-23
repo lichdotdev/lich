@@ -55,16 +55,18 @@ type claudeDriver struct {
 	workflows claudeWorkflows
 	subagents claudeSubagents
 	// bgTasks is how many tasks the last background_tasks_changed listed,
-	// and wake whether one ended with no turn running: the system/init that
-	// follows opens the turn Claude Code starts on its own (claudeWake).
-	bgTasks int
-	wake    bool
-	// sent is the id of the message the chat's turn went out with, "" for a
-	// turn Claude Code started on its own, and woke is whether one of those
-	// runs ahead of it: a result is the chat's turn's only when it says so
-	// (answersTurn).
-	sent string
-	woke bool
+	// inTurn whether Claude Code runs a turn, system/init to result: it reads a
+	// message after lich opened the chat's turn for it. wake is whether a task
+	// ended outside one: the system/init that follows opens the turn Claude
+	// Code starts on its own (claudeWake).
+	bgTasks      int
+	inTurn, wake bool
+	// sent is the id of the last message a turn of the chat's went out with, own
+	// is whether that turn is one Claude Code started instead, and woke is
+	// whether one of those runs ahead of it: a result is the chat's turn's only
+	// when it says so (answersTurn).
+	sent      string
+	own, woke bool
 	// listsIDs is whether this Claude Code's results list the messages they
 	// answer. One that does not needs a guess: steered is whether a message
 	// written into the turn running has had no tool end since, and behind
@@ -76,6 +78,10 @@ type claudeDriver struct {
 	// result that ends it.
 	loggedOut bool
 }
+
+// claudeOwnTurn is the origin of a turn Claude Code started on its own because
+// a background task ended (measured on 2.1.354 to 2.1.357).
+const claudeOwnTurn = "task-notification"
 
 // claudeLoggedOut is the error Claude Code marks its own "Not logged in"
 // message with (measured on 2.1.334).
@@ -136,6 +142,9 @@ type claudeLine struct {
 	// as it ran included; none for a turn Claude Code started on its own
 	// (measured on 2.1.356).
 	Answered []string `json:"user_message_uuids"`
+	Origin   struct {
+		Kind string `json:"kind"`
+	} `json:"origin"`
 	// prompt_suggestion
 	Suggestion string `json:"suggestion"`
 	// the tool's own reading of its result, live and in the transcript
@@ -366,6 +375,7 @@ func (d *claudeDriver) handle(raw []byte) {
 			d.mu.Lock()
 			expected := d.expected
 			d.expected = ""
+			d.inTurn = true
 			d.mu.Unlock()
 			d.c.bind(line.SessionID, expected)
 			d.markCommands(line.Skills, line.TerminalCommands)
@@ -643,17 +653,22 @@ func blockText(raw json.RawMessage) string {
 // answersTurn is whether a result ends the turn the chat has open. Claude Code
 // may first run a turn of its own: a message steered in after the last tool
 // ended, or a background task's end, each while lich already began the next
-// turn (measured on 2.1.356). A Claude Code that lists no ids leaves nothing to
-// tell those apart, and the turn ends without words rather than with another's.
+// turn (measured on 2.1.356). Its own turn names its origin, and lists the
+// chat's message only when it took that in and answered it (measured on
+// 2.1.357). A Claude Code that lists no ids leaves nothing to tell those apart,
+// and the turn ends without words rather than with another's.
 func (d *claudeDriver) answersTurn(line claudeLine) bool {
 	queued := d.c.queued()
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	raced := d.woke && d.sent != ""
-	d.woke = false
+	own, raced := d.own, d.woke && !d.own
+	d.own, d.woke, d.inTurn = false, false, false
 	if len(line.Answered) > 0 {
 		d.listsIDs = true
-		return d.sent == "" || slices.Contains(line.Answered, d.sent)
+		return own || slices.Contains(line.Answered, d.sent)
+	}
+	if line.Origin.Kind == claudeOwnTurn {
+		return own
 	}
 	if d.listsIDs {
 		return !raced
