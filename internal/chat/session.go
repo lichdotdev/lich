@@ -127,6 +127,9 @@ type chatSession struct {
 	// death: a turn that ends then was cut, whatever the agent says of it as it
 	// goes.
 	ending bool
+	// why is what failure said of the turn in flight, and fault how the last
+	// turn that ended failed (TurnFault).
+	why, fault terminal.TurnFault
 	// background is whether the agent has work running in the background.
 	background bool
 	// transcript is set when lich read the conversation from Claude Code's
@@ -192,10 +195,14 @@ func (c *chatSession) read() {
 // died closes the chat after its process exited, telling the window why when
 // it took a turn with it.
 func (c *chatSession) died() {
+	// An ACP turn ends on another goroutine: the chat stays until that end is
+	// told, since whoever hears it asks the chat how the turn went (TurnFault).
+	c.reportMu.Lock()
 	c.mu.Lock()
 	running := c.running
 	c.ending = true
 	c.mu.Unlock()
+	c.reportMu.Unlock()
 	if running {
 		c.failure(exitNotice(c.proc.Stderr()))
 		c.endTurn(stopError)
@@ -247,6 +254,7 @@ func (c *chatSession) beginTurn() error {
 		return errTurnRunning
 	}
 	c.running, c.since, c.before, c.stopping = true, time.Now(), nil, false
+	c.why, c.fault = terminal.TurnFault{}, terminal.TurnFault{}
 	c.turns, c.offer, c.from = c.turns+1, 0, from
 	c.mu.Unlock()
 	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, api.ChatTurn{SessionID: c.id, Running: true})
@@ -290,6 +298,11 @@ func (c *chatSession) endTurn(reason string) {
 	took := time.Since(c.since).Milliseconds()
 	followed := len(c.next) > 0
 	stopping, cut := c.stopping, c.ending && !c.stopping
+	if reason == stopError && !stopping {
+		c.fault = c.why
+		c.fault.Failed = true
+	}
+	c.fault.Cut = cut
 	c.said = said
 	c.mu.Unlock()
 	c.offerAfter(reason, followed)

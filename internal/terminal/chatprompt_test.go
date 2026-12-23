@@ -19,6 +19,7 @@ type wakeSink struct {
 	opens  map[string]int
 	opened map[string]bool
 	gate   chan struct{}
+	fault  TurnFault
 }
 
 func (w *wakeSink) Open(_ context.Context, id string) error {
@@ -45,8 +46,9 @@ func (w *wakeSink) openCount(id string) int {
 func (*wakeSink) Take(string, string, []api.DropAttachment) (relay.HandedPrompt, error) {
 	return relay.HandedPrompt{}, nil
 }
-func (*wakeSink) LastAnswer(string) string   { return "" }
-func (*wakeSink) BackgroundWork(string) bool { return false }
+func (*wakeSink) LastAnswer(string) string     { return "" }
+func (w *wakeSink) TurnFault(string) TurnFault { return w.fault }
+func (*wakeSink) BackgroundWork(string) bool   { return false }
 func (*wakeSink) Relaunch(context.Context, string, func() error) error {
 	return nil
 }

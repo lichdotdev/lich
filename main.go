@@ -189,6 +189,9 @@ func app() {
 		if err := db.CutOpenTurns(); err != nil {
 			slog.Warn("read the turns the last run left open", "err", err)
 		}
+		if err := db.StopOpenRuns(); err != nil {
+			slog.Warn("end the routine runs the last run left open", "err", err)
+		}
 		bootServices()
 		reconnectServers()
 		exts.Boot()

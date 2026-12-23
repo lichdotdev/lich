@@ -104,9 +104,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A worktree cleanup cut short no longer deletes commits that are on no branch.** In a project's Settings › Version Control, a removal interrupted before lich had read the worktree could go ahead as if there was nothing to lose; now the worktree is kept.
 - **The note tray over a narrow browser page always shows Send.** Clear and Send go to a line of their own when they do not fit, in every language, and a send that failed says why in full under them.
 - **An agent showing you a file no longer closes the screen you are on.** With Pull requests, Services, Usage, a channel or an extension open, lich offers the file in a notice; click it to open the file.
 - **A service's console says which service it is under a light terminal theme in a dark window, or the reverse.** Its name and state take the terminal's colors.
+- **A routine that hit an expired login or your plan's usage limit no longer reads as done.** It shows as failed in the Bot tab, with the reason the agent gave: a missing login pauses the bot until you press Resume, a usage limit until it resets, and any other error counts toward the five in a row that pause it. In a terminal only Claude Code says all of this and Codex only the limit; Crush says none of it.
+- **A bot waiting for your permission no longer runs out of time.** The 3 hours a routine or a channel turn may take stop while it waits on you and go on once you answer, so a question left overnight is still there in the morning.
+- **A routine lich closed in the middle of no longer shows as running forever.** After a crash or a quit, the run reads Stopped in the Bot tab when lich is back. It does not count as a failure, and the routine waits for its next time.
 - **A session that runs the computer out of memory no longer closes lich.** On a Linux desktop with systemd 254 or newer, each session and service now runs in a group of its own, so the system can end the one using the most and leave the window and the rest open. Reopen a session it ended to pick up its conversation.
 - **A channel on screen no longer keeps the computer busy listing your files.** With two messages of one bot in view, lich listed the project's files again on every redraw and filled its log with errors. The paths in those messages now open with Ctrl+click as they should.
 - **A task sent to a busy session no longer comes back as failed while it still waits its turn.** With several tasks queued at one session, a report no longer lands on the task after it, except in a Cursor CLI terminal. When lich cannot tell which task a turn answered, it asks that session.
@@ -160,6 +164,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Removing a worktree no longer deletes another worktree inside it, or new files your git settings hide.** With one inside it, lich refuses and names it; with new files hidden by `status.showUntrackedFiles`, it asks as it does for any uncommitted change.
 - **A worktree that could not be removed keeps its sessions in the history.** A locked worktree, or any other git refused to remove, used to stay on disk while its conversations were already gone.
 - **Kiro CLI 3 sessions keep their resume, context readout and search.** lich opens Kiro CLI 3.0 and later on its V2 engine, in the terminal and in the chat, even if you chose V3 in Kiro's settings, because it cannot read V3 conversations yet. A conversation started on the V3 engine does not resume in lich; open it in a shell with `kiro-cli chat --v3 --resume-id <id>`.
+
+### Security
+
+- **A session in the sandbox can no longer reach a folder outside its project by passing it off as one of the project's worktrees.** lich opens a worktree only when the folder itself belongs to the project's repository, and says so when it refuses one.
 
 ## [0.94.0] - 2026-11-29
 

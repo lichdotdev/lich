@@ -55,8 +55,12 @@ func wrapSandbox(
 	if !confined || home == "" || !sandbox.Available() {
 		return spec, nil, nil
 	}
+	gitCommon, err := project.OwnCommonDir(spec.dir)
+	if err != nil {
+		return ptySpec{}, nil, err
+	}
 	read := append(executables(spec.bin), reads...)
-	sb := sandbox.Describe(kind, home, spec.dir, project.GitCommonDir(spec.dir), read, creds.sshAgent)
+	sb := sandbox.Describe(kind, home, spec.dir, gitCommon, read, creds.sshAgent)
 	for _, dir := range writes {
 		if dir != "" {
 			sb.Write = append(sb.Write, dir)
@@ -71,7 +75,6 @@ func wrapSandbox(
 			sb.Write = append(sb.Write, store)
 		}
 	}
-	var err error
 	if spec.bin, spec.args, err = sandbox.Wrap(sb, spec.bin, spec.args); err != nil {
 		return ptySpec{}, nil, err
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/relay"
 	"github.com/lichdotdev/lich/internal/store"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // Session states the hooks report (docs/hooks/session-state.md).
@@ -45,13 +46,44 @@ type run struct {
 	// was delivered to, the bot's own or its routine's (routineChat).
 	bot     string
 	started time.Time
+	held    heldTime
 	// busy is whether the session started working after the delivery: the
 	// first done before it ends the turn already running, not this one.
 	busy  bool
 	quiet bool
-	// waiting is whether the turn is stopped on the person; told, whether they
-	// were notified, which happens once a run.
-	waiting, told bool
+	// told is whether the person was notified that the turn waits on them,
+	// which happens once a run.
+	told bool
+}
+
+// heldTime is the time a turn spent stopped on the person, which maxRunLength
+// does not count: since is when the stop it is in began, zero for none.
+type heldTime struct {
+	since time.Time
+	total time.Duration
+}
+
+func (h *heldTime) waiting() bool { return !h.since.IsZero() }
+
+func (h *heldTime) stop(now time.Time) {
+	if !h.waiting() {
+		h.since = now
+	}
+}
+
+func (h *heldTime) resume(now time.Time) {
+	if h.waiting() {
+		h.total += now.Sub(h.since)
+		h.since = time.Time{}
+	}
+}
+
+// worked is how long a turn begun at started has run, its stops left out.
+func (h *heldTime) worked(started, now time.Time) time.Duration {
+	if h.waiting() {
+		now = h.since
+	}
+	return now.Sub(started) - h.total
 }
 
 // tick looks at every routine once.
@@ -62,6 +94,7 @@ func (s *Service) tick() {
 		return
 	}
 	now := s.now()
+	s.resumeUnanswerable(now)
 	s.endStaleRuns(now)
 	s.endStaleWakes(now)
 	s.stopIdleSeats(now)
@@ -71,11 +104,37 @@ func (s *Service) tick() {
 	}
 }
 
+// resumeUnanswerable counts time again for a turn waiting in a session with no
+// process, where nobody can answer it any more.
+func (s *Service) resumeUnanswerable(now time.Time) {
+	s.mu.Lock()
+	waiting := map[string]*heldTime{}
+	for id, r := range s.runs {
+		if r.held.waiting() {
+			waiting[id] = &r.held
+		}
+	}
+	for _, w := range s.wakes {
+		if w.held.waiting() {
+			waiting[w.seat] = &w.held
+		}
+	}
+	s.mu.Unlock()
+	for id, held := range waiting {
+		if s.reachable(id) {
+			continue
+		}
+		s.mu.Lock()
+		held.resume(now)
+		s.mu.Unlock()
+	}
+}
+
 func (s *Service) endStaleRuns(now time.Time) {
 	s.mu.Lock()
 	var stale []string
 	for id, r := range s.runs {
-		if now.Sub(r.started) > maxRunLength {
+		if r.held.worked(r.started, now) > maxRunLength {
 			stale = append(stale, id)
 		}
 	}
@@ -91,7 +150,7 @@ func (s *Service) endStaleRuns(now time.Time) {
 		}
 		s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name, SessionID: r.bot, Chat: id,
 			Started: r.started.Unix(), Ended: now.Unix(), Outcome: api.RunFailed, Summary: "turn end never reported"})
-		s.countFailure(r.bot)
+		s.countFailure(r.bot, 0)
 	}
 }
 
@@ -274,11 +333,21 @@ func (s *Service) record(r store.StoredRoutine, now time.Time, outcome, summary 
 // fail records a failed run and counts it; failureLimit in a row pause the bot.
 func (s *Service) fail(r store.StoredRoutine, now time.Time, why string) {
 	s.record(r, now, api.RunFailed, why)
-	s.countFailure(r.SessionID)
-	s.tell(r.SessionID, fmt.Sprintf("routine %q failed: %s", r.Name, clipTo(firstLine(why), tellLimit)))
+	s.countFailure(r.SessionID, 0)
+	s.tellFailed(r.SessionID, r.Name, why)
 }
 
-func (s *Service) countFailure(sessionID string) {
+func (s *Service) tellFailed(bot, routine, why string) {
+	text := fmt.Sprintf("routine %q failed", routine)
+	if why != "" {
+		text += ": " + clipTo(firstLine(why), tellLimit)
+	}
+	s.tell(bot, text)
+}
+
+// countFailure counts a failed run of bot sessionID, whose routines wait until
+// the unix second given, 0 for no wait, or for good past failureLimit in a row.
+func (s *Service) countFailure(sessionID string, until int64) {
 	bot, ok, err := s.store.Bot(sessionID)
 	if err != nil || !ok {
 		return
@@ -287,7 +356,10 @@ func (s *Service) countFailure(sessionID string) {
 		slog.Warn("bots: count failure", "err", err)
 	}
 	if bot.Failures+1 >= failureLimit {
-		if err := s.store.SetBotPause(sessionID, pausedForever, api.PausedFailures); err != nil {
+		until = pausedForever
+	}
+	if until > max(s.now().Unix(), bot.PausedUntil) {
+		if err := s.store.SetBotPause(sessionID, until, api.PausedFailures); err != nil {
 			slog.Warn("bots: pause bot", "err", err)
 		}
 	}
@@ -306,16 +378,17 @@ func (s *Service) observeRun(sessionID, state string) {
 	switch state {
 	case stateBusy:
 		r.busy = true
-		answered := r.waiting
-		r.waiting = false
+		answered := r.held.waiting()
+		r.held.resume(s.now())
 		s.mu.Unlock()
 		if answered {
 			s.emitRun(r.inFlight(sessionID, api.RunRunning))
 		}
 		return
 	case stateWaiting:
-		stopped, untold := !r.waiting, !r.told
-		r.waiting, r.told = true, true
+		stopped, untold := !r.held.waiting(), !r.told
+		r.held.stop(s.now())
+		r.told = true
 		s.mu.Unlock()
 		if stopped {
 			s.emitRun(r.inFlight(sessionID, api.RunWaiting))
@@ -343,27 +416,47 @@ func (r *run) inFlight(chat, outcome string) api.RoutineRun {
 		SessionID: r.bot, Chat: chat, Started: r.started.Unix(), Outcome: outcome}
 }
 
-// finish ends r, delivered to chat: the bot's own session or its routine's.
+// finish ends r, delivered to chat, the bot's own session or its routine's,
+// once how its turn ended is on record.
 func (s *Service) finish(chat string, r *run, state string) {
-	final, _ := s.term.FinalMessage(chat)
-	final = strings.TrimSpace(final)
-	outcome := api.RunReported
-	switch {
-	case state == stateInterrupted:
-		outcome = api.RunStopped
-	case r.quiet || isQuiet(final):
-		outcome = api.RunQuiet
+	fault, settled := s.term.TurnFault(chat)
+	if settled || state != stateDone {
+		s.conclude(chat, r, state, fault)
+		return
 	}
-	if isQuiet(final) {
-		final = strings.TrimSpace(strings.TrimSuffix(final, api.QuietMarker))
-	}
+	s.delivering.Go(func() {
+		<-s.after(turnSettle)
+		// A failure known already stands: a message queued behind the turn has
+		// begun the next one, which forgets it.
+		late, _ := s.term.TurnFault(chat)
+		if fault.Failed {
+			fault.ResetsAt = late.ResetsAt
+		} else {
+			fault = late
+		}
+		s.conclude(chat, r, state, fault)
+	})
+}
+
+// conclude records how r ended. A failed turn counts toward failureLimit; one
+// another try cannot fix pauses the bot at once, until the person resumes it
+// for a missing login, until the reset for a usage limit.
+func (s *Service) conclude(chat string, r *run, state string, fault terminal.TurnFault) {
+	outcome, final := s.outcomeOf(chat, r, state, fault)
 	now := s.now()
 	summary := clip(final)
 	if err := s.store.EndRun(r.id, now.Unix(), outcome, summary); err != nil {
 		slog.Warn("bots: end routine run", "err", err)
 	}
-	if err := s.store.SetBotFailures(r.bot, 0); err != nil {
-		slog.Warn("bots: reset failures", "err", err)
+	switch {
+	case outcome == api.RunFailed && fault.Login:
+		s.countFailure(r.bot, pausedForever)
+	case outcome == api.RunFailed:
+		s.countFailure(r.bot, fault.ResetsAt)
+	case !fault.Cut:
+		if err := s.store.SetBotFailures(r.bot, 0); err != nil {
+			slog.Warn("bots: reset failures", "err", err)
+		}
 	}
 	if err := s.store.PruneRuns(r.bot, now.Add(-runRetention).Unix(), runKeep); err != nil {
 		slog.Warn("bots: prune runs", "err", err)
@@ -376,9 +469,32 @@ func (s *Service) finish(chat string, r *run, state string) {
 	s.emitRun(api.RoutineRun{ID: r.id, RoutineID: r.routine.ID, RoutineName: r.routine.Name, SessionID: r.bot, Chat: chat,
 		Model: s.store.SessionModel(chat), Effort: s.store.SessionEffort(chat),
 		Started: r.started.Unix(), Ended: now.Unix(), Outcome: outcome, Summary: summary})
-	if outcome == api.RunReported {
+	switch outcome {
+	case api.RunReported:
 		s.tell(r.bot, clipTo(firstLine(summary), tellLimit))
+	case api.RunFailed:
+		s.tellFailed(r.bot, r.routine.Name, summary)
 	}
+}
+
+// outcomeOf is how r's turn in chat ended, and what its run says of it.
+func (s *Service) outcomeOf(chat string, r *run, state string, fault terminal.TurnFault) (outcome, said string) {
+	if fault.Failed && !fault.Cut {
+		return api.RunFailed, fault.Reason
+	}
+	final, _ := s.term.FinalMessage(chat)
+	final = strings.TrimSpace(final)
+	outcome = api.RunReported
+	switch {
+	case state == stateInterrupted || fault.Cut:
+		outcome = api.RunStopped
+	case r.quiet || isQuiet(final):
+		outcome = api.RunQuiet
+	}
+	if isQuiet(final) {
+		final = strings.TrimSpace(strings.TrimSuffix(final, api.QuietMarker))
+	}
+	return outcome, final
 }
 
 // isQuiet is whether a final message ends with the quiet marker alone on its
