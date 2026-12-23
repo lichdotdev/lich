@@ -62,6 +62,7 @@ type fileCard struct {
 	attach, discard ui.IconActionState
 	over            hoverArea
 	resolve         ui.Clickable
+	conflictTip     ui.Tooltip
 	preview         ui.IconActionState
 	menu            ui.MenuState
 	composer        commentComposer
@@ -224,7 +225,7 @@ func (c *fileCard) headerRow(gtx C, th *ui.Theme, p *reviewPanel) D {
 			children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return c.viewedTick(gtx, th, p) }))
 		}
 	case conflicted:
-		children = append(children, c.conflictActions(th, p)...)
+		children = append(children, c.conflictActions(gtx, th, p)...)
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
@@ -247,21 +248,9 @@ func (c *fileCard) hoverActions(th *ui.Theme, p *reviewPanel, conflicted bool) [
 // title is the toggle's face: chevron, file icon, name, directory, and
 // in a pull request whether the file changed since the review.
 func (c *fileCard) title(gtx C, th *ui.Theme, changed bool) D {
-	chevron := icChevronRight
-	if c.open {
-		chevron = icChevronDown
-	}
-	dir, base := splitPath(c.git.path)
-	if c.git.status == statusRenamed {
-		base = c.git.oldPath + " → " + base
-	}
+	dir, _ := splitPath(c.git.path)
 	return layout.Inset{Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return chevron.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
-			ui.Gap(2),
-			layout.Rigid(th.FileIcon(c.git.path, reviewFileIcon).Layout),
-			ui.Gap(2),
-			layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, base).Weight(font.Medium).Truncated().Layout(gtx) }),
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(c.name(th),
 			ui.Gap(2),
 			// Its own width, not the slot's, so the label sits right after the path.
 			layout.Flexed(1, func(gtx C) D {
@@ -275,8 +264,27 @@ func (c *fileCard) title(gtx C, th *ui.Theme, changed bool) D {
 				return layout.Inset{Left: ui.Space(2)}.Layout(gtx,
 					th.Text(ui.TextXS, i18n.T("pulls.pullsFiles.changedSinceReview")).In(th.ToneWait).Layout)
 			}),
-		)
+		)...)
 	})
+}
+
+// name is the title up to the file's name.
+func (c *fileCard) name(th *ui.Theme) []layout.FlexChild {
+	chevron := icChevronRight
+	if c.open {
+		chevron = icChevronDown
+	}
+	_, base := splitPath(c.git.path)
+	if c.git.status == statusRenamed {
+		base = c.git.oldPath + " → " + base
+	}
+	return []layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return chevron.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+		ui.Gap(2),
+		layout.Rigid(th.FileIcon(c.git.path, reviewFileIcon).Layout),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, base).Weight(font.Medium).Truncated().Layout(gtx) }),
+	}
 }
 
 // reviewFileIcon is the icon's side in a file's header.

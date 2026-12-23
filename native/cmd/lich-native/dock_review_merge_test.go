@@ -1,10 +1,15 @@
 package main
 
 import (
+	"image"
 	"slices"
 	"testing"
 
+	"gioui.org/font"
+
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 func TestHasConflictMarkers(t *testing.T) {
@@ -75,5 +80,54 @@ func TestSameDiffSeesTheConflicts(t *testing.T) {
 	b.Conflicted = nil
 	if sameDiff(a, b) || !sameDiff(a, a) {
 		t.Error("sameDiff misses a file leaving the conflict list")
+	}
+}
+
+// conflictHeader draws a conflicted file's header row, width wide, as it
+// stands with the pointer over it or not.
+func conflictHeader(th *ui.Theme, width int, over bool) *frameRig {
+	p := &reviewPanel{root: new(ui.Root), git: backend.DiffStats{Merging: "side", Conflicted: []string{"queue.go"}}}
+	c := &fileCard{panel: p, git: patchFile{path: "queue.go"}, gitText: "+<<<<<<< HEAD\n", open: true}
+	c.over.over = over
+	r := newFrameRig(image.Pt(width, 28), func(gtx C, th *ui.Theme) { c.headerRow(gtx, th, p) })
+	r.theme = th
+	r.frame()
+	return r
+}
+
+// conflictHeaderNarrow is the row in Changes in a 900 wide window.
+const conflictHeaderNarrow = 238
+
+func TestANarrowConflictHeaderKeepsTheFilesNameWhole(t *testing.T) {
+	th := appTheme(t)
+	inEveryLocale(t, func(t *testing.T) {
+		wide := conflictHeader(th, 900, false)
+		if !wide.shows(i18n.T("git.merge.inConflict")) {
+			t.Fatalf("a wide header does not say the file is in conflict:\n%s", wide.drawn())
+		}
+		name := naturalWidth(fitContext(900), th.Text(ui.TextXS, "queue.go").Weight(font.Medium).Layout)
+		resolve := buttonBox(t, wide, i18n.T("git.resolve.open")).Dx()
+		for width := conflictHeaderNarrow; width <= 500; width++ {
+			r := conflictHeader(th, width, false)
+			if got := labelBox(t, r, "queue.go").Dx(); got < name {
+				t.Fatalf("%d wide: the name takes %d, want its whole %d", width, got, name)
+			}
+			if got := buttonBox(t, r, i18n.T("git.resolve.open")); got.Dx() != resolve || got.Max.X > width {
+				t.Fatalf("%d wide: Resolve is %v, want it %d wide and inside", width, got, resolve)
+			}
+		}
+		if said := i18n.T("git.merge.inConflict"); !conflictHeader(th, 500, false).shows(said) {
+			t.Errorf("500 wide: %q is gone with room for it", said)
+		}
+	})
+}
+
+// What stands at rest stays as the pointer comes over the file.
+func TestAConflictHeaderSaysTheSameUnderThePointer(t *testing.T) {
+	th, said := appTheme(t), i18n.T("git.merge.inConflict")
+	for width := conflictHeaderNarrow; width <= 500; width++ {
+		if rest, over := conflictHeader(th, width, false).shows(said), conflictHeader(th, width, true).shows(said); rest != over {
+			t.Fatalf("%d wide: %q shown at rest %v, under the pointer %v", width, said, rest, over)
+		}
 	}
 }
