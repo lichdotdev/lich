@@ -35,7 +35,10 @@ take_slot() {
   done
   return 1
 }
-until take_slot; do sleep 1; done
+if ! take_slot; then
+  echo "gate.sh: waiting for room, this is not a hang: $*" >&2
+  until take_slot; do sleep 1; done
+fi
 
 systemd-run --user --scope --quiet --slice=lichgate.slice -p MemoryMax=6G -p MemorySwapMax=1G --nice=10 \
   env GOTMPDIR="$T" TMPDIR="$T" GOFLAGS=-p=2 "$@" 9>&-
