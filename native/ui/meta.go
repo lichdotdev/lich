@@ -39,20 +39,20 @@ const (
 	keyCapPadX   unit.Dp = 4
 )
 
-// keyCapInkFill and keyCapInkText are the opacities of a cap's ink over the
-// button it sits in: its face and its letters.
+// keyCapInkFill and keyCapInkText are the opacities of a button's ink in the
+// cap it wears: its face, and its letters where they stand back.
 const (
 	keyCapInkFill = 0.12
 	keyCapInkText = 0.65
 )
 
 // KeyCapStyle is Keys on one cap ("Ctrl+1", Enter reading ↵): mono on the
-// lifted fill, no border. With Ink set it belongs to a filled button: faded Ink
-// on a faint wash of it, so it reads on any fill.
+// lifted fill, no border. With Wash set it belongs to a filled button: Ink on a
+// faint wash of the button's own ink, so it reads on any fill.
 type KeyCapStyle struct {
-	Keys  string
-	Ink   color.NRGBA
-	theme *Theme
+	Keys      string
+	Ink, Wash color.NRGBA
+	theme     *Theme
 }
 
 func (th *Theme) KeyCap(keys string) KeyCapStyle { return KeyCapStyle{Keys: keys, theme: th} }
@@ -61,8 +61,8 @@ func (k KeyCapStyle) Layout(gtx C) D {
 	th := k.theme
 	label := strings.ReplaceAll(k.Keys, "Enter", "↵")
 	ink, fill := th.MutedForeground, th.Lifted()
-	if k.Ink.A != 0 {
-		ink, fill = Alpha(k.Ink, keyCapInkText), Alpha(k.Ink, keyCapInkFill)
+	if k.Wash.A != 0 {
+		ink, fill = k.Ink, Alpha(k.Wash, keyCapInkFill)
 	}
 	gtx.Constraints.Min = image.Point{}
 	macro := op.Record(gtx.Ops)

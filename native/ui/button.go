@@ -300,7 +300,7 @@ func (b ButtonStyle) content(gtx C, geo buttonGeometry, fg color.NRGBA) D {
 		if len(children) > 0 {
 			children = append(children, layout.Rigid(layout.Spacer{Width: buttonKeysGap}.Layout))
 		}
-		children = append(children, layout.Rigid(b.keyCap(keys, fg)))
+		children = append(children, layout.Rigid(b.keyCap(keys, fg).Layout))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
@@ -311,11 +311,15 @@ const buttonFocusRing unit.Dp = 2
 // caps read as a hint after it and not as part of it.
 const buttonKeysGap = 6
 
-func (b ButtonStyle) keyCap(keys string, fg color.NRGBA) layout.Widget {
+func (b ButtonStyle) keyCap(keys string, fg color.NRGBA) KeyCapStyle {
 	k := b.theme.KeyCap(keys)
 	// A ghost button has no fill to sit on: its cap is the standalone one.
 	if b.Variant != VariantGhost || b.Disabled {
+		k.Ink, k.Wash = Alpha(fg, keyCapInkText), fg
+	}
+	// Faded on the strong gray, the letters read as a disabled button's.
+	if b.Variant == VariantDefault {
 		k.Ink = fg
 	}
-	return k.Layout
+	return k
 }

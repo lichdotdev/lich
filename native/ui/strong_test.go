@@ -84,3 +84,20 @@ func TestADisabledDefaultLabelDoesNotVanish(t *testing.T) {
 		}
 	}
 }
+
+func TestTheDefaultButtonsKeysReadLikeItsLabel(t *testing.T) {
+	for name, palette := range map[string]Palette{"dark": Dark, "light": Light} {
+		th := &Theme{Palette: palette, Surface: palette.Background}
+		b := th.Button(new(Clickable), "Save")
+		b.Variant = VariantDefault
+		col := b.colors(false)
+		k := b.keyCap("Ctrl+Enter", col.fg)
+		letters, face := k.Ink, Over(col.bg, Alpha(k.Wash, keyCapInkFill))
+		if letters != col.fg {
+			t.Errorf("%s: the keys are %v, want the label's %v", name, letters, col.fg)
+		}
+		if got := Contrast(letters, face); got < wantTextContrast {
+			t.Errorf("%s: the keys read at %.2f:1", name, got)
+		}
+	}
+}
