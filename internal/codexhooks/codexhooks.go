@@ -128,7 +128,9 @@ func session(ctx context.Context, cmd *exec.Cmd, cwd string, then func(*json.Enc
 		return err
 	}
 	defer func() { _ = stdin.Close(); _ = cmd.Process.Kill(); _ = cmd.Wait() }()
-	go func() { <-ctx.Done(); _ = cmd.Process.Kill() }()
+	// Closing stdout too: a child of the app-server (an npm shim's binary) can
+	// hold it open past the kill, and the read would never end.
+	go func() { <-ctx.Done(); _ = cmd.Process.Kill(); _ = stdout.Close() }()
 	in := json.NewEncoder(stdin)
 	for _, m := range []any{
 		map[string]any{"id": 1, "method": "initialize", "params": map[string]any{"clientInfo": map[string]any{"name": "lich", "version": "1"}}},

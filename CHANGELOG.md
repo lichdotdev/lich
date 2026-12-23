@@ -93,6 +93,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A session that runs the computer out of memory no longer closes lich.** On a Linux desktop with systemd 254 or newer, each session and service now runs in a group of its own, so the system can end the one using the most and leave the window and the rest open. Reopen a session it ended to pick up its conversation.
+- **A channel on screen no longer keeps the computer busy listing your files.** With two messages of one bot in view, lich listed the project's files again on every redraw and filled its log with errors. The paths in those messages now open with Ctrl+click as they should.
 - **Changing only a bot's model or effort keeps its conversation.** Pick another in Runs on, behind the Bot tab's gear, and the same chat and its channel conversations carry on with it. A bot in its terminal is changed there, or after you switch it to GUI.
 - **A bot moved to another agent keeps its face on its old channel messages.** A channel already open drew them with the agent's mark and no role until lich restarted.
 - **Bots in a channel no longer go quiet waiting on someone who does not know it.** A bot that ends its turn waiting on you or on another bot says so: that bot is woken, and after 15 silent minutes the waiting bot is woken to chase it, twice at most. A bot waiting on a session it opened keeps its channel conversation running until the result comes back.

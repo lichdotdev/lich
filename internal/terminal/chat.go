@@ -327,7 +327,7 @@ func startChatProcess(spec ptySpec, exited func()) (*ChatProcess, error) {
 	if err != nil {
 		return nil, err
 	}
-	argv := wrapArgv(path, spec.args)
+	argv := ownScope(wrapArgv(path, spec.args), spec.env)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir, cmd.Env = spec.dir, spec.env
 	winexec.Hide(cmd)

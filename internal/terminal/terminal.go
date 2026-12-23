@@ -94,8 +94,11 @@ type session struct {
 	// reaped closes once stream has waited the child out, which is what
 	// StopTerminal waits on; nil on a PTY nobody waits for (StartService).
 	reaped chan struct{}
-	replay *replayBuffer
-	outbox *outbox
+	// stopHookCheck ends the Codex hook check running beside the PTY
+	// (codexhook.go); nil on every other session.
+	stopHookCheck func()
+	replay        *replayBuffer
+	outbox        *outbox
 	// feed holds a PTY read between its append to replay and its write to
 	// out, so a Replay never takes a tail that holds a read out has yet to
 	// emit.
@@ -1086,6 +1089,7 @@ func (s *Service) endProcess(id, closerID string) error {
 	s.blocked.forget(id)
 	var err error
 	if ok {
+		sess.endHookCheck()
 		err = sess.pty.Close()
 	}
 	// After the process is gone: until then its hooks may still report.
