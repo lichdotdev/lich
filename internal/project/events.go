@@ -153,11 +153,11 @@ func (g githubForge) events(path, event string) ([]api.ForgeNews, error) {
 	case api.EventIssueOpened:
 		return g.eventList(path, ghEventItem.whole, append([]string{"issue", "list", "--state", "open"}, append(limit, "number,title,url,author,labels")...)...)
 	case api.EventChecksFailed:
-		return g.eventList(path, ghEventItem.failedChecks, append([]string{"pr", "list", "--state", "open"}, append(limit, "number,title,url,author,baseRefName,headRefOid,statusCheckRollup")...)...)
+		return g.eventList(path, ghEventItem.failedChecks, append([]string{"pr", "list", "--state", "open"}, append(limit, prEventFields+",headRefOid,statusCheckRollup")...)...)
 	case api.EventPRComment:
-		return g.eventList(path, ghEventItem.comments, append([]string{"pr", "list", "--state", "open"}, append(limit, "number,title,url,comments")...)...)
+		return g.eventList(path, ghEventItem.comments, append([]string{"pr", "list", "--state", "open"}, append(limit, prEventFields+",comments")...)...)
 	case api.EventMyPRReviewed:
-		return g.eventList(path, ghEventItem.reviews, append([]string{"pr", "list", "--state", "open", "--author", "@me"}, append(limit, "number,title,url,latestReviews")...)...)
+		return g.eventList(path, ghEventItem.reviews, append([]string{"pr", "list", "--state", "open", "--author", "@me"}, append(limit, prEventFields+",latestReviews")...)...)
 	case api.EventRunFinished:
 		return g.finishedRuns(path)
 	}
@@ -293,8 +293,10 @@ func (it ghEventItem) comments() []api.ForgeNews {
 			continue
 		}
 		first, _, _ := strings.Cut(strings.TrimSpace(c.Body), "\n")
-		out = append(out, api.ForgeNews{Key: fmt.Sprintf("%d:%s", it.Number, c.ID), Number: it.Number, Title: it.Title,
-			URL: firstNonEmpty(c.URL, it.URL), Author: c.Author.Login, Detail: first})
+		e := it.event()
+		e.Key = fmt.Sprintf("%d:%s", it.Number, c.ID)
+		e.URL, e.Author, e.Detail = firstNonEmpty(c.URL, it.URL), c.Author.Login, first
+		out = append(out, e)
 	}
 	return out
 }
@@ -307,8 +309,10 @@ func (it ghEventItem) reviews() []api.ForgeNews {
 		if r.State != "APPROVED" && r.State != "CHANGES_REQUESTED" {
 			continue
 		}
-		out = append(out, api.ForgeNews{Key: fmt.Sprintf("%d:%s:%s:%s", it.Number, r.Author.Login, r.State, r.SubmittedAt),
-			Number: it.Number, Title: it.Title, URL: it.URL, Author: r.Author.Login, Detail: r.State})
+		e := it.event()
+		e.Key = fmt.Sprintf("%d:%s:%s:%s", it.Number, r.Author.Login, r.State, r.SubmittedAt)
+		e.Author, e.Detail = r.Author.Login, r.State
+		out = append(out, e)
 	}
 	return out
 }

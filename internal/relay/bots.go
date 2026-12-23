@@ -55,9 +55,9 @@ func (s *Service) ticketThread(t *ticket) (string, func()) {
 
 // Deliver hands text and files to a session's chat, as a chat prompt with
 // attachments, or types it at its prompt with the files' paths under it, as a
-// drop pastes them.
+// drop pastes them. Its control characters are dropped as Send drops them.
 func (s *Service) Deliver(sessionID, text string, files []api.DropAttachment) error {
-	return s.deliverFiles(sessionID, text, files)
+	return s.deliverFiles(sessionID, sanitize(text), files)
 }
 
 // Deliverable is whether a session can take a message now without it landing

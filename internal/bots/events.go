@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/prompt"
@@ -65,9 +67,10 @@ func (s *Service) considerEvent(r store.StoredRoutine, bot api.Bot, due, now tim
 	lang := s.relay.Lang()
 	summary := s.routineSummary(r, due, now) + " " + prompt.For(lang).RoutineNews
 	fresh = s.forge.Detailed(s.sessionDir(r.SessionID), r.Event, fresh)
-	body := []relay.Element{{Tag: "prompt", Text: r.Prompt}, {Tag: "news", Text: newsLines(fresh)}}
+	told, held := fitting(fresh)
+	body := []relay.Element{{Tag: "prompt", Text: r.Prompt}, {Tag: "news", Text: newsLines(told)}}
 	if s.deliverRun(r, summary, now, body) {
-		s.saveSeen(r, keys)
+		s.saveSeen(r, withoutHeld(keys, told, held))
 	}
 }
 
@@ -146,27 +149,66 @@ func passes(event string, f api.RoutineFilter, n api.ForgeNews) bool {
 	return f.Drafts || !n.Draft
 }
 
+// newsLimit is how many characters of news one notice carries.
+const newsLimit = 4000
+
+// newsFieldLimit is how much of one field reaches the bot, so no item takes
+// the notice from the others. The longest lich writes is a failed run's
+// detail, failedJobsShown job names of about 45 characters.
+const newsFieldLimit = 600
+
+// fitting splits news into what one notice carries and what waits for the
+// next look. The first item always goes, or one past the limit alone would
+// hold the rest back forever.
+func fitting(news []api.ForgeNews) (told, held []api.ForgeNews) {
+	size := 0
+	for i, n := range news {
+		size += utf8.RuneCountInString(newsLine(n)) + len("\n")
+		if i > 0 && size > newsLimit {
+			return news[:i], news[i:]
+		}
+	}
+	return news, nil
+}
+
+// withoutHeld is keys less the ones of news held back, so the next look finds
+// it unseen. Items can share a key, and one told is told for all of them.
+func withoutHeld(keys []string, told, held []api.ForgeNews) []string {
+	has := func(news []api.ForgeNews, key string) bool {
+		return slices.ContainsFunc(news, func(n api.ForgeNews) bool { return n.Key == key })
+	}
+	return slices.DeleteFunc(keys, func(k string) bool { return has(held, k) && !has(told, k) })
+}
+
 // newsLines is the news as the bot reads it, one line each: forge data, in
 // no language of its own.
 func newsLines(news []api.ForgeNews) string {
 	lines := make([]string, 0, len(news))
 	for _, n := range news {
-		line := fmt.Sprintf("#%d %s", n.Number, n.Title)
-		if n.Author != "" {
-			line += " (" + n.Author + ")"
-		}
-		line += " " + n.URL
-		if n.HeadBranch != "" {
-			line += " " + n.HeadBranch + "@" + n.HeadSHA
-		}
-		if n.Detail != "" {
-			line += " | " + n.Detail
-		}
-		lines = append(lines, line)
+		lines = append(lines, newsLine(n))
 	}
-	text := strings.Join(lines, "\n")
-	if r := []rune(text); len(r) > checkOutputLimit {
-		text = string(r[:checkOutputLimit])
+	return strings.Join(lines, "\n")
+}
+
+func newsLine(n api.ForgeNews) string {
+	line := fmt.Sprintf("#%d %s", n.Number, newsField(n.Title))
+	if n.Author != "" {
+		line += " (" + newsField(n.Author) + ")"
 	}
-	return text
+	line += " " + newsField(n.URL)
+	if n.HeadBranch != "" {
+		line += " " + newsField(n.HeadBranch) + "@" + newsField(n.HeadSHA)
+	}
+	if n.Detail != "" {
+		line += " | " + newsField(n.Detail)
+	}
+	return line
+}
+
+// newsField is text other people wrote, kept to its place in the notice: on
+// one line, cut, and with no "<" to close <news> or open a tag of its own
+// (docs/hooks/notification.md, Text).
+func newsField(text string) string {
+	words := strings.FieldsFunc(text, func(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Zl, unicode.Zp) })
+	return strings.ReplaceAll(clipTo(strings.Join(words, " "), newsFieldLimit), "<", "&lt;")
 }

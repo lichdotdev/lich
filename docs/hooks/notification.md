@@ -60,7 +60,7 @@ of the contract.
 | `worker-waiting` | the asker, once per block | `<status>waiting</status>`, `<request>`: what the worker is blocked on (a permission, a question) |
 | `expired` | the asker, when a ticket ran out unanswered | `<status>expired</status>` |
 | `merged` | every live session of the checkout, and the session that opened it | `<summary>` |
-| `notice` | the session it concerns | `<summary>`, and `<prompt>` when the notice carries a task (a scheduled prompt, a watch's prompt, the continuation after a usage reset, a handoff note's sections, a bot's routine); a `routine` notice adds `<check>` with what its check command printed, a `channel` notice one `<message>` per unread line it carries, oldest first, each `author: text`, and before them, on the first wake of a seat's new conversation, one `<earlier>` per message before them (already read, or left out as older), in the same shape and within the notice's 6,000 characters, and a `channel-task` notice those lines with the handoff itself as `<task>` |
+| `notice` | the session it concerns | `<summary>`, and `<prompt>` when the notice carries a task (a scheduled prompt, a watch's prompt, the continuation after a usage reset, a handoff note's sections, a bot's routine); a `routine` notice adds `<check>` with what its check command printed, or `<news>` with what an event routine found, one line per item, a `channel` notice one `<message>` per unread line it carries, oldest first, each `author: text`, and before them, on the first wake of a seat's new conversation, one `<earlier>` per message before them (already read, or left out as older), in the same shape and within the notice's 6,000 characters, and a `channel-task` notice those lines with the handoff itself as `<task>` |
 | `request` | the session the person acted on, as their own turn | `<summary>`: the box's title; zero or more `<item>`, one per row of the box's list; `<prompt>`: the whole text the agent acts on |
 
 `request` is what lich writes when the person clicks an action in the window:
@@ -116,6 +116,11 @@ worker's permission from the asker is not part of version 1.
   the model as written (measured with the mod's `<task-notification>` on Claude
   Code 2.1.289). The envelope is therefore
   not well-formed XML by design, and nothing should parse it as XML.
+- `<news>` is the exception. Its titles, names, branches and comments are
+  written by whoever can write on the forge, so in each field `<` goes in as
+  `&lt;` (the only character escaped), a run of control characters or line
+  separators becomes one space, and what passes 600 characters is cut with `…`.
+  One item is one line, and nothing in it closes the envelope or opens another.
 - Tabs and newlines stay as they are; nothing is wrapped in CDATA.
 - `<result>` holds the worker's final message, cut at 4000 characters, the cut
   `terminal.LastTurnSaid` already makes. The rest
