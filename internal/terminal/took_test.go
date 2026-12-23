@@ -4,6 +4,7 @@ package terminal
 
 import (
 	"database/sql"
+	"encoding/base64"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -92,6 +93,42 @@ func TestTookReadsTheDatabases(t *testing.T) {
 				t.Errorf("after = %v, %v, want true, true", took, known)
 			}
 		})
+	}
+}
+
+// Crush files a paste of more than a few lines as an attachment, in base64
+// beside an empty text part (measured on 0.100.0).
+func TestTookReadsCrushsLongPaste(t *testing.T) {
+	t.Parallel()
+	path := crushMessageDB(t)
+	src := usageSource{kind: providers.Crush, path: path, id: "crush-1"}
+	attach := func(id, role, mime, data string) {
+		t.Helper()
+		db, err := sql.Open("sqlite", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = db.Exec(`INSERT INTO messages VALUES (?,'crush-1',?,?,9,0)`, id, role,
+			`[{"type":"text","data":{"text":""}},{"type":"binary","data":{"Path":"paste_1.txt","MIMEType":"`+mime+`","Data":"`+data+`"}},{"type":"finish","data":{"reason":"stop","time":0}}]`)
+		if closeErr := db.Close(); err != nil || closeErr != nil {
+			t.Fatal(err, closeErr)
+		}
+	}
+	paste := base64.StdEncoding.EncodeToString([]byte("<lich-notification kind=\"task\" " + tookMark + ">\n<prompt>x</prompt>"))
+	attach("m7", "user", "image/png", "iVBORw0KGgo=")
+	if took, known := tookIn(src, tookMark); took || !known {
+		t.Errorf("beside an image = %v, %v, want false, true", took, known)
+	}
+	attach("m8", "user", "text/plain; charset=utf-8", paste)
+	if took, known := tookIn(src, tookMark); !took || !known {
+		t.Errorf("pasted = %v, %v, want true, true", took, known)
+	}
+	if took, known := tookIn(src, `ticket="ffffffff"`); took || !known {
+		t.Errorf("another message = %v, %v, want false, true", took, known)
+	}
+	attach("m9", "user", "text/plain; charset=utf-8", "not base64")
+	if took, known := tookIn(src, `ticket="ffffffff"`); took || known {
+		t.Errorf("beside an attachment lich cannot read = %v, %v, want false, false", took, known)
 	}
 }
 

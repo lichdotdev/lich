@@ -209,6 +209,14 @@ const (
 		FROM messages, json_each(messages.parts) AS part
 		WHERE messages.session_id = ? AND messages.role = 'user'
 		AND json_extract(part.value, '$.type') = 'text'`
+
+	// A paste of more than a few lines goes in as a text file, in base64, and
+	// leaves the message's own text empty (measured on 0.100.0).
+	crushPastedQuery = `SELECT json_extract(part.value, '$.data.Data')
+		FROM messages, json_each(messages.parts) AS part
+		WHERE messages.session_id = ? AND messages.role = 'user'
+		AND json_extract(part.value, '$.type') = 'binary'
+		AND json_extract(part.value, '$.data.MIMEType') LIKE 'text/%'`
 )
 
 // sessionDBQueries is the SQL one database provider answers with. Every field is
@@ -220,6 +228,7 @@ type sessionDBQueries struct {
 	said   string
 	search string
 	asked  string
+	pasted string
 }
 
 func queriesFor(src usageSource) sessionDBQueries {
@@ -245,6 +254,7 @@ func queriesFor(src usageSource) sessionDBQueries {
 			said:   crushSaidQuery,
 			search: crushSearchQuery,
 			asked:  crushAskedQuery,
+			pasted: crushPastedQuery,
 		}
 	}
 	return sessionDBQueries{}

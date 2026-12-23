@@ -3,6 +3,7 @@ package terminal
 import (
 	"bufio"
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"slices"
@@ -39,7 +40,15 @@ func tookIn(src usageSource, mark string) (took, known bool) {
 		}
 		return transcriptTook(path, read, mark)
 	}
-	texts := sessionDBTexts(src.path, queriesFor(src).asked, src.id)
+	queries := queriesFor(src)
+	texts := sessionDBTexts(src.path, queries.asked, src.id)
+	for _, data := range sessionDBTexts(src.path, queries.pasted, src.id) {
+		text, err := base64.StdEncoding.DecodeString(data)
+		if err != nil {
+			return false, false
+		}
+		texts = append(texts, string(text))
+	}
 	return slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(text, mark) }), len(texts) > 0
 }
 
