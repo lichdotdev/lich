@@ -97,7 +97,7 @@
     "tokensUsed": "{limit} 토큰 · 오늘 {count} 사용",
     "costUsed": "{limit} 오늘 {cost} 사용",
     "noLimit": "없음",
-    "tokenLimitHint": "2M이나 500k처럼 숫자로 입력하세요",
+    "tokenLimitHint": "50M처럼 숫자로 입력하세요",
     "costLimitHint": "$5처럼 금액으로 입력하세요",
     "tokenLimitOff": "{limit} 토큰 한도는 꺼져 있습니다. 이제 에이전트가 비용을 알려 줍니다",
     "costLimitOff": "{limit} 한도는 꺼져 있습니다. 이제 에이전트가 토큰을 알려 줍니다",

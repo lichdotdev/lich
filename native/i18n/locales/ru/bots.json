@@ -109,7 +109,7 @@
     "tokensUsed": "{limit} токенов · сегодня {count}",
     "costUsed": "{limit} сегодня {cost}",
     "noLimit": "нет",
-    "tokenLimitHint": "Введите число, например 2M или 500k",
+    "tokenLimitHint": "Введите число, например 50M",
     "costLimitHint": "Введите сумму, например 5 $",
     "tokenLimitOff": "Лимит {limit} токенов не действует: агент теперь сообщает стоимость",
     "costLimitOff": "Лимит {limit} не действует: агент теперь сообщает токены",

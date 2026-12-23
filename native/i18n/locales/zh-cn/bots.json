@@ -97,7 +97,7 @@
     "tokensUsed": "{limit} Token · 今天已用 {count}",
     "costUsed": "{limit} 今天已用 {cost}",
     "noLimit": "无",
-    "tokenLimitHint": "请输入数字，例如 2M 或 500k",
+    "tokenLimitHint": "请输入数字，例如 50M",
     "costLimitHint": "请输入金额，例如 $5",
     "tokenLimitOff": "{limit} Token 的上限已失效：智能体现在报告的是费用",
     "costLimitOff": "{limit} 的上限已失效：智能体现在报告的是 Token",

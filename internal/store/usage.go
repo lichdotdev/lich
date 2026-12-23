@@ -121,12 +121,20 @@ func (g usageGates) apply(d usageDelta) usageDelta {
 // the ledger only learns of a turn when it reads it.
 func usageDay() string { return now().Format(time.DateOnly) }
 
-// usageBotOf is the bot a session (aliased s) works for: the bot itself, a
-// session it opened, or one of its channel or routine seats. A bot another bot
-// opened is its own, not its creator's.
-const usageBotOf = `(SELECT b.session_id FROM bots b WHERE b.session_id IN (s.id, s.origin_session_id,
-	(SELECT cm.session_id FROM channel_members cm WHERE cm.seat = s.id),
-	(SELECT r.session_id FROM routines r WHERE r.seat = s.id)) ORDER BY b.session_id = s.id DESC LIMIT 1)`
+// usageBotOf is the bot a session (aliased s) works for: the first bot, or
+// bot's channel or routine seat, going up from the session itself through the
+// ones that opened it. A bot another bot opened is its own. A chain that
+// reaches a session gone has no bot, and neither has one that loops, which
+// UNION ends by dropping the rows it already holds.
+const usageBotOf = `(WITH RECURSIVE up(next, bot) AS (
+	SELECT s.id, NULL
+	UNION
+	SELECT w.origin_session_id, COALESCE(
+	       (SELECT b.session_id FROM bots b WHERE b.session_id = w.id),
+	       (SELECT cm.session_id FROM channel_members cm JOIN bots b ON b.session_id = cm.session_id WHERE cm.seat = w.id),
+	       (SELECT r.session_id FROM routines r JOIN bots b ON b.session_id = r.session_id WHERE r.seat = w.id))
+	  FROM up JOIN sessions w ON w.id = up.next WHERE up.bot IS NULL)
+	SELECT bot FROM up WHERE bot IS NOT NULL)`
 
 // addUsage files a delta under the session's day, provider and model, with the
 // project and bot it belongs to copied onto the row so it outlives the session.

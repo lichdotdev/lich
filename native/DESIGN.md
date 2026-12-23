@@ -2241,7 +2241,7 @@ The foot stays put while the fields scroll: Delete in `Destructive` at the left 
 
 The settings (`bot_tab_settings.go`) are the same labelled rows, Look (the still at 32dp and Change `VariantSecondary` `xs`), Role, Runs on
 and Daily limit (a mono field in its sentence, "runs · *14* used today"), a field saving on Enter or on leaving it. Under it,
-the spend limit (`bot_tab_spend.go`) in the unit the backend names, Daily token limit ("2M", "tokens · *1.3M* used today") or Daily cost
+the spend limit (`bot_tab_spend.go`) in the unit the backend names, Daily token limit ("50M", "tokens · *32.4M* used today") or Daily cost
 limit ("$5", "*$1.80* used today"), "none" while empty; what is no limit stays in the field, `Invalid`, with how to write one in `Destructive`
 in place of its sentence. A bot that can have none gets a `Stat` in `ToneWait` with `info` in the row's place, and so does, under the row, a saved
 limit in a unit its agent no longer reports. Change opens a 316dp panel of the

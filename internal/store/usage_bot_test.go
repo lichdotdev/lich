@@ -73,3 +73,59 @@ func TestASessionThatBecomesABotIsBilledThatDay(t *testing.T) {
 		t.Errorf("bots = %+v, want s1 with the day's 130 tokens", bots)
 	}
 }
+
+// A session is billed to the first bot, or bot's seat, up the chain of the
+// sessions that opened it; one with neither is billed to no bot.
+func TestASessionIsBilledToTheBotUpItsChain(t *testing.T) {
+	svc := usageWorkspace(t)
+	// Each session and the one that opened it.
+	origins := [][2]string{
+		{"atlas", ""}, {"seat", "atlas"}, {"triage", "atlas"}, {"former-seat", "atlas"},
+		{"seat-worker", "seat"}, {"triage-worker", "triage"}, {"former-seat-worker", "former-seat"},
+		{"worker", "atlas"}, {"worker-of-worker", "worker"}, {"deep", "worker-of-worker"},
+		{"born-of-bot", "atlas"}, {"born-of-bot-worker", "born-of-bot"},
+		{"born-of-seat", "seat"}, {"born-of-seat-worker", "born-of-seat"},
+		{"plain", ""}, {"plain-worker", "plain"},
+		{"loop-a", "loop-b"}, {"loop-b", "loop-a"}, {"loop-self", "loop-self"}, {"into-loop", "loop-a"},
+		{"gone", "atlas"}, {"orphan", "gone"}, {"orphan-worker", "orphan"},
+	}
+	for _, o := range origins {
+		addSession(t, svc, "p1", o[0], "claude")
+		if _, err := svc.db.Exec(`UPDATE sessions SET origin_session_id = ? WHERE id = ?`, o[1], o[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bot := range []string{"atlas", "born-of-bot", "born-of-seat"} {
+		if _, err := svc.SetBotRole(bot, "role", 48); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := svc.db.Exec(`
+INSERT INTO channels (id, project_id, name) VALUES ('c1', 'p1', 'launch');
+INSERT INTO channel_members (channel_id, session_id, seat) VALUES ('c1', 'atlas', 'seat');
+INSERT INTO routines (id, session_id, name, prompt, anchor, seat) VALUES ('r1', 'atlas', 'triage', 'look', 0, 'triage');
+DELETE FROM sessions WHERE id = 'gone';`); err != nil {
+		t.Fatal(err)
+	}
+	for session, want := range map[string]string{
+		"atlas": "atlas", "seat": "atlas", "triage": "atlas", "worker": "atlas", "former-seat": "atlas",
+		"seat-worker": "atlas", "triage-worker": "atlas", "former-seat-worker": "atlas",
+		"worker-of-worker": "atlas", "deep": "atlas",
+		"born-of-bot": "born-of-bot", "born-of-bot-worker": "born-of-bot",
+		"born-of-seat": "born-of-seat", "born-of-seat-worker": "born-of-seat",
+		"plain": "", "plain-worker": "",
+		"loop-a": "", "loop-b": "", "loop-self": "", "into-loop": "",
+		"orphan": "", "orphan-worker": "",
+	} {
+		if err := svc.SaveCostLedger(session, "uuid-"+session, Ledger{Tokens: Tokens{Input: 1}, Provider: "claude"}); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if err := svc.db.QueryRow(`SELECT bot_id FROM usage_daily WHERE session_id = ?`, session).Scan(&got); err != nil {
+			t.Fatal(session, err)
+		}
+		if got != want {
+			t.Errorf("%s is billed to %q, want %q", session, got, want)
+		}
+	}
+}

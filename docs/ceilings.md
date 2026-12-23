@@ -1664,8 +1664,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   seconds later (`turnEndFlushLag`), and routines are looked at every 30 seconds, so a look landing in that gap
   starts one more run; a chat's reported cost lands only at a turn's end, and a turn read after a restart of lich
   counts on that day. Only the bot's unit is added up: a worker on an agent that does not record it, or a Claude
-  Code seat drawn the other way with the readout on, is left out. So is a session a seat or a worker opened, which
-  the ledger files under no bot (`usageBotOf`, one level deep). A session made a bot mid-day has that whole day
+  Code seat drawn the other way with the readout on, is left out. `usageBotOf` finds the bot by going up the
+  sessions that opened one another, as they stand when the spend is filed, so a chain broken on the way up leaves
+  what is under the break to no bot: a session deleted, a closed card resumed (it comes back under a new id, which
+  the sessions it had opened do not name), or a bot moved to another agent, whose old seats' sessions lead to the
+  chat it left. A seat that starts a new conversation keeps its id, and one replaced after its card closed still
+  leads to its member. Days filed before stay under the bot, or none, they were filed under. A session made a bot mid-day has that whole day
   counted, and a chat a bot left for another agent still counts under the bot until midnight when it had spent
   that day. The window hears of new spend within a tick (`noteSpend`).
 - **A routine's failed turn is known in every chat, and in a terminal only on Claude Code and Codex**

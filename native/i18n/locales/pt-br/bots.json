@@ -101,7 +101,7 @@
     "tokensUsed": "{limit} tokens · {count} usados hoje",
     "costUsed": "{limit} {cost} usados hoje",
     "noLimit": "sem",
-    "tokenLimitHint": "Escreva um número, como 2M ou 500k",
+    "tokenLimitHint": "Escreva um número, como 50M",
     "costLimitHint": "Escreva um valor, como $ 5",
     "tokenLimitOff": "O limite de {limit} tokens não vale mais: o agente agora informa custo",
     "costLimitOff": "O limite de {limit} não vale mais: o agente agora informa tokens",

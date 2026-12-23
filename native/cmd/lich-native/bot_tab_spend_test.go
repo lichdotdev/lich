@@ -154,7 +154,7 @@ func TestSpendFieldSavesAndRefuses(t *testing.T) {
 		t.Fatalf("field %q, want 2M", got)
 	}
 	typed("lots")
-	if tab.spend.Text() != "lots" || !tab.spend.invalid() || !rig.shows("Write a number, like 2M or 500k") || len(calls()) != 0 {
+	if tab.spend.Text() != "lots" || !tab.spend.invalid() || !rig.shows("Write a number, like 50M") || len(calls()) != 0 {
 		t.Fatalf("field %q, drew %q, calls %q: want the text kept with why, nothing sent", tab.spend.Text(), rig.drawn(), calls())
 	}
 	typed("500k")
