@@ -347,7 +347,7 @@ func TestBotSecretsLateReplyAndGoneServer(t *testing.T) {
 // The value is masked and cannot be copied out, and a pasted key keeps its lines.
 func TestBotSecretsValueNeverLeavesTheField(t *testing.T) {
 	be := &envBackend{}
-	_, rig := secretsRig(t, be)
+	tab, rig := secretsRig(t, be)
 	rig.waitFor(t, "Add secret")
 	rig.click(t, rig.at(t, "Add secret"))
 	rig.frame()
@@ -371,6 +371,27 @@ func TestBotSecretsValueNeverLeavesTheField(t *testing.T) {
 	}
 	if want := "-----BEGIN-----\nabc\n-----END-----\n"; sent[0].Value != want {
 		t.Fatalf("value %q, want %q", sent[0].Value, want)
+	}
+
+	// Two values of one length paint alike only while the field masks them.
+	rig.waitFor(t, "Add secret")
+	rig.click(t, rig.at(t, "Add secret"))
+	rig.frame()
+	rig.tab()
+	rig.tab()
+	rig.typed("iiiiii")
+	f := tab.secrets.form
+	if f.value.Mask == 0 {
+		t.Error("the value's field has no mask") // judged where there is no GPU
+	}
+	paint := func(value string) *image.RGBA {
+		f.value.SetText(value)
+		rig.frame()
+		rig.frame()
+		return renderRig(t, rig)
+	}
+	if narrow, wide := paint("iiiiii"), paint("WWWWWW"); inkShift(narrow, wide, narrow.Bounds()) != 0 {
+		t.Error("the value shows in what the screen paints")
 	}
 }
 
