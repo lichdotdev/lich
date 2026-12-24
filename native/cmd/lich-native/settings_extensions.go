@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 
-	"gioui.org/gesture"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -26,9 +25,8 @@ const (
 )
 
 // The places an install starts from and its error lands under: the two
-// sources of the Install from… panel, and the catalog's detail, its error
-// under the catalog's strip once the detail is closed. errAtFolder is the
-// Installed view's Open folder.
+// sources of the Install from… panel, and a listing, its error under the
+// search or on its page. errAtFolder is the panel's Open folder.
 const (
 	installFromGit     = "git"
 	installFromDir     = "dir"
@@ -45,12 +43,10 @@ var (
 	icExtensionMore    = icons.Lucide("ellipsis")
 	icExtensionRestart = icons.Lucide("rotate-ccw")
 	icExtensionRemove  = icons.Lucide("trash-2")
-	icExtensionCheck   = icons.Lucide("refresh-cw")
-	icSettingsOpens    = icons.Lucide("chevron-down")
 )
 
 // extensionError is the section's last error and the place it came from: an
-// install row, the title line, or an extension's row (errAtRow).
+// source of the panel, a listing, or an extension's row (errAtRow).
 type extensionError struct {
 	at, text string
 }
@@ -90,28 +86,23 @@ func (t extensionTasks) errorAt(at string) string {
 	return ""
 }
 
-// extensionRowState is one installed row's hover, its menu and its controls.
+// extensionRowState is one installed extension's row, its menu and its
+// controls.
 type extensionRowState struct {
-	hover          gesture.Hover
+	row            marketRowState
 	restart, more  ui.Clickable
 	update, remove ui.Clickable
-	open           ui.Clickable
 	menu, context  ui.MenuState
-	moreTip, state ui.Tooltip
+	moreTip        ui.Tooltip
 }
 
-// extensionsSettings is Extensions: Install from… on the title
-// line, then every extension the store holds or, on its own tab, the catalog.
+// extensionsSettings is the Marketplace's Extensions page: what the store
+// holds, then what the catalog lists.
 type extensionsSettings struct {
-	store   *extensionStore
-	catalog *catalogStore
-	grid    catalogGrid
-	// view is the tab showing, openingView's each time the section opens.
-	view        ui.TabsState
-	installFrom ui.Clickable
-	// awaiting is a section opened before the installed list landed: it moves
-	// to Installed when it does, unless the person has picked a tab.
-	awaiting     bool
+	store        *extensionStore
+	catalog      *catalogStore
+	page         extensionsPage
+	installFrom  ui.Clickable
 	installPanel ui.DropdownPanelState
 
 	url                     widget.Editor

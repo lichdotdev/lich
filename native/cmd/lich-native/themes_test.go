@@ -212,26 +212,6 @@ func TestAppearanceTakesASelectionStoredElsewhere(t *testing.T) {
 	waitForSetting(t, f, "appearance.followSystem@", "false")
 }
 
-func TestThemeCaption(t *testing.T) {
-	repo := customTheme("rose-pine", "Rosé Pine")
-	repo.Source = &backend.ThemeSource{URL: "https://github.com/lichdotdev/rose-pine-lich.git", Version: "1.2.0"}
-	cases := []struct {
-		def      backend.Theme
-		selected string
-		want     string
-	}{
-		{repo, "rose-pine", "in use"},
-		{repo, themeSystem, "lichdotdev/rose-pine-lich v1.2.0"},
-		{customTheme("file", "File"), themeSystem, "bundled"},
-		{bundledTheme(t, themeDark), themeSystem, "bundled"},
-	}
-	for _, c := range cases {
-		if got := themeCaption(c.def, c.selected); got != c.want {
-			t.Errorf("%s with %s selected: %q, want %q", c.def.ID, c.selected, got, c.want)
-		}
-	}
-}
-
 func TestRepoLabel(t *testing.T) {
 	for url, want := range map[string]string{
 		"https://github.com/lichdotdev/rose-pine-lich.git": "lichdotdev/rose-pine-lich",
@@ -245,27 +225,18 @@ func TestRepoLabel(t *testing.T) {
 	}
 }
 
-func TestRemovingTheThemeInUseFallsBackToSystem(t *testing.T) {
-	if got := themeAfterRemoval("rose-pine", "rose-pine"); got != themeSystem {
-		t.Errorf("removed the selection: %q", got)
-	}
-	if got := themeAfterRemoval("rose-pine", themeDark); got != themeDark {
-		t.Errorf("removed another theme: %q", got)
-	}
-}
-
-// The themes live on Appearance › Themes, the catalog first.
+// The contract changed: the themes live in the Marketplace, the catalog first.
 func TestThemeIsFoundBySearch(t *testing.T) {
 	catalog := i18n.T("settings.themesPage.catalogRow")
 	for _, q := range []string{"theme", "DARK"} {
-		if got := searchSettings(q); len(got) == 0 || got[0].title != catalog || got[0].section != sectionAppearance {
+		if got := searchSettings(q); len(got) == 0 || got[0].title != catalog || got[0].section != sectionThemes {
 			t.Errorf("%q: %+v", q, got)
 		}
 	}
 	// "palette" is also the title of a Hotkeys row, a prefix match that
 	// outranks the catalog's also words, so the catalog is found but not first.
 	if got := searchSettings("palette"); !slices.ContainsFunc(got, func(h settingHit) bool {
-		return h.title == catalog && h.section == sectionAppearance
+		return h.title == catalog && h.section == sectionThemes
 	}) {
 		t.Errorf("palette: %+v", got)
 	}

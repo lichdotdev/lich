@@ -32,6 +32,7 @@ var (
 	icRailPulls  = icons.Lucide("git-pull-request")
 	icRailServer = icons.Lucide("server")
 	icRailUsage  = icons.Lucide("activity")
+	icRailMarket = icons.Lucide("store")
 )
 
 // railEntry is one rail button: what it shows, whether its screen is open,

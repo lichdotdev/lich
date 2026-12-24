@@ -43,7 +43,7 @@ func (s *settingsScreen) machine() *backend.Client {
 // Home whose services it could show.
 var windowSections = []string{
 	sectionGeneral, sectionHotkeys, sectionAppearance, sectionEditor, sectionChat,
-	sectionServices, sectionExtensions, sectionServers, sectionUpdates, sectionHelp,
+	sectionServices, sectionExtensions, sectionThemes, sectionServers, sectionUpdates, sectionHelp,
 }
 
 // shownIn reports whether section id has a page in scope: a project has the

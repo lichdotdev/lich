@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -10,8 +11,11 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// themeRef is a theme a dialog names.
-type themeRef struct{ id, name string }
+// themeRemoval is a pack the remove confirmation names, and its themes.
+type themeRemoval struct {
+	name, description string
+	ids               []string
+}
 
 // themeFile is a picked file whose id is already taken.
 type themeFile struct{ path, id string }
@@ -29,9 +33,8 @@ type themeTasks struct {
 	importing  bool   // a clone, a catalog install or a file import is running
 	updating   string // the theme an update is running for
 	checking   bool   // a check for newer pack versions is running
-	importOpen bool
-	focusURL   bool // the import dialog's field takes the focus next frame
-	removal    *themeRef
+	closePanel bool   // an install from the panel went through
+	removal    *themeRemoval
 	overwrite  *themeFile
 	pack       *packConflict
 }
@@ -69,18 +72,12 @@ func (p *themePicker) reloadThemes() {
 	}
 }
 
-func (p *themePicker) openImport() {
-	p.dialogs.url.SetText("")
-	p.with(func(t *themeTasks) { t.importOpen, t.focusURL = true, true })
+func (p *themePicker) askRemove(r themeRemoval) {
+	p.with(func(t *themeTasks) { t.removal = &r })
 }
 
-func (p *themePicker) askRemove(id, name string) {
-	p.with(func(t *themeTasks) { t.removal = &themeRef{id: id, name: name} })
-}
-
-// installRepository is AppearanceSettings' installRepository: a conflict
-// asks before replacing, anything else closes the import dialog with a
-// toast.
+// installRepository installs the themes of the repository at url: a conflict
+// asks before replacing, anything else closes the panel with a toast.
 func (p *themePicker) installRepository(url string, overwrite bool) {
 	p.with(func(t *themeTasks) { t.importing = true })
 	go func() {
@@ -90,7 +87,7 @@ func (p *themePicker) installRepository(url string, overwrite bool) {
 			if err != nil {
 				return
 			}
-			t.importOpen, t.pack = false, nil
+			t.closePanel, t.pack = true, nil
 			if len(res.Conflicts) > 0 {
 				t.pack = &packConflict{url: url, conflicts: res.Conflicts}
 			}
@@ -124,7 +121,7 @@ func (p *themePicker) chooseFile() {
 			return
 		}
 		p.with(func(t *themeTasks) {
-			t.importOpen = false
+			t.closePanel = true
 			if res.NeedsOverwrite {
 				t.overwrite = &themeFile{path: path, id: res.Theme.ID}
 			}
@@ -184,16 +181,20 @@ func (p *themePicker) checkUpdates() {
 	}()
 }
 
-// removeTheme removes r; removing the theme in use hands the window back
-// to System.
-func (p *themePicker) removeTheme(r themeRef) {
+// removeThemes removes a pack's themes; removing the one in use hands the
+// window back to lich's own.
+func (p *themePicker) removeThemes(r themeRemoval) {
 	go func() {
-		if err := p.client.RemoveTheme(p.ctx, r.id); err != nil {
-			p.fail(i18n.T("settings.appearanceSettings.removeFailed", failedWith(err)))
-			return
+		v := p.look.view()
+		for _, id := range r.ids {
+			if err := p.client.RemoveTheme(p.ctx, id); err != nil {
+				p.fail(i18n.T("settings.appearanceSettings.removeFailed", failedWith(err)))
+				p.reloadThemes()
+				return
+			}
 		}
 		p.with(func(t *themeTasks) { t.removal = nil })
-		if selected := p.look.view().selected; themeAfterRemoval(r.id, selected) != selected {
+		if slices.Contains(r.ids, v.selected) || slices.Contains(r.ids, v.resolved.def.ID) {
 			p.look.choose(themeSystem)
 		}
 		p.success(i18n.T("settings.appearanceSettings.removed", i18n.Args{"name": r.name}))
@@ -225,11 +226,11 @@ func joinConflicts(c *packConflict) string {
 	return strings.Join(c.conflicts, ", ")
 }
 
-var flagThemePicker = flag.String("theme-picker", "", "open Settings › Appearance › Themes at start, for -shot: open, installed, import, remove (the first imported theme) or replace")
+var flagThemePicker = flag.String("theme-picker", "", "open the Marketplace's Themes at start, for -shot: open, remove (the first imported theme) or replace")
 
 // showThemePicker is -theme-picker.
 func (u *window) showThemePicker(mode string) error {
-	u.settings.section, u.settings.page = sectionAppearance, themesPage
+	u.settings.openSection(sectionThemes)
 	u.settings.show("", nil)
 	p := u.settings.theme
 	var custom []backend.Theme
@@ -240,19 +241,15 @@ func (u *window) showThemePicker(mode string) error {
 	}
 	switch {
 	case mode == "open":
-	case mode == "installed":
-		p.view.Selected = themesViewInstalled
-	case mode == "import":
-		p.openImport()
 	case mode == "remove" && len(custom) > 0:
-		p.view.Selected = themesViewInstalled
-		p.askRemove(custom[0].ID, custom[0].Name)
+		p.askRemove(themeRemoval{name: custom[0].Name, ids: []string{custom[0].ID},
+			description: i18n.T("settings.appearanceSettings.removeThemeDescription", i18n.Args{"name": custom[0].Name})})
 	case mode == "replace" && len(custom) > 0 && custom[0].Source != nil:
 		p.with(func(t *themeTasks) {
 			t.pack = &packConflict{url: custom[0].Source.URL, conflicts: []string{custom[0].ID}}
 		})
 	default:
-		return fmt.Errorf("-theme-picker %q: want open, installed, import, or remove/replace with an imported theme", mode)
+		return fmt.Errorf("-theme-picker %q: want open, or remove/replace with an imported theme", mode)
 	}
 	return nil
 }

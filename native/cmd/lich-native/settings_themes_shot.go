@@ -6,8 +6,8 @@ import (
 )
 
 var (
-	flagThemeDetail = flag.String("settings-theme-detail", "", "open Settings › Appearance › Themes with this listed pack's detail at start, for -shot")
-	flagThemeTry    = flag.String("settings-theme-try", "", "open Settings › Appearance › Themes wearing this listed theme on approval at start, for -shot")
+	flagThemeDetail = flag.String("settings-theme-detail", "", "open the Marketplace's page of this listed pack at start, for -shot")
+	flagThemeTry    = flag.String("settings-theme-try", "", "open the Marketplace's Themes wearing this listed theme on approval at start, for -shot")
 )
 
 // themesShot is -settings-theme-detail and -settings-theme-try: the catalog is
@@ -16,7 +16,7 @@ func (u *window) themesShot() error {
 	if *flagThemeDetail == "" && *flagThemeTry == "" {
 		return nil
 	}
-	u.settings.section, u.settings.page = sectionAppearance, themesPage
+	u.settings.openSection(sectionThemes)
 	u.settings.show("", nil)
 	cat, err := u.client.ThemeCatalog(u.ctx)
 	if err != nil {
@@ -26,7 +26,7 @@ func (u *window) themesShot() error {
 	read, _ := u.model.themeCatalog.read()
 	p := u.settings.theme
 	if pack, ok := read.pack(*flagThemeDetail); ok {
-		p.grid.detail.show(pack, u.appearance.view().selected)
+		u.settings.showPack(repoLabel(pack.def.Repo))
 	}
 	if *flagThemeTry == "" {
 		return nil
@@ -35,6 +35,7 @@ func (u *window) themesShot() error {
 		for _, t := range pack.themes {
 			if t.def.ID == *flagThemeTry {
 				p.bar.packID = pack.def.ID
+				u.settings.showPack(repoLabel(pack.def.Repo))
 				u.appearance.try(t.themeEntry)
 				return nil
 			}

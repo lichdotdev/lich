@@ -24,7 +24,7 @@
       "other": "{count} 個のテーマパックに新しいバージョンがあります"
     },
     "update": "更新",
-    "openSettings": "設定を開く"
+    "openMarketplace": "マーケットプレイスを開く"
   },
   "emptySessions": {
     "title": "開いているセッションはありません",

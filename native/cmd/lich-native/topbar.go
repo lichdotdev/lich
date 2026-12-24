@@ -118,8 +118,8 @@ type topbarFrame struct {
 	usage    bool   // the Usage screen is open
 	forge    string // the active project's forge, which names the Pulls button
 	// agents is that no screen covers the sessions; extensionsOpen and
-	// extensionUpdates are the rail's Extensions button and its dot.
-	agents, extensionsOpen, extensionUpdates bool
+	// marketUpdates are the rail's Extensions button and its dot.
+	agents, extensionsOpen, marketUpdates bool
 	// project is whether a project is on screen, whose services the Services
 	// button tallies; servicesOpen is whether their screen is.
 	project       bool

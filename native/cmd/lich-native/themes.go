@@ -12,7 +12,6 @@ import (
 	"github.com/lichdotdev/godemirror/tags"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/gioterm"
-	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -293,34 +292,6 @@ func themeByID(themes []themeEntry, id string) (themeEntry, bool) {
 		return themeEntry{}, false
 	}
 	return themes[i], true
-}
-
-// bundledPair is the light and the dark bundled theme, System's two halves.
-func bundledPair(themes []themeEntry) (light, dark themeEntry) {
-	light, _ = themeByID(themes, themeLight)
-	dark, _ = themeByID(themes, themeDark)
-	return light, dark
-}
-
-// themeAfterRemoval returns the selection once removedID is gone: removing
-// the theme in use hands the window back to System.
-func themeAfterRemoval(removedID, selected string) string {
-	if selected == removedID {
-		return themeSystem
-	}
-	return selected
-}
-
-// themeCaption is the line under a theme's name: "in use" on the selected
-// one, else where it came from.
-func themeCaption(def backend.Theme, selected string) string {
-	switch {
-	case def.ID == selected:
-		return i18n.T("settings.themePicker.inUse")
-	case def.Source != nil:
-		return repoLabel(def.Source.URL) + " v" + def.Source.Version
-	}
-	return i18n.T("settings.themePicker.bundled")
 }
 
 var repoSeparators = regexp.MustCompile(`[/\\:]+`)

@@ -82,29 +82,17 @@
   },
   "themePicker": {
     "system": "システム",
-    "followsOs": "OS に従う",
-    "inUse": "使用中",
-    "bundled": "同梱",
     "updateAvailable": "v{version} が利用可能",
     "checkUpdates": "更新を確認",
     "checkFailed": "テーマの更新を確認できませんでした: {error}",
     "allUpToDate": "テーマはすべて最新です"
   },
   "brokenThemeList": {
-    "heading": {
-      "one": "{count} 個のテーマを読み込めません",
-      "other": "{count} 個のテーマを読み込めません"
-    },
     "remove": "削除"
   },
   "importThemeDialog": {
-    "title": "テーマをインポート",
-    "description": "テーマをバージョン管理するには git リポジトリからインストールします。単一のテーマファイルを選ぶこともできます。",
-    "repositoryUrl": "リポジトリの URL",
     "install": "インストール",
     "installing": "インストール中…",
-    "repositoryHint": "{file} と 1 つ以上のテーマファイルを含むリポジトリです。更新時に lich はマニフェストのバージョンを比較します。",
-    "or": "または",
     "chooseFile": "ファイルを選択…",
     "fileHint": "単一のテーマファイルです。バージョンも更新もありません。",
     "downloadTemplate": "テンプレートをダウンロード"
@@ -836,7 +824,6 @@
     "remove": "削除",
     "removeMenuItem": "削除…",
     "restart": "再起動",
-    "installedTab": "インストール済み",
     "installedEmpty": "まだ何もインストールされていません。",
     "rowOptions": "{name} のオプション",
     "installRow": "拡張機能をインストール",
@@ -851,7 +838,6 @@
       "stopped": "停止"
     },
     "update": "更新",
-    "updateTo": "{version} に更新",
     "updating": "更新中…",
     "updateTitle": "{name} を {version} に更新しますか？",
     "updated": "{name} を {version} に更新しました",
@@ -864,24 +850,14 @@
     "installFrom": "他の場所からインストール…",
     "removedFromCatalog": "lich カタログから削除されました: {reason}",
     "catalog": {
-      "title": "カタログ",
-      "all": "すべて",
-      "search": "カタログを検索",
-      "sortRecent": "最近の更新順",
-      "sortStars": "スター順",
-      "sortName": "名前順",
       "official": "公式",
       "notFor": "{os} 非対応",
-      "installed": "インストール済み",
-      "installedVersion": "{version}",
       "version": "バージョン",
       "released": "公開日",
       "license": "ライセンス",
-      "permissions": "権限",
       "platforms": "プラットフォーム",
       "runsAsYou": "このコンピューター上でユーザーの権限で動作し、ファイルやアカウントにアクセスできます。",
       "readme": "GitHub の README",
-      "noBuild": "{platform} 向けのビルドはありません。",
       "readFailed": "lich カタログを読み込めませんでした。GitHub の URL からのインストールは引き続き使えます。",
       "noMatch": "一致する拡張機能はありません。"
     }
@@ -894,10 +870,24 @@
     "searchWords": "gui tui 表示 チャット ターミナル 既定 新規 セッション"
   },
   "themesPage": {
+    "comesWithLich": "lich に同梱",
+    "nowUsing": "{name} を使用中",
+    "switchBack": "元に戻す",
+    "cantLoad": "読み込めません: {reason}",
+    "fromRepo": "リポジトリから",
+    "repoHint": "新しいバージョンが出ると lich がお知らせします。",
+    "fromFile": "ファイルから",
+    "tryingState": "試用中",
+    "browse": "テーマを見る",
+    "themeRow": "テーマ",
+    "noLight": "{name} にはライト版がありません",
+    "noDark": "{name} にはダーク版がありません",
+    "noPair": "{name} には対になるテーマがありません",
+    "removeVariants": {
+      "other": "{count} 個のバリエーションを削除します。ここからもう一度インストールできます。"
+    },
     "title": "テーマ",
     "installFrom": "他の場所からインストール…",
-    "catalogTab": "カタログ",
-    "installedTab": "インストール済み",
     "catalogRow": "テーマカタログ",
     "catalogSearchWords": "探す インストール 色 パレット ダーク ライト",
     "installedRow": "インストール済みのテーマ",
@@ -907,7 +897,6 @@
     "light": "ライト",
     "search": "テーマを検索",
     "inUse": "使用中",
-    "installed": "インストール済み",
     "variantsDark": {
       "one": "{count} 種類 · ダーク",
       "other": "{count} 種類 · ダーク"
@@ -923,9 +912,7 @@
     "readFailed": "テーマカタログを読み込めませんでした。リポジトリの URL からのインストールは引き続き使えます。",
     "noMatch": "一致するテーマはありません。",
     "use": "使う",
-    "version": "バージョン",
     "pairs": "ペア",
-    "license": "ライセンス",
     "updated": "更新日",
     "repository": "リポジトリ",
     "needsLich": "lich {version} 以降が必要です",
@@ -935,18 +922,10 @@
     "update": "更新",
     "rowOptions": "{name} のオプション",
     "preview": {
-      "ask": "fetch ヘルパーにリトライを入れて",
-      "askShort": "リトライを入れて",
-      "reply": "失敗するたびに待ち時間を延ばすループで呼び出しを包みました:",
-      "sessionRefactor": "認証をリファクタリング",
-      "sessionFlaky": "不安定なテストを直す",
-      "sessionReview": "PR #42 をレビュー"
+      "askShort": "リトライを入れて"
     },
     "try": "試す",
-    "inUseGroup": "使用中",
-    "otherGroup": "その他のテーマ",
-    "imported": "ファイルから読み込み",
-    "pairsWith": "{name} と対になるテーマ"
+    "imported": "ファイルから読み込み"
   },
   "providerGroups": {
     "accounts": "アカウント",
@@ -1006,5 +985,18 @@
   },
   "serversSettings": {
     "searchWords": "サーバー リモート ssh ホスト マシン 接続 切断 停止"
+  },
+  "market": {
+    "title": "マーケットプレイス",
+    "installed": "インストール済み",
+    "available": "利用可能",
+    "updated": "{ago}に更新",
+    "about": "概要",
+    "publisher": "公開元",
+    "source": "取得元",
+    "status": "状態",
+    "reviewInstall": "確認してインストール",
+    "reviewUpdate": "更新を確認",
+    "searchExtensions": "拡張機能を検索"
   }
 }

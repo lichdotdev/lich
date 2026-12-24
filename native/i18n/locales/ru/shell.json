@@ -26,7 +26,7 @@
       "other": "У {count} набора тем вышла новая версия"
     },
     "update": "Обновить",
-    "openSettings": "Открыть настройки"
+    "openMarketplace": "Открыть маркетплейс"
   },
   "emptySessions": {
     "title": "Нет открытых сессий",

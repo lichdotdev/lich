@@ -82,29 +82,17 @@
   },
   "themePicker": {
     "system": "Sistema",
-    "followsOs": "según el sistema",
-    "inUse": "en uso",
-    "bundled": "incluido",
     "updateAvailable": "v{version} disponible",
     "checkUpdates": "Buscar actualizaciones",
     "checkFailed": "No se pudieron buscar actualizaciones de temas: {error}",
     "allUpToDate": "Tus temas están al día"
   },
   "brokenThemeList": {
-    "heading": {
-      "one": "{count} tema no se puede cargar",
-      "other": "{count} temas no se pueden cargar"
-    },
     "remove": "Eliminar"
   },
   "importThemeDialog": {
-    "title": "Importar tema",
-    "description": "Instala desde un repositorio git para mantener el tema versionado, o elige un único archivo de tema.",
-    "repositoryUrl": "URL del repositorio",
     "install": "Instalar",
     "installing": "Instalando…",
-    "repositoryHint": "Un repositorio que contiene {file} y uno o más archivos de tema. Al actualizar, lich compara la versión de su manifiesto.",
-    "or": "o",
     "chooseFile": "Elegir archivo…",
     "fileHint": "Un único archivo de tema, sin versión ni actualizaciones.",
     "downloadTemplate": "Descargar plantilla"
@@ -836,7 +824,6 @@
     "remove": "Quitar",
     "removeMenuItem": "Quitar…",
     "restart": "Reiniciar",
-    "installedTab": "Instaladas",
     "installedEmpty": "Todavía no hay ninguna instalada.",
     "rowOptions": "Opciones de {name}",
     "installRow": "Instalar una extensión",
@@ -851,7 +838,6 @@
       "stopped": "Detenida"
     },
     "update": "Actualizar",
-    "updateTo": "Actualizar a {version}",
     "updating": "Actualizando…",
     "updateTitle": "¿Actualizar {name} a {version}?",
     "updated": "{name} se actualizó a {version}",
@@ -864,24 +850,14 @@
     "installFrom": "Instalar desde…",
     "removedFromCatalog": "Retirada del catálogo de lich: {reason}",
     "catalog": {
-      "title": "Catálogo",
-      "all": "Todas",
-      "search": "Buscar en el catálogo",
-      "sortRecent": "Actualizadas recientemente",
-      "sortStars": "Estrellas",
-      "sortName": "Nombre",
       "official": "Oficial",
       "notFor": "No disponible en {os}",
-      "installed": "Instalada",
-      "installedVersion": "{version}",
       "version": "Versión",
       "released": "Publicada",
       "license": "Licencia",
-      "permissions": "Permisos",
       "platforms": "Plataformas",
       "runsAsYou": "Se ejecutará en tu equipo como tú, con acceso a tus archivos y cuentas.",
       "readme": "README en GitHub",
-      "noBuild": "No hay compilación para {platform}.",
       "readFailed": "No se pudo leer el catálogo de lich. Instalar desde una URL de GitHub sigue funcionando.",
       "noMatch": "Ninguna extensión coincide."
     }
@@ -894,10 +870,25 @@
     "searchWords": "gui tui vista chat terminal predeterminado nueva sesión abrir"
   },
   "themesPage": {
+    "comesWithLich": "Viene con lich",
+    "nowUsing": "Ahora usas {name}",
+    "switchBack": "Volver al anterior",
+    "cantLoad": "No se puede cargar: {reason}",
+    "fromRepo": "Desde un repositorio",
+    "repoHint": "lich te avisa cuando sale una versión nueva.",
+    "fromFile": "Desde un archivo",
+    "tryingState": "Probando",
+    "browse": "Ver temas",
+    "themeRow": "Tema",
+    "noLight": "{name} no tiene variante clara",
+    "noDark": "{name} no tiene variante oscura",
+    "noPair": "{name} no tiene pareja",
+    "removeVariants": {
+      "one": "lich borra {count} variante. Puedes volver a instalarlo desde aquí.",
+      "other": "lich borra sus {count} variantes. Puedes volver a instalarlo desde aquí."
+    },
     "title": "Temas",
     "installFrom": "Instalar desde…",
-    "catalogTab": "Catálogo",
-    "installedTab": "Instalados",
     "catalogRow": "Catálogo de temas",
     "catalogSearchWords": "explorar instalar colores paleta oscuro claro browse install colors palette dark light",
     "installedRow": "Temas instalados",
@@ -907,7 +898,6 @@
     "light": "Claros",
     "search": "Buscar temas",
     "inUse": "En uso",
-    "installed": "Instalado",
     "variantsDark": {
       "one": "{count} variante · oscura",
       "other": "{count} variantes · oscuras"
@@ -923,9 +913,7 @@
     "readFailed": "No se pudo leer el catálogo de temas. Instalar desde la URL de un repositorio sigue funcionando.",
     "noMatch": "Ningún tema coincide.",
     "use": "Usar",
-    "version": "Versión",
     "pairs": "Pares",
-    "license": "Licencia",
     "updated": "Actualizado",
     "repository": "Repositorio",
     "needsLich": "Requiere lich {version} o posterior",
@@ -935,18 +923,10 @@
     "update": "Actualizar",
     "rowOptions": "Opciones de {name}",
     "preview": {
-      "ask": "Añade reintentos al helper de fetch",
-      "askShort": "Añade reintentos",
-      "reply": "Metí la llamada en un bucle que espera más tras cada fallo:",
-      "sessionRefactor": "Refactorizar auth",
-      "sessionFlaky": "Arreglar test inestable",
-      "sessionReview": "Revisar PR #42"
+      "askShort": "Añade reintentos"
     },
     "try": "Probar",
-    "inUseGroup": "En uso",
-    "otherGroup": "Otros temas",
-    "imported": "importado de un archivo",
-    "pairsWith": "Se combina con {name}"
+    "imported": "importado de un archivo"
   },
   "providerGroups": {
     "accounts": "Cuentas",
@@ -1006,5 +986,18 @@
   },
   "serversSettings": {
     "searchWords": "servidores remoto ssh host máquina conectar desconectar detener"
+  },
+  "market": {
+    "title": "Marketplace",
+    "installed": "Instaladas",
+    "available": "Disponibles",
+    "updated": "Actualizada {ago}",
+    "about": "Información",
+    "publisher": "Publicada por",
+    "source": "Origen",
+    "status": "Estado",
+    "reviewInstall": "Revisar e instalar",
+    "reviewUpdate": "Revisar actualización",
+    "searchExtensions": "Buscar extensiones"
   }
 }

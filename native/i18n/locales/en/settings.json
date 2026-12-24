@@ -82,29 +82,17 @@
   },
   "themePicker": {
     "system": "System",
-    "followsOs": "follows the OS",
-    "inUse": "in use",
-    "bundled": "bundled",
     "updateAvailable": "v{version} available",
     "checkUpdates": "Check for updates",
     "checkFailed": "Couldn't check for theme updates: {error}",
     "allUpToDate": "Your themes are up to date"
   },
   "brokenThemeList": {
-    "heading": {
-      "one": "{count} theme can't load",
-      "other": "{count} themes can't load"
-    },
     "remove": "Remove"
   },
   "importThemeDialog": {
-    "title": "Import theme",
-    "description": "Install from a git repository to keep the theme versioned, or pick a single theme file.",
-    "repositoryUrl": "Repository URL",
     "install": "Install",
     "installing": "Installing…",
-    "repositoryHint": "A repository holding {file} and one or more theme files. Its manifest version is what lich compares on update.",
-    "or": "or",
     "chooseFile": "Choose file…",
     "fileHint": "A single theme file. It has no version and gets no updates.",
     "downloadTemplate": "Download template"
@@ -836,7 +824,6 @@
     "remove": "Remove",
     "removeMenuItem": "Remove…",
     "restart": "Restart",
-    "installedTab": "Installed",
     "installedEmpty": "Nothing installed yet.",
     "rowOptions": "Options for {name}",
     "installRow": "Install an extension",
@@ -851,7 +838,6 @@
       "stopped": "Stopped"
     },
     "update": "Update",
-    "updateTo": "Update to {version}",
     "updating": "Updating…",
     "updateTitle": "Update {name} to {version}?",
     "updated": "{name} updated to {version}",
@@ -864,24 +850,14 @@
     "installFrom": "Install from…",
     "removedFromCatalog": "Removed from the lich catalog: {reason}",
     "catalog": {
-      "title": "Catalog",
-      "all": "All",
-      "search": "Search the catalog",
-      "sortRecent": "Recently updated",
-      "sortStars": "Stars",
-      "sortName": "Name",
       "official": "Official",
       "notFor": "Not for {os}",
-      "installed": "Installed",
-      "installedVersion": "{version}",
       "version": "Version",
       "released": "Released",
       "license": "License",
-      "permissions": "Permissions",
       "platforms": "Platforms",
       "runsAsYou": "It will run on your computer as you, with access to your files and accounts.",
       "readme": "README on GitHub",
-      "noBuild": "There is no build for {platform}.",
       "readFailed": "Couldn't read the lich catalog. Installing from a GitHub URL still works.",
       "noMatch": "No extension matches."
     }
@@ -894,10 +870,25 @@
     "searchWords": "gui tui view chat terminal default new session open"
   },
   "themesPage": {
+    "comesWithLich": "Comes with lich",
+    "nowUsing": "Now using {name}",
+    "switchBack": "Switch back",
+    "cantLoad": "Can't load: {reason}",
+    "fromRepo": "From a repository",
+    "repoHint": "lich tells you when a new version comes out.",
+    "fromFile": "From a file",
+    "tryingState": "Trying",
+    "browse": "Browse themes",
+    "themeRow": "Theme",
+    "noLight": "{name} has no light variant",
+    "noDark": "{name} has no dark variant",
+    "noPair": "{name} has no pair",
+    "removeVariants": {
+      "one": "lich deletes its {count} variant. You can install it again from here.",
+      "other": "lich deletes its {count} variants. You can install it again from here."
+    },
     "title": "Themes",
     "installFrom": "Install from…",
-    "catalogTab": "Catalog",
-    "installedTab": "Installed",
     "catalogRow": "Theme catalog",
     "catalogSearchWords": "browse install colors palette dark light",
     "installedRow": "Installed themes",
@@ -907,7 +898,6 @@
     "light": "Light",
     "search": "Search themes",
     "inUse": "In use",
-    "installed": "Installed",
     "variantsDark": {
       "one": "{count} variant · dark",
       "other": "{count} variants · dark"
@@ -923,9 +913,7 @@
     "readFailed": "Couldn't read the theme catalog. Installing from a repository URL still works.",
     "noMatch": "No theme matches.",
     "use": "Use",
-    "version": "Version",
     "pairs": "Pairs",
-    "license": "License",
     "updated": "Updated",
     "repository": "Repository",
     "needsLich": "Needs lich {version} or newer",
@@ -935,18 +923,10 @@
     "update": "Update",
     "rowOptions": "Options for {name}",
     "preview": {
-      "ask": "Add a retry to the fetch helper",
-      "askShort": "Add a retry",
-      "reply": "Wrapped the call in a loop that waits longer after each failure:",
-      "sessionRefactor": "Refactor auth",
-      "sessionFlaky": "Fix flaky test",
-      "sessionReview": "Review PR #42"
+      "askShort": "Add a retry"
     },
     "try": "Try",
-    "inUseGroup": "In use",
-    "otherGroup": "Other themes",
-    "imported": "imported from a file",
-    "pairsWith": "Pairs with {name}"
+    "imported": "imported from a file"
   },
   "providerGroups": {
     "accounts": "Accounts",
@@ -1006,5 +986,18 @@
   },
   "serversSettings": {
     "searchWords": "servers remote ssh host machine connect disconnect stop"
+  },
+  "market": {
+    "title": "Marketplace",
+    "installed": "Installed",
+    "available": "Available",
+    "updated": "Updated {ago}",
+    "about": "About",
+    "publisher": "Publisher",
+    "source": "Source",
+    "status": "Status",
+    "reviewInstall": "Review & install",
+    "reviewUpdate": "Review update",
+    "searchExtensions": "Search extensions"
   }
 }

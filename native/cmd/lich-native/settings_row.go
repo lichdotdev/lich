@@ -84,11 +84,6 @@ func bodyInset(gap unit.Dp) layout.Inset {
 	return layout.Inset{Left: rowPadX, Right: rowPadX, Bottom: gap}
 }
 
-// inRowLine lays a body out on the rows' line, both sides.
-func inRowLine(gtx C, w layout.Widget) D {
-	return bodyInset(0).Layout(gtx, w)
-}
-
 // mutedLine is a page's one muted line where its first row would start: an
 // empty list, a read still under way.
 func mutedLine(th *ui.Theme, text string) layout.Widget {

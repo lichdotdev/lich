@@ -172,20 +172,6 @@ func (p themePack) schemes() (dark, light bool) {
 	return dark, light
 }
 
-// holds is whether one of the pack's themes has id.
-func (p themePack) holds(id string) bool {
-	return slices.ContainsFunc(p.themes, func(t themeLook) bool { return t.def.ID == id })
-}
-
-// variantName is a theme's name less its pack's, the name itself when that
-// leaves nothing: Rosé Pine's Dawn, Moon and Rosé Pine.
-func (p themePack) variantName(t themeLook) string {
-	if rest := strings.TrimSpace(strings.TrimPrefix(t.def.Name, p.def.Name)); rest != "" && rest != t.def.Name {
-		return rest
-	}
-	return t.def.Name
-}
-
 // fromRepo is the pack whose repository a theme was installed from.
 func (c *themeCatalog) fromRepo(src *backend.ThemeSource) (themePack, bool) {
 	if c == nil || src == nil {

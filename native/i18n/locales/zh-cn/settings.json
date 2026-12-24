@@ -82,29 +82,17 @@
   },
   "themePicker": {
     "system": "系统",
-    "followsOs": "跟随操作系统",
-    "inUse": "使用中",
-    "bundled": "内置",
     "updateAvailable": "v{version} 可用",
     "checkUpdates": "检查更新",
     "checkFailed": "无法检查主题更新：{error}",
     "allUpToDate": "主题均为最新版本"
   },
   "brokenThemeList": {
-    "heading": {
-      "one": "{count} 个主题无法加载",
-      "other": "{count} 个主题无法加载"
-    },
     "remove": "移除"
   },
   "importThemeDialog": {
-    "title": "导入主题",
-    "description": "从 git 仓库安装可保留主题的版本信息，也可以选择单个主题文件。",
-    "repositoryUrl": "仓库 URL",
     "install": "安装",
     "installing": "正在安装…",
-    "repositoryHint": "包含 {file} 和一个或多个主题文件的仓库。更新时，lich 比较的是其清单中的版本。",
-    "or": "或",
     "chooseFile": "选择文件…",
     "fileHint": "单个主题文件，没有版本号，也不会收到更新。",
     "downloadTemplate": "下载模板"
@@ -835,7 +823,6 @@
     "remove": "移除",
     "removeMenuItem": "移除…",
     "restart": "重启",
-    "installedTab": "已安装",
     "installedEmpty": "尚未安装任何扩展。",
     "rowOptions": "{name} 的选项",
     "installRow": "安装扩展",
@@ -850,7 +837,6 @@
       "stopped": "已停止"
     },
     "update": "更新",
-    "updateTo": "更新到 {version}",
     "updating": "正在更新…",
     "updateTitle": "将 {name} 更新到 {version}？",
     "updated": "已将 {name} 更新到 {version}",
@@ -863,24 +849,14 @@
     "installFrom": "从其他来源安装…",
     "removedFromCatalog": "已从 lich 目录中下架：{reason}",
     "catalog": {
-      "title": "目录",
-      "all": "全部",
-      "search": "搜索目录",
-      "sortRecent": "最近更新",
-      "sortStars": "星标数",
-      "sortName": "名称",
       "official": "官方",
       "notFor": "不支持 {os}",
-      "installed": "已安装",
-      "installedVersion": "{version}",
       "version": "版本",
       "released": "发布日期",
       "license": "许可证",
-      "permissions": "权限",
       "platforms": "平台",
       "runsAsYou": "它将以你的身份在你的电脑上运行，可以访问你的文件和账户。",
       "readme": "GitHub 上的 README",
-      "noBuild": "没有适用于 {platform} 的构建。",
       "readFailed": "无法读取 lich 目录。仍可通过 GitHub URL 安装。",
       "noMatch": "没有匹配的扩展。"
     }
@@ -893,10 +869,24 @@
     "searchWords": "gui tui 视图 聊天 终端 默认 新会话 打开"
   },
   "themesPage": {
+    "comesWithLich": "lich 自带",
+    "nowUsing": "正在使用 {name}",
+    "switchBack": "换回",
+    "cantLoad": "无法加载：{reason}",
+    "fromRepo": "从仓库",
+    "repoHint": "有新版本时 lich 会提醒你。",
+    "fromFile": "从文件",
+    "tryingState": "试用中",
+    "browse": "浏览主题",
+    "themeRow": "主题",
+    "noLight": "{name} 没有浅色版本",
+    "noDark": "{name} 没有深色版本",
+    "noPair": "{name} 没有配对主题",
+    "removeVariants": {
+      "other": "lich 将删除它的 {count} 个版本。之后可以在这里重新安装。"
+    },
     "title": "主题",
     "installFrom": "从其他来源安装…",
-    "catalogTab": "目录",
-    "installedTab": "已安装",
     "catalogRow": "主题目录",
     "catalogSearchWords": "浏览 安装 颜色 调色板 深色 浅色",
     "installedRow": "已安装的主题",
@@ -906,7 +896,6 @@
     "light": "浅色",
     "search": "搜索主题",
     "inUse": "使用中",
-    "installed": "已安装",
     "variantsDark": {
       "one": "{count} 个变体 · 深色",
       "other": "{count} 个变体 · 深色"
@@ -922,9 +911,7 @@
     "readFailed": "无法读取主题目录。仍可通过仓库 URL 安装。",
     "noMatch": "没有匹配的主题。",
     "use": "使用",
-    "version": "版本",
     "pairs": "配对",
-    "license": "许可证",
     "updated": "更新于",
     "repository": "仓库",
     "needsLich": "需要 lich {version} 或更高版本",
@@ -934,18 +921,10 @@
     "update": "更新",
     "rowOptions": "{name} 的选项",
     "preview": {
-      "ask": "给 fetch 辅助函数加上重试",
-      "askShort": "加上重试",
-      "reply": "我把调用包进了一个循环，每次失败后都多等一会儿：",
-      "sessionRefactor": "重构认证",
-      "sessionFlaky": "修复不稳定的测试",
-      "sessionReview": "审查 PR #42"
+      "askShort": "加上重试"
     },
     "try": "试用",
-    "inUseGroup": "使用中",
-    "otherGroup": "其他主题",
-    "imported": "从文件导入",
-    "pairsWith": "与 {name} 配对"
+    "imported": "从文件导入"
   },
   "providerGroups": {
     "accounts": "账号",
@@ -1005,5 +984,18 @@
   },
   "serversSettings": {
     "searchWords": "服务器 远程 ssh 主机 机器 连接 断开 停止"
+  },
+  "market": {
+    "title": "应用市场",
+    "installed": "已安装",
+    "available": "可安装",
+    "updated": "{ago}更新",
+    "about": "关于",
+    "publisher": "发布者",
+    "source": "来源",
+    "status": "状态",
+    "reviewInstall": "查看并安装",
+    "reviewUpdate": "查看更新",
+    "searchExtensions": "搜索扩展"
   }
 }

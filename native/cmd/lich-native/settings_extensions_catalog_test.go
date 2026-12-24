@@ -5,23 +5,21 @@ import (
 	"encoding/json"
 	"image"
 	"image/png"
-	"math"
 	"net/http"
 	"slices"
 	"sync"
 	"testing"
 
-	"gioui.org/f32"
 	"gioui.org/io/input"
-	"gioui.org/io/pointer"
+
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/extension"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 const notesRepo = "https://github.com/lichdotdev/lich-notes"
@@ -55,33 +53,23 @@ func ids(entries []extension.CatalogEntry) []string {
 	return out
 }
 
-func TestCatalogCountsStartWithAllAndLeaveOutAnEmptyCategory(t *testing.T) {
-	got := catalogCounts(testCatalog().Catalog)
-	want := []catalogCount{{"", "All", 3}, {"agents", "Agents", 3}, {"git", "Git", 1}}
-	if !slices.Equal(got, want) {
-		t.Errorf("counts = %+v, want %+v", got, want)
-	}
-}
-
-func TestTheFilterNarrowsByCategoryAndQueryAndOrders(t *testing.T) {
+// The contract changed: the categories and the orders are gone, so what is
+// left is the search over what is not installed, the newest release first.
+func TestAvailableListsWhatIsNotInstalledNewestFirstMatchingTheQuery(t *testing.T) {
 	cat := testCatalog().Catalog
-	cases := []struct {
-		name   string
-		filter catalogFilter
-		want   []string
+	for _, c := range []struct {
+		query     string
+		installed []backend.Extension
+		want      []string
 	}{
-		{"recent first by default", catalogFilter{}, []string{"notes", "board", "menubar"}},
-		{"by stars", catalogFilter{sort: sortStars}, []string{"board", "menubar", "notes"}},
-		{"by name", catalogFilter{sort: sortName}, []string{"notes", "menubar", "board"}},
-		{"a category", catalogFilter{category: "git"}, []string{"board"}},
-		{"a word of the description, any case", catalogFilter{query: " MARKDOWN "}, []string{"notes"}},
-		{"the publisher", catalogFilter{query: "sample-dev"}, []string{"board"}},
-		{"the id", catalogFilter{query: "menubar"}, []string{"menubar"}},
-		{"nothing", catalogFilter{query: "zzz"}, []string{}},
-	}
-	for _, c := range cases {
-		if got := ids(c.filter.entries(cat)); !slices.Equal(got, c.want) {
-			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		{"", nil, []string{"notes", "board", "menubar"}},
+		{"", []backend.Extension{{ID: "board"}}, []string{"notes", "menubar"}},
+		{"pull request", nil, []string{"board"}},
+		{"someone", nil, []string{"menubar"}},
+		{"zzz", nil, nil},
+	} {
+		if got := ids(availableListings(cat, c.installed, c.query)); !slices.Equal(got, c.want) {
+			t.Errorf("%q with %v installed: %v, want %v", c.query, c.installed, got, c.want)
 		}
 	}
 }
@@ -95,12 +83,6 @@ func TestCatalogTextFollowsTheInterfaceLanguage(t *testing.T) {
 	}
 	if got := entryName(cat.Extensions[0]); got != "LichNotes" {
 		t.Errorf("name = %q, want the entry's own where pt-br has none", got)
-	}
-	if got := categoryName(cat.Categories[0]); got != "Agentes" {
-		t.Errorf("category = %q", got)
-	}
-	if got := categoryName(cat.Categories[1]); got != "Git" {
-		t.Errorf("category without pt-br = %q, want English", got)
 	}
 	if !entryMatches(cat.Extensions[0], "notas") {
 		t.Error("the search does not find the translated description")
@@ -195,77 +177,68 @@ func catalogScreen(t *testing.T, b *extensionBackend, cat backend.ExtensionCatal
 	return s
 }
 
-// The contract changed: the Catalog tab names the view, so it has no heading
-// of its own.
-func TestTheCatalogViewIsTheStripAndTheGrid(t *testing.T) {
-	th := testTheme()
+// frames draws the page's rows, stacked, so a test reads what it says.
+func extensionFrames(s *settingsScreen) *frameRig {
+	s.section = sectionExtensions
+	r := newFrameRig(image.Pt(1200, 2000), nil)
+	r.draw = func(gtx C, th *ui.Theme) {
+		s.root.Layout(gtx, func(gtx C) D { return s.marketPage(gtx, th) })
+	}
+	r.frames(2)
+	return r
+}
+
+// The contract changed: one page, Installed over Available, in place of the
+// Installed and Catalog tabs.
+func TestThePageIsInstalledOverAvailable(t *testing.T) {
 	s := catalogScreen(t, &extensionBackend{}, testCatalog())
-	if got := len(s.catalogRows(th, nil)); got != 2 {
-		t.Errorf("rows = %d, want the strip and the grid", got)
+	installed, available := i18n.T("settings.market.installed"), i18n.T("settings.market.available")
+	empty, none := i18n.T("settings.extensionsSettings.installedEmpty"), i18n.T("settings.extensionsSettings.catalog.noMatch")
+	r := extensionFrames(s)
+	if !r.showsAll(installed, empty, available, "LichNotes") {
+		t.Errorf("nothing installed: %s", r.drawn())
 	}
-	s.extensions.grid.query.SetText("zzz")
-	if got := len(s.catalogRows(th, nil)); got != 2 {
-		t.Errorf("rows = %d for no match, want the strip and the sentence", got)
+	s.extensions.store.setStatus(backend.Extension{ID: "local", Name: "Local", Status: api.ExtensionRunning})
+	r.frames(2)
+	if !r.showsAll(installed, "Local", available) || r.shows(empty) {
+		t.Errorf("one installed: %s", r.drawn())
 	}
-	s.extensions.catalog = &catalogStore{reading: true}
-	if got := len(s.catalogRows(th, nil)); got != 1 {
-		t.Errorf("rows = %d while reading, want the skeleton", got)
+	s.extensions.page.query.SetText("zzz")
+	// The field's own × is inside it, not a button beside Install from….
+	r.allowMixed = true
+	r.frames(2)
+	if !r.shows(none) || r.shows(installed) || r.shows(available) {
+		t.Errorf("no match: %s", r.drawn())
 	}
+	s.extensions.page.query.SetText("")
 	s.extensions.catalog = &catalogStore{err: "no such host"}
-	if got := len(s.catalogRows(th, nil)); got != 1 {
-		t.Errorf("rows = %d after a failed read, want why", got)
+	r.frames(2)
+	if !r.showsAll("Local", available, "no such host", i18n.T("common.action.tryAgain")) {
+		t.Errorf("a catalog that can't be read hid the installed or why: %s", r.drawn())
 	}
 }
 
-func TestTheGridTakesAsManyColumnsAsTheWidthHolds(t *testing.T) {
-	gtx := layout.Context{Ops: new(op.Ops)}
-	for _, c := range []struct{ width, want int }{{200, 1}, {400, 1}, {600, 2}, {700, 2}, {1000, 3}, {1330, 4}} {
-		if got := catalogColumns(gtx, c.width); got != c.want {
-			t.Errorf("%dpx holds %d columns, want %d", c.width, got, c.want)
-		}
-	}
-}
-
-func TestEveryCardAndTheSkeletonStandAsTall(t *testing.T) {
-	th := shapingTheme()
-	s := catalogScreen(t, &extensionBackend{}, testCatalog())
-	cat, _ := s.extensions.catalog.read()
-	height := func(w func(gtx C) D) int {
-		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(340, 2000)}}
-		return w(gtx).Size.Y
-	}
-	short := height(func(gtx C) D { return s.catalogCard(gtx, th, cat, cat.Catalog.Extensions[0], true) })
-	long := height(func(gtx C) D { return s.catalogCard(gtx, th, cat, cat.Catalog.Extensions[1], false) })
-	skeleton := height(func(gtx C) D { return catalogSkeletonCard(gtx, th) })
-	if short != long || skeleton != long {
-		t.Errorf("heights: one line of description %d, two %d, skeleton %d; want one height", short, long, skeleton)
-	}
-}
-
-func TestInstallInTheDetailStagesTheListedRepositoryAndLeadsToTheConfirmation(t *testing.T) {
+func TestInstallOnTheDetailStagesTheListedRepositoryAndLeadsToTheConfirmation(t *testing.T) {
 	b := &extensionBackend{}
 	s := catalogScreen(t, b, testCatalog())
-	p := &s.extensions
-	p.grid.detail.show("notes")
-	s.prepareInstall(installFromCatalog, notesRepo)
-	eventually(t, "the confirmation", func() bool { return p.snapshot().asking })
+	s.showExtension("notes")
+	r := extensionFrames(s)
+	r.clickLabel(t, i18n.T("settings.market.reviewInstall"))
+	eventually(t, "the confirmation", func() bool { return s.extensions.snapshot().asking })
 	if method, args := b.last(); method != api.ExtensionsPrepareFromGit.Name || args != `{"url":"`+notesRepo+`"}` {
 		t.Errorf("called %s %s, want the listed repository staged", method, args)
 	}
-	gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Exact(image.Pt(1280, 800))}
-	s.layoutExtensionDialogs(gtx, shapingTheme())
-	if p.grid.detail.id != "" {
-		t.Error("the detail stayed open under the confirmation")
+	if slices.Contains(b.called(), api.ExtensionsCommitInstall.Name) {
+		t.Error("installed without the confirmation")
 	}
 }
 
 func TestTheDetailWaitsForTheCatalogInsteadOfClosing(t *testing.T) {
 	s := extensionsScreen(t, &extensionBackend{})
 	s.extensions.catalog = &catalogStore{reading: true}
-	s.extensions.grid.detail.show("notes")
-	gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Exact(image.Pt(1280, 800))}
-	s.layoutExtensionDialogs(gtx, shapingTheme())
-	if s.extensions.grid.detail.id != "notes" {
+	s.showExtension("notes")
+	extensionFrames(s)
+	if s.extensions.page.detail != "notes" {
 		t.Error("a detail opened before the catalog arrived closed itself")
 	}
 }
@@ -273,33 +246,37 @@ func TestTheDetailWaitsForTheCatalogInsteadOfClosing(t *testing.T) {
 func TestAFailedInstallFromTheDetailSaysWhyInIt(t *testing.T) {
 	s := catalogScreen(t, &extensionBackend{fail: "no build for linux_amd64"}, testCatalog())
 	p := &s.extensions
-	p.grid.detail.show("notes")
+	s.showExtension("notes")
 	s.prepareInstall(installFromCatalog, notesRepo)
 	eventually(t, "the prepare done", func() bool { return p.snapshot().installing == "" })
-	if got := p.snapshot().errorAt(installFromCatalog); got != "no build for linux_amd64" || p.grid.detail.id == "" {
-		t.Errorf("error %q, detail %q; want the backend's words with the detail open", got, p.grid.detail.id)
+	r := extensionFrames(s)
+	if !r.shows("no build for linux_amd64") || p.page.detail != "notes" {
+		t.Errorf("want the backend's words with the detail open: %s", r.drawn())
 	}
 }
 
 func TestTheDetailOffersWhatTheListingAllows(t *testing.T) {
-	th := testTheme()
-	s := catalogScreen(t, &extensionBackend{}, testCatalog())
-	cat, _ := s.extensions.catalog.read()
-	notes, menubar := cat.Catalog.Extensions[0], cat.Catalog.Extensions[2]
+	install, update := i18n.T("settings.market.reviewInstall"), i18n.T("settings.market.reviewUpdate")
 	cases := []struct {
-		name      string
-		e         extension.CatalogEntry
-		installed *backend.Extension
-		action    bool
+		name            string
+		id              string
+		installed       *backend.Extension
+		install, update bool
 	}{
-		{"built for this system", notes, nil, true},
-		{"no build for it", menubar, nil, false},
-		{"installed with a newer release", notes, &backend.Extension{ID: "notes", Version: "0.1.1", Latest: "v0.1.2"}, true},
-		{"installed and current", notes, &backend.Extension{ID: "notes", Version: "0.1.2"}, false},
+		{"built for this system", "notes", nil, true, false},
+		{"no build for it", "menubar", nil, false, false},
+		{"installed with a newer release", "notes", &backend.Extension{ID: "notes", Version: "0.1.1", Latest: "v0.1.2"}, false, true},
+		{"installed and current", "notes", &backend.Extension{ID: "notes", Version: "0.1.2"}, false, false},
 	}
 	for _, c := range cases {
-		if _, action := s.detailAction(th, cat, c.e, c.installed, extensionTasks{}); (action != nil) != c.action {
-			t.Errorf("%s: action %v, want %v", c.name, action != nil, c.action)
+		s := catalogScreen(t, &extensionBackend{}, testCatalog())
+		if c.installed != nil {
+			s.extensions.store.setStatus(*c.installed)
+		}
+		s.showExtension(c.id)
+		r := extensionFrames(s)
+		if r.shows(install) != c.install || r.shows(update) != c.update {
+			t.Errorf("%s: %s", c.name, r.drawn())
 		}
 	}
 }
@@ -325,11 +302,15 @@ func TestTheConfirmationNamesThePublisherAndTheCatalogsWord(t *testing.T) {
 }
 
 func TestARevokedRowSaysWhyIsStoppedAndOffersNoRestart(t *testing.T) {
-	th := testTheme()
 	e := backend.Extension{ID: "clip", Status: api.ExtensionInvalid, Revoked: "it typed prompts", Description: "Clips", Source: "https://github.com/o/clip", Release: "v0.9.0"}
-	if got := extensionSecondLine(th, e).Text; got != "Removed from the lich catalog: it typed prompts" {
-		t.Errorf("second line = %q", got)
+	second := func(e backend.Extension, want string) {
+		r := newFrameRig(image.Pt(600, 200), func(gtx C, th *ui.Theme) { extensionSecondLine(e)(gtx, th) })
+		r.frames(1)
+		if !r.shows(want) {
+			t.Errorf("second line: %s, want %q", r.drawn(), want)
+		}
 	}
+	second(e, "Removed from the lich catalog: it typed prompts")
 	if got := rowStatus(e); got != api.ExtensionStopped {
 		t.Errorf("status = %q, want stopped", got)
 	}
@@ -340,90 +321,40 @@ func TestARevokedRowSaysWhyIsStoppedAndOffersNoRestart(t *testing.T) {
 		}
 	}
 	e.Revoked = ""
-	if got := extensionSecondLine(th, e).Text; got != "Clips" {
-		t.Errorf("second line = %q, want the description", got)
-	}
+	second(e, "Clips")
 	e.Description = ""
-	if got := extensionSecondLine(th, e).Text; got != "github.com/o/clip · v0.9.0" {
-		t.Errorf("second line = %q, want the source without a description", got)
-	}
+	second(e, "github.com/o/clip · v0.9.0")
 }
 
-func TestTheStatusTooltipStartsWithWhereItCameFrom(t *testing.T) {
-	th := shapingTheme()
-	height := func(e backend.Extension) int {
-		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(600, 2000)}}
-		return statusTip(gtx, th, e).Size.Y
-	}
-	perms := []string{"sessions:read"}
-	if height(backend.Extension{Source: "https://github.com/o/r", Permissions: perms}) <= height(backend.Extension{Permissions: perms}) {
-		t.Error("the tooltip leaves the source out")
-	}
-	revoked := backend.Extension{Revoked: "x", Error: "removed from the lich catalog: x", Permissions: perms}
-	if height(revoked) != height(backend.Extension{Permissions: perms}) {
-		t.Error("a revoked extension's tooltip repeats the reason its row shows")
-	}
-}
-
-// pressCard lays an installed card out 600 wide, presses it at, and lays it
-// out again, as two frames of a window would.
-func pressCard(s *settingsScreen, e backend.Extension, at f32.Point) {
-	th := shapingTheme()
-	th.Surface = th.Background
-	router := new(input.Router)
-	frame := func() {
-		gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(600, 800)}, Source: router.Source()}
-		s.extensionCard(gtx, th, e)
-		router.Frame(gtx.Ops)
-	}
-	frame()
-	router.Queue(
-		pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: at},
-		pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: at},
-	)
-	frame()
-}
-
-func TestAnInstalledCardOpensItsListingsDetail(t *testing.T) {
-	// The ⋯ sits at the end of the name's line, the first under the cover.
-	cover := float32(600 * catalogCoverH / catalogCoverW)
-	more := f32.Pt(600-float32(catalogTextX)-12, cover+float32(catalogTextTop)+11)
+// The contract changed: every installed extension has a page, listed or not,
+// and the row's ⋯ is its own.
+func TestAnInstalledRowOpensItsPage(t *testing.T) {
 	for _, c := range []struct {
-		name string
-		id   string
-		at   f32.Point
-		want string
-		menu bool
-	}{
-		{"a listed extension", "notes", f32.Pt(100, 100), "notes", false},
-		{"one the catalog does not list", "local", f32.Pt(100, 100), "", false},
-		{"a press on its ⋯", "notes", more, "", true},
-	} {
+		name, id string
+	}{{"a listed extension", "notes"}, {"one the catalog does not list", "local"}} {
 		s := catalogScreen(t, &extensionBackend{}, testCatalog())
-		e := backend.Extension{ID: c.id, Name: c.id, Status: api.ExtensionRunning}
-		s.extensions.store.setStatus(e)
-		pressCard(s, e, c.at)
-		if got, menu := s.extensions.grid.detail.id, s.extensions.row(c.id).menu.Opened(); got != c.want || menu != c.menu {
-			t.Errorf("%s: detail %q and menu %v, want %q and %v", c.name, got, menu, c.want, c.menu)
+		s.extensions.store.setStatus(backend.Extension{ID: c.id, Name: c.id, Status: api.ExtensionRunning})
+		r := extensionFrames(s)
+		r.clickLabel(t, c.id)
+		if got := s.extensions.page.detail; got != c.id {
+			t.Errorf("%s: page %q, want %q", c.name, got, c.id)
 		}
 	}
-}
-
-func TestTheDetailWidensWithTheWindowsHeight(t *testing.T) {
-	for _, c := range []struct {
-		name   string
-		pxPer  float32
-		height int
-		want   unit.Dp
-	}{
-		{"a short window keeps the site's", 1, 800, 736},
-		{"the default window", 1, 900, 738},
-		{"an ultrawide", 1, 1440, 1180.8},
-		{"an ultrawide at 2x", 2, 2880, 1180.8},
-	} {
-		gtx := layout.Context{Metric: unit.Metric{PxPerDp: c.pxPer, PxPerSp: c.pxPer}, Constraints: layout.Exact(image.Pt(3440, c.height))}
-		if got := detailWidth(gtx); math.Abs(float64(got-c.want)) > 0.01 {
-			t.Errorf("%s: width %v, want %v", c.name, got, c.want)
-		}
+	s := catalogScreen(t, &extensionBackend{}, testCatalog())
+	s.extensions.store.setStatus(backend.Extension{ID: "local", Name: "local", Status: api.ExtensionRunning})
+	r := extensionFrames(s)
+	r.settle(t)
+	// The ⋯ is the row's one square button.
+	i := slices.IndexFunc(r.nodes(), func(n input.SemanticNode) bool {
+		b := n.Desc.Bounds
+		return n.Desc.Gestures&input.ClickGesture != 0 && b.Dx() == b.Dy() && b.Dx() == int(ui.RowHeight)
+	})
+	if i < 0 {
+		t.Fatalf("no ⋯:\n%s", r.drawn())
+	}
+	at := r.nodes()[i].Desc.Bounds
+	r.click(t, layout.FPt(at.Min.Add(at.Max).Div(2)))
+	if s.extensions.page.detail != "" || !s.extensions.row("local").menu.Opened() {
+		t.Errorf("a press on the ⋯: page %q, menu %v", s.extensions.page.detail, s.extensions.row("local").menu.Opened())
 	}
 }

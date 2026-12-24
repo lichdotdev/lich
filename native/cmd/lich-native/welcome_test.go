@@ -163,6 +163,7 @@ func welcomeRig(t *testing.T, detected []backend.DetectedProvider) (*window, *fr
 	setDetected(f, detected)
 	u := &window{ctx: t.Context(), client: client}
 	u.model = newModel(client, r.invalidate)
+	u.appearance = &appearance{ctx: t.Context(), client: client, invalidate: r.invalidate}
 	u.settings = newSettingsScreen(t.Context(), client, &u.root, r.invalidate)
 	u.settings.providers.book = u.model.providers
 	u.settings.providers.claude.bind(u.model.profiles, func(string, string) bool { return false })

@@ -3,7 +3,6 @@ package main
 import (
 	"strings"
 
-	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/widget"
 
@@ -15,40 +14,36 @@ import (
 // importPlaceholder is the repository field's example, a URL and no prose.
 const importPlaceholder = "https://github.com/you/lich-themes.git"
 
-// repositoryManifest is the file a theme repository holds, named in the
-// import dialog's hint.
-const repositoryManifest = "lich-theme.json"
-
 var (
 	icFileJSON = icons.Lucide("file-braces") // lucide-react FileJson
 	icDownload = icons.Lucide("download")
 )
 
-// themeDialogs is the widget state of the import dialog and the three
-// confirmations.
+// themeDialogs is the widget state of the three confirmations.
 type themeDialogs struct {
-	imp                              ui.DialogState
-	url                              widget.Editor
-	install, choose, template, close ui.Clickable
-
 	remove, overwrite, pack ui.DialogState
 	cancel, confirm         [3]ui.Clickable
+}
+
+// layoutThemesDialogs draws the themes' confirmations.
+func (s *settingsScreen) layoutThemesDialogs(gtx C, th *ui.Theme) {
+	s.theme.layoutDialogs(gtx, th)
 }
 
 // layoutDialogs draws the picker's dialogs. The window lays it out with
 // its own constraints, before the content, as every dialog is.
 func (p *themePicker) layoutDialogs(gtx C, th *ui.Theme) {
 	t := p.snapshot()
-	p.importDialog(gtx, th, t)
 	d := &p.dialogs
 	dismiss := func(change func(t *themeTasks)) func() { return func() { p.with(change) } }
-	removal := confirmSpec{state: &d.remove, slot: 0, open: t.removal != nil, title: i18n.T("settings.appearanceSettings.removeThemeTitle"), action: i18n.T("settings.appearanceSettings.removeTheme"),
+	removal := confirmSpec{state: &d.remove, slot: 0, open: t.removal != nil, action: i18n.T("settings.extensionsSettings.remove"),
 		closed: dismiss(func(t *themeTasks) { t.removal = nil })}
 	if t.removal != nil {
-		removal.desc = i18n.T("settings.appearanceSettings.removeThemeDescription", i18n.Args{"name": t.removal.name})
+		removal.title = i18n.T("settings.extensionsSettings.removeTitle", i18n.Args{"name": t.removal.name})
+		removal.desc = t.removal.description
 	}
 	if p.confirmDialog(gtx, th, removal) {
-		p.removeTheme(*t.removal)
+		p.removeThemes(*t.removal)
 	}
 	overwrite := confirmSpec{state: &d.overwrite, slot: 1, open: t.overwrite != nil, title: i18n.T("settings.appearanceSettings.replaceThemeTitle"), action: i18n.T("settings.appearanceSettings.replaceTheme"),
 		closed: dismiss(func(t *themeTasks) { t.overwrite = nil })}
@@ -101,17 +96,40 @@ func (p *themePicker) confirmDialog(gtx C, th *ui.Theme, c confirmSpec) bool {
 	return pressed
 }
 
-// importDialog is ImportThemeDialog: a repository to clone, or a single
-// file through the backend's picker, and the template to start one from.
-func (p *themePicker) importDialog(gtx C, th *ui.Theme, t themeTasks) {
-	d := &p.dialogs
-	if !t.importOpen && !d.imp.Animating(gtx) {
-		return
+// themeInstallFrom is Install from… and its panel: a repository to clone, or
+// a single file through the backend's picker, and the template to start one
+// from.
+func (s *settingsScreen) themeInstallFrom(th *ui.Theme) layout.Widget {
+	return func(gtx C) D {
+		p := s.theme
+		g := &p.page
+		t := p.snapshot()
+		if t.closePanel {
+			p.with(func(t *themeTasks) { t.closePanel = false })
+			g.url.SetText("")
+		}
+		if t.closePanel || t.overwrite != nil || t.pack != nil {
+			g.installPanel.Close()
+		}
+		pop := th.DropdownPanel(s.root, &g.installPanel, extensionInstallPanelW, func(gtx C, th *ui.Theme) D {
+			return layout.UniformInset(extensionInstallPanelPad).Layout(gtx, func(gtx C) D { return p.installSources(gtx, th) })
+		})
+		pop.AlignEnd = true
+		open := th.Button(&g.installFrom, i18n.T("settings.themesPage.installFrom"))
+		open.Size, open.Lit = ui.SizeSM, g.installPanel.Opened()
+		return pop.Layout(gtx, open.Layout)
 	}
-	url := strings.TrimSpace(d.url.Text())
+}
+
+// installSources is the panel: from a repository over from a file.
+func (p *themePicker) installSources(gtx C, th *ui.Theme) D {
+	g := &p.page
+	busy := p.snapshot().importing
+	url := strings.TrimSpace(g.url.Text())
+	g.url.Submit = true
 	submitted := false
 	for {
-		ev, more := d.url.Update(gtx)
+		ev, more := g.url.Update(gtx)
 		if !more {
 			break
 		}
@@ -119,84 +137,37 @@ func (p *themePicker) importDialog(gtx C, th *ui.Theme, t themeTasks) {
 			submitted = true
 		}
 	}
-	if (d.install.Clicked(gtx) || submitted) && url != "" && !t.importing {
+	if (g.install.Clicked(gtx) || submitted) && url != "" && !busy {
 		p.installRepository(url, false)
 	}
-	if d.choose.Clicked(gtx) && !t.importing {
+	if g.choose.Clicked(gtx) && !busy {
 		p.chooseFile()
 	}
-	if d.template.Clicked(gtx) && !t.importing {
+	if g.tpl.Clicked(gtx) && !busy {
 		p.saveTemplate()
 	}
-	closing := d.close.Clicked(gtx)
-	if t.focusURL && t.importOpen {
-		gtx.Execute(key.FocusCmd{Tag: &d.url})
-		p.with(func(t *themeTasks) { t.focusURL = false })
-	}
-	on := th.On(th.Popover)
-	dlg := th.Dialog(&d.imp, t.importOpen, i18n.T("settings.importThemeDialog.title"), i18n.T("settings.importThemeDialog.description"))
-	dlg.Body = func(gtx C) D { return p.importBody(gtx, on, url, t.importing) }
-	dlg.Actions = []layout.Widget{func(gtx C) D { return p.importFooter(gtx, on, t.importing) }}
-	if dlg.Layout(gtx) || closing {
-		p.with(func(t *themeTasks) { t.importOpen = false })
-	}
-}
-
-// importBody is the repository form, the "or" rule and the file row,
-// gap-4 apart.
-func (p *themePicker) importBody(gtx C, th *ui.Theme, url string, busy bool) D {
-	d := &p.dialogs
-	d.url.Submit = true
-	install := th.Button(&d.install, i18n.T("settings.importThemeDialog.install"))
-	if busy {
-		install.Text = i18n.T("settings.importThemeDialog.installing")
-	}
-	install.Disabled = url == "" || busy
-	field := th.Input(&d.url, importPlaceholder)
-	field.Mono, field.TextSize, field.Disabled = true, ui.TextXS, busy
-	hint := th.Text(ui.TextXS, i18n.T("settings.importThemeDialog.repositoryHint", i18n.Args{"file": repositoryManifest})).Muted()
-	hint.MaxLines = 0
-	choose := th.Button(&d.choose, i18n.T("settings.importThemeDialog.chooseFile"))
-	choose.Variant, choose.Icon, choose.Disabled = ui.VariantOutline, icFileJSON, busy
+	repository := installSource{title: i18n.T("settings.themesPage.fromRepo"), description: i18n.T("settings.themesPage.repoHint"),
+		control: func(gtx C) D {
+			install := th.Button(&g.install, i18n.T("settings.importThemeDialog.install"))
+			if busy {
+				install.Text = i18n.T("settings.importThemeDialog.installing")
+			}
+			install.Size, install.Disabled = ui.SizeSM, url == "" || busy
+			field := th.Input(&g.url, importPlaceholder)
+			field.Mono, field.TextSize, field.Disabled, field.Height = true, ui.TextXS, busy, extensionFieldH
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Flexed(1, field.Layout), ui.Gap(2), layout.Rigid(install.Layout))
+		}}
+	file := installSource{title: i18n.T("settings.themesPage.fromFile"), description: i18n.T("settings.importThemeDialog.fileHint"),
+		control: func(gtx C) D {
+			choose := th.Button(&g.choose, i18n.T("settings.importThemeDialog.chooseFile"))
+			choose.Size, choose.Icon, choose.Disabled = ui.SizeSM, icFileJSON, busy
+			template := th.Button(&g.tpl, i18n.T("settings.importThemeDialog.downloadTemplate"))
+			template.Variant, template.Size, template.Disabled = ui.VariantGhost, ui.SizeSM, busy
+			return layout.Flex{}.Layout(gtx, layout.Rigid(choose.Layout), ui.Gap(2), layout.Rigid(template.Layout))
+		}}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(th.Label(i18n.T("settings.importThemeDialog.repositoryUrl")).Layout),
-		ui.VGap(1.5),
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, field.Layout),
-				ui.Gap(2),
-				layout.Rigid(install.Layout),
-			)
-		}),
-		ui.VGap(2),
-		layout.Rigid(hint.Layout),
-		ui.VGap(4),
-		layout.Rigid(func(gtx C) D { return th.OrRule(gtx, i18n.T("settings.importThemeDialog.or")) }),
-		ui.VGap(4),
-		layout.Rigid(func(gtx C) D { return importFileRow(gtx, th, choose.Layout) }),
-	)
-}
-
-// importFileRow is Choose file and what a single file does not get, beside it.
-func importFileRow(gtx C, th *ui.Theme, choose layout.Widget) D {
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(choose),
-		ui.Gap(3),
-		layout.Flexed(1, th.Text(ui.TextXS, i18n.T("settings.importThemeDialog.fileHint")).Muted().Wrapped().Layout),
-	)
-}
-
-// importFooter is DialogFooter's sm:justify-between: the template on the
-// left, Cancel on the right.
-func (p *themePicker) importFooter(gtx C, th *ui.Theme, busy bool) D {
-	d := &p.dialogs
-	template := th.Button(&d.template, i18n.T("settings.importThemeDialog.downloadTemplate"))
-	template.Variant, template.Icon, template.Disabled = ui.VariantGhost, icDownload, busy
-	cancel := th.Button(&d.close, i18n.T("common.action.cancel"))
-	cancel.Variant, cancel.Disabled = ui.VariantGhost, busy
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Flex{Spacing: layout.SpaceBetween}.Layout(gtx,
-		layout.Rigid(template.Layout),
-		layout.Rigid(cancel.Layout),
+		layout.Rigid(func(gtx C) D { return repository.layout(gtx, th) }),
+		layout.Rigid(layout.Spacer{Height: 2 * extensionSourceGap}.Layout),
+		layout.Rigid(func(gtx C) D { return file.layout(gtx, th) }),
 	)
 }

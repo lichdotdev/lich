@@ -36,9 +36,6 @@ func TestScreenHeadersShareOneLine(t *testing.T) {
 		i18n.T("sidebar.services.title"): func(gtx C, th *ui.Theme) D {
 			return services.header(gtx, th, "", servicesTally{}, &sidebarAction{})
 		},
-		"Settings page": func(gtx C, th *ui.Theme) D {
-			return settings.extensionsTitle(th, "Settings page")(gtx)
-		},
 		i18n.T("settings.settings.section.servers"): func(gtx C, th *ui.Theme) D {
 			return settings.pageTitle(th, settingsSection{labelKey: "settings.settings.section.servers"})(gtx)
 		},

@@ -80,28 +80,17 @@
   },
   "themePicker": {
     "system": "시스템",
-    "followsOs": "OS 설정을 따름",
-    "inUse": "사용 중",
-    "bundled": "기본 제공",
     "updateAvailable": "v{version} 사용 가능",
     "checkUpdates": "업데이트 확인",
     "checkFailed": "테마 업데이트를 확인하지 못했습니다: {error}",
     "allUpToDate": "테마가 모두 최신 버전입니다"
   },
   "brokenThemeList": {
-    "heading": {
-      "other": "테마 {count}개를 불러올 수 없습니다"
-    },
     "remove": "삭제"
   },
   "importThemeDialog": {
-    "title": "테마 가져오기",
-    "description": "테마를 버전 관리하려면 git 저장소에서 설치하고, 아니면 테마 파일 하나를 고르세요.",
-    "repositoryUrl": "저장소 URL",
     "install": "설치",
     "installing": "설치 중…",
-    "repositoryHint": "{file} 파일과 테마 파일을 하나 이상 담은 저장소입니다. 업데이트할 때 lich는 매니페스트의 버전을 비교합니다.",
-    "or": "또는",
     "chooseFile": "파일 선택…",
     "fileHint": "테마 파일 하나입니다. 버전도 업데이트도 없습니다.",
     "downloadTemplate": "템플릿 다운로드"
@@ -831,7 +820,6 @@
     "remove": "제거",
     "removeMenuItem": "제거…",
     "restart": "다시 시작",
-    "installedTab": "설치됨",
     "installedEmpty": "아직 설치한 확장 프로그램이 없습니다.",
     "rowOptions": "{name} 옵션",
     "installRow": "확장 프로그램 설치",
@@ -846,7 +834,6 @@
       "stopped": "중지됨"
     },
     "update": "업데이트",
-    "updateTo": "{version} 버전으로 업데이트",
     "updating": "업데이트 중…",
     "updateTitle": "{name} 확장 프로그램을 {version} 버전으로 업데이트할까요?",
     "updated": "{name} 확장 프로그램을 {version} 버전으로 업데이트했습니다",
@@ -859,24 +846,14 @@
     "installFrom": "다른 곳에서 설치…",
     "removedFromCatalog": "lich 카탈로그에서 삭제됨: {reason}",
     "catalog": {
-      "title": "카탈로그",
-      "all": "전체",
-      "search": "카탈로그 검색",
-      "sortRecent": "최근 업데이트순",
-      "sortStars": "스타순",
-      "sortName": "이름순",
       "official": "공식",
       "notFor": "{os} 미지원",
-      "installed": "설치됨",
-      "installedVersion": "{version}",
       "version": "버전",
       "released": "출시일",
       "license": "라이선스",
-      "permissions": "권한",
       "platforms": "플랫폼",
       "runsAsYou": "이 컴퓨터에서 사용자 권한으로 실행되며, 파일과 계정에 접근할 수 있습니다.",
       "readme": "GitHub의 README",
-      "noBuild": "{platform}용 빌드가 없습니다.",
       "readFailed": "lich 카탈로그를 읽지 못했습니다. GitHub URL로 설치하는 방법은 계속 쓸 수 있습니다.",
       "noMatch": "일치하는 확장 프로그램이 없습니다."
     }
@@ -889,10 +866,24 @@
     "searchWords": "gui tui 보기 채팅 터미널 기본 새 세션"
   },
   "themesPage": {
+    "comesWithLich": "lich 기본 제공",
+    "nowUsing": "지금 {name} 사용 중",
+    "switchBack": "이전으로",
+    "cantLoad": "불러올 수 없음: {reason}",
+    "fromRepo": "저장소에서",
+    "repoHint": "새 버전이 나오면 lich가 알려 줍니다.",
+    "fromFile": "파일에서",
+    "tryingState": "체험 중",
+    "browse": "테마 둘러보기",
+    "themeRow": "테마",
+    "noLight": "{name}에는 밝은 버전이 없습니다",
+    "noDark": "{name}에는 어두운 버전이 없습니다",
+    "noPair": "{name}에는 짝 테마가 없습니다",
+    "removeVariants": {
+      "other": "변형 {count}개를 삭제합니다. 여기에서 다시 설치할 수 있습니다."
+    },
     "title": "테마",
     "installFrom": "다른 곳에서 설치…",
-    "catalogTab": "카탈로그",
-    "installedTab": "설치됨",
     "catalogRow": "테마 카탈로그",
     "catalogSearchWords": "둘러보기 설치 색상 팔레트 다크 라이트",
     "installedRow": "설치된 테마",
@@ -902,7 +893,6 @@
     "light": "라이트",
     "search": "테마 검색",
     "inUse": "사용 중",
-    "installed": "설치됨",
     "variantsDark": {
       "other": "변형 {count}개 · 다크"
     },
@@ -915,9 +905,7 @@
     "readFailed": "테마 카탈로그를 읽지 못했습니다. 저장소 URL로 설치하는 방법은 계속 쓸 수 있습니다.",
     "noMatch": "일치하는 테마가 없습니다.",
     "use": "사용",
-    "version": "버전",
     "pairs": "짝",
-    "license": "라이선스",
     "updated": "업데이트",
     "repository": "저장소",
     "needsLich": "lich {version} 이상이 필요합니다",
@@ -927,18 +915,10 @@
     "update": "업데이트",
     "rowOptions": "{name} 옵션",
     "preview": {
-      "ask": "fetch 헬퍼에 재시도를 넣어 줘",
-      "askShort": "재시도를 넣어 줘",
-      "reply": "실패할 때마다 더 오래 기다리는 루프로 호출을 감쌌습니다:",
-      "sessionRefactor": "인증 리팩터링",
-      "sessionFlaky": "불안정한 테스트 고치기",
-      "sessionReview": "PR #42 리뷰"
+      "askShort": "재시도를 넣어 줘"
     },
     "try": "써 보기",
-    "inUseGroup": "사용 중",
-    "otherGroup": "다른 테마",
-    "imported": "파일에서 가져옴",
-    "pairsWith": "{name}과(와) 짝을 이루는 테마"
+    "imported": "파일에서 가져옴"
   },
   "providerGroups": {
     "accounts": "계정",
@@ -998,5 +978,18 @@
   },
   "serversSettings": {
     "searchWords": "서버 원격 ssh 호스트 머신 연결 끊기 중지"
+  },
+  "market": {
+    "title": "마켓플레이스",
+    "installed": "설치됨",
+    "available": "설치 가능",
+    "updated": "{ago} 업데이트",
+    "about": "정보",
+    "publisher": "게시자",
+    "source": "출처",
+    "status": "상태",
+    "reviewInstall": "검토 후 설치",
+    "reviewUpdate": "업데이트 검토",
+    "searchExtensions": "확장 검색"
   }
 }

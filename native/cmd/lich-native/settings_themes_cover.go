@@ -38,6 +38,9 @@ var (
 	coverStripR    = unit.Dp(1)
 )
 
+// coverRatioW by coverRatioH is a picture's 16:10, the listing's own.
+const coverRatioW, coverRatioH = 16, 10
+
 const (
 	coverText     = unit.Sp(10) // .mm font 10px/1.3
 	coverLeading  = unit.Sp(13)
@@ -63,7 +66,7 @@ type inkSpan struct {
 // Done line in its tones and a strip of the terminal's colors.
 func themeCover(gtx C, th *ui.Theme, t themeLook) D {
 	w := gtx.Constraints.Max.X
-	size := image.Pt(w, w*catalogCoverH/catalogCoverW)
+	size := image.Pt(w, w*coverRatioH/coverRatioW)
 	gtx.Constraints = layout.Exact(size)
 	p := t.palette
 	paint.FillShape(gtx.Ops, p.Canvas, clip.Rect{Max: size}.Op())
@@ -73,6 +76,51 @@ func themeCover(gtx C, th *ui.Theme, t themeLook) D {
 	coverSidebar(gtx, p, image.Rect(inner.Min.X, inner.Min.Y, inner.Min.X+side, inner.Max.Y))
 	coverMain(gtx, th, t, image.Rect(inner.Min.X+side+gap, inner.Min.Y, inner.Max.X, inner.Max.Y))
 	return D{Size: size}
+}
+
+// The thumbnail's shapes: a sidebar with three rows beside three lines of
+// code, as bars.
+var (
+	thumbPad     = ui.Space(1.5)
+	thumbGap     = ui.Space(2)
+	thumbSideW   = ui.Space(6)
+	thumbBarH    = unit.Dp(4)
+	thumbBarGap  = ui.Space(1)
+	thumbSideBar = []unit.Dp{14, 10, 12}
+)
+
+// themeThumb is a theme's picture at a row's size, painted from its colors.
+func themeThumb(t themeLook) func(gtx C, th *ui.Theme) D {
+	return func(gtx C, _ *ui.Theme) D {
+		size := gtx.Constraints.Max
+		p := t.palette
+		paint.FillShape(gtx.Ops, p.Canvas, clip.Rect{Max: size}.Op())
+		pad, h, gap := gtx.Dp(thumbPad), gtx.Dp(thumbBarH), gtx.Dp(thumbBarGap)
+		bar := func(x, y, w int, ink color.NRGBA) {
+			paint.FillShape(gtx.Ops, ink, clip.UniformRRect(image.Rect(x, y, x+w, y+h), h/2).Op(gtx.Ops))
+		}
+		side := image.Rect(pad, pad, pad+gtx.Dp(thumbSideW), size.Y-pad)
+		paint.FillShape(gtx.Ops, p.Sidebar, clip.UniformRRect(side, gtx.Dp(coverRadius)).Op(gtx.Ops))
+		top := (size.Y - 3*h - 2*gap) / 2
+		for i, w := range thumbSideBar {
+			bar(side.Min.X+gap, top+i*(h+gap), min(gtx.Dp(w), side.Dx()-gap), p.Accent)
+		}
+		x := side.Max.X + gtx.Dp(thumbGap)
+		for i, line := range [3][2]struct {
+			w   unit.Dp
+			ink color.NRGBA
+		}{
+			{{10, t.ink.keyword}, {16, p.Foreground}},
+			{{14, t.ink.fn}, {18, t.ink.str}},
+			{{8, p.Destructive}, {12, ansiOf(t, 2)}},
+		} {
+			y := top + i*(h+gap)
+			first := gtx.Dp(line[0].w)
+			bar(x, y, first, line[0].ink)
+			bar(x+first+gap, y, gtx.Dp(line[1].w), line[1].ink)
+		}
+		return D{Size: size}
+	}
 }
 
 // coverSidebar is the sidebar's island: New, in the primary, over its rows.

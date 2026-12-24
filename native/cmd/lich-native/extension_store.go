@@ -36,8 +36,6 @@ type extensionStore struct {
 	// text for another is dropped, which bounds what one can make the window
 	// hold.
 	paths map[string]bool
-	// listed is whether extensions.List has answered.
-	listed bool
 }
 
 func (s *extensionStore) load(ctx context.Context, client *backend.Client) error {
@@ -53,17 +51,10 @@ func (s *extensionStore) load(ctx context.Context, client *backend.Client) error
 func (s *extensionStore) land(all []backend.Extension) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.list, s.listed = all, true
+	s.list = all
 	for _, e := range all {
 		s.setImages(e)
 	}
-}
-
-// landed is whether extensions.List has answered.
-func (s *extensionStore) landed() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.listed
 }
 
 // setStatus takes one extension's new state, in its place in the list, or

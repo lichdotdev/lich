@@ -3,12 +3,10 @@ package main
 import (
 	"encoding/json"
 	"image"
-	"image/color"
 	"net/http"
 	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"gioui.org/font/gofont"
 	"gioui.org/layout"
@@ -319,17 +317,15 @@ func TestNoPermissionsDrawsNoList(t *testing.T) {
 	}
 }
 
-func TestTheStatusTooltipListsThePermissions(t *testing.T) {
-	th := shapingTheme()
-	height := func(e backend.Extension) int {
-		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(600, 2000)}}
-		return statusTip(gtx, th, e).Size.Y
-	}
-	errOnly := height(backend.Extension{Error: "exit 1"})
-	both := height(backend.Extension{Error: "exit 1", Permissions: []string{"sessions:read"}})
-	permsOnly := height(backend.Extension{Permissions: []string{"sessions:read"}})
-	if !(errOnly < both && permsOnly < both && permsOnly > 0) {
-		t.Errorf("heights error %d, permissions %d, both %d: want the list under the error", errOnly, permsOnly, both)
+// The contract changed: the status tooltip is gone, its permissions are on the
+// extension's page.
+func TestTheExtensionsPageListsThePermissions(t *testing.T) {
+	s := extensionsScreen(t, &extensionBackend{})
+	s.extensions.store.setStatus(backend.Extension{ID: "a", Name: "A", Status: api.ExtensionRunning, Permissions: []string{"sessions:write"}})
+	s.showExtension("a")
+	r := extensionFrames(s)
+	if !r.shows(permissionText("sessions:write")) {
+		t.Errorf("drawn: %s", r.drawn())
 	}
 }
 
@@ -461,72 +457,24 @@ func TestARowActionsErrorLandsUnderThatRow(t *testing.T) {
 	}
 }
 
-// The contract changed: the installed extensions are a tab of their own, one
-// grid of cards, and the tabs are on the title's line, not a row of the pane;
-// the install rows left the pane for the Install from… panel.
-func TestTheInstalledViewIsAGridOfCardsOrOneLineSayingThereIsNone(t *testing.T) {
-	s := extensionsScreen(t, &extensionBackend{})
-	th := testTheme()
-	s.extensions.store.setStatus(backend.Extension{ID: "a"})
-	s.extensions.store.setStatus(backend.Extension{ID: "b"})
-	s.extensions.view.Selected = extensionsViewCatalog
-	if got := len(s.extensionsPaneRows(th)); got != 0 {
-		t.Errorf("rows = %d on the catalog with no catalog store, want 0: the installed stay on their tab", got)
-	}
-	s.extensions.view.Selected = extensionsViewInstalled
-	if got := len(s.extensionsPaneRows(th)); got != 1 {
-		t.Errorf("rows = %d with two extensions, want 1: the grid", got)
-	}
-	s.extensions.store = new(extensionStore)
-	if got := len(s.extensionsPaneRows(th)); got != 1 {
-		t.Errorf("rows = %d with none, want 1: the line saying so", got)
-	}
-}
-
-// The contract changed: the section opens on what is installed, and on the
-// catalog only while nothing is.
-func TestTheSectionOpensOnWhatIsInstalledElseTheCatalog(t *testing.T) {
-	s := extensionsScreen(t, &extensionBackend{})
-	gtx := layout.Context{Now: time.Now()}
-	s.choose(gtx, settingHit{section: sectionExtensions, title: "Installed extensions"})
-	if s.extensions.view.Selected != extensionsViewInstalled {
-		t.Error("the Installed extensions result did not open the Installed tab")
-	}
-	s.openSection(sectionExtensions)
-	if s.extensions.view.Selected != extensionsViewCatalog {
-		t.Error("the section with nothing installed did not open on the catalog")
-	}
-	s.extensions.store.setStatus(backend.Extension{ID: "a"})
-	s.openSection(sectionExtensions)
-	if s.extensions.view.Selected != extensionsViewInstalled {
-		t.Error("the section with an extension installed did not open on Installed")
-	}
-	s.extensions.view.Selected = extensionsViewInstalled
-	s.choose(gtx, settingHit{section: sectionExtensions, title: "Install an extension"})
-	if s.extensions.view.Selected != extensionsViewCatalog {
-		t.Error("the Install an extension result did not open the catalog")
-	}
-}
-
-func TestTheInstalledTabsDotSaysWhatWaitsThere(t *testing.T) {
-	th := testTheme()
+// The contract changed: one red dot on the menu's page, no tone of its own
+// for an update.
+func TestThePagesDotSaysSomethingWaits(t *testing.T) {
 	quiet := backend.Extension{ID: "a", Status: api.ExtensionRunning}
 	update := backend.Extension{ID: "b", Status: api.ExtensionRunning, Latest: "v2"}
 	for _, c := range []struct {
 		name string
 		list []backend.Extension
-		tone color.NRGBA
-		ok   bool
+		want bool
 	}{
-		{"nothing waits", []backend.Extension{quiet}, color.NRGBA{}, false},
-		{"an update", []backend.Extension{quiet, update}, th.ToneWait, true},
-		{"a failure over an update", []backend.Extension{update, {ID: "c", Status: api.ExtensionFailed}}, th.Destructive, true},
-		{"an invalid one", []backend.Extension{{ID: "c", Status: api.ExtensionInvalid}}, th.Destructive, true},
-		{"one taken out of the catalog", []backend.Extension{{ID: "c", Revoked: "malware"}}, th.Destructive, true},
+		{"nothing waits", []backend.Extension{quiet}, false},
+		{"an update", []backend.Extension{quiet, update}, true},
+		{"a failure", []backend.Extension{{ID: "c", Status: api.ExtensionFailed}}, true},
+		{"an invalid one", []backend.Extension{{ID: "c", Status: api.ExtensionInvalid}}, true},
+		{"one taken out of the catalog", []backend.Extension{{ID: "c", Revoked: "malware"}}, true},
 	} {
-		tone, ok := installedAttention(th, c.list)
-		if ok != c.ok || (ok && tone != c.tone) {
-			t.Errorf("%s: tone %v, shown %v; want %v, %v", c.name, tone, ok, c.tone, c.ok)
+		if got := extensionsAttention(c.list); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }
@@ -557,18 +505,20 @@ func updatingScreen(t *testing.T, stub *rpcStub, installed backend.Extension) *s
 	return s
 }
 
-func TestUpdateInstallsAtOnceWhenItAsksForNothingNew(t *testing.T) {
+// The contract changed: an extension runs outside the sandbox, so an update
+// asks even when it wants nothing new.
+func TestUpdateAsksEvenWhenItWantsNothingNew(t *testing.T) {
 	installed := backend.Extension{ID: "x", Name: "X", Release: "v1.0.0", Latest: "v1.1.0", Permissions: []string{"sessions:read", "notify"}}
 	preview := backend.ExtensionInstallPreview{Token: "tok", ID: "x", Release: "v1.1.0", Permissions: []string{"notify"}}
 	b, stub := updateBackend(preview, nil)
 	s := updatingScreen(t, stub, installed)
 
 	s.updateExtension(installed)
-	waitFor(t, "the commit", func() bool { return slices.Contains(b.called(), api.ExtensionsCommitInstall.Name) })
-	waitFor(t, "the update done", func() bool { return s.extensions.snapshot().installing == "" })
-	if s.extensions.snapshot().asking {
-		t.Error("an update that asks for nothing new opened the confirmation")
+	waitFor(t, "the confirmation", func() bool { return s.extensions.snapshot().asking })
+	if slices.Contains(b.called(), api.ExtensionsCommitInstall.Name) {
+		t.Fatal("the update was installed without the confirmation")
 	}
+	s.commitUpdate(installed, preview)
 	if e, _ := s.extensions.store.byID("x"); e.Latest != "" {
 		t.Errorf("the row still offers %q after the update", e.Latest)
 	}
@@ -618,20 +568,5 @@ func TestAnUpdateEventReachesTheStoreAndTheWindow(t *testing.T) {
 	m.extensionEvent(extensionEv(t, api.ExtensionUpdateEvent.Name, api.ExtensionUpdate{ID: "a", Latest: "v1.1.0"}))
 	if e, _ := m.extensions.byID("a"); e.Latest != "v1.1.0" || !slices.Equal(heard, []string{"a"}) {
 		t.Fatalf("store has %q, window heard %v; want v1.1.0 and a", e.Latest, heard)
-	}
-}
-
-// The dot sits inside its 14dp box, so the box starts left of the name.
-func TestTheInstalledCardsDotStartsUnderItsName(t *testing.T) {
-	s, r := settingsFrames(t, sectionExtensions)
-	e := backend.Extension{ID: "board", Name: "Board", Status: api.ExtensionRunning}
-	row := &extensionRowState{}
-	r.draw = func(gtx C, th *ui.Theme) {
-		s.extensionCardText(gtx, th, e, row, func() []ui.MenuEntry { return nil })
-	}
-	r.frame()
-	name, dot := r.glyph(t, "Board"), r.glyph(t, extensionStatusText(api.ExtensionRunning))
-	if name.X-dot.X != 3 {
-		t.Errorf("dot's box at %d, name at %d, want it 3 to the left", dot.X, name.X)
 	}
 }

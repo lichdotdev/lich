@@ -670,7 +670,7 @@ func (u *window) connect() error {
 		u.settings.providers.open = *flagSettingsProvider
 		u.settings.providers.adding, u.settings.providers.addingSet = *flagSettingsAdd, *flagSettingsAdd
 		if *flagSettingsThemes {
-			u.settings.section, u.settings.page = sectionAppearance, themesPage
+			u.settings.openSection(sectionThemes)
 		}
 		u.settings.updates.patch.open = *flagPatchNotes
 		u.settings.nav.query.SetText(*flagSettingsQuery)
@@ -1192,12 +1192,13 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	}
 	f.extensions, f.surfaceImages = u.model.extensions.all(), u.model.extensions.surfaceImages()
 	for _, e := range f.extensions {
-		f.extensionUpdates = f.extensionUpdates || e.Latest != ""
+		f.marketUpdates = f.marketUpdates || e.Latest != ""
 	}
+	f.marketUpdates = f.marketUpdates || themesAttention(u.appearance.view())
 	f.agents = !u.settings.open && !u.extension.open && !f.usage && !f.pulls && !f.servicesOpen
 	switch {
 	case u.settings.open:
-		f.extensionsOpen = u.settings.section == sectionExtensions
+		f.extensionsOpen = u.settings.onMarket()
 		f.settings = !f.extensionsOpen
 	case u.extension.open:
 		f.extension = u.extension.shown

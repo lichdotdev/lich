@@ -13,25 +13,6 @@ import (
 	"github.com/lichdotdev/lich/native/i18n"
 )
 
-// catalogSort is the order of the catalog's grid, the site's three.
-type catalogSort int
-
-const (
-	sortRecent catalogSort = iota
-	sortStars
-	sortName
-)
-
-func (o catalogSort) label() string {
-	switch o {
-	case sortStars:
-		return i18n.T("settings.extensionsSettings.catalog.sortStars")
-	case sortName:
-		return i18n.T("settings.extensionsSettings.catalog.sortName")
-	}
-	return i18n.T("settings.extensionsSettings.catalog.sortRecent")
-}
-
 // catalogPlatforms are the builds a listing can carry, in the order the
 // detail lists them. The names are the systems' own, left untranslated like a
 // provider's.
@@ -90,70 +71,6 @@ func entryDescription(e extension.CatalogEntry) string {
 	return catalogText(e.Translations, func(t extension.CatalogText) string { return t.Description }, e.Description)
 }
 
-func categoryName(c extension.CatalogCategory) string {
-	return catalogText(c.Names, func(name string) string { return name }, c.ID)
-}
-
-// entryCategories is the entry's categories by name, in the order it gives.
-func entryCategories(cat extension.Catalog, e extension.CatalogEntry) string {
-	names := make([]string, 0, len(e.Categories))
-	for _, id := range e.Categories {
-		if i := slices.IndexFunc(cat.Categories, func(c extension.CatalogCategory) bool { return c.ID == id }); i >= 0 {
-			names = append(names, categoryName(cat.Categories[i]))
-		}
-	}
-	return strings.Join(names, ", ")
-}
-
-// catalogCount is a category button: the id ("" for All) and how many
-// extensions it holds.
-type catalogCount struct {
-	id, name string
-	n        int
-}
-
-// catalogCounts is All, then every category holding an extension, in the
-// catalog's order: a category nobody listed in would only ever empty the grid.
-func catalogCounts(cat extension.Catalog) []catalogCount {
-	out := []catalogCount{{name: i18n.T("settings.extensionsSettings.catalog.all"), n: len(cat.Extensions)}}
-	for _, c := range cat.Categories {
-		n := 0
-		for _, e := range cat.Extensions {
-			if slices.Contains(e.Categories, c.ID) {
-				n++
-			}
-		}
-		if n > 0 {
-			out = append(out, catalogCount{id: c.ID, name: categoryName(c), n: n})
-		}
-	}
-	return out
-}
-
-// catalogFilter is what narrows and orders the grid.
-type catalogFilter struct {
-	category, query string
-	sort            catalogSort
-}
-
-// entries is the catalog's extensions in category, matching the query in
-// name, description, publisher or id, in the chosen order.
-func (f catalogFilter) entries(cat extension.Catalog) []extension.CatalogEntry {
-	query := strings.ToLower(strings.TrimSpace(f.query))
-	var out []extension.CatalogEntry
-	for _, e := range cat.Extensions {
-		if f.category != "" && !slices.Contains(e.Categories, f.category) {
-			continue
-		}
-		if query != "" && !entryMatches(e, query) {
-			continue
-		}
-		out = append(out, e)
-	}
-	slices.SortStableFunc(out, f.compare)
-	return out
-}
-
 func entryMatches(e extension.CatalogEntry, query string) bool {
 	for _, field := range []string{entryName(e), entryDescription(e), e.Publisher, e.ID} {
 		if strings.Contains(strings.ToLower(field), query) {
@@ -163,15 +80,9 @@ func entryMatches(e extension.CatalogEntry, query string) bool {
 	return false
 }
 
-func (f catalogFilter) compare(a, b extension.CatalogEntry) int {
-	byName := strings.Compare(strings.ToLower(entryName(a)), strings.ToLower(entryName(b)))
-	switch f.sort {
-	case sortStars:
-		return cmp.Or(cmp.Compare(b.Stars, a.Stars), byName)
-	case sortName:
-		return byName
-	}
-	return cmp.Or(strings.Compare(b.Released, a.Released), byName)
+// byRelease orders listings by their release, the newest first, then by name.
+func byRelease(a, b extension.CatalogEntry) int {
+	return cmp.Or(strings.Compare(b.Released, a.Released), strings.Compare(strings.ToLower(entryName(a)), strings.ToLower(entryName(b))))
 }
 
 // releasedDate is an entry's release day, as the history graph writes one.
