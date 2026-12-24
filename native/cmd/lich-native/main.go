@@ -1203,7 +1203,11 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	}
 	f.agents = !u.settings.open && !u.extension.open && !f.usage && !f.pulls && !f.servicesOpen
 	f.bots = u.model.botsListShown()
-	f.sessionsWait, f.botsWait = u.model.waitingLists()
+	sessions, bots := u.model.listMarks()
+	// A list in sight says its news on its rows.
+	seen := !u.fullScreen()
+	f.sessionsWait, f.sessionsNews = sessions.waits, sessions.news && (!seen || f.bots)
+	f.botsWait, f.botsNews = bots.waits, bots.news && (!seen || !f.bots)
 	switch {
 	case u.settings.open:
 		f.extensionsOpen = u.settings.section == sectionExtensions

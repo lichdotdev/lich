@@ -204,15 +204,16 @@ func (t *topbar) railScreens(on *ui.Theme, f topbarFrame) (map[string]railScreen
 	screen := func(id, name string, icon icons.Glyph, open bool, asked func(*topbarAction)) railScreen {
 		return railScreen{id: id, name: name, icon: icon, hint: name, on: open, open: asked}
 	}
-	list := func(id, name string, icon *icons.Icon, open, waits bool, asked func(*topbarAction)) {
+	list := func(id, name string, icon *icons.Icon, open, waits, news bool, asked func(*topbarAction)) {
 		s := screen(id, name, icon, open, asked)
+		s.news = news
 		if waits {
 			s.dot = on.ToneWait
 		}
 		add(s)
 	}
-	list(railSessions, i18n.T("tabs.rail.sessions"), icRailSessions, f.agents && !f.bots, f.sessionsWait, func(a *topbarAction) { a.sessions = true })
-	list(railBots, i18n.T("tabs.rail.bots"), icBot, f.agents && f.bots, f.botsWait, func(a *topbarAction) { a.bots = true })
+	list(railSessions, i18n.T("tabs.rail.sessions"), icRailSessions, f.agents && !f.bots, f.sessionsWait, f.sessionsNews, func(a *topbarAction) { a.sessions = true })
+	list(railBots, i18n.T("tabs.rail.bots"), icBot, f.agents && f.bots, f.botsWait, f.botsNews, func(a *topbarAction) { a.bots = true })
 	pulls := i18n.T(forgeKey(f.forge, "tabs.projectTabs.pullRequests", "tabs.projectTabs.mergeRequests"))
 	add(screen(railPulls, pulls, icRailPulls, f.pulls, func(a *topbarAction) { a.pulls = true }))
 	if f.project {

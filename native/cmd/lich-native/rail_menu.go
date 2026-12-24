@@ -115,6 +115,7 @@ func (t *topbar) moreButton(gtx C, th *ui.Theme, f topbarFrame, items map[string
 	for _, id := range menu {
 		it := items[id]
 		e.on = e.on || it.on
+		e.news = e.news || it.news
 		if e.dot.A == 0 || it.alert == on.Destructive {
 			e.dot = it.alert
 		}
@@ -193,10 +194,13 @@ func (t *topbar) moreMenu(gtx C, th *ui.Theme, items map[string]railScreen, menu
 				tint = it.ink
 			}
 			return railMenuRow(gtx, th, it.icon, tint, it.name, fg, func(gtx C) D {
-				if it.alert.A == 0 {
-					return D{}
+				switch {
+				case it.alert.A != 0:
+					return ui.Dot(gtx, it.alert, appRailDot)
+				case it.news:
+					return ui.Dot(gtx, th.Foreground, appRailNewsDot)
 				}
-				return ui.Dot(gtx, it.alert, appRailDot)
+				return D{}
 			})
 		}))
 	}

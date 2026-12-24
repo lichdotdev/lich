@@ -2500,7 +2500,10 @@ the top, and one that left keeps its place.
   Sessions and Bots) and, once the order changed, Reset order. Hidden items, a submenu that brings one back to its place, is
   there and at the end of the ⋯ menu only while something is hidden; the empty rail offers it too. A hidden
   screen shows no dot, and hiding the open one goes back to the sessions. Sessions and Bots wear an amber dot
-  while something in their list waits on the person.
+  while something in their list waits on the person. Otherwise, and only while their list is out of sight (the
+  other list up, or a full screen over it), a 5dp `Foreground` dot with no count says it holds something not seen:
+  a turn that ended unread on a row, or for Bots an unread channel too. It goes when that was read, not when the
+  list opens. One dot a button.
 - The guided tour keeps the button it points at on the rail, hidden or not.
 
 ### The collapsed sidebar

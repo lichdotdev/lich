@@ -270,8 +270,8 @@ func TestEachListsRailButtonDotsWhatWaits(t *testing.T) {
 			m, _ := sidebarModel(t, openedBy(ss("plain", "bot", "worker"), "worker", "bot"))
 			m.bots.set("", []api.Bot{{SessionID: "bot", Role: "r"}})
 			reportStatus(m, c.waiting, statusWaiting)
-			sessions, bots := m.waitingLists()
-			a := newArrangeRig(480, topbarFrame{sessionsWait: sessions, botsWait: bots})
+			sessions, bots := m.listMarks()
+			a := newArrangeRig(480, topbarFrame{sessionsWait: sessions.waits, botsWait: bots.waits})
 			a.ground = a.theme.Canvas
 			a.frame()
 			dot := a.theme.On(a.theme.Canvas).ToneWait

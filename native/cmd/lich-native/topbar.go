@@ -121,8 +121,10 @@ type topbarFrame struct {
 	forge    string // the active project's forge, which names the Pulls button
 	// agents is that no screen covers the sessions, and bots that the list up
 	// is Bots; sessionsWait and botsWait that someone in each waits on the
-	// person.
+	// person, and sessionsNews and botsNews that a list out of sight holds
+	// something not seen.
 	bots, sessionsWait, botsWait bool
+	sessionsNews, botsNews       bool
 	// extensionsOpen and extensionUpdates are the rail's Extensions button and its dot.
 	agents, extensionsOpen, extensionUpdates bool
 	// project is whether a project is on screen, whose services the Services

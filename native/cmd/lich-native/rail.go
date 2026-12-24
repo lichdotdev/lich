@@ -9,6 +9,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -28,6 +29,9 @@ var (
 	// appRailDotInset is the dot's distance from its button's top and right,
 	// past which it covers the glyph.
 	appRailDotInset = ui.Space(1)
+	// The news dot and its distance from the same corner.
+	appRailNewsDot   = unit.Dp(5)
+	appRailNewsInset = unit.Dp(3)
 )
 
 var (
@@ -47,6 +51,9 @@ type railEntry struct {
 	hint     string
 	on       bool
 	ink, dot color.NRGBA
+	// news is something not seen behind the button, a smaller dot in the text's
+	// color where no dot says more.
+	news bool
 }
 
 // rail draws the app rail under the strip, into the strip's action: two groups
@@ -173,13 +180,19 @@ func railFace(gtx C, th *ui.Theme, e railEntry) D {
 		fg = e.ink
 	}
 	layout.Center.Layout(gtx, func(gtx C) D { return e.icon.Layout(gtx, appRailIcon, fg) })
-	if e.dot.A != 0 {
-		inset := gtx.Dp(appRailDotInset)
-		off := op.Offset(image.Pt(size.X-inset-gtx.Dp(appRailDot), inset)).Push(gtx.Ops)
-		ui.Dot(gtx, e.dot, appRailDot)
-		off.Pop()
+	switch {
+	case e.dot.A != 0:
+		cornerDot(gtx, e.dot, appRailDot, appRailDotInset)
+	case e.news:
+		cornerDot(gtx, th.Foreground, appRailNewsDot, appRailNewsInset)
 	}
 	return D{Size: size}
+}
+
+// cornerDot is a dot inset from the top right of the button gtx is exactly.
+func cornerDot(gtx C, c color.NRGBA, side, inset unit.Dp) {
+	defer op.Offset(image.Pt(gtx.Constraints.Max.X-gtx.Dp(inset)-gtx.Dp(side), gtx.Dp(inset))).Push(gtx.Ops).Pop()
+	ui.Dot(gtx, c, side)
 }
 
 // guidesButton is the rail's button for the guides' menu.

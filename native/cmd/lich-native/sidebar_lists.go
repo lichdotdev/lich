@@ -213,24 +213,34 @@ func (m *model) otherList(f sidebarFilter) sidebarView {
 	return m.listLocked(f, !m.listBotsLocked())
 }
 
-// waitingLists is which of the two lists has someone waiting on the person.
-func (m *model) waitingLists() (sessions, bots bool) {
+// listMark is what a list's rail button has to say: someone in it waits on the
+// person, and something in it was not seen yet.
+type listMark struct{ waits, news bool }
+
+// listMarks are the two lists' marks. A turn that ended unseen is news only on
+// a session with a row, which showing it reads: a channel's seat or a routine's
+// session would hold the mark for good.
+func (m *model) listMarks() (sessions, bots listMark) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p := m.shownProject()
 	if p == nil {
-		return false, false
+		return listMark{}, listMark{}
 	}
 	owners := m.botOwners(p.Sessions)
+	seats := m.channels.seats()
+	maps.Copy(seats, m.bots.routineSeats())
 	for _, s := range p.Sessions {
-		if m.status.status(s.ID) != statusWaiting {
-			continue
-		}
+		list := &sessions
 		if owners[s.ID] != "" {
-			bots = true
-		} else {
-			sessions = true
+			list = &bots
 		}
+		status := m.status.status(s.ID)
+		list.waits = list.waits || status == statusWaiting
+		list.news = list.news || !seats[s.ID] && status == statusDone && m.status.unread(s.ID)
+	}
+	for _, c := range m.channels.of(p.ID) {
+		bots.news = bots.news || c.Unread > 0
 	}
 	return sessions, bots
 }
