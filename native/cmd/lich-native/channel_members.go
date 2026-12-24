@@ -28,6 +28,10 @@ var (
 	mentionFaceSize = ui.Space(5)
 )
 
+// botRoleGap is where a bot's role ends before its status column, in
+// ui.Space units, on the sidebar's bot cards.
+const botRoleGap = 3
+
 func memberIDs(members []api.ChannelMember) []string {
 	ids := make([]string, len(members))
 	for i, m := range members {

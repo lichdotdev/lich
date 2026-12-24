@@ -2131,7 +2131,8 @@ the stage, and the rail button of a list puts its last item back there.
 
 A session's row is one line, 28 (`ui.RowHeight`), as a group header's is; a row under an item (a browser, an
 editor) is 24 (`childRow`); a bot's and a channel's is 48 (`botRow`), two lines beside a 36 picture
-(`botTile`). Rows stand flush, 8 from their edges, a session's mark in an 18px column 16 from the island's edge
+(`botTile`). In a layout's sidebar a bot's row is still one line of 32 (`layoutBotRow`), its 24 face over the
+node's column and the role after the name. Rows stand flush, 8 from their edges, a session's mark in an 18px column 16 from the island's edge
 and its name at 42. Only the active row is filled; a name is `th.Soft` at regular weight, `Foreground` on the
 active one.
 
