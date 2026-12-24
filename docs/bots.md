@@ -39,9 +39,10 @@ would close the conversation it is answering from: ask in its own chat, or use t
 A bot's session is the bot, its channel seats and routine sessions, and everything any of those opens, at any
 depth. lich files none of what they open in a sidebar folder, by `open_session`, `lich open`, a subagent card,
 a fork or a handoff: it stays under the bot. No folder is created for a bot's subagents, and the bot is not
-moved. A `folder` sent anyway, or a `file_session` on a bot's session, is answered with a line saying it was
-ignored, not with an error. Their tool list has no folder tools and an `open_session` without `folder`. You can
-still drag any of them into a folder in the window, and a bot moved to another agent keeps the folder it was in.
+moved. A `folder` sent anyway is answered with a line saying it was ignored, not with an error, and so is a
+`file_session` on a bot's session from a session that also works for a bot; a plain session can still file one.
+Their tool list has no folder tools and an `open_session` without `folder`. The window lists them under the bot
+in the Bots list, whatever folder their row carries.
 
 ## Skills
 

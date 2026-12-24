@@ -31,7 +31,7 @@ var (
 )
 
 var (
-	icRailSessions = icons.Lucide("square-terminal")
+	icRailSessions = icons.Lucide("messages-square")
 	icRailPulls    = icons.Lucide("git-pull-request")
 	icRailServer   = icons.Lucide("server")
 	icRailUsage    = icons.Lucide("activity")
