@@ -1820,6 +1820,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   alike, the bot's own chat included when a routine with no model of its own runs there (`routineChat`). A turn
   the person starts by typing in the bot's chat carries no ask, so a bot with no routine and no channel is never
   asked, and neither is one with no home (`homeOf` empty).
+- **A renamed channel's notes move under a seat that may still be writing them** (`internal/bots/seats.go`,
+  `channelRenamed`). Seats learn the new path on their next wake, so one in the middle of a turn can write the old
+  path again, and a wake composed before the rename and delivered after it leaves that conversation on the old path
+  until it starts over. Notes are never merged: when the new name already has a file, the old one stays in the
+  bot's home and nothing reads it. A member that left before the rename keeps its file under the old name.
 - **A member talks in each channel from a session of its own, its seat** (`internal/bots/seats.go`,
   `internal/spawn/seat.go`). The first wake in a channel opens it as the member's handoff successor (the member's
   checkout, provider, model, effort and profile, so a member whose session is not open is not woken) sharing the

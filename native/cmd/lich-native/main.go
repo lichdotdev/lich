@@ -720,6 +720,9 @@ func (u *window) connect() error {
 	if err := u.footer.start(); err != nil {
 		return err
 	}
+	if err := u.startRail(); err != nil {
+		return err
+	}
 	go u.stayAttached(s)
 	go u.browserViews.run(u.ctx, func(err error) { log.Printf("browser default view: %v", err) })
 	go u.extOutbox.run(u.ctx, u.client.SendExtension, func(err error) { log.Printf("send to an extension: %v", err) })
@@ -786,6 +789,7 @@ func (u *window) layout(gtx C) error {
 		u.openShotFiles()
 	}
 	fired := u.pollHotkeys(gtx)
+	u.topbar.arrange.keys(gtx)
 	u.readDragPointer(gtx)
 	pointerArea := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &u.layoutStage.pointer.tag)

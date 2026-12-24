@@ -178,7 +178,7 @@ var botTools = []mcpTool{
 		Description: "Open a lich channel in your project: a thread shared with the bots you name and the " +
 			"person. Only bots can be members. You join it too unless stay_out, which you must set while you are no bot. Returns the channel.",
 		Schema: schema(map[string]any{
-			"name":     property("string", "One word, with or without #, that no other channel of the project has."),
+			"name":     property("string", "One line of up to 40 characters, spaces allowed, with or without #, that no other channel of the project has."),
 			"topic":    property("string", "What the channel is for, one line."),
 			"members":  listProperty("The bots to add, by label (as list_sessions names them, each with its role) or id, in the order they answer the person."),
 			"first":    property("string", "The member who answers the person first. Omit for the first one named."),
@@ -202,7 +202,7 @@ var botTools = []mcpTool{
 			"says who joined or left, and the members read it when they next wake: nobody is woken for it. Returns the channel.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
-			"name":    property("string", "Its new name, one word."),
+			"name":    property("string", "Its new name: one line of up to 40 characters, spaces allowed."),
 			"topic":   property("string", "Its new topic; empty to clear it."),
 			"first":   property("string", "The member to move to the front of the order, by label or id."),
 			"add":     listProperty("Bots to add, by label or id."),

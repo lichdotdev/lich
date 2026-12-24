@@ -514,7 +514,7 @@ func TestNewestUnderKeepsTheNewestThatFit(t *testing.T) {
 func TestChannelValidation(t *testing.T) {
 	r, _ := channelRig(t, "")
 	bad := []api.SaveChannelOptions{
-		{ProjectID: "p1", Name: "two words", Members: []string{"ada"}},
+		{ProjectID: "p1", Name: "two\nlines", Members: []string{"ada"}},
 		{ProjectID: "p1", Name: "x", First: "linus", Members: []string{"ada"}},
 		{ProjectID: "p1", Name: "y", Members: []string{"ghost"}},
 		{ProjectID: "p1", Name: "z", Members: []string{"ada", "plain"}},

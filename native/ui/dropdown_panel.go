@@ -62,6 +62,9 @@ func (s *DropdownPanelState) openUnder(origin, size image.Point) {
 	s.panel = menuLevel{}
 }
 
+// FocusTag holds the focus of an open panel that nothing else has taken.
+func (s *DropdownPanelState) FocusTag() event.Tag { return &s.backdrop }
+
 // Close hides the panel, as a row of its content does once chosen.
 func (s *DropdownPanelState) Close() { s.open = false }
 
@@ -85,8 +88,12 @@ type DropdownPanelStyle struct {
 	beside    bool
 	span      bool
 	centered  bool
+	radius    unit.Dp
 	theme     *Theme
 }
+
+// Rounded rounds the panel's corners by r, RadiusXL unless set.
+func (p DropdownPanelStyle) Rounded(r unit.Dp) DropdownPanelStyle { p.radius = r; return p }
 
 // Above makes the panel prefer the room above its trigger to the room below.
 func (p DropdownPanelStyle) Above() DropdownPanelStyle { p.above = true; return p }
@@ -103,7 +110,7 @@ func (p DropdownPanelStyle) Beside() DropdownPanelStyle { p.beside = true; retur
 func (p DropdownPanelStyle) Spanning() DropdownPanelStyle { p.span = true; return p }
 
 func (th *Theme) DropdownPanel(root *Root, state *DropdownPanelState, width unit.Dp, content func(gtx C, th *Theme) D) DropdownPanelStyle {
-	return DropdownPanelStyle{Root: root, State: state, Width: width, Content: content, theme: th.Floating()}
+	return DropdownPanelStyle{Root: root, State: state, Width: width, Content: content, radius: RadiusXL, theme: th.Floating()}
 }
 
 // Layout lays out trigger, and the panel when open, which a press on the
@@ -205,7 +212,7 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	defer op.Offset(box.Min).Push(gtx.Ops).Pop()
 	enter, motion := menuEnter(gtx, &s.panel, side, s.anchor.Min.Sub(box.Min), size)
 	defer enter()
-	p.Root.popups = append(p.Root.popups, menuCover(gtx, motion, box.Min, size, RadiusXL))
+	p.Root.popups = append(p.Root.popups, menuCover(gtx, motion, box.Min, size, p.radius))
 	call.Add(gtx.Ops)
 }
 
@@ -252,7 +259,7 @@ func (p DropdownPanelStyle) panel(gtx C, core menuCore, on *Theme, maxH int) ima
 		content = macro.Stop()
 	}
 	size := image.Pt(gtx.Dp(p.Width), d.Size.Y+2*pad)
-	core.drawSurface(gtx, size, RadiusXL)
+	core.drawSurface(gtx, size, p.radius)
 	defer op.Offset(image.Pt(pad, pad)).Push(gtx.Ops).Pop()
 	content.Add(gtx.Ops)
 	return size
