@@ -851,6 +851,7 @@
       "license": "许可证",
       "platforms": "平台",
       "runsAsYou": "它将以你的身份在你的电脑上运行，可以访问你的文件和账户。",
+      "runsAsYouInstalled": "它以你的身份在你的电脑上运行，可以访问你的文件和账户。",
       "readme": "GitHub 上的 README",
       "readFailed": "无法读取 lich 目录。仍可通过 GitHub URL 安装。",
       "noMatch": "没有匹配的扩展。"

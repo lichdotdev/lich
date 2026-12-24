@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 
@@ -98,14 +99,14 @@ func (s *settingsScreen) extensionHead(th *ui.Theme, d extensionPageData) layout
 				s.prepareInstall(installFromCatalog, d.entry.Repo)
 				gtx.Execute(op.InvalidateCmd{})
 			}
-			actions := append(s.readmeLink(gtx, th, d), s.reviewInstall(th, d.cat, d.entry, &l.install))
+			actions := append(s.readmeLink(gtx, th, d), s.reviewInstall(th, d.cat, d.entry, &l.install, ui.VariantDefault))
 			return marketHead(gtx, th, s.listingCover(d.entry), entryName(d.entry), d.entry.Official, entryDescription(d.entry),
 				p.snapshot().errorAt(installFromCatalog), actions)
 		}
 		e := *d.installed
 		r := p.row(e.ID)
 		s.extensionClicks(gtx, e, r)
-		actions := append(s.readmeLink(gtx, th, d), s.extensionButtons(th, e, r)...)
+		actions := append(s.readmeLink(gtx, th, d), s.extensionButtons(th, e, r, ui.VariantDefault)...)
 		actions = append(actions, func(gtx C) D { return s.extensionMore(gtx, th, e, r, s.extensionMenu(e)) })
 		return marketHead(gtx, th, s.installedCover(e, d.entry), extensionName(e), d.listed && d.entry.Official, extensionDescription(e),
 			p.snapshot().errorAt(errAtRow(e.ID)), actions)
@@ -206,9 +207,6 @@ func extensionFacts(d extensionPageData, now func() string) [][2]string {
 	}
 	if e := d.installed; e != nil {
 		add("settings.market.source", extensionSourceLine(*e))
-		if status := rowStatus(*e); status != api.ExtensionRunning && status != "" {
-			add("settings.market.status", extensionStatusText(status))
-		}
 	}
 	return facts
 }
@@ -231,23 +229,39 @@ func (s *settingsScreen) extensionAbout(gtx C, th *ui.Theme, d extensionPageData
 		layout.Rigid(th.Text(ui.TextSM, i18n.T("settings.market.about")).Weight(font.SemiBold).Layout),
 		ui.VGap(3),
 	}
-	for _, f := range extensionFacts(d, func() string { return releasedAgo(d.entry.Released, gtx.Now) }) {
+	fact := func(label, value string, ink color.NRGBA) {
 		children = append(children, layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
 					gtx.Constraints.Min.X = gtx.Dp(detailFactLabelW)
-					return th.Text(ui.TextXS, f[0]).In(th.Dim()).Layout(gtx)
+					return th.Text(ui.TextXS, label).In(th.Dim()).Layout(gtx)
 				}),
 				ui.Gap(2),
-				layout.Flexed(1, th.Text(ui.TextXS, f[1]).Weight(font.Medium).Wrapped().Layout),
+				layout.Flexed(1, th.Text(ui.TextXS, value).Weight(font.Medium).In(ink).Wrapped().Layout),
 			)
 		}), ui.VGap(2))
+	}
+	for _, f := range extensionFacts(d, func() string { return releasedAgo(d.entry.Released, gtx.Now) }) {
+		fact(f[0], f[1], th.Foreground)
+	}
+	if e := d.installed; e != nil {
+		if status := rowStatus(*e); status != api.ExtensionRunning && status != "" {
+			// The list's color for it, save the quiet one a fact is not.
+			ink := th.Foreground
+			if status != api.ExtensionStopped {
+				ink = extensionStatusTone(th, status)
+			}
+			fact(i18n.T("settings.market.status"), extensionStatusText(status), ink)
+		}
 	}
 	if e := d.installed; e != nil && tipError(*e) != "" {
 		children = append(children, ui.VGap(2), layout.Rigid(th.Text(ui.TextXS, tipError(*e)).Mono().In(extensionStatusTone(th, e.Status)).Wrapped().Layout))
 	}
-	children = append(children, ui.VGap(4),
-		layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.extensionsSettings.catalog.runsAsYou")).Muted().Wrapped().Layout))
+	runs := "settings.extensionsSettings.catalog.runsAsYou"
+	if d.installed != nil {
+		runs = "settings.extensionsSettings.catalog.runsAsYouInstalled"
+	}
+	children = append(children, ui.VGap(4), layout.Rigid(th.Text(ui.TextXS, i18n.T(runs)).Muted().Wrapped().Layout))
 	if names := d.permissions(); len(names) > 0 {
 		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return permissionList(gtx, th, names, nil) }))
 	}

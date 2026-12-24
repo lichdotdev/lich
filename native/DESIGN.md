@@ -2034,27 +2034,34 @@ skeleton that only looks close: compare it with a shot of the loaded screen at t
 ### The Marketplace
 
 The rail's store button opens the Marketplace (`market.go`): a menu of its own, as wide as Settings' nav, with
-Extensions and Themes, a red dot on the page with an update or something broken, then the page. No × closes it.
+Extensions and Themes, a red 6px dot (`MarkDot`) on the page with an update or something broken, then the page. No × closes it.
 One page a kind: the title, the search, Installed, then Available. No tabs, categories, sorting or stars; a
 listing is found by the search, and the listed ones come newest first.
 
-- **A row, not a card.** 78px on `Card` at `RadiusMenu`: an 88×54 cover, the name in medium with the check for
-  an official one, a line of description and a line of facts, then its buttons. Two to a line from 880px of page,
-  one below that; under 420px of row the buttons take a line of their own under it. A row's press opens its
-  page, its hover mixes `Accent` into the fill, and its buttons are siblings of the press, never inside it.
+- **A row, not a card.** 78px on `ListFill` at `RadiusMenu`: an 88×54 cover, the name in medium with the check
+  for an official one, up to two lines of description and a line of facts, then its buttons. Two to a line from
+  880px of page, one below that; under 420px of row the buttons take a line of their own under it, and a ⋯ that
+  would be alone there stands on the name's line. A row's press opens its page, `ListHover` fills it under the
+  pointer, and its buttons are siblings of the press, never inside it. `ListFill` and its hover are the
+  Foreground over the island rather than `Card`, which a published theme may give the island's own color.
+- **One strong button.** A row's and a variant's buttons are `VariantSecondary`; only Install from… and the main
+  button of a detail's head take `VariantDefault`. Removing what the catalog took down stays `Destructive`.
+- **A narrow page** has no margin to hold the scrollbar, which takes its width off the page.
 - **Search** is a field on `Raised()` with what narrows or adds after it: the All, Dark and Light group on
   Themes, and Install from… (a `DropdownPanel`). Under `marketNarrow` they wrap below the field.
-- **States.** Skeleton rows while the catalog is read; a failed read says so with Try again and leaves
+- **States.** Skeleton rows, their cover and lines pulsing in `ListBone`, while the catalog is read; a failed read says so with Try again and leaves
   Installed usable; a search with no result says it in one muted line. With nothing installed there is no
   Installed heading: the page starts at Available.
 - **A running extension says nothing.** Failed, Restarting, Stopped and Invalid take the row's last line in
   their tone, its tooltip holding the source, the error and the permissions. Failed offers Restart, on the row
   and in the menu of any that is not running; an invalid one says why where the description goes; one taken
   out of the catalog says why there in `Destructive`, with Remove… and no last line.
-- **A detail is a page**, not a dialog: Back, the cover, name and buttons on one head, then what is read. An
-  extension's head carries README on GitHub before its buttons, and why the last install or restart failed
-  above them. Its screenshots stand left of About (facts, permissions), under it in a narrow page. A
-  theme's variants are its painted covers, two to a line while each keeps 300px, each with Use or Try.
+- **A detail is a page**, not a dialog: Back, the cover, name and buttons on one head, then what is read. A
+  state that is not Stopped takes the list's tone on its Status line, and an installed one "runs" as you where
+  the rest "will run". An extension's head carries README on GitHub before its buttons, and why the last
+  install or restart failed above them. Its screenshots stand left of About (facts, permissions), under it in a
+  narrow page. A theme's variants are its painted covers at `RadiusLG`, two to a line while each keeps 300px,
+  each with Use or Try.
 - **Permissions are always asked.** Review & install and Review update open the confirmation with author,
   source and permissions, from a row, a detail, the update toast and Install from… alike. No path installs or
   updates an extension without it.
@@ -2063,8 +2070,8 @@ listing is found by the search, and the listed ones come newest first.
 
 #### Themes
 
-- **A row is a pack.** Its picture is painted from the colors of its theme in use, else its first
-  (`themeThumb`), never fetched. Update and Remove act on every variant; an imported file is a pack of one and
+- **A row is a pack.** Its picture is painted from the colors of its first dark theme, else its first
+  (`themeThumb`), never fetched; lich's own is painted light on a light window. Update and Remove act on every variant; an imported file is a pack of one and
   the bundled two are the pack "lich", with no ⋯. The variants line wraps before it is cut.
 - **Use** wears a theme at once, and its toast offers Switch back, which restores the theme and Auto
   light/dark. A theme picked by name (a variant's Use, Keep, Settings' select) is the one on screen: when Auto

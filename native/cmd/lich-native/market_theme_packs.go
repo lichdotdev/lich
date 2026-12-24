@@ -34,6 +34,17 @@ func (p marketPack) holds(id string) bool {
 // its first.
 func (p marketPack) cover() themeLook { return themePack{themes: p.themes}.cover() }
 
+// thumb is the theme a pack's picture is painted from on a window wearing v:
+// lich's own follows a light window, every other pack keeps its cover.
+func (p marketPack) thumb(v appearanceView) themeLook {
+	if p.bundled && v.resolved.light() {
+		if i := slices.IndexFunc(p.themes, func(t themeLook) bool { return t.light() }); i >= 0 {
+			return p.themes[i]
+		}
+	}
+	return p.cover()
+}
+
 func (p marketPack) schemes() (dark, light bool) { return themePack{themes: p.themes}.schemes() }
 
 // latest is the newer version waiting and the installed theme an update is

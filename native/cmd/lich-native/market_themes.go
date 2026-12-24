@@ -220,7 +220,7 @@ func (s *settingsScreen) packRow(gtx C, th *ui.Theme, v appearanceView, m market
 	}
 	row := marketRow{
 		state: &r.row, name: m.name, official: m.official,
-		cover: themeThumb(m.cover()),
+		cover: themeThumb(m.thumb(v)),
 		// wraps: on a narrow page a cut line loses the schemes it names
 		desc: func(gtx C, th *ui.Theme) D { return th.Text(ui.TextXS, variantsLine(m)).Muted().Wrapped().Layout(gtx) },
 		meta: func(gtx C, th *ui.Theme) D {
@@ -232,6 +232,7 @@ func (s *settingsScreen) packRow(gtx C, th *ui.Theme, v appearanceView, m market
 	if !m.installed || m.bundled {
 		return row.layout(gtx, th)
 	}
+	row.more = func(gtx C, th *ui.Theme) D { return s.packMore(gtx, th, m, r) }
 	return th.ContextMenuLazy(s.root, &r.context, func() []ui.MenuEntry { return s.packMenu(m) }).
 		Layout(gtx, func(gtx C) D { return row.layout(gtx, th) })
 }
@@ -252,16 +253,16 @@ func (s *settingsScreen) packClicks(gtx C, v appearanceView, m marketPack, r *pa
 	}
 }
 
-// packActions is Update while a newer version waits, then In use or Use with
-// the ⋯ of an imported pack, or Install for a listed one.
+// packActions is Update while a newer version waits, then In use or Use, or
+// Install for a listed one.
 func (s *settingsScreen) packActions(th *ui.Theme, v appearanceView, m marketPack, r *packRowState) []layout.Widget {
 	if !m.installed {
-		return []layout.Widget{s.themeInstall(th, m, r)}
+		return []layout.Widget{s.themeInstall(th, m, r, ui.VariantSecondary)}
 	}
 	var out []layout.Widget
 	if version, _ := m.latest(); version != "" {
 		b := th.Button(&r.update, i18n.T("settings.themesPage.update"))
-		b.Size, b.Disabled = ui.SizeSM, s.theme.snapshot().updating != ""
+		b.Variant, b.Size, b.Disabled = ui.VariantSecondary, ui.SizeSM, s.theme.snapshot().updating != ""
 		out = append(out, b.Layout)
 	}
 	if m.inUse(v) {
@@ -270,23 +271,20 @@ func (s *settingsScreen) packActions(th *ui.Theme, v appearanceView, m marketPac
 		})
 	} else {
 		b := th.Button(&r.use, i18n.T("settings.themesPage.use"))
-		b.Size = ui.SizeSM
+		b.Variant, b.Size = ui.VariantSecondary, ui.SizeSM
 		out = append(out, b.Layout)
-	}
-	if !m.bundled {
-		out = append(out, func(gtx C) D { return s.packMore(gtx, th, m, r) })
 	}
 	return out
 }
 
 // themeInstall is Install, busy while an install runs, or why lich will not
 // install the pack.
-func (s *settingsScreen) themeInstall(th *ui.Theme, m marketPack, r *packRowState) layout.Widget {
+func (s *settingsScreen) themeInstall(th *ui.Theme, m marketPack, r *packRowState, v ui.Variant) layout.Widget {
 	if why := s.themeRefusal(m); why != "" {
 		return th.Text(ui.TextXS, why).Muted().Layout
 	}
 	b := th.Button(&r.install, i18n.T("settings.importThemeDialog.install"))
-	b.Size = ui.SizeSM
+	b.Variant, b.Size = v, ui.SizeSM
 	if s.theme.snapshot().importing {
 		b.Text, b.Disabled = i18n.T("settings.importThemeDialog.installing"), true
 	}
@@ -359,7 +357,7 @@ func (s *settingsScreen) brokenThemeRow(gtx C, th *ui.Theme, b backend.BrokenThe
 		},
 		actions: func(th *ui.Theme) []layout.Widget {
 			button := th.Button(click, i18n.T("settings.brokenThemeList.remove"))
-			button.Size = ui.SizeSM
+			button.Variant, button.Size = ui.VariantSecondary, ui.SizeSM
 			return []layout.Widget{button.Layout}
 		},
 	}.layout(gtx, th)

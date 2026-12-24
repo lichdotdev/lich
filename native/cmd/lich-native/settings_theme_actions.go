@@ -242,7 +242,13 @@ func (u *window) showThemePicker(mode string) error {
 	switch {
 	case mode == "open":
 	case mode == "remove" && len(custom) > 0:
-		packs := installedPacks(u.appearance.view(), nil, p.lookOf)
+		// A row names its pack as the catalog does, so it is read first.
+		cat, err := u.client.ThemeCatalog(u.ctx)
+		if err != nil {
+			return err
+		}
+		u.model.themeCatalog.set(cat)
+		packs, _, _, _ := u.settings.themePacks(u.appearance.view())
 		imported := slices.IndexFunc(packs, func(m marketPack) bool { return !m.bundled })
 		p.askRemove(removalOf(packs[imported]))
 	case mode == "replace" && len(custom) > 0 && custom[0].Source != nil:

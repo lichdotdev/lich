@@ -66,7 +66,7 @@ func (s *settingsScreen) themeHead(th *ui.Theme, v appearanceView, m marketPack)
 		var actions []layout.Widget
 		switch {
 		case !m.installed:
-			actions = append(actions, s.themeInstall(th, m, r))
+			actions = append(actions, s.themeInstall(th, m, r, ui.VariantDefault))
 		case !m.bundled:
 			if version, _ := m.latest(); version != "" {
 				b := th.Button(&r.update, i18n.T("settings.themesPage.update"))
@@ -75,7 +75,7 @@ func (s *settingsScreen) themeHead(th *ui.Theme, v appearanceView, m marketPack)
 			}
 			actions = append(actions, func(gtx C) D { return s.packMore(gtx, th, m, r) })
 		}
-		return marketHead(gtx, th, themeThumb(m.cover()), m.name, m.official, strings.Join(line, " · "), "", actions)
+		return marketHead(gtx, th, themeThumb(m.thumb(v)), m.name, m.official, strings.Join(line, " · "), "", actions)
 	}
 }
 
@@ -133,7 +133,7 @@ func (s *settingsScreen) variantAction(gtx C, th *ui.Theme, v appearanceView, m 
 	}
 	button := func(key string) layout.Widget {
 		b := th.Button(click, i18n.T(key))
-		b.Size = ui.SizeSM
+		b.Variant, b.Size = ui.VariantSecondary, ui.SizeSM
 		return b.Layout
 	}
 	var action layout.Widget

@@ -192,7 +192,7 @@ func marketReadFailed(th *ui.Theme, retry *ui.Clickable, what, err string, again
 			again()
 		}
 		b := th.Button(retry, i18n.T("common.action.tryAgain"))
-		b.Size = ui.SizeSM
+		b.Variant, b.Size = ui.VariantSecondary, ui.SizeSM
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -261,7 +261,11 @@ func listingMeta(entry extension.CatalogEntry) func(gtx C, th *ui.Theme) D {
 }
 
 func mutedText(text string) func(gtx C, th *ui.Theme) D {
-	return func(gtx C, th *ui.Theme) D { return th.Text(ui.TextXS, text).Muted().Truncated().Layout(gtx) }
+	return func(gtx C, th *ui.Theme) D {
+		label := th.Text(ui.TextXS, text).Muted()
+		label.MaxLines = 2
+		return label.Layout(gtx)
+	}
 }
 
 // listingCover is the cover the publisher sent, else the listing's icon in
@@ -306,14 +310,14 @@ func (s *settingsScreen) availableExtension(gtx C, th *ui.Theme, cat *backend.Ex
 		state: &l.row, name: entryName(entry), official: entry.Official,
 		cover: s.listingCover(entry), desc: mutedText(entryDescription(entry)), meta: listingMeta(entry),
 		actions: func(th *ui.Theme) []layout.Widget {
-			return []layout.Widget{s.reviewInstall(th, cat, entry, &l.install)}
+			return []layout.Widget{s.reviewInstall(th, cat, entry, &l.install, ui.VariantSecondary)}
 		},
 	}.layout(gtx, th)
 }
 
 // reviewInstall is Review & install, or the line saying there is no build for
 // this system.
-func (s *settingsScreen) reviewInstall(th *ui.Theme, cat *backend.ExtensionCatalog, entry extension.CatalogEntry, click *ui.Clickable) layout.Widget {
+func (s *settingsScreen) reviewInstall(th *ui.Theme, cat *backend.ExtensionCatalog, entry extension.CatalogEntry, click *ui.Clickable, v ui.Variant) layout.Widget {
 	if _, built := entry.Builds[cat.Platform]; !built {
 		return th.Text(ui.TextXS, i18n.T("settings.extensionsSettings.catalog.notFor", i18n.Args{"os": systemName(cat.Platform)})).Muted().Layout
 	}
@@ -322,7 +326,7 @@ func (s *settingsScreen) reviewInstall(th *ui.Theme, cat *backend.ExtensionCatal
 	if installing == installFromCatalog {
 		b.Text = i18n.T("settings.extensionsSettings.installing")
 	}
-	b.Size, b.Disabled = ui.SizeSM, installing != ""
+	b.Variant, b.Size, b.Disabled = v, ui.SizeSM, installing != ""
 	return b.Layout
 }
 
@@ -342,10 +346,8 @@ func (s *settingsScreen) installedExtension(gtx C, th *ui.Theme, cat *backend.Ex
 		state: &r.row, name: extensionName(e), official: listed && entry.Official,
 		cover: s.installedCover(e, entry), desc: extensionSecondLine(e), meta: s.extensionMeta(e, entry, listed, r),
 		forceHover: r.menu.Opened() || r.context.Opened(),
-		actions: func(th *ui.Theme) []layout.Widget {
-			out := s.extensionButtons(th, e, r)
-			return append(out, func(gtx C) D { return s.extensionMore(gtx, th, e, r, entries()) })
-		},
+		actions:    func(th *ui.Theme) []layout.Widget { return s.extensionButtons(th, e, r, ui.VariantSecondary) },
+		more:       func(gtx C, th *ui.Theme) D { return s.extensionMore(gtx, th, e, r, entries()) },
 	}
 	card := func(gtx C) D {
 		return th.ContextMenuLazy(s.root, &r.context, entries).Layout(gtx, func(gtx C) D { return row.layout(gtx, th) })
@@ -382,7 +384,7 @@ func (s *settingsScreen) extensionClicks(gtx C, e backend.Extension, r *extensio
 
 // extensionButtons is Remove for a revoked extension or Restart for a failed
 // one, then Review update while a newer release waits.
-func (s *settingsScreen) extensionButtons(th *ui.Theme, e backend.Extension, r *extensionRowState) []layout.Widget {
+func (s *settingsScreen) extensionButtons(th *ui.Theme, e backend.Extension, r *extensionRowState, variant ui.Variant) []layout.Widget {
 	var out []layout.Widget
 	button := func(c *ui.Clickable, key string, v ui.Variant) {
 		b := th.Button(c, i18n.T(key))
@@ -393,23 +395,23 @@ func (s *settingsScreen) extensionButtons(th *ui.Theme, e backend.Extension, r *
 	case e.Revoked != "":
 		button(&r.remove, "settings.extensionsSettings.removeMenuItem", ui.VariantDestructive)
 	case e.Status == api.ExtensionFailed:
-		button(&r.restart, "settings.extensionsSettings.restart", ui.VariantDefault)
+		button(&r.restart, "settings.extensionsSettings.restart", variant)
 	}
 	if e.Latest != "" {
-		out = append(out, s.extensions.updateButton(th, e, r))
+		out = append(out, s.extensions.updateButton(th, e, r, variant))
 	}
 	return out
 }
 
 // updateButton is Review update, busy while this extension's update is staged
 // and installed, off while any install runs.
-func (p *extensionsSettings) updateButton(th *ui.Theme, e backend.Extension, r *extensionRowState) layout.Widget {
+func (p *extensionsSettings) updateButton(th *ui.Theme, e backend.Extension, r *extensionRowState, v ui.Variant) layout.Widget {
 	b := th.Button(&r.update, i18n.T("settings.market.reviewUpdate"))
 	installing := p.snapshot().installing
 	if installing == errAtRow(e.ID) {
 		b.Text = i18n.T("settings.extensionsSettings.updating")
 	}
-	b.Size, b.Disabled = ui.SizeSM, installing != ""
+	b.Variant, b.Size, b.Disabled = v, ui.SizeSM, installing != ""
 	return b.Layout
 }
 

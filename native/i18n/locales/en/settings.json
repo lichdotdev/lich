@@ -852,6 +852,7 @@
       "license": "License",
       "platforms": "Platforms",
       "runsAsYou": "It will run on your computer as you, with access to your files and accounts.",
+      "runsAsYouInstalled": "It runs on your computer as you, with access to your files and accounts.",
       "readme": "README on GitHub",
       "readFailed": "Couldn't read the lich catalog. Installing from a GitHub URL still works.",
       "noMatch": "No extension matches."
@@ -920,7 +921,7 @@
       "askShort": "Add a retry"
     },
     "try": "Try",
-    "imported": "imported from a file",
+    "imported": "Imported from a file",
     "autoRow": "Auto light/dark",
     "autoSearchWords": "system follow os theme"
   },

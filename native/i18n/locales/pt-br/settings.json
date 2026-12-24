@@ -852,6 +852,7 @@
       "license": "Licença",
       "platforms": "Plataformas",
       "runsAsYou": "Ela vai rodar no seu computador como você, com acesso aos seus arquivos e contas.",
+      "runsAsYouInstalled": "Ela roda no seu computador como você, com acesso aos seus arquivos e contas.",
       "readme": "README no GitHub",
       "readFailed": "Não foi possível ler o catálogo do lich. Instalar por uma URL do GitHub continua funcionando.",
       "noMatch": "Nenhuma extensão encontrada."
@@ -920,7 +921,7 @@
       "askShort": "Tentar de novo"
     },
     "try": "Experimentar",
-    "imported": "importado de um arquivo",
+    "imported": "Importado de um arquivo",
     "autoRow": "Claro e escuro automático",
     "autoSearchWords": "sistema seguir so tema"
   },

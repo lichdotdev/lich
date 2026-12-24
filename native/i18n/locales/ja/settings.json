@@ -852,6 +852,7 @@
       "license": "ライセンス",
       "platforms": "プラットフォーム",
       "runsAsYou": "このコンピューター上でユーザーの権限で動作し、ファイルやアカウントにアクセスできます。",
+      "runsAsYouInstalled": "このコンピューター上でユーザーの権限で動作し、ファイルやアカウントにアクセスできます。",
       "readme": "GitHub の README",
       "readFailed": "lich カタログを読み込めませんでした。GitHub の URL からのインストールは引き続き使えます。",
       "noMatch": "一致する拡張機能はありません。"

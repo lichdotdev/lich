@@ -11,6 +11,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -42,7 +43,6 @@ var (
 
 const (
 	marketTitleSize = unit.Sp(20)
-	marketHoverMix  = 0.45 // a row under the pointer, color-mix(card 55%, accent)
 )
 
 var (
@@ -139,7 +139,9 @@ func (s *settingsScreen) marketMenuRow(gtx C, th *ui.Theme, e marketEntry) D {
 			layout.Flexed(1, th.Text(ui.TextSM, e.label).In(fg).Layout),
 		}
 		if e.dot {
-			children = append(children, layout.Rigid(func(gtx C) D { return ui.StatusDot(gtx, th.Destructive) }))
+			children = append(children, layout.Rigid(func(gtx C) D {
+				return layout.Inset{Left: ui.Space(1), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D { return ui.MarkDot(gtx, th.Destructive) })
+			}))
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
@@ -173,7 +175,12 @@ func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 			s.listAt = s.pane.Position
 		}
 	}()
-	return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
+	list := paneScroll(th, &s.pane)
+	if gtx.Constraints.Max.X < gtx.Dp(marketNarrow) {
+		// No margin here to hold the bar: it takes its own width off the page.
+		list.AnchorStrategy = material.Occupy
+	}
+	return list.Layout(gtx, len(rows), func(gtx C, i int) D {
 		full := gtx.Constraints.Max.X
 		width := max(0, min(full-2*gtx.Dp(pad), gtx.Dp(marketColumn)))
 		inset := layout.Inset{}
@@ -295,13 +302,15 @@ type marketRowState struct {
 // marketRow is one listing: its cover, its name over its lines, and what can
 // be done with it. state is nil for a row that opens nothing.
 type marketRow struct {
-	state      *marketRowState
-	cover      func(gtx C, th *ui.Theme) D
-	name       string
-	official   bool
-	desc       func(gtx C, th *ui.Theme) D
-	meta       func(gtx C, th *ui.Theme) D
-	actions    func(th *ui.Theme) []layout.Widget
+	state    *marketRowState
+	cover    func(gtx C, th *ui.Theme) D
+	name     string
+	official bool
+	desc     func(gtx C, th *ui.Theme) D
+	meta     func(gtx C, th *ui.Theme) D
+	actions  func(th *ui.Theme) []layout.Widget
+	// more is the row's ⋯, after its actions.
+	more       func(gtx C, th *ui.Theme) D
 	forceHover bool
 }
 
@@ -309,9 +318,9 @@ type marketRow struct {
 // them, so a press on one is its alone.
 func (r marketRow) layout(gtx C, th *ui.Theme) D {
 	hovered := r.forceHover || r.state != nil && r.state.hover.Update(gtx.Source)
-	bg := th.Card
+	bg := th.ListFill()
 	if hovered {
-		bg = ui.MixOKLab(th.Card, th.Over(th.Accent), marketHoverMix)
+		bg = th.ListHover()
 	}
 	on := th.On(bg)
 	macro := op.Record(gtx.Ops)
@@ -342,13 +351,35 @@ func (r marketRow) content(gtx C, th *ui.Theme) D {
 			actions = append(actions, layout.Rigid(a))
 		}
 	}
+	// Alone on a narrow row, the ⋯ stands on the name's line rather than take one.
+	title := func(gtx C) D { return r.title(gtx, th) }
+	if r.more != nil {
+		more := func(gtx C) D { return r.more(gtx, th) }
+		switch {
+		case stacked && len(actions) == 0:
+			title = func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, func(gtx C) D { return r.title(gtx, th) }),
+					layout.Rigid(func(gtx C) D {
+						gtx.Constraints.Min = image.Point{}
+						return layout.Inset{Top: -ui.Space(1), Bottom: -ui.Space(1)}.Layout(gtx, more)
+					}),
+				)
+			}
+		default:
+			if len(actions) > 0 {
+				actions = append(actions, ui.Gap(1))
+			}
+			actions = append(actions, layout.Rigid(more))
+		}
+	}
 	buttons := func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, actions...)
 	}
 	text := func(gtx C) D {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-		lines := []layout.FlexChild{layout.Rigid(func(gtx C) D { return r.title(gtx, th) })}
+		lines := []layout.FlexChild{layout.Rigid(title)}
 		for _, w := range []func(C, *ui.Theme) D{r.desc, r.meta} {
 			if w != nil {
 				lines = append(lines, ui.VGap(0.5), layout.Rigid(func(gtx C) D { return w(gtx, th) }))
@@ -434,22 +465,26 @@ func marketGlyphCover(icon icons.Glyph, tone color.NRGBA) func(gtx C, th *ui.The
 
 // marketSkeleton is a row while its catalog is read.
 func marketSkeleton(gtx C, th *ui.Theme) D {
-	on := th.On(th.Card)
+	on, bone := th.On(th.ListFill()), th.ListBone()
 	bar := func(width unit.Dp, size unit.Sp) layout.FlexChild {
-		return layout.Rigid(on.SkeletonBar(width, unit.Dp(size)+ui.Space(1), unit.Dp(size)).Layout)
+		return layout.Rigid(func(gtx C) D {
+			// Centred in the line its text takes.
+			defer op.Offset(image.Pt(0, gtx.Dp(ui.Space(1))/2)).Push(gtx.Ops).Pop()
+			d := on.Skeleton(width, unit.Dp(size)).In(bone).Layout(gtx)
+			return D{Size: image.Pt(d.Size.X, gtx.Dp(unit.Dp(size)+ui.Space(1)))}
+		})
 	}
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(marketRowH))
 	fill := gtx
 	fill.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(marketRowH)))
-	ui.Fill(fill, th.Card, ui.RadiusMenu)
+	ui.Fill(fill, th.ListFill(), ui.RadiusMenu)
 	fill.Constraints = layout.Exact(fill.Constraints.Max)
 	bars := layout.Inset{Left: marketRowPad, Right: marketRowPad, Top: ui.Space(3)}
 	bars.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.Y = 0
 		return layout.Flex{}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(marketCoverW), gtx.Dp(marketCoverH)))
-				return ui.Fill(gtx, on.Accent, ui.RadiusLG)
+				return on.Skeleton(marketCoverW, marketCoverH).In(bone).Layout(gtx)
 			}),
 			ui.Gap(3),
 			layout.Rigid(func(gtx C) D {

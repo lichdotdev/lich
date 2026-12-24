@@ -69,6 +69,7 @@ func themeCover(gtx C, th *ui.Theme, t themeLook) D {
 	size := image.Pt(w, w*coverRatioH/coverRatioW)
 	gtx.Constraints = layout.Exact(size)
 	p := t.palette
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
 	paint.FillShape(gtx.Ops, p.Canvas, clip.Rect{Max: size}.Op())
 	pad, gap := gtx.Dp(coverPad), gtx.Dp(coverGap)
 	inner := image.Rect(pad, pad, size.X-pad, size.Y-pad)
