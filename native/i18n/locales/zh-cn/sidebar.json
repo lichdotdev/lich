@@ -65,6 +65,8 @@
     "newSession": "新建会话",
     "newSessionButton": "新建",
     "filter": "搜索",
+    "filterStatus": "按状态筛选",
+    "closeSearch": "关闭搜索",
     "noResults": "无结果",
     "collapse": "折叠侧边栏"
   },

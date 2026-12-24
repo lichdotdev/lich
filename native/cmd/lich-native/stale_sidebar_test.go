@@ -45,7 +45,7 @@ func TestSidebarFilterOpensInTheFrameAfterTheClick(t *testing.T) {
 	}
 }
 
-// Status choices now live in a menu opened from the search field.
+// The search menu applies a status in the frame that handles the click.
 func TestSidebarPhaseMenuFiltersInTheFrameThatTookTheClick(t *testing.T) {
 	s, r := sidebarFrames(t)
 	s.header.toggle()
@@ -106,7 +106,6 @@ func TestSidebarPressOutsideTheFilterFieldLeavesIt(t *testing.T) {
 	if !r.router.Source().Focused(&s.header.query) {
 		t.Fatal("the filter opened without its field focused")
 	}
-	// With the chips gone, press the empty list below the field.
 	r.click(t, f32.Pt(120, 550))
 	if !r.router.Source().Focused(terminal) {
 		t.Error("the field kept the keyboard after a press on the list")

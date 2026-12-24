@@ -89,9 +89,9 @@ func (s *sidebar) searchField(gtx C, th *ui.Theme, m *model, view sidebarView) D
 			layout.Rigid(h.phaseTag(on)),
 			layout.Flexed(1, h.queryField(on)),
 			layout.Rigid(func(gtx C) D {
-				return menu.Layout(gtx, searchButton(on, &h.filterButton, icStatusFilter, len(h.phases) > 0 || h.status.Opened()))
+				return menu.Layout(gtx, s.searchButton(on, &h.filterButton, icStatusFilter, "filterStatus", i18n.T("sidebar.sessionSidebar.filterStatus"), len(h.phases) > 0 || h.status.Opened()))
 			}),
-			layout.Rigid(searchButton(on, &h.closeSearch, icMenuClose, false)),
+			layout.Rigid(s.searchButton(on, &h.closeSearch, icMenuClose, "closeSearch", i18n.T("sidebar.sessionSidebar.closeSearch"), false)),
 		)
 	})
 	watchPresses(gtx, &h.fieldPress, d.Size)
@@ -118,8 +118,10 @@ func (h *sidebarHeader) queryField(th *ui.Theme) layout.Widget {
 	}
 }
 
-func searchButton(th *ui.Theme, click *ui.Clickable, icon *icons.Icon, lit bool) layout.Widget {
-	return func(gtx C) D {
+func (s *sidebar) searchButton(th *ui.Theme, click *ui.Clickable, icon *icons.Icon, key, label string, lit bool) layout.Widget {
+	tip := th.Tooltip(s.root, s.hint(key), label)
+	tip.Side = ui.SideBottom
+	trigger := func(gtx C) D {
 		side := gtx.Dp(ui.Space(6))
 		gtx.Constraints = layout.Exact(image.Pt(side, side))
 		return click.Layout(gtx, func(gtx C) D {
@@ -131,6 +133,7 @@ func searchButton(th *ui.Theme, click *ui.Clickable, icon *icons.Icon, lit bool)
 			return layout.Center.Layout(gtx, func(gtx C) D { return icon.Layout(gtx, sideGlyph, ink) })
 		})
 	}
+	return func(gtx C) D { return tip.Layout(gtx, trigger) }
 }
 
 func (h *sidebarHeader) phaseTag(th *ui.Theme) layout.Widget {

@@ -67,6 +67,8 @@
     "newSession": "Новая сессия",
     "newSessionButton": "Новая",
     "filter": "Поиск",
+    "filterStatus": "Фильтр по статусу",
+    "closeSearch": "Закрыть поиск",
     "noResults": "Нет результатов",
     "collapse": "Свернуть боковую панель"
   },

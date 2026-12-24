@@ -64,6 +64,8 @@
     "newSession": "새 세션",
     "newSessionButton": "새로 만들기",
     "filter": "검색",
+    "filterStatus": "상태별 필터링",
+    "closeSearch": "검색 닫기",
     "noResults": "결과 없음",
     "collapse": "사이드바 접기"
   },

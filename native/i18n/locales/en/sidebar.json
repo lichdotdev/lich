@@ -65,6 +65,8 @@
     "newSession": "New session",
     "newSessionButton": "New",
     "filter": "Search",
+    "filterStatus": "Filter by status",
+    "closeSearch": "Close search",
     "noResults": "No results",
     "collapse": "Collapse sidebar"
   },

@@ -65,6 +65,8 @@
     "newSession": "Nueva sesión",
     "newSessionButton": "Nueva",
     "filter": "Buscar",
+    "filterStatus": "Filtrar por estado",
+    "closeSearch": "Cerrar búsqueda",
     "noResults": "Sin resultados",
     "collapse": "Contraer la barra lateral"
   },

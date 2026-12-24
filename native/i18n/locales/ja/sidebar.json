@@ -65,6 +65,8 @@
     "newSession": "新しいセッション",
     "newSessionButton": "新規",
     "filter": "検索",
+    "filterStatus": "状態で絞り込む",
+    "closeSearch": "検索を閉じる",
     "noResults": "結果なし",
     "collapse": "サイドバーを折りたたむ"
   },

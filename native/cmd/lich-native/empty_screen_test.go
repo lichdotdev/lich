@@ -50,7 +50,7 @@ func TestEmptyScreensButtonStandsOnTheLiftedFill(t *testing.T) {
 	}
 }
 
-// Sessions and Bots now share the same layout notice. Only the action
+// Sessions and Bots share the same layout notice. Only the action
 // creates a session, regardless of which list is on screen.
 func TestLayoutNoticeFitsBothSidebarLists(t *testing.T) {
 	var click ui.Clickable

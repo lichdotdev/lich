@@ -166,3 +166,17 @@ func TestSidebarSearchKeepsChannelRenameUntilItsRowLeaves(t *testing.T) {
 		t.Fatal("the hidden channel rename still holds the keyboard")
 	}
 }
+
+func TestSidebarSearchButtonHints(t *testing.T) {
+	b := searchRig(t)
+	for _, button := range []struct {
+		x    float32
+		hint string
+	}{{162, "Filter by status"}, {186, "Close search"}} {
+		b.hover(f32.Pt(button.x, 22))
+		b.frames(3)
+		if !b.shows(button.hint) {
+			t.Errorf("missing %q on hover", button.hint)
+		}
+	}
+}
