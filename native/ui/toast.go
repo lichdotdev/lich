@@ -237,6 +237,9 @@ type Toaster struct {
 	hidden  bool
 	hovered bool
 	pressed bool
+	// over is the pointer itself on the stack, which hovered outlives while
+	// a press dragged off it is held.
+	over bool
 	// covers are where the last frame drew each toast, in the pixels of the
 	// context Layout ran in; none with no toast up.
 	covers []Cover
@@ -247,6 +250,20 @@ func (t *Toaster) Covers() []Cover {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return slices.Clone(t.covers)
+}
+
+// Empty reports whether the stack has no toast, not even one on its way out.
+func (t *Toaster) Empty() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return len(t.stack.entries) == 0
+}
+
+// Hovered reports whether the pointer was on the stack at its last frame.
+func (t *Toaster) Hovered() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.hovered
 }
 
 // Show raises t, or replaces the toast with its ID, and returns that ID.
