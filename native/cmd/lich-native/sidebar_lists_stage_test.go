@@ -102,8 +102,7 @@ func TestAReloadKeepsAnEmptyList(t *testing.T) {
 	}
 }
 
-// The stage says every session is in a layout only when the rows of the list on
-// screen are all panes.
+// The layout notice applies to the displayed list, whether Sessions or Bots.
 func TestAllInALayoutIsSaidOfTheListShown(t *testing.T) {
 	for name, c := range map[string]struct {
 		sessions []string
