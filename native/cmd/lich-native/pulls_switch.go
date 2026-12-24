@@ -2,6 +2,7 @@ package main
 
 import (
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -51,6 +52,20 @@ func (p *pullsScreen) swapDrafts(from, to string) {
 	}
 	delete(p.drafts, to)
 	p.drafts[from] = out
+}
+
+// setCodeFont redraws the Files tab's cards, the other projects' too, which
+// keep the diffs they were built with.
+func (p *pullsScreen) setCodeFont(family string, size unit.Sp) error {
+	f := p.view.files
+	changed := family != f.family || size != f.size
+	if err := f.setFont(family, size); err != nil || !changed {
+		return err
+	}
+	for _, d := range p.drafts {
+		dropViews(d.cards)
+	}
+	return nil
 }
 
 // draftsOf is where path's boxes are now, on screen or stowed: what a write

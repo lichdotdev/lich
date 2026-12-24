@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sync"
 	"testing"
@@ -411,5 +412,108 @@ func TestPullsLateMergeLeavesAnotherPullRequestsDialog(t *testing.T) {
 	landed(t, v, "/repo")
 	if !v.mergeEdit.open {
 		t.Error("7's merge landing closed 8's dialog")
+	}
+}
+
+func TestPullsCodeFontReachesAnotherProjectsCards(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	files := withFiles(t, s)
+	review, err := newReviewPanel(s.u.client, &s.u.root, new(commentStore), "monospace", 12, s.r.invalidate, func(ui.Toast) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.u.review, s.u.extension = review, new(extensionScreen)
+	files.takeRead("ua", &diffRead{text: pullsDiff})
+	path := files.order[0]
+	old := files.cards[path].ensureView(files)
+	if old == nil {
+		t.Fatal("no view for a's card")
+	}
+	s.switchTo("b")
+	if err := s.u.setCodeFont("monospace", 20); err != nil {
+		t.Fatal(err)
+	}
+	s.switchTo("a")
+	files.takeRead("ua", &diffRead{text: pullsDiff})
+	if files.cards[path].ensureView(files) == old {
+		t.Error("a's diff is still drawn at the size it was built with")
+	}
+}
+
+// A batch in flight is its project's: it neither holds another's Send nor
+// comes back after it lands.
+func TestPullsBatchInFlightStaysWithItsProject(t *testing.T) {
+	for _, refused := range []bool{false, true} {
+		s := newSwitchRig(t, api.ForgeGitHub)
+		files := withFiles(t, s)
+		store := files.comments
+		var done []func(error)
+		submit := func(_ api.RequestOptions, d func(error)) bool { done = append(done, d); return true }
+		store.add("ta", "a.go", "1", "x")
+		files.batch.note.SetText("please fix")
+		files.batch.sendBatch(store, "ta", submit, nil)
+		s.switchTo("b")
+		store.add("tb", "b.go", "1", "y")
+		files.batch.sendBatch(store, "tb", submit, nil)
+		if len(done) != 2 {
+			t.Fatalf("refused=%v: a's send holds b's batch: %d sends", refused, len(done))
+		}
+		s.switchTo("a")
+		if files.batch.sending == nil {
+			t.Fatalf("refused=%v: back on a with the send in flight, Send is free", refused)
+		}
+		s.switchTo("b")
+		var err error
+		if refused {
+			err = errors.New("refused")
+		}
+		done[0](err)
+		s.switchTo("a")
+		files.batch.settle(store)
+		left, note := len(store.list("ta")), files.batch.note.Text()
+		if refused && (left != 1 || note != "please fix") {
+			t.Errorf("the refused batch was lost: %d comments, note %q", left, note)
+		}
+		if !refused && (left != 0 || note != "") {
+			t.Errorf("the sent batch came back: %d comments, note %q", left, note)
+		}
+	}
+}
+
+func TestPullsLateReviewLeavesTheSummaryTypedSince(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	v := &s.u.pulls.view
+	release := heldWrites(t, s.u, http.StatusOK, "project.SubmitReview")
+	s.u.pulls.openPR(7)
+	v.submit.summary.SetText("sent")
+	go s.u.submitPR("/a", backend.PRDetail{Number: 7, URL: "u7"}, "approve", "sent", v.pendingOf("u7"))
+	waitFor(t, "the review in flight", func() bool { return v.busyNow() == "submit" })
+	v.submit.summary.SetText("sent and then some")
+	release()
+	landed(t, v, "/a")
+	if got := v.submit.summary.Text(); got != "sent and then some" {
+		t.Errorf("the landed review emptied what was typed since: %q", got)
+	}
+}
+
+func TestPullsLandedMergeClosesItsOwnDialog(t *testing.T) {
+	for status, stays := range map[int]bool{http.StatusOK: false, http.StatusInternalServerError: true} {
+		u, r := pullsFrames(t)
+		r.waitFor(t, "Fix the thing")
+		r.clickLabel(t, "Fix the thing")
+		r.waitFor(t, "fix → main")
+		v := &u.pulls.view
+		v.tabs.Selected = int(tabCommits)
+		d := *u.pulls.store.detail("/repo", 7).val
+		release := heldWrites(t, u, status, "project.MergePullRequest")
+		v.mergeEdit.show("squash", false, d)
+		r.settle(t)
+		r.pressKeys(key.NameReturn)
+		waitFor(t, "the merge in flight", func() bool { return v.busyNow() == "merge" })
+		release()
+		landed(t, v, "/repo")
+		if v.mergeEdit.open != stays {
+			t.Errorf("merge answered %d: dialog open=%v, want %v", status, v.mergeEdit.open, stays)
+		}
 	}
 }
