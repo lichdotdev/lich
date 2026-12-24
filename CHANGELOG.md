@@ -182,6 +182,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Kiro CLI 3 sessions keep their resume, context readout and search.** lich opens Kiro CLI 3.0 and later on its V2 engine, in the terminal and in the chat, even if you chose V3 in Kiro's settings, because it cannot read V3 conversations yet. A conversation started on the V3 engine does not resume in lich; open it in a shell with `kiro-cli chat --v3 --resume-id <id>`.
 - **The click after closing a menu or a popover works, and Escape closes whichever is on top.** That holds for a popover whose search you are typing in, for the notifications and guides over a session, and for a menu open in a dialog, which stays open with what you typed.
 - **The Agent menu in New bot and the First menu in New channel open under their field.** They opened off to the side.
+- **The Pulls screen follows you to the project you switch to.** It used to stay on the previous project, with its search, until you closed it. What you had typed and not sent stays with its own project.
 
 ### Security
 

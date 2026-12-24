@@ -327,8 +327,8 @@ func (u *window) hotkeyTab(step int) {
 	if !ok {
 		return
 	}
-	u.uncoverStage()
 	if target == "" {
+		u.uncoverStage()
 		u.model.showHome()
 		u.saveScreen("")
 		return

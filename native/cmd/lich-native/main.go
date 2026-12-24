@@ -787,6 +787,7 @@ func (u *window) layout(gtx C) error {
 	if u.model.takeOpened() {
 		u.uncoverStage()
 	}
+	u.followPulls()
 	v := u.stageView(gtx.Now)
 	u.extension.follow(activeContext(v))
 	u.frameTour(gtx)
@@ -976,7 +977,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						u.usageStage(gtx)
 						return D{Size: gtx.Constraints.Max}
 					}
-					if u.pulls.open && !v.home {
+					if u.pullsShown(v) {
 						u.pulls.files = filesInput{activeID: v.in.sessionID, injector: u.injector, submitter: u.terms.submitter, code: u.code}
 						u.applyPulls(u.pulls.layout(gtx, u.theme))
 						return D{Size: gtx.Constraints.Max}
@@ -1305,6 +1306,13 @@ func (u *window) actGit(gtx C, v stageView) {
 	}
 }
 
+// pullsShown is whether Pulls covers the stage.
+func (u *window) pullsShown(v stageView) bool {
+	// A dropped server's cover comes first: what Pulls would read is stale.
+	_, away := detachedTab(v.tabs, v.project)
+	return u.pulls.open && !v.home && !away
+}
+
 // gitShown is whether Changes is open and has room to draw.
 func (u *window) gitShown(v stageView) bool {
 	return u.git.open && !v.home && !u.settings.open
@@ -1392,8 +1400,14 @@ func (u *window) takeUncover() {
 // uncoverStage takes away the screens that cover the stage, Settings, Pulls
 // and an extension's, so the session put on it shows.
 func (u *window) uncoverStage() {
-	u.settings.hide()
 	u.pulls.hide()
+	u.uncoverForProject()
+}
+
+// uncoverForProject is uncoverStage for a switch of project alone, which Pulls
+// stays up across.
+func (u *window) uncoverForProject() {
+	u.settings.hide()
 	u.extension.hide()
 	u.usageView.hide()
 	if u.git != nil {

@@ -74,7 +74,10 @@ func (u *window) applyTopbar(act topbarAction) {
 		u.toggleExtensionsScreen()
 	}
 	if act.home || act.show != "" {
-		u.pulls.hide()
+		// A project tab leaves Pulls up, to follow it.
+		if act.home {
+			u.pulls.hide()
+		}
 		u.extension.hide()
 		u.usageView.hide()
 		u.git.open = false
@@ -217,10 +220,16 @@ func (u *window) showProject(id string) {
 	u.saveScreen(id)
 }
 
-// showStripTab puts a strip tab on screen: a project, or a layout.
+// showStripTab puts a strip tab on screen: a project, or a layout. A project
+// keeps Pulls up, which follows it; a layout is its sessions, and the tab of
+// the project already on screen is the way back to them.
 func (u *window) showStripTab(id string) {
-	u.uncoverStage()
+	if id == u.model.shownProjectID() {
+		u.pulls.hide()
+	}
+	u.uncoverForProject()
 	if u.model.showLayout(u.ctx, id) {
+		u.pulls.hide()
 		u.model.invalidate()
 		return
 	}
