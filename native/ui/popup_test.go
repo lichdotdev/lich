@@ -3,15 +3,18 @@ package ui
 import (
 	"image"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/input"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/unit"
+	"gioui.org/widget"
 )
 
 func TestPopupPlace(t *testing.T) {
@@ -122,5 +125,198 @@ func TestPopupNeverCoversItsAnchorAndLimitsItsHeight(t *testing.T) {
 	beside := popupPlace{side: SideRight}
 	if lim := beside.limit(gtx, image.Rect(150, 100, 190, 130), image.Pt(120, 40), window); lim.X != 145 || lim.Y != 390 {
 		t.Errorf("limit %v for a popup beside an anchor near the right edge: the left has the room: 145 wide, and the window inside tall", lim)
+	}
+}
+
+// A click whose press and release arrive in one frame, in a window whose
+// animations ask for frames: Gio replays the frame's events when a widget runs
+// a command, and drops those nobody asked for. A dropped release leaves the
+// pointer held on what is gone, and the next click goes there.
+func TestTheClickAfterAnOutsidePressIsNotLost(t *testing.T) {
+	cases := map[string]func(th *Theme, root *Root) (layout func(gtx C), toggle func(open bool), opened func() bool){
+		"panel": func(th *Theme, root *Root) (func(gtx C), func(bool), func() bool) {
+			var s DropdownPanelState
+			content := func(gtx C, _ *Theme) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} }
+			return func(gtx C) {
+					th.DropdownPanel(root, &s, dropdownWidth, content).Layout(gtx, func(C) D { return D{Size: triggerSize} })
+				},
+				func(bool) { s.OpenAt(triggerAt) }, s.Opened
+		},
+		"menu": func(th *Theme, root *Root) (func(gtx C), func(bool), func() bool) {
+			var s MenuState
+			return func(gtx C) {
+					th.DropdownMenu(root, &s, []MenuEntry{{Label: "A"}}).Layout(gtx, func(C) D { return D{Size: triggerSize} })
+				},
+				func(bool) { s.OpenAt(image.Point{}) }, s.Opened
+		},
+		"dialog": func(th *Theme, _ *Root) (func(gtx C), func(bool), func() bool) {
+			var s DialogState
+			open := false
+			return func(gtx C) {
+					if th.Dialog(&s, open, "Title", "").Layout(gtx) {
+						open = false
+					}
+				},
+				func(o bool) { open = o }, func() bool { return open }
+		},
+	}
+	for name, build := range cases {
+		t.Run(name, func(t *testing.T) {
+			g, th := &menuRig{size: image.Pt(800, 600)}, testTheme()
+			popup, open, opened := build(th, &g.root)
+			var under Clickable
+			now, clicks := time.Unix(0, 0), 0
+			frame := func() {
+				g.ops.Reset()
+				gtx := layout.Context{Ops: &g.ops, Source: g.router.Source(), Now: now, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(g.size)}
+				g.root.Layout(gtx, func(gtx C) D {
+					gtx.Execute(op.InvalidateCmd{})
+					if under.Clicked(gtx) {
+						clicks++
+					}
+					popup(gtx)
+					return under.Layout(gtx, func(gtx C) D { return D{Size: g.size} })
+				})
+				g.router.Frame(&g.ops)
+				now = now.Add(time.Second)
+			}
+			frame()
+			open(true)
+			frame()
+			frame()
+			corner := image.Pt(790, 590)
+			g.click(pointer.ButtonPrimary, corner)
+			frame()
+			if opened() || clicks > 0 {
+				t.Fatalf("after a click outside: open %v, %d clicks under it; want closed, none", opened(), clicks)
+			}
+			frame()
+			frame()
+			g.click(pointer.ButtonPrimary, corner)
+			frame()
+			if clicks != 1 {
+				t.Errorf("the click after it reached what it was on %d times, want 1", clicks)
+			}
+		})
+	}
+}
+
+// The same for a click on a dialog's own ground, which nothing answers.
+func TestTheClickAfterOneOnADialogsGroundIsNotLost(t *testing.T) {
+	g, th := &menuRig{size: image.Pt(800, 600)}, testTheme()
+	var s DialogState
+	open, now := true, time.Unix(0, 0)
+	frame := func() {
+		g.ops.Reset()
+		gtx := layout.Context{Ops: &g.ops, Source: g.router.Source(), Now: now, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(g.size)}
+		gtx.Execute(op.InvalidateCmd{})
+		if th.Dialog(&s, open, "Title", "").Layout(gtx) {
+			open = false
+		}
+		g.router.Frame(&g.ops)
+		now = now.Add(time.Second)
+	}
+	frame()
+	frame()
+	g.click(pointer.ButtonPrimary, image.Pt(400, 300))
+	frame()
+	frame()
+	if !open {
+		t.Fatal("a click on the dialog closed it")
+	}
+	g.click(pointer.ButtonPrimary, image.Pt(790, 590))
+	frame()
+	if open {
+		t.Error("the click on the scrim after it was lost")
+	}
+}
+
+// What closes a menu or a panel draws one more frame: its trigger may have been
+// laid out lit in this one, and what was under it takes the keyboard back.
+func TestAClosedPanelAsksForTheNextFrame(t *testing.T) {
+	g, th := newEscapeRig(), testTheme()
+	var s DropdownPanelState
+	g.body = func(gtx C) {
+		th.DropdownPanel(&g.root, &s, dropdownWidth, func(gtx C, _ *Theme) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} }).Layout(gtx, trigger)
+	}
+	g.frame()
+	s.OpenAt(triggerAt)
+	g.settle(t)
+	if !g.root.MenuOpen() {
+		t.Error("an open panel is not told as open")
+	}
+	g.press(key.NameEscape)
+	g.frame()
+	if s.Opened() {
+		t.Fatal("Escape did not close the panel")
+	}
+	if _, wake := g.router.WakeupTime(); !wake {
+		t.Error("the frame that closed the panel asked for no next frame")
+	}
+	g.frame()
+	if g.root.MenuOpen() {
+		t.Error("a closed panel is told as open")
+	}
+}
+
+// The same for a click on a field's edge in a panel, past where its text is.
+func TestTheClickAfterOneOnAFieldInAPanelIsNotLost(t *testing.T) {
+	g, th := newEscapeRig(), testTheme()
+	var s DropdownPanelState
+	var search widget.Editor
+	var row Clickable
+	clicks := 0
+	g.body = func(gtx C) {
+		gtx.Execute(op.InvalidateCmd{})
+		th.DropdownPanel(&g.root, &s, dropdownWidth, func(gtx C, th *Theme) D {
+			if row.Clicked(gtx) {
+				clicks++
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(th.Input(&search, "").Layout),
+				layout.Rigid(func(gtx C) D {
+					return row.Layout(gtx, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, dropdownRow)} })
+				}))
+		}).Layout(gtx, trigger)
+	}
+	g.frame()
+	s.OpenAt(triggerAt)
+	g.frame()
+	g.frame()
+	g.click(pointer.ButtonPrimary, s.Box().Min.Add(image.Pt(7, 7)))
+	g.frame()
+	g.frame()
+	if !g.router.Source().Focused(&search) {
+		t.Fatal("the click missed the field")
+	}
+	g.click(pointer.ButtonPrimary, image.Pt(s.Box().Min.X+20, s.Box().Max.Y-10))
+	g.frame()
+	if clicks != 1 {
+		t.Errorf("the row under the field heard %d clicks, want 1", clicks)
+	}
+}
+
+// The same for a click on a tooltip's trigger that answers none, in a panel.
+func TestTheClickAfterOneOnATooltipInAPanelIsNotLost(t *testing.T) {
+	g, th := newEscapeRig(), testTheme()
+	var s DropdownPanelState
+	var tip Tooltip
+	g.body = func(gtx C) {
+		gtx.Execute(op.InvalidateCmd{})
+		th.DropdownPanel(&g.root, &s, dropdownWidth, func(gtx C, th *Theme) D {
+			return th.Tooltip(&g.root, &tip, "x").Layout(gtx, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} })
+		}).Layout(gtx, trigger)
+	}
+	g.frame()
+	s.OpenAt(triggerAt)
+	g.frame()
+	g.frame()
+	g.click(pointer.ButtonPrimary, s.Box().Min.Add(image.Pt(20, 20)))
+	g.frame()
+	g.frame()
+	g.click(pointer.ButtonPrimary, image.Pt(790, 590))
+	g.frame()
+	if s.Opened() {
+		t.Error("the click outside after it was lost")
 	}
 }

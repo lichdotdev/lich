@@ -135,6 +135,7 @@ func (c *markdownCell) selectEvents(gtx C, th *ui.Theme) {
 			s.group.kept = true
 		}
 	}
+	gtx.Event(pointer.Filter{Target: &s.elsewhere, Kinds: pointer.Release}) // unasked for, Gio may lose it and hold the pointer
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: s, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel})
 		if !ok {

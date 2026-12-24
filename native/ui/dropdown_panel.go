@@ -123,21 +123,24 @@ func (p DropdownPanelStyle) Layout(gtx C, trigger layout.Widget) D {
 	if !s.open {
 		return dims
 	}
-	if s.backdrop.pressed(gtx) || p.escaped(gtx) {
+	if s.backdrop.pressed(gtx) || p.escaped(gtx, &s.backdrop) {
 		s.open = false
 		return dims
 	}
 	p.theme.Overlays.count()
+	p.Root.menus++
 	macro := op.Record(gtx.Ops)
 	p.overlay(gtx)
 	op.Defer(gtx.Ops, macro.Stop())
 	return dims
 }
 
-func (p DropdownPanelStyle) escaped(gtx C) bool {
+// escaped reports an Escape pressed with the focus on focus, or anywhere when
+// that is nil.
+func (p DropdownPanelStyle) escaped(gtx C, focus event.Tag) bool {
 	escaped := false
 	for {
-		ev, ok := gtx.Event(key.FocusFilter{Target: &p.State.backdrop}, key.Filter{Focus: &p.State.backdrop, Name: key.NameEscape})
+		ev, ok := gtx.Event(key.FocusFilter{Target: &p.State.backdrop}, key.Filter{Focus: focus, Name: key.NameEscape})
 		if !ok {
 			return escaped
 		}
@@ -154,7 +157,8 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	defer op.Offset(s.origin.Mul(-1)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Constraints{Max: p.Root.window}
 	s.backdrop.layout(gtx, p.Root.window)
-	if s.focus {
+	// Nobody holds the focus once a dialog over the panel took it and closed.
+	if s.focus || gtx.Focused(nil) {
 		gtx.Execute(key.FocusCmd{Tag: &s.backdrop})
 		s.focus = false
 	}
@@ -184,6 +188,12 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	// room is, so its content holds to it, never moved over the trigger.
 	if lim := place.limit(gtx, anchor, size, window); size.Y > lim.Y {
 		size, call = p.measure(gtx, core, on, min(maxH, lim.Y))
+	}
+	if p.escaped(gtx, nil) {
+		// Asked once the content has been: a field of it that answers Escape,
+		// or a menu open in it, takes its own first.
+		s.open = false
+		p.Root.menus--
 	}
 	anchor = p.anchor(size)
 	box, side := place.box(gtx, anchor, size, window)
