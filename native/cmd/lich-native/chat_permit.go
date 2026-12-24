@@ -53,6 +53,7 @@ func (u *window) permitActs(gtx C, p *chatPane, id string, it *backend.ChatItem)
 			continue
 		}
 		if e.Name == key.NameEscape {
+			u.theme.Overlays.Took(gtx, ev)
 			u.answerChat(id, it.ID, permitOption(it.Permission, api.PermitRejectOnce))
 			continue
 		}

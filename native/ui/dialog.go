@@ -162,10 +162,10 @@ func (c *OverlayCount) TakeHeldEscape(gtx C) {
 // the release goes to another one.
 func (c *OverlayCount) ReleaseEscape() { c.escape = false }
 
-// took notes a key event a popup or a dialog read; a Theme with no count
-// ignores it. What follows a press is taken at once: a reader under it would
+// Took notes a key event read by what an Escape shuts or answers; a Theme with
+// no count ignores it. What follows a press is taken at once: a reader under it would
 // otherwise take the release in this same frame.
-func (c *OverlayCount) took(gtx C, ev event.Event) {
+func (c *OverlayCount) Took(gtx C, ev event.Event) {
 	if ke, ok := ev.(key.Event); ok && c != nil && ke.Name == key.NameEscape {
 		c.escape = ke.State == key.Press
 		c.TakeHeldEscape(gtx)
@@ -221,7 +221,7 @@ func (s *DialogState) dismissed(gtx C, overlays *OverlayCount) bool {
 		if !ok {
 			break
 		}
-		overlays.took(gtx, ev)
+		overlays.Took(gtx, ev)
 		if ke, ok := ev.(key.Event); ok && ke.State == key.Press {
 			dismissed = true
 		}

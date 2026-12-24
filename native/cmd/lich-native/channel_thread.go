@@ -69,12 +69,12 @@ func (u *window) channelActs(gtx C, p *chatPane, c api.Channel, msgs []api.Chann
 	p.cardActs(gtx)
 	p.quoteActs(gtx)
 	sent := personSent(msgs)
-	submit := p.search.acts(gtx, &p.editor, sent)
+	submit := p.search.acts(gtx, &p.editor, sent, u.theme.Overlays)
 	p.refPick.blocked = p.search.open
 	p.mention.blocked = p.search.open
 	if !p.refPick.blocked {
-		p.mention.act(gtx, &p.editor)
-		p.refPick.act(gtx, &p.editor)
+		p.mention.act(gtx, &p.editor, u.theme.Overlays)
+		p.refPick.act(gtx, &p.editor, u.theme.Overlays)
 	}
 	u.channelFiles(p, c, len(msgs))
 	if !p.search.open {
@@ -193,9 +193,9 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	gtx.Constraints.Max.X = d.Size.X
 	checkout := u.model.projectPath(c.ProjectID)
 	files, _, _ := p.files.get()
-	p.mention.refresh(gtx, &p.editor, files, u.mentionMembers(c))
+	p.mention.refresh(gtx, &p.editor, files, u.mentionMembers(c), u.theme.Overlays)
 	p.mention.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
-	p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(checkout); return refs })
+	p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(checkout); return refs }, u.theme.Overlays)
 	p.refPick.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
 	return d
 }

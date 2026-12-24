@@ -206,7 +206,7 @@ func (u *window) questionActs(gtx C, p *chatPane, sv sessionView, it *backend.Ch
 		q.submit(asks, reply)
 		return
 	}
-	q.keys(gtx, asks, reply)
+	q.keys(gtx, asks, reply, u.theme.Overlays)
 }
 
 // questionFieldActs runs ask i's own field: Enter answers with it, Esc
@@ -217,6 +217,7 @@ func (u *window) questionFieldActs(gtx C, q *chatQuiz, asks []api.ChatAsk, i int
 		if !ok {
 			break
 		}
+		u.theme.Overlays.Took(gtx, ev)
 		if e, ok := ev.(key.Event); ok && e.State == key.Press {
 			reply(api.ChatQReplied{Declined: true})
 		}
@@ -238,7 +239,7 @@ const chatQuizDigits = 9
 // keys runs the card's own keys on ask a: a digit picks its option, the
 // arrows walk the rows, Space marks one of several, Enter takes the row the
 // keys stand on, Esc declines.
-func (q *chatQuiz) keys(gtx C, asks []api.ChatAsk, reply func(api.ChatQReplied)) {
+func (q *chatQuiz) keys(gtx C, asks []api.ChatAsk, reply func(api.ChatQReplied), overlays *ui.OverlayCount) {
 	step := q.step
 	a := asks[step]
 	filters := []event.Filter{
@@ -254,6 +255,7 @@ func (q *chatQuiz) keys(gtx C, asks []api.ChatAsk, reply func(api.ChatQReplied))
 		if !ok {
 			return
 		}
+		overlays.Took(gtx, ev)
 		e, ok := ev.(key.Event)
 		if !ok || e.State != key.Press {
 			continue

@@ -152,7 +152,7 @@ func slashMatches(cmds []backend.ChatCommand, query string) []backend.ChatComman
 // act runs the clicks and keys the open list takes, before the editor reads
 // its own: while it is open, Enter and Tab complete the command under the
 // cursor instead of sending, the arrows walk it and Escape shuts it.
-func (s *chatSlash) act(gtx C, ed *widget.Editor) {
+func (s *chatSlash) act(gtx C, ed *widget.Editor, overlays *ui.OverlayCount) {
 	for i := range s.shown {
 		if s.rows[i].Clicked(gtx) {
 			s.pick(ed, i)
@@ -160,7 +160,7 @@ func (s *chatSlash) act(gtx C, ed *widget.Editor) {
 		}
 	}
 	if len(s.shown) > 0 {
-		s.keys(gtx, ed)
+		s.keys(gtx, ed, overlays)
 	}
 }
 
@@ -168,7 +168,7 @@ func (s *chatSlash) act(gtx C, ed *widget.Editor) {
 // has been laid out, which is where it takes typed text, so the frame that
 // took a keystroke draws the list it leaves. A list open asks for its keys in
 // that frame too: the next key is routed by the filters of this one.
-func (s *chatSlash) refresh(gtx C, ed *widget.Editor, cmds []backend.ChatCommand) {
+func (s *chatSlash) refresh(gtx C, ed *widget.Editor, cmds []backend.ChatCommand, overlays *ui.OverlayCount) {
 	was := len(s.shown) > 0
 	s.shown = nil
 	_, caret := ed.Selection()
@@ -194,7 +194,7 @@ func (s *chatSlash) refresh(gtx C, ed *widget.Editor, cmds []backend.ChatCommand
 		s.rows = make([]ui.Clickable, len(shown))
 	}
 	s.flush(ed)
-	s.keys(gtx, ed)
+	s.keys(gtx, ed, overlays)
 	s.flush(ed)
 }
 
@@ -206,7 +206,7 @@ func (s *chatSlash) flush(ed *widget.Editor) {
 	s.picking = false
 }
 
-func (s *chatSlash) keys(gtx C, ed *widget.Editor) {
+func (s *chatSlash) keys(gtx C, ed *widget.Editor, overlays *ui.OverlayCount) {
 	var filters []event.Filter
 	for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameReturn, key.NameEnter, key.NameTab, key.NameEscape} {
 		filters = append(filters, key.Filter{Focus: ed, Name: name})
@@ -226,6 +226,7 @@ func (s *chatSlash) keys(gtx C, ed *widget.Editor) {
 		case key.NameUpArrow:
 			s.cursor, s.moved = (s.cursor+len(s.shown)-1)%len(s.shown), true
 		case key.NameEscape:
+			overlays.Took(gtx, ev)
 			s.dismissed, s.shown = slashSigil+s.query, nil
 		default:
 			s.picking = true

@@ -3340,6 +3340,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   open over Maximize (it needs `HTMAXBUTTON` from the fork's hit test). On macOS the traffic lights sit where
   AppKit puts them in its 28pt title bar, not centered on the 44dp topbar, and a double click on the empty
   strip does not zoom; neither was looked at on a Mac.
+- **A held Escape still repeats through the window's other fields.** Menus, popovers, dialogs and a chat's or a
+  channel's own readers take the repeats (`OverlayCount.Took`). These do not, so a repeat reaches what is under
+  them: the dock (comment, file search, conflict resolver), the sidebar filter, Pulls (its keys, the job log
+  search, linking a pull request), the git ref and worktree base searches, Settings (search, recording a
+  shortcut), the screens Escape closes (Settings, Services, Usage, an extension's, a theme trial, Welcome), a
+  bot's routine form, the browser (address, page dialog, notes), inline rename, drag reorder and a markdown
+  selection.
 - **The native window finds fonts through fontconfig on Linux and by scanning the font folders on Windows and
   macOS** (`native/fonts/locate_fontconfig.go`, `native/fonts/locate_fontscan.go`): neither ships fontconfig,
   and a window that shelled out to `fc-match` there closed at launch. The scan (go-text's fontscan) marks a
