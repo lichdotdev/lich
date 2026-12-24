@@ -36,9 +36,8 @@ var (
 	icWelcome      = icons.Lucide("book-open")
 )
 
-// topbar is the native window's top strip, the brand over the app rail, the
-// project tabs from the stage's edge and the extensions' screens on the
-// right, and the app rail itself (rail.go). The native window has no Home tab.
+// topbar is the native window's top strip, the brand over the app rail and the
+// project tabs from the stage's edge, and the app rail itself (rail.go). The native window has no Home tab.
 type topbar struct {
 	root  *ui.Root
 	brand ui.Clickable
@@ -64,13 +63,14 @@ type topbar struct {
 	confirm  closeConfirm
 	controls captionControls
 
-	// surfaceClicks are the extension surfaces' buttons
-	// (topbar_extensions.go).
+	// surfaces and surfaceClicks are the extension surfaces' buttons on the
+	// rail (rail_extensions.go).
+	surfaces      layout.List
 	surfaceClicks map[extensionKey]*ui.Clickable
 }
 
 func newTopbar(root *ui.Root) *topbar {
-	return &topbar{root: root, list: layout.List{Axis: layout.Horizontal},
+	return &topbar{root: root, list: layout.List{Axis: layout.Horizontal}, surfaces: layout.List{Axis: layout.Vertical},
 		tabs: map[string]*tabState{}, hints: map[string]*ui.Tooltip{}, tour: new(driver.Tour)}
 }
 
@@ -178,24 +178,24 @@ func (t *topbar) place(gtx C, p image.Point, w layout.Widget) {
 	w(gtx)
 }
 
-// rightSide lays the extensions' surfaces out flush right, then the window's
-// buttons, centered in the band, and answers how wide they are.
+// rightSide lays the window's buttons out flush right, centered in the band,
+// and answers how wide they are.
 func (t *topbar) rightSide(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) int {
+	if !f.chrome.buttonsShown(f.windowButtons) || len(f.caption.right) == 0 {
+		return 0
+	}
 	macro := op.Record(gtx.Ops)
 	row := gtx
 	row.Constraints.Min = image.Point{}
-	children := t.extensionButtons(th, f, act)
 	pad := gtx.Dp(gutter)
-	if f.chrome.buttonsShown(f.windowButtons) && len(f.caption.right) > 0 {
-		children = append(children,
-			layout.Rigid(func(gtx C) D { return th.CaptionDivider(gtx, gutter, captionSeparator) }),
-			layout.Rigid(func(gtx C) D { return t.captionButtons(gtx, th, f, f.caption.right, act) }))
-		// Windows' buttons sit in the window's corner, as its own do.
-		if f.caption.style == captionStyleWindows {
-			pad = 0
-		}
+	// Windows' buttons sit in the window's corner, as its own do.
+	if f.caption.style == captionStyleWindows {
+		pad = 0
 	}
-	d := layout.Flex{Alignment: layout.Middle}.Layout(row, children...)
+	d := layout.Flex{Alignment: layout.Middle}.Layout(row,
+		layout.Rigid(func(gtx C) D { return th.CaptionDivider(gtx, gutter, captionSeparator) }),
+		layout.Rigid(func(gtx C) D { return t.captionButtons(gtx, th, f, f.caption.right, act) }),
+	)
 	call := macro.Stop()
 	x := gtx.Constraints.Max.X - pad - d.Size.X
 	defer op.Offset(image.Pt(x, (gtx.Constraints.Max.Y-d.Size.Y)/2)).Push(gtx.Ops).Pop()

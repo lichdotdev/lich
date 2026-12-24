@@ -2386,9 +2386,13 @@ A routine that came due reads in the chat as one muted line, `repeat`, its name 
 The column on the canvas at the window's left (`rail.go`), 38 wide, no island: 32x28 buttons at `RadiusXL` a
 gutter in from the window's edge and a gutter off the sidebar, 16px icons, `Space(1.5)` apart, the open screen's
 filled with `Accent`. At its top Agents, Pull requests, Services
-(with a project on screen) and Usage; at its foot Notifications, Extensions, Guides (with the Welcome) and
-Settings. It is the only way into those screens from the chrome: the top bar keeps the lich mark over the rail,
-the project tabs from the stage's edge and the extensions' own screens. Agents leaves any of them. Notifications
+(with a project on screen), Usage and one button per extension screen, in the extensions' order
+(`rail_extensions.go`); at its foot Notifications, Extensions, Guides (with the Welcome) and
+Settings. It is the only way into those screens from the chrome: the top bar keeps the lich mark over the rail
+and the project tabs from the stage's edge. Agents leaves any of them. An extension's button is the rail's own,
+its `iconFile` picture in its colors or as a silhouette, and wears an amber dot while the extension restarts, a red
+one once it failed. A window too low for them all scrolls the extensions' buttons alone, with no scrollbar; the
+foot takes its room first. Notifications
 wear an amber dot while something is pending, Extensions a red one while an update is out. Extensions is a
 screen of its own, without Settings' nav.
 

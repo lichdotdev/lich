@@ -14,12 +14,10 @@ import (
 
 var icExtension = icons.Lucide("puzzle")
 
-// surfaceButton is one extension surface's button on the strip.
+// surfaceButton is one extension surface's button on the app rail.
 type surfaceButton struct {
 	key                 extensionKey
 	title, icon, status string
-	// image, when set, is drawn in place of icon.
-	image *icons.Bitmap
 }
 
 // surfaceButtons is a button per full screen surface of every extension that
@@ -53,39 +51,22 @@ func surfaceDot(th *ui.Theme, status string) (color.NRGBA, bool) {
 	return color.NRGBA{}, false
 }
 
-// extensionButtons are the surfaces' buttons as the strip's children, each
-// followed by its gap.
-func (t *topbar) extensionButtons(th *ui.Theme, f topbarFrame, act *topbarAction) []layout.FlexChild {
-	var kids []layout.FlexChild
-	for _, b := range surfaceButtons(f.extensions) {
-		b.image = f.surfaceImages[b.key]
-		kids = append(kids, layout.Rigid(func(gtx C) D { return t.surfaceButton(gtx, th, b, f.extension == b.key, act) }), ui.Gap(1))
-	}
-	return kids
-}
-
-// surfaceButton opens its surface, and closes it while it is open.
-func (t *topbar) surfaceButton(gtx C, th *ui.Theme, b surfaceButton, open bool, act *topbarAction) D {
-	click := t.surfaceClick(b.key)
-	if click.Clicked(gtx) {
-		act.extension = b.key
-	}
-	var ic icons.Glyph = surfaceGlyph(b.icon)
-	if b.image != nil {
-		ic = b.image
-	}
-	tip := th.Tooltip(t.root, t.hint("extension:"+b.key.ext+"/"+b.key.surface), b.title)
-	tip.Side = ui.SideBottom
-	return tip.Layout(gtx, func(gtx C) D {
-		return layout.Stack{}.Layout(gtx,
-			layout.Stacked(th.BarIconButton(click, ic, open).Layout),
-			layout.Expanded(func(gtx C) D {
-				if c, ok := surfaceDot(th, b.status); ok {
-					return th.CornerDot(gtx, c)
-				}
-				return D{Size: gtx.Constraints.Min}
-			}),
-		)
+// extensionList is the surfaces' buttons, scrolling in what the rail has left
+// between its own.
+func (t *topbar) extensionList(gtx C, on *ui.Theme, f topbarFrame, act *topbarAction) D {
+	buttons := surfaceButtons(f.extensions)
+	return t.surfaces.Layout(gtx, len(buttons), func(gtx C, i int) D {
+		b := buttons[i]
+		click := t.surfaceClick(b.key)
+		if click.Clicked(gtx) {
+			act.extension = b.key
+		}
+		e := railEntry{click: click, icon: surfaceGlyph(b.icon), key: extensionItemID(b.key), hint: b.title, on: f.extension == b.key}
+		if img := f.surfaceImages[b.key]; img != nil {
+			e.icon = img
+		}
+		e.dot, _ = surfaceDot(on, b.status)
+		return layout.Inset{Top: appRailGap}.Layout(gtx, func(gtx C) D { return t.railButton(gtx, on, e) })
 	})
 }
 

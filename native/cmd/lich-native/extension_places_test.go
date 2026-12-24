@@ -49,13 +49,13 @@ func TestPlacedSurfacesAreTheDockAndPanelOnesOfExtensionsThatCanRun(t *testing.T
 	}
 }
 
-func TestTheTopBarOffersOnlyFullScreenSurfaces(t *testing.T) {
+func TestTheAppRailOffersOnlyFullScreenSurfaces(t *testing.T) {
 	var keys []extensionKey
 	for _, b := range surfaceButtons([]backend.Extension{tracker(api.ExtensionRunning)}) {
 		keys = append(keys, b.key)
 	}
 	if !slices.Equal(keys, []extensionKey{{"tracker", "main"}}) {
-		t.Errorf("top bar offers %v, want only the full screen", keys)
+		t.Errorf("the rail offers %v, want only the full screen", keys)
 	}
 }
 
