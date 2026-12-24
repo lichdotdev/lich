@@ -34,6 +34,15 @@ Removing the role removes the bot's routines with it and takes it out of its cha
 home is left on disk for you to delete. Asked in a channel, a bot changes its own role but does not remove it, which
 would close the conversation it is answering from: ask in its own chat, or use the Bot tab.
 
+## Where its sessions go
+
+A bot's session is the bot, its channel seats and routine sessions, and everything any of those opens, at any
+depth. lich files none of what they open in a sidebar folder, by `open_session`, `lich open`, a subagent card,
+a fork or a handoff: it stays under the bot. No folder is created for a bot's subagents, and the bot is not
+moved. A `folder` sent anyway, or a `file_session` on a bot's session, is answered with a line saying it was
+ignored, not with an error. Their tool list has no folder tools and an `open_session` without `folder`. You can
+still drag any of them into a folder in the window, and a bot moved to another agent keeps the folder it was in.
+
 ## Skills
 
 A bot keeps its own skills in its home's `skills/` folder, one folder each holding a `SKILL.md` that opens with

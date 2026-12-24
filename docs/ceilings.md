@@ -1489,7 +1489,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   plugin's pre-tool hook asks `/subagent` before the provider's subagent tool runs, and lich opens a
   general-purpose task as a lich session and vetoes the native call. The card opens in the asking session's checkout
   (`spawn.OpenSubagent`), unless the call asked for worktree isolation, which opens a worktree of its own; it is
-  filed with the asker (in the asker's folder, or one named after it that the asker is filed under too), its
+  filed with the asker (in the asker's folder, or one named after it that the asker is filed under too, and in
+  none when the asker works for a bot), its
   errand is kept past `ticketTTL` for as long as the worker runs,
   the asker hears once per block when the worker waits on a permission, and the report comes back in a
   `worker-finished` envelope (docs/hooks/notification.md), whole as the asker's next chat message, cut at 4000
@@ -1920,8 +1921,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   born in it. The usage-limit notice offering to move a bot is the profile offer of Claude Code and Codex, the
   only providers lich reads a limit for; Crush has no profiles, and an opencode chat cannot move to another profile, so there and on Antigravity it
   is only the picker that starts the bot in a login. The sidebar leads a folder with a bot's face when that bot
-  is filed in it, which is where its workers go (`spawn.subagentFolder`): a bot the person filed elsewhere, or a
-  folder renamed apart from it, loses the face.
+  is filed in it, which only the person does: lich files no bot's session (`spawn.openSession`).
+- **A bot's sessions are kept out of folders by the backend; their tool list only follows when it is next read**
+  (`store.BotSession`, `spawn.openSession`, `spawn.File`, `internal/cli/mcp.go`, `botSessionTools`). The list is
+  read when a conversation starts, so a session made a bot mid-conversation keeps the folder tools and
+  `open_session`'s `folder` until its next one: the folder is ignored and said so. `rename_folder` and
+  `color_folder` called anyway still act on folders other sessions are in. A session filed before this stays
+  where it is, and one opened in the window (a fork from a bot's card) wears whatever the window gives it. Same on
+  all eight providers, which reach both through `lich mcp` or the `lich` command.
 - **A bot's skills are notes lich points at, not the agent's own skills** (`internal/bots/home.go`). They live in
   the bot's home, `<data dir>/lich/bots/<project id>/<name>/skills/<skill>/SKILL.md`, outside every provider's
   skill folders, so no provider lists or loads them: Claude Code's `/skills` does not show them and its model does

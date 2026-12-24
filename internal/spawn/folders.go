@@ -75,7 +75,8 @@ type FileOptions = api.FileSessionOptions
 // it, as it is in the window.
 //
 // target is the session to file, by either of the names it answers to; empty
-// files the caller's own, as a rename does.
+// files the caller's own, as a rename does. A session that works for a bot
+// filing one of those is answered, not obeyed: it stays where it is.
 func (s *Service) File(ctx context.Context, opts FileOptions) (Filed, error) {
 	fromID, target, projectName := opts.From, opts.Target, opts.Project
 	folder := strings.TrimSpace(opts.Folder)
@@ -87,6 +88,23 @@ func (s *Service) File(ctx context.Context, opts FileOptions) (Filed, error) {
 	found, err := targetOrOwn(ctx, projects, s.term.AgentName, fromID, target, projectName, "file")
 	if err != nil {
 		return Filed{}, err
+	}
+
+	if folder != "" {
+		ignored, err := s.bothUnderBot(fromID, found.session.ID)
+		if err != nil {
+			return Filed{}, err
+		}
+		if ignored {
+			return Filed{
+				ID:            found.session.ID,
+				Project:       found.project.Name,
+				Label:         found.session.Label,
+				Folder:        found.session.Folder,
+				Previous:      found.session.Folder,
+				FolderIgnored: true,
+			}, nil
+		}
 	}
 
 	if _, err := s.sessions.SetSessionFolder(ctx, api.SessionFolderOptions{SessionID: found.session.ID, Folder: folder}); err != nil {
@@ -107,6 +125,15 @@ func (s *Service) File(ctx context.Context, opts FileOptions) (Filed, error) {
 		Folder:   folder,
 		Previous: found.session.Folder,
 	}, nil
+}
+
+func (s *Service) bothUnderBot(a, b string) (bool, error) {
+	for _, id := range []string{a, b} {
+		if under, err := s.sessions.BotSession(id); err != nil || !under {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // wearFolderColor paints a session just filed under folder with the color the

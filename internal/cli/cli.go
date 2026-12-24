@@ -714,13 +714,14 @@ func (c *client) open(args []string) error {
 
 // forkFlagUsage describes --fork on `lich open` and fork on open_session.
 const forkFlagUsage = "branch this session's conversation into the new session, history and all, " +
-	"in this session's checkout and folder unless a worktree or a folder is named; the new " +
+	"in this session's checkout and folder (none for a bot's session) unless a worktree or a folder is named; the new " +
 	"session runs this session's agent on the conversation's own model and effort, and this " +
 	"session carries on untouched"
 
 // subagentFlagUsage describes --subagent on `lich open`.
 const subagentFlagUsage = "open the session as this session's subagent: in this session's checkout " +
-	"unless --worktree names one, filed under a folder named after this session, its report " +
+	"unless --worktree names one, filed under a folder named after this session (none for a bot's " +
+	"session), its report " +
 	"handed back whole, and no expiry while it runs; needs --prompt. Experimental: may change " +
 	"outside semver"
 
@@ -817,10 +818,14 @@ func openedText(lang prompt.Lang, opened spawn.Session) string {
 	if opened.Confined {
 		confined = text.OpenedConfined
 	}
-	if opened.Name == "" {
-		return fmt.Sprintf(text.OpenedSessionLabelOnly, opened.Label, opened.Kind, where, confined)
+	ignored := ""
+	if opened.FolderIgnored {
+		ignored = text.FolderIgnored
 	}
-	return fmt.Sprintf(text.OpenedSession, opened.Label, opened.Kind, where, confined, opened.Name)
+	if opened.Name == "" {
+		return fmt.Sprintf(text.OpenedSessionLabelOnly, opened.Label, opened.Kind, where, confined) + ignored
+	}
+	return fmt.Sprintf(text.OpenedSession, opened.Label, opened.Kind, where, confined, opened.Name) + ignored
 }
 
 // rage writes the bug report bundle to a file and says what it wrote. It talks

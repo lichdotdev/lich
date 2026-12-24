@@ -93,6 +93,7 @@ type Sessions interface {
 	SessionFilesKey(sessionID string) string
 	SetSessionFilesKey(sessionID, key string) error
 	SetSessionLean(sessionID string) error
+	BotSession(sessionID string) (bool, error)
 }
 
 // Worktrees is the git side. The project service implements it.
@@ -217,7 +218,8 @@ type OpenSubagentOptions = api.OpenSubagentOptions
 //     directory, so the worker edits what the caller sees;
 //   - it is filed with the caller, so workers sit under whoever asked for them:
 //     in the caller's folder, or one named after the caller's label that the
-//     caller is filed under too (subagentFolder);
+//     caller is filed under too (subagentFolder), except when the caller works
+//     for a bot, whose sessions are filed in no folder;
 //   - its row records how deep it runs, one level below the caller
 //     (SetSessionSubagentDepth), so every spawn of it knows whether its own
 //     subagents may still become cards (internal/terminal, subagentCardsOn).
@@ -255,6 +257,9 @@ type request struct {
 	inherits bool
 	// sharesFiles gives the session its caller's files key (OpenSeat).
 	sharesFiles bool
+	// replaces marks a session that takes its caller's place rather than
+	// working under it (OpenSeatOn), so it keeps the caller's folder.
+	replaces bool
 	// lean marks the session to start with lich's MCP servers alone
 	// (OpenLeanSeat).
 	lean bool
@@ -292,6 +297,10 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	}
 	originID, originLabel := originOf(projects, req.fromID)
 	if err := refuseOrphan(req, originID); err != nil {
+		return Session{}, err
+	}
+	underBot, err := s.sessions.BotSession(originID)
+	if err != nil {
 		return Session{}, err
 	}
 	projects, target, err := s.ensureProject(ctx, projects, req.fromID, req.projectName)
@@ -337,6 +346,12 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	if req.fork != "" && folder == "" {
 		folder = callerFolder(target, req.fromID)
 	}
+	// A bot's sessions stay under the bot in the sidebar.
+	ignored := false
+	if underBot && !req.replaces {
+		ignored = strings.TrimSpace(req.folder) != ""
+		folder, callerToFile = "", ""
+	}
 	cwd, stored, label := at.cwd, at.stored, at.label
 	if req.label != "" && !labelTaken(target, req.label, "") {
 		label = req.label
@@ -358,6 +373,7 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 		OriginSessionID: originID,
 		OriginLabel:     originLabel,
 		Folder:          folder,
+		FolderIgnored:   ignored,
 		Confined:        s.sessions.SandboxDefault(kind, target.ID, cwd),
 	}
 	if _, err := s.sessions.AddSessionFrom(context.Background(), api.AddSessionFromOptions{ProjectID: target.ID, SessionID: id, Label: label, Kind: kind, Path: stored, NextSeq: opened.NextSeq, OriginID: originID, OriginLabel: originLabel, Folder: folder}); err != nil {
