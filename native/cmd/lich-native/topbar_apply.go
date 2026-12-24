@@ -81,6 +81,7 @@ func (u *window) applyTopbar(act topbarAction) {
 		if act.home {
 			u.pulls.hide()
 		}
+		u.viewer.close()
 		u.extension.hide()
 		u.usageView.hide()
 		u.git.open = false

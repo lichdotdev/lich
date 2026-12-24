@@ -4,7 +4,6 @@ import (
 	"context"
 	"image"
 	"image/color"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -118,8 +117,8 @@ func filePaths(files []backend.Attachment) []string {
 // chatFileCard is one card's controls: the card, which shows the file, and
 // its ×.
 type chatFileCard struct {
-	open, remove ui.Clickable
-	removeTip    ui.Tooltip
+	open, remove   ui.Clickable
+	tip, removeTip ui.Tooltip
 }
 
 // composed is what the composer holds as a message, its quotes written into
@@ -248,34 +247,15 @@ func (c *chatScreens) takeAttached(id string) ([]backend.Attachment, bool) {
 // shortcut: a thumb is kept at maxPreviewEdge, the preview's size, for the
 // window's life; decode a card-sized one if many large images show up.
 func (u *window) thumb(path string) *previewImage {
-	isImage := previewKindOf(path) == blobImage
-	if !isImage && thumbType(path) == "" {
+	if previewKindOf(path) == blobImage {
+		img, _, _ := u.pictureImage(attachedPicture(path))
+		return img
+	}
+	if thumbType(path) == "" {
 		return nil
 	}
-	r, ok := u.chats.thumbs[path]
-	if !ok {
-		if u.chats.thumbs == nil {
-			u.chats.thumbs = map[string]*remote[*previewImage]{}
-		}
-		r = &remote[*previewImage]{invalidate: u.model.invalidate}
-		u.chats.thumbs[path] = r
-		r.want(path, "", func(ctx context.Context) (*previewImage, error) {
-			if isImage {
-				return readPreview(path)
-			}
-			return readThumb(ctx, path)
-		})
-	}
-	img, _, _ := r.get()
+	img, _, _ := u.thumbRead(path, func(ctx context.Context) (*previewImage, error) { return readThumb(ctx, path) })
 	return img
-}
-
-func readPreview(path string) (*previewImage, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	return decodePreview(data)
 }
 
 // cardActs runs the composer's cards' clicks before they are drawn: a ×
@@ -315,6 +295,9 @@ func (u *window) composerStrip(gtx C, th *ui.Theme, p *chatPane, fill color.NRGB
 					card := func(gtx C) D {
 						switch {
 						case i < len(files):
+							if p.card(files[i].Path).open.Clicked(gtx) {
+								u.openCard(gtx, p, pictureSource{files: filePaths(files)}, files[i].Path)
+							}
 							return u.fileCard(gtx, th, p.card(files[i].Path), files[i].Path, fill, true)
 						case ghost && i == len(files):
 							return ghostCard(gtx, th)
@@ -381,26 +364,51 @@ func (u *window) sentCards(gtx C, th *ui.Theme, p *chatPane, item string, paths 
 	})
 }
 
-// cardRows is one card per path, side by side, onto more rows when the
-// column runs out, each opening its preview.
+// openCard shows the file of a card at path: an image among the pictures of
+// src's message, any other file alone.
+func (u *window) openCard(gtx C, p *chatPane, src pictureSource, path string) {
+	q := attachedPicture(path)
+	list := messagePictures{q}
+	if previewKindOf(path) == blobImage {
+		p.source = src
+		if all := p.pictures(); all.index(q.key) >= 0 {
+			list = all
+		}
+	}
+	u.viewer.show(list, q.key)
+	gtx.Execute(op.InvalidateCmd{})
+}
+
+// cardRows is the files of a message, onto more rows when the column runs
+// out: an image as itself, any other file as its card.
 func (u *window) cardRows(gtx C, th *ui.Theme, p *chatPane, item string, paths []string, justify ui.Justify) D {
+	src := p.source
 	children := make([]ui.WrapChild, 0, len(paths))
+	// A card in a row of pictures stands on their foot.
+	var lift unit.Dp
+	if len(paths) > 1 && slices.ContainsFunc(paths, func(f string) bool { return previewKindOf(f) == blobImage }) {
+		lift = chatShotRow - chatCardSize
+	}
 	for _, path := range paths {
 		children = append(children, ui.WrapItem(func(gtx C) D {
-			return u.fileCard(gtx, th, p.card(item+"\x00"+path), path, th.Accent, false)
+			c := p.card(item + "\x00" + path)
+			if c.open.Clicked(gtx) {
+				u.openCard(gtx, p, src, path)
+			}
+			if previewKindOf(path) == blobImage {
+				if img := u.thumb(path); img != nil {
+					return u.pictureThumb(gtx, th, &c.open, &c.tip, filepath.Base(path), img, len(paths) == 1)
+				}
+			}
+			return layout.Inset{Top: lift}.Layout(gtx, func(gtx C) D { return u.fileCard(gtx, th, c, path, th.Accent, false) })
 		}))
 	}
-	return ui.Wrap{GapX: chatCardGap, GapY: chatCardGap, Justify: justify, ContentStart: true}.Layout(gtx, children...)
+	return ui.Wrap{GapX: chatShotGap, GapY: chatShotGap, Justify: justify, ContentStart: true}.Layout(gtx, children...)
 }
 
 // fileCard is one file's card on fill, and its × while the pointer is on it
-// when removable. A click opens the preview, which the window draws before
-// its body: the frame after shows it.
+// when removable. Its caller takes the click.
 func (u *window) fileCard(gtx C, th *ui.Theme, c *chatFileCard, path string, fill color.NRGBA, removable bool) D {
-	if c.open.Clicked(gtx) {
-		u.attachPreview.show(u, path)
-		gtx.Execute(op.InvalidateCmd{})
-	}
 	side := gtx.Dp(chatCardSize)
 	size := image.Pt(side, side)
 	gtx.Constraints = layout.Exact(size)

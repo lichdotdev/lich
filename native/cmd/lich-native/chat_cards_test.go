@@ -13,6 +13,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -123,20 +124,25 @@ func TestEditingTheQueueBringsItsCards(t *testing.T) {
 	}
 }
 
-// A click on a card opens its preview: the file's name over its path, and its
-// size for a file that is no image.
-func TestACardOpensItsPreview(t *testing.T) {
+// A click on a card opens the picture screen on its file: its name, its type
+// and size for a file that is no image. The contract changed: the dialog left,
+// and the path is the name's tooltip.
+func TestACardOpensItsFilesScreen(t *testing.T) {
 	u, r, _, _, notes := cardFrames(t)
 	stage := r.draw
 	r.draw = func(gtx C, th *ui.Theme) {
-		u.layoutAttachPreview(gtx, th)
+		u.theme = th
+		if u.viewer.open {
+			u.layoutPicture(gtx, th)
+			return
+		}
 		stage(gtx, th)
 	}
 	u.chats.attachIn("s1", []backend.Attachment{{Path: notes}})
 	r.frames(2)
 	r.click(t, r.at(t, "notes"))
 	r.frames(3)
-	if !r.showsAll(notes, formatBlobSize(len("# notes"))) {
-		t.Errorf("the preview does not show the file's path and size:\n%s", r.drawn())
+	if !r.showsAll("notes.md", "MD · "+formatBlobSize(len("# notes")), i18n.T("chat.picture.noPreview")) {
+		t.Errorf("the screen does not show the file's name, type and size:\n%s", r.drawn())
 	}
 }

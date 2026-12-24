@@ -316,7 +316,10 @@ func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPa
 							)
 						}),
 						ui.VGap(0.5),
-						layout.Rigid(func(gtx C) D { return u.channelAnswer(gtx, th, c, p, sv, key, m.Text, n) }),
+						layout.Rigid(func(gtx C) D {
+							p.source = pictureSource{files: m.Files}
+							return u.channelAnswer(gtx, th, c, p, sv, key, m.Text, n)
+						}),
 						layout.Rigid(func(gtx C) D { return u.memberCards(gtx, th, p, key, m.Files) }),
 					)
 				})

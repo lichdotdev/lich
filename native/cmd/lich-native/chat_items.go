@@ -38,6 +38,7 @@ var (
 const chatClock = "15:04"
 
 func (u *window) chatRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r chatRow) D {
+	p.source = pictureSource{}
 	if r.kind == chatRowFiles || r.kind == chatRowFilesRest || r.kind == chatRowEdit && r.edits != nil {
 		return chatFilesCard(gtx, th, r, func(gtx C, th *ui.Theme) D { return u.chatRowBody(gtx, th, p, sv, r) })
 	}
@@ -116,6 +117,7 @@ func (u *window) chatRowBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r
 
 // chatUserRow is the person's message: its cards, its text and its time line.
 func (u *window) chatUserRow(gtx C, th *ui.Theme, p *chatPane, c *chatCopy, it backend.ChatItem) D {
+	p.source = pictureSource{links: p, cache: p.md, md: "user:" + it.ID, files: it.Files, filesFirst: true}
 	return c.hover(gtx, func(gtx C, over bool) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return u.sentCards(gtx, th, p, it.ID, it.Files) }),
@@ -714,6 +716,7 @@ func (u *window) chatAnswer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r 
 		body := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D {
 				links := markdown.Links{Open: func(url string) { u.openChatLink(sv.ID, notify, url) }, Paths: p.paths, Refs: p.refs, Quote: u.quoteButton(p, th, gtx.Metric)}
+				p.source = pictureSource{links: p, cache: p.md, md: it.ID}
 				return p.md.LayoutLinksWindow(gtx, th, it.ID, src, links, p.window)
 			}),
 		}

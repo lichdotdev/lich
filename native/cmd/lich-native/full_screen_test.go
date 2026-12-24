@@ -23,7 +23,14 @@ import (
 // bodyRig is the window under the strip, 1440 wide, on a session's chat.
 func bodyRig(t *testing.T) (*window, *frameRig, *int) {
 	t.Helper()
-	u, r, _ := chatFramesIn(t, api.ViewTerminal, image.Pt(1440, 900), busySession())
+	u, r, _, edge := bodyRigIn(t, api.ViewTerminal)
+	return u, r, edge
+}
+
+// bodyRigIn is bodyRig with the session in view, and its backend.
+func bodyRigIn(t *testing.T, view string) (*window, *frameRig, *chatBackend, *int) {
+	t.Helper()
+	u, r, f := chatFramesIn(t, view, image.Pt(1440, 900), busySession())
 	u.model.activeProject = "p"
 	u.model.setActive(context.Background(), "s1")
 	u.appearance = &appearance{ctx: t.Context(), client: u.client, invalidate: r.invalidate}
@@ -53,7 +60,7 @@ func bodyRig(t *testing.T) (*window, *frameRig, *int) {
 		})
 	}
 	r.settle(t)
-	return u, r, edge
+	return u, r, f, edge
 }
 
 // slid runs the frames a slide takes, and past it.
@@ -130,6 +137,7 @@ func TestEscapeLeavesAnExtensionsScreen(t *testing.T) {
 }
 
 var fullScreens = map[string]func(*window){
+	"picture":  func(u *window) { u.viewer.show(messagePictures{attachedPicture("/tmp/a.md")}, "/tmp/a.md") },
 	"settings": func(u *window) { u.settings.open = true },
 	"usage":    func(u *window) { u.usageView.open = true },
 	"services": func(u *window) { u.model.openServices("p") },

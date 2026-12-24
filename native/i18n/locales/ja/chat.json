@@ -382,6 +382,18 @@
       "result": "結果"
     }
   },
+  "picture": {
+    "count": "{at} / {total}",
+    "previous": "前の画像",
+    "next": "次の画像",
+    "actualSize": "100%で表示",
+    "fit": "ウィンドウに合わせる",
+    "copy": "画像をコピー",
+    "close": "閉じる",
+    "noPreview": "このファイルはプレビューできません",
+    "copyFailed": "{name} をコピーできませんでした",
+    "copyNoTool": "画像のコピーには wl-clipboard か xclip が必要です"
+  },
   "attach": {
     "remove": "外す",
     "pasteNeedsTool": "画像を貼り付けるには wl-paste (wl-clipboard) か xclip が必要です",

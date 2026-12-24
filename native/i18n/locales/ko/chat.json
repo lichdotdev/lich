@@ -382,6 +382,18 @@
       "result": "결과"
     }
   },
+  "picture": {
+    "count": "{at} / {total}",
+    "previous": "이전 이미지",
+    "next": "다음 이미지",
+    "actualSize": "100%로 보기",
+    "fit": "창에 맞추기",
+    "copy": "이미지 복사",
+    "close": "닫기",
+    "noPreview": "미리 볼 수 없는 파일입니다",
+    "copyFailed": "{name}을(를) 복사하지 못했습니다",
+    "copyNoTool": "이미지를 복사하려면 wl-clipboard나 xclip이 필요합니다"
+  },
   "attach": {
     "remove": "빼기",
     "pasteNeedsTool": "이미지를 붙여 넣으려면 wl-paste (wl-clipboard) 또는 xclip이 필요합니다",

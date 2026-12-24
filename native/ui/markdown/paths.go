@@ -211,3 +211,21 @@ func (c *markdownCell) follow(gtx C, i int, size image.Point, held bool, open fu
 	}
 	return link
 }
+
+// Written is the paths written in code in the body cached under key, each
+// once, in the order they are read.
+func (m Cache) Written(key string) []string {
+	t := m[key]
+	if t == nil {
+		return nil
+	}
+	var all []string
+	for i := range t.blocks {
+		for _, w := range t.blocks[i].written {
+			if !slices.Contains(all, w) {
+				all = append(all, w)
+			}
+		}
+	}
+	return all
+}

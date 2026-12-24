@@ -222,6 +222,7 @@ func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.Chann
 	stamp := channelStamp(th, time.Unix(m.At, 0).Format("15:04"))
 	return u.messageMenu(gtx, th, p, cp, upTo, "user:"+key, m.Text, nil, func(gtx C) D {
 		return cp.hover(gtx, func(gtx C, over bool) D {
+			p.source = pictureSource{md: "user:" + key, files: m.Files, filesFirst: true}
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.End}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return u.sentCards(gtx, th, p, key, m.Files) }),
 				layout.Rigid(func(gtx C) D {
@@ -248,12 +249,16 @@ func (u *window) channelAnswer(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 		sv.path = u.model.projectPath(c.ProjectID)
 	}
 	notify := func(t ui.Toast) { u.toaster.Show(t) }
+	linked := u.channels.linksOf(c.ID, sv.ID)
 	links := markdown.Links{
 		Open:  func(url string) { u.openChatLink(sv.ID, notify, url) },
-		Paths: u.chatPaths(u.channels.linksOf(c.ID, sv.ID), sv, n),
+		Paths: u.chatPaths(linked, sv, n),
 		Refs:  u.chatRefs(th, sv.path),
 		Quote: u.quoteButton(p, th, gtx.Metric),
 	}
+	// The paths' pictures are drawn with linked, the message's markdown is p's.
+	p.source.links, p.source.cache, p.source.md = linked, p.md, key
+	linked.source = p.source
 	return p.md.LayoutLinksWindow(gtx, th, key, text, links, p.window)
 }
 

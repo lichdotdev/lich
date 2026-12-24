@@ -611,7 +611,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   file was saved with, so one saved without it has none. macOS asks Quick Look (`QLThumbnailGenerator`). Windows draws a PDF with
   `Windows.Data.Pdf` and asks the shell for the rest, through PowerShell. No Mac or Windows machine here, so neither
   was seen in a window: `TestTheOSPicturesAPDF` runs a PDF through them on CI, and the other types there are not
-  measured. Text files are never pictured. A file on a server is not on the window's machine, so it has no picture.
+  measured. Text files are never pictured. A file on a server is not on the window's machine, so only an image of one
+  is pictured, read through `/blob` (20 MiB at most).
+- **Copying a picture needs the OS's own tool, and nothing tells that another app took it** (`native/cmd/lich-native/
+  clipboard_image*.go`): the Gio fork writes text alone, so Copy on the picture screen runs `wl-copy` or `xclip`
+  (the session's display first), `osascript` or PowerShell. A tool still up after 3s is taken to be holding the
+  clipboard, so one that fails later than that says nothing. A picture that is not a PNG is copied as one, a GIF as
+  its first frame. Linux only is tested; the macOS and Windows commands are compiled and never run.
+- **The picture screen reads a whole file for 100%, up to 40 megapixels** (`picture_load.go`): cut into 2048 px
+  textures, about 200 MB of GPU memory at that bound, held until the screen moves on. A small picture strip of a
+  message with many pictures holds each one's 2048 px preview.
 - **A pasted image becomes a card only where the window can read it off the clipboard, and never beside text**
   (`native/cmd/lich-native/chat_paste.go`, `clipboard_image*.go`): Ctrl+V (Cmd+V on macOS) in a chat's composer
   pastes text through the editor as before, and beside it asks the OS for an image, since the Gio fork reads

@@ -91,22 +91,31 @@ func (p *previewImage) caption() string {
 	return fmt.Sprintf("%d × %d · %s · %s", p.width, p.height, p.format, formatBlobSize(p.bytes))
 }
 
-func decodePreview(data []byte) (*previewImage, error) {
+// decodeBounded decodes data, refused by its header over maxPreviewPixels.
+func decodeBounded(data []byte) (image.Image, string, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return nil, errors.New(i18n.T("diff.blobPreview.undecodable", i18n.Args{"error": err}))
+		return nil, "", errors.New(i18n.T("diff.blobPreview.undecodable", i18n.Args{"error": err}))
 	}
 	if cfg.Width*cfg.Height > maxPreviewPixels {
-		return nil, errors.New(i18n.T("diff.blobPreview.tooManyPixels", i18n.Args{"width": cfg.Width, "height": cfg.Height, "megapixels": maxPreviewPixels / 1_000_000}))
+		return nil, "", errors.New(i18n.T("diff.blobPreview.tooManyPixels", i18n.Args{"width": cfg.Width, "height": cfg.Height, "megapixels": maxPreviewPixels / 1_000_000}))
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, errors.New(i18n.T("diff.blobPreview.undecodable", i18n.Args{"error": err}))
+		return nil, "", errors.New(i18n.T("diff.blobPreview.undecodable", i18n.Args{"error": err}))
+	}
+	return img, format, nil
+}
+
+func decodePreview(data []byte) (*previewImage, error) {
+	img, format, err := decodeBounded(data)
+	if err != nil {
+		return nil, err
 	}
 	return &previewImage{
 		src:    ui.NewImageData(fitEdge(img, maxPreviewEdge)),
-		width:  cfg.Width,
-		height: cfg.Height,
+		width:  img.Bounds().Dx(),
+		height: img.Bounds().Dy(),
 		format: strings.ToUpper(format),
 		bytes:  len(data),
 	}, nil
@@ -130,8 +139,12 @@ const (
 	blobBytesPerMB = 1024 * 1024
 )
 
-// formatBlobSize formats a size: KB below a megabyte, one decimal either way.
+// formatBlobSize formats a size: bytes below a kilobyte, KB below a megabyte,
+// the last two with one decimal.
 func formatBlobSize(n int) string {
+	if n < blobBytesPerKB {
+		return fmt.Sprintf("%d B", n)
+	}
 	if n < blobBytesPerMB {
 		return fmt.Sprintf("%.1f KB", float64(n)/blobBytesPerKB)
 	}
