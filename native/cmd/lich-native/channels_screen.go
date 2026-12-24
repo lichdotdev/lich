@@ -159,7 +159,9 @@ func (u *window) channelsIsland(gtx C) error {
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {
-			return chatColumn(gtx, u.chatWidth, chatComposerGap, channelComposerBottom, 0, func(gtx C) D { return u.channelComposer(gtx, th, p, c) })
+			d := chatColumn(gtx, u.chatWidth, chatComposerGap, channelComposerBottom, 0, func(gtx C) D { return u.channelComposer(gtx, th, p, c) })
+			u.liftToasts(gtx, d.Size.Y-gtx.Dp(chatComposerGap))
+			return d
 		}),
 	)
 	return nil

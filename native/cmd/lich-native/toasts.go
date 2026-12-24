@@ -16,8 +16,8 @@ var (
 	flagToastsExpanded = flag.Bool("toasts-expanded", false, "draw the toast stack expanded, as a hover would, for -shot")
 )
 
-// layoutToasts draws the stack in the bottom-right corner, the gutter over
-// the balloons, or over the stage's foot without them: a screen keeps its
+// layoutToasts draws the stack in the bottom-right corner, over the composer
+// or the balloons, or over the stage's foot without either: a screen keeps its
 // actions in its top-right corner, and a stack there covers them.
 func (u *window) layoutToasts(gtx C) {
 	toasts := u.theme.Toaster(&u.toaster)
@@ -31,6 +31,16 @@ func (u *window) layoutToasts(gtx C) {
 		gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
 	}
 	toasts.Layout(gtx)
+}
+
+// liftToasts stands the toasts over a composer h tall at the foot of gtx's
+// area, in that area's column.
+func (u *window) liftToasts(gtx C, h int) {
+	if u.composerAside {
+		return
+	}
+	u.toastFloor = u.composerUnder + h
+	u.toastRight = u.composerX + gtx.Constraints.Max.X - gtx.Dp(balloonInset)
 }
 
 // failure is an error toast with a formatted title.

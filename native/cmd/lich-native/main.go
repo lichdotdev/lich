@@ -161,10 +161,15 @@ type window struct {
 	root          ui.Root
 	toaster       ui.Toaster
 	// toastFloor is how high off the window's bottom the toasts stand a
-	// gutter over this frame: the stage's foot, or the balloons' top;
-	// toastRight is the right balloon's right edge they end at, 0 for the
-	// window's.
+	// gutter over this frame: the stage's foot, or the top of a composer or of
+	// the balloons; toastRight is the right edge of the column they end in, 0
+	// for the window's.
 	toastFloor, toastRight int
+	// composerX and composerUnder are where the area being drawn starts and
+	// how far it ends above the window's bottom; composerAside is a pane away
+	// from the stage's bottom-right corner, where the toasts never reach.
+	composerX, composerUnder int
+	composerAside            bool
 	// caption is where the topbar draws the window's buttons, swapped whole
 	// when the desktop's layout changes; chrome what the window manager last
 	// said about the window.
@@ -948,6 +953,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	u.footer.frame(gtx, v.in)
 	u.actGit(gtx, v)
 	u.islandAt = image.Pt(edge, bar)
+	u.composerX, u.composerUnder = edge, gtx.Dp(gutter)
 	u.stage(gtx, edge, func(gtx C) D {
 		return layout.Inset{Right: gutter, Bottom: gutter}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -990,6 +996,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 				layout.Rigid(func(gtx C) D {
 					d := u.extPanelRow(gtx, v)
 					u.applyExtension(u.extPanel.takeAction())
+					u.composerUnder += d.Size.Y
 					return d
 				}),
 			)

@@ -203,6 +203,9 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	defer op.Offset(r.Min).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(r.Size())
 	size := r.Size()
+	x := u.composerX
+	u.composerX, u.composerAside = x+r.Min.X, r.Max != u.layoutStage.pointer.stage
+	defer func() { u.composerX, u.composerAside = x, false }()
 	rr := gtx.Dp(paneRadius)
 	focused := id == v.layout.Focus
 	bg := u.terms.backgroundOf(id)
