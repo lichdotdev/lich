@@ -283,7 +283,7 @@ func (u *window) memberPicks(gtx C, th *ui.Theme, c api.Channel, candidates []ba
 	search := th.Input(&s.search, i18n.T("bots.channels.searchBots"))
 	search.Leading, search.Height, search.TextSize = icSearch, ui.Space(8), ui.TextXS
 	rows := []layout.FlexChild{layout.Rigid(search.Layout), ui.VGap(1)}
-	changed := false
+	var toggled string
 	for _, sess := range candidates {
 		if query != "" && !strings.Contains(strings.ToLower(sess.Label), query) {
 			continue
@@ -292,36 +292,33 @@ func (u *window) memberPicks(gtx C, th *ui.Theme, c api.Channel, candidates []ba
 		rows = append(rows, layout.Rigid(func(gtx C) D {
 			was := b.Value
 			d := u.memberPick(gtx, th, b, sess, "")
-			changed = changed || b.Value != was
+			if b.Value != was {
+				toggled = sess.ID
+			}
 			return d
 		}))
 	}
 	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-	if changed {
-		u.saveMembers(c, candidates)
+	if toggled != "" {
+		u.toggleMember(c, toggled, pick(s.picks, toggled))
 	}
 	return d
 }
 
-// saveMembers writes c with the members the popover checks. First stays while
-// it is one of them.
-func (u *window) saveMembers(c api.Channel, candidates []backend.Session) {
-	var ids []string
-	for _, sess := range candidates {
-		if pick(u.channels.picks, sess.ID).Value {
-			ids = append(ids, sess.ID)
+// toggleMember sends the one change b made: the popover's other boxes may be
+// behind what the channel holds by now.
+func (u *window) toggleMember(c api.Channel, id string, b *ui.Bool) {
+	opts := api.EditChannelMembersOptions{ID: c.ID, Add: []string{id}}
+	if !b.Value {
+		// A channel keeps a member, so its only one stays checked.
+		if len(c.Members) == 1 && c.Members[0].SessionID == id {
+			b.Value = true
+			return
 		}
+		opts.Add, opts.Remove = nil, []string{id}
 	}
-	if len(ids) == 0 {
-		return
-	}
-	first := c.First
-	if !slices.Contains(ids, first) {
-		first = ""
-	}
-	opts := api.SaveChannelOptions{ID: c.ID, ProjectID: c.ProjectID, Name: c.Name, Topic: c.Topic, First: first, Members: ids}
 	go func() {
-		if _, err := u.client.For(c.ID).SaveChannel(u.ctx, opts); err != nil {
+		if _, err := u.client.For(c.ID).EditChannelMembers(u.ctx, opts); err != nil {
 			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 		}
 	}()
