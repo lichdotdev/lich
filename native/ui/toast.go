@@ -237,6 +237,9 @@ type Toaster struct {
 	hidden  bool
 	hovered bool
 	pressed bool
+	// over is the pointer itself on the stack, which hovered outlives while
+	// a press dragged off it is held.
+	over bool
 	// covers are where the last frame drew each toast, in the pixels of the
 	// context Layout ran in; none with no toast up.
 	covers []Cover

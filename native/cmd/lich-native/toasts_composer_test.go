@@ -375,6 +375,63 @@ func TestToastsDoNotRunFromThePointer(t *testing.T) {
 	})
 }
 
+// A drag that leaves the stack and ends there holds it in place no longer:
+// the next toasts lift it off the composer.
+func TestToastsLiftAfterADragLeavesTheStack(t *testing.T) {
+	field := i18n.T("chat.composer.placeholder", i18n.Args{"provider": "claude"})
+	toast := func(label string) ui.Toast {
+		return ui.Toast{Title: label, Duration: ui.ToastForever, Action: &ui.ToastButton{Label: label + "!"}}
+	}
+	for _, tc := range []struct {
+		name   string
+		height int
+		raised []string
+		// to is where the drag ends, from where it grabbed the front toast
+		to   image.Point
+		more []string
+	}{
+		{"one of two swiped away", 720, []string{"First", "Second"}, image.Pt(360, 0), []string{"Third", "Fourth"}},
+		{"dragged out and given up", oneFits.Y, []string{"First"}, image.Pt(-500, 0), []string{"Second"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u, r := toastStartFrames(t, image.Pt(oneFits.X, tc.height))
+			r.now = time.Now()
+			for _, l := range tc.raised {
+				u.toaster.Show(toast(l))
+			}
+			r.frames(3)
+			if at, foot := stackBox(u).Max.Y, tc.height-int(gutter)-int(ui.ElevationMid.Reach()); at != foot {
+				t.Fatalf("the stack ends at %d, want the foot, %d", at, foot)
+			}
+			// above the front toast's button
+			grab := stackBox(u).Max.Sub(image.Pt(300, 60))
+			hover(r, grab)
+			send := func(kind pointer.Kind, at image.Point) {
+				e := pointer.Event{Kind: kind, Source: pointer.Mouse, Position: layout.FPt(at)}
+				if kind != pointer.Release {
+					e.Buttons = pointer.ButtonPrimary
+				}
+				r.router.Queue(e)
+				r.now = r.now.Add(time.Second)
+				r.frames(2)
+			}
+			send(pointer.Press, grab)
+			send(pointer.Move, grab.Add(tc.to))
+			send(pointer.Release, grab.Add(tc.to))
+			hover(r, image.Pt(1, 1))
+			for _, l := range tc.more {
+				u.toaster.Show(toast(l))
+			}
+			r.now = r.now.Add(time.Second)
+			r.settle(t)
+			box := composerAround(t, r, labelBox(t, r, field))
+			if at, want := stackBox(u).Max.Y, box.Min.Y-int(ui.ElevationMid.Reach()); at != want {
+				t.Errorf("the stack ends at %d, want over the composer, %d", at, want)
+			}
+		})
+	}
+}
+
 // wideWindow is wide enough for the conversation to stop growing and centre.
 var wideWindow = image.Pt(1920, 900)
 
