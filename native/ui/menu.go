@@ -766,6 +766,12 @@ func (th *Theme) menuLine() color.NRGBA {
 	return th.Over(Alpha(th.Foreground, menuLineFill))
 }
 
+// MenuLine is the rule between a menu's groups, for a panel of rows a
+// MenuEntry cannot say, across the width it is given.
+func (th *Theme) MenuLine(gtx C) D {
+	return D{Size: image.Pt(gtx.Constraints.Max.X, th.paintMenuLine(gtx, gtx.Constraints.Max.X))}
+}
+
 // paintMenuLine draws the rule across width and returns the height it takes,
 // its own pixel and the room over and under it.
 func (th *Theme) paintMenuLine(gtx C, width int) int {

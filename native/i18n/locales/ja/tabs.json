@@ -40,7 +40,14 @@
     "reorderFailed": "プロジェクトを並べ替えられませんでした: {error}"
   },
   "rail": {
-    "agents": "エージェント"
+    "agents": "エージェント",
+    "more": "その他の画面",
+    "moveUp": "上に移動",
+    "moveDown": "下に移動",
+    "hide": "非表示",
+    "reset": "順序を元に戻す",
+    "hidden": "非表示の項目",
+    "saveFailed": "アプリレールを保存できませんでした: {error}"
   },
   "mainMenu": {
     "guides": "ガイド",
