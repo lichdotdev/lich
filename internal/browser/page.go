@@ -167,6 +167,9 @@ type Page interface {
 	Still(ctx context.Context) (tab, data string, err error)
 	StopScreencast(ctx context.Context) error
 	Resize(ctx context.Context, v Viewport) error
+	// Rest lets the page run as one out of sight, its timers slowed and nothing
+	// drawn, until the next call on it; nothing where the engine cannot.
+	Rest(ctx context.Context) error
 	Mouse(ctx context.Context, m api.BrowserMouseOptions) error
 	Key(ctx context.Context, k api.BrowserKeyOptions) error
 	InsertText(ctx context.Context, text string) error

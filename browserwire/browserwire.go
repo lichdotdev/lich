@@ -54,6 +54,9 @@ const (
 	PopIn     = "popIn"
 	Raise     = "raise"
 	Draw      = "draw"
+	// Rest lets a page nobody sees run as one out of sight, where
+	// HelloResult.Rests says pages do; the next request on it wakes it.
+	Rest = "rest"
 	// Blank takes every page off a store, for the backend to delete it, and
 	// Restore puts one back; only an engine that keeps stores answers them
 	// and OpenParams.Store. In between, a request that acts on what the page
@@ -85,6 +88,8 @@ type HelloResult struct {
 	// Frames: pages draw off screen, with no surface for the window to
 	// show, so the window draws their frames and sends them its input.
 	Frames bool `json:"frames,omitempty"`
+	// Rests: Rest is answered here.
+	Rests bool `json:"rests,omitempty"`
 }
 
 type WindowParams struct {

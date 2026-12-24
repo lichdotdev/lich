@@ -3478,6 +3478,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   leaves the artifact folder alone (`terminal.HoldsHidden`, as it was at the start or is now). It is not a
   sandbox: the page runs as the user, its cookies and storage its own and gone when it closes, unless the project
   keeps its logins (below).
+- **A page nobody sees rests after a minute, on macOS alone** (`internal/browser/rest.go`,
+  `native/cmd/lich-browser/rest_darwin.go`): minimized or never shown, and unused for `restAfter`, its window is
+  ordered out, so WebKit hides it: `document.visibilityState` reads `hidden`, animation frames stop and timers slow
+  down, as in a background tab. The next request on the page wakes it, so an agent never acts on one at rest, but a
+  page that must keep time between two calls more than a minute apart does not. The backend looks every 30 seconds
+  (`reapEvery`), and the window resized wakes every page until the next look. On Linux and Windows an unseen page
+  runs at full rate for as long as it is open. It is the browser's, so it is the same for every provider.
 - **Saved logins are Linux only, in plain text, and no confined session gets them** (`internal/browser/logins.go`,
   `docs/browser-tab.md` › Saved logins). Off until a project turns it on in Settings › Browser; the page is not there
   in Global, in Home, in a server's project, or on Windows and macOS, whose lich-browser takes no

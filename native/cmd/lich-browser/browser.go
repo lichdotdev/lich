@@ -65,6 +65,7 @@ func (b *browser) handle(req browserwire.Request) {
 		b.wire.reply(req.ID, nil, err)
 		return
 	}
+	b.wake(req)
 	h(b, req, func(result any, err error) { b.wire.reply(req.ID, result, err) })
 }
 
@@ -122,7 +123,7 @@ func later[P any](do func(b *browser, p P, done func(any, error))) handler {
 // add the rest (osHandlers).
 var handlers = map[string]handler{
 	browserwire.Hello: now(func(*browser, struct{}) (any, error) {
-		return browserwire.HelloResult{Version: browserwire.Version, Frames: drawsOffscreen()}, nil
+		return browserwire.HelloResult{Version: browserwire.Version, Frames: drawsOffscreen(), Rests: rests()}, nil
 	}),
 	browserwire.Window: now(func(_ *browser, p browserwire.WindowParams) (any, error) {
 		C.lich_browser_set_app(C.uint64_t(p.XID))

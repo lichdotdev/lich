@@ -22,6 +22,8 @@ type osPage struct {
 	buttons uint32
 	// waiting are the wire's input events the page has yet to get.
 	waiting []*waiter
+	// resting: its tabs are out of sight (rest).
+	resting bool
 }
 
 type osTab struct{}
