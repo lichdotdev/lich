@@ -32,8 +32,8 @@
     "noAgent": "PATH にエージェントが見つからないため、ターミナルを開きます。設定 › プロバイダーで設定してください。",
     "newTerminal": "新しいターミナル",
     "newSession": "新しいセッション",
-    "allInLayoutTitle": "すべてのセッションがレイアウトにあります",
-    "allInLayout": "サイドバーで選ぶとそのレイアウトに移動します。新しいセッションを開くこともできます。",
+    "allInLayoutTitle": "すべての項目がレイアウトにあります",
+    "allInLayout": "サイドバーで項目を選んでそのレイアウトを開くか、新しいセッションを開始してください。",
     "noAgentOnTitle": "{server} にエージェントがありません",
     "noAgentOn": "ここのセッションは {server} にインストールされたエージェントで動きます。",
     "installAgentOn": "{server} にエージェントをインストール"

@@ -63,7 +63,7 @@ type blockFrame struct {
 func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string, act *sidebarAction) D {
 	s.dropUndrawnRenames(view.blocks, view.channels)
 	f := blockFrame{view: view, active: active, filtering: s.header.filter().narrows(), act: act}
-	if view.bots {
+	if view.bots || f.filtering {
 		return s.botsList(gtx, th, f)
 	}
 	s.botsSettled = ""
@@ -144,14 +144,6 @@ func (s *sidebar) botsList(gtx C, th *ui.Theme, f blockFrame) D {
 	s.botsSettled = view.project
 	// Back on Sessions, its blocks are drawn as they stand, not as arriving.
 	s.motion = blockPresence{}
-	blocks := map[string]blockView{}
-	for _, b := range view.blocks {
-		blocks[b.key] = b
-	}
-	channels := map[string]channelView{}
-	for _, c := range view.channels {
-		channels[channelRowPrefix+c.ID] = c
-	}
 	order := view.order
 	s.holding = s.holdsOrder(gtx, view)
 	if s.holding {
@@ -161,18 +153,7 @@ func (s *sidebar) botsList(gtx C, th *ui.Theme, f blockFrame) D {
 	for _, st := range s.blocks {
 		st.drawn = false
 	}
-	var children []layout.FlexChild
-	if view.notice != "" {
-		children = append(children, layout.Rigid(func(gtx C) D { return noticeText(gtx, th, view.notice) }), ui.VGap(1.5))
-	}
-	for _, key := range order {
-		if c, ok := channels[key]; ok {
-			r := sessionRow{kind: rowChannel, key: key, channel: c}
-			children = append(children, layout.Rigid(func(gtx C) D { return s.channelRow(gtx, th, r, f.act, view.named) }))
-		} else if b, ok := blocks[key]; ok {
-			children = append(children, layout.Rigid(func(gtx C) D { return s.block(gtx, th, b, f) }))
-		}
-	}
+	children := s.resultRows(th, f, order)
 	d := s.listColumn(gtx, th, children, 0)
 	s.pruneBlocks()
 	// The whole column, under the last row too, is the list to the pointer.
@@ -521,4 +502,43 @@ func dropTray(gtx C, th *ui.Theme, tint string, w layout.Widget) D {
 		fill, edge = th.Over(ui.MixOKLab(color.NRGBA{}, c, tintHover)), c
 	}
 	return ui.DropTray(gtx, fill, edge, w)
+}
+
+func (s *sidebar) resultRows(th *ui.Theme, f blockFrame, order []string) []layout.FlexChild {
+	view := f.view
+	var children []layout.FlexChild
+	if f.filtering {
+		if !view.matched {
+			children = append(children, layout.Rigid(func(gtx C) D { return s.searchNotice(gtx, th, view.notice) }))
+		}
+		if view.sessionHits > 0 {
+			children = append(children, searchHeading(th, false, view.sessionHits))
+		}
+		for _, b := range view.blocks {
+			if b.kind != blockBots {
+				children = append(children, layout.Rigid(func(gtx C) D { return s.block(gtx, th, b, f) }))
+			}
+		}
+		if view.botHits > 0 {
+			children = append(children, searchHeading(th, true, view.botHits))
+		}
+	}
+	blocks := map[string]blockView{}
+	for _, b := range view.blocks {
+		blocks[b.key] = b
+	}
+	channels := map[string]channelView{}
+	for _, c := range view.channels {
+		channels[channelRowPrefix+c.ID] = c
+	}
+	for _, key := range order {
+		if c, ok := channels[key]; ok {
+			r := sessionRow{kind: rowChannel, key: key, channel: c}
+			children = append(children, layout.Rigid(func(gtx C) D { return s.channelRow(gtx, th, r, f.act, view.named) }))
+		} else if b, ok := blocks[key]; ok {
+			children = append(children, layout.Rigid(func(gtx C) D { return s.block(gtx, th, b, f) }))
+		}
+	}
+
+	return children
 }

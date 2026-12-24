@@ -32,8 +32,8 @@
     "noAgent": "No agent found on PATH, so this opens a terminal. Set one in Settings › Providers.",
     "newTerminal": "New terminal",
     "newSession": "New session",
-    "allInLayoutTitle": "Every session is in a layout",
-    "allInLayout": "Pick one in the sidebar to go to its layout, or open a new session.",
+    "allInLayoutTitle": "Everything here is in a layout",
+    "allInLayout": "Select an item in the sidebar to open its layout, or start a new session.",
     "noAgentOnTitle": "No agent on {server}",
     "noAgentOn": "Sessions here run an agent installed on {server}.",
     "installAgentOn": "Install an agent on {server}"

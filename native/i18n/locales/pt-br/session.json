@@ -7,10 +7,10 @@
       "idle": "ociosas"
     },
     "phaseJoiner": " ou ",
-    "noMatch": "Nenhuma sessão. A sessão ativa continua.",
-    "noMatchQuery": "Nenhuma sessão corresponde a “{query}”. A sessão ativa continua.",
-    "noMatchPhases": "Nenhuma sessão {phases}. A sessão ativa continua.",
-    "noMatchPhasesQuery": "Nenhuma sessão {phases} corresponde a “{query}”. A sessão ativa continua."
+    "noMatch": "Nenhuma sessão.",
+    "noMatchQuery": "Nenhuma sessão corresponde a “{query}”.",
+    "noMatchPhases": "Nenhuma sessão {phases}.",
+    "noMatchPhasesQuery": "Nenhuma sessão {phases} corresponde a “{query}”."
   },
   "cost": {
     "unpricedModel": "Ainda não há preço para este modelo. O lich precisa da rede para buscar um."

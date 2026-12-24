@@ -7,10 +7,10 @@
       "idle": "inactivas"
     },
     "phaseJoiner": " o ",
-    "noMatch": "No hay sesiones. La sesión activa se mantiene.",
-    "noMatchQuery": "Ninguna sesión coincide con “{query}”. La sesión activa se mantiene.",
-    "noMatchPhases": "No hay sesiones {phases}. La sesión activa se mantiene.",
-    "noMatchPhasesQuery": "Ninguna sesión {phases} coincide con “{query}”. La sesión activa se mantiene."
+    "noMatch": "No hay sesiones.",
+    "noMatchQuery": "Ninguna sesión coincide con “{query}”.",
+    "noMatchPhases": "No hay sesiones {phases}.",
+    "noMatchPhasesQuery": "Ninguna sesión {phases} coincide con “{query}”."
   },
   "cost": {
     "unpricedModel": "Aún no hay precio para este modelo. lich necesita conexión a la red para obtenerlo."

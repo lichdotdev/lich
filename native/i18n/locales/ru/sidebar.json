@@ -66,14 +66,17 @@
   "sessionSidebar": {
     "newSession": "Новая сессия",
     "newSessionButton": "Новая",
-    "filter": "Фильтр сессий",
+    "filter": "Поиск",
+    "filterStatus": "Фильтр по статусу",
+    "closeSearch": "Закрыть поиск",
+    "noResults": "Нет результатов",
     "collapse": "Свернуть боковую панель"
   },
   "sidebarRail": {
     "expand": "Развернуть боковую панель"
   },
   "sessionPhaseChips": {
-    "all": "Все",
+    "all": "Любой статус",
     "phase": {
       "waiting": "Ждут",
       "running": "Работают",

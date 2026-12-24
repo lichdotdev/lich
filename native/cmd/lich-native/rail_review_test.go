@@ -138,8 +138,8 @@ func TestALongProfileNameLeavesThePlanAndTheChevronsInTheCard(t *testing.T) {
 	}
 }
 
-// The open filter keeps its room under New, with or without section labels.
-func TestTheOpenFilterKeepsItsRoomUnderTheHeader(t *testing.T) {
+// The search field occupies the same header row in both lists.
+func TestTheOpenFilterKeepsItsPlaceInTheHeader(t *testing.T) {
 	at := func(channels []api.Channel) int {
 		s := newSidebar(&ui.Root{})
 		s.header.open = true

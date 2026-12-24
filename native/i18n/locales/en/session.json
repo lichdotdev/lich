@@ -7,10 +7,10 @@
       "idle": "idle"
     },
     "phaseJoiner": " or ",
-    "noMatch": "No sessions. The active session stays.",
-    "noMatchQuery": "No sessions match “{query}”. The active session stays.",
-    "noMatchPhases": "No {phases} sessions. The active session stays.",
-    "noMatchPhasesQuery": "No {phases} sessions match “{query}”. The active session stays."
+    "noMatch": "No sessions.",
+    "noMatchQuery": "No sessions match “{query}”.",
+    "noMatchPhases": "No {phases} sessions.",
+    "noMatchPhasesQuery": "No {phases} sessions match “{query}”."
   },
   "cost": {
     "unpricedModel": "No price for this model yet. lich needs the network to fetch one."

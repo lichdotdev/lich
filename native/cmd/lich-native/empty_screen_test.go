@@ -49,3 +49,16 @@ func TestEmptyScreensButtonStandsOnTheLiftedFill(t *testing.T) {
 		})
 	}
 }
+
+// Sessions and Bots share the same layout notice. Only the action
+// creates a session, regardless of which list is on screen.
+func TestLayoutNoticeFitsBothSidebarLists(t *testing.T) {
+	var click ui.Clickable
+	r := newFrameRig(rigWindow, func(gtx C, th *ui.Theme) {
+		allInLayoutView(gtx, th, &click, func(gtx C, _ string, w layout.Widget) D { return w(gtx) })
+	})
+	r.frame()
+	if !r.showsAll("Everything here is in a layout", "Select an item in the sidebar to open its layout, or start a new session.") {
+		t.Fatal(r.drawn())
+	}
+}

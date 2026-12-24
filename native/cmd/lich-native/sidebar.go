@@ -131,7 +131,7 @@ func (s *sidebar) holdsKeys() bool {
 			return true
 		}
 	}
-	if s.header.newMenu.Opened() || s.profile.panel.Opened() || s.rail.holdsKeys() {
+	if s.header.status.Opened() || s.header.newMenu.Opened() || s.profile.panel.Opened() || s.rail.holdsKeys() {
 		return true
 	}
 	for _, b := range s.blocks {
@@ -334,6 +334,7 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 	ui.Fill(gtx, th.Sidebar, ui.RadiusIsland)
 	on := th.On(th.Sidebar)
 	defer on.IslandEdge(gtx, size, th.Sidebar)
+	s.header.searchFocused = false
 	s.header.leaveField(gtx)
 	s.header.clicks(gtx)
 	view := m.sidebarBlocks(s.header.filter())
@@ -350,13 +351,10 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 				if split {
 					return s.splitHeader(gtx, on, splitName, &act)
 				}
-				return s.headerRow(gtx, on, m, &act)
+				return s.headerRow(gtx, on, m, view, &act)
 			}),
 		}
 		children = append(children, ui.VGap(1))
-		if s.header.open && !split {
-			children = append(children, layout.Rigid(func(gtx C) D { return s.filterRow(gtx, on, view) }), ui.VGap(2))
-		}
 		children = append(children, layout.Flexed(1, func(gtx C) D {
 			// The scroll column reaches into the padding up to the resize
 			// strip, so its scrollbar sits clear of the strip, and the rows
