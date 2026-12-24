@@ -86,8 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Menus split their groups with a line, and New session here stands out.** It shows the agent a click opens, and a card's menu is reordered: open, conversation, organize, close. A pull request takes one row with its number: click it to open, rest on it to link another or unlink.
 - **An image you open from the chat fills the window.** A screenshot is shown as large as the window allows instead of at a fixed small width, and an icon-sized image is enlarged with its pixels kept sharp.
 - **The dialog that adds or edits a service is easier to read.** The name sits over the command, each the whole width, the dialog names the folder the command runs in, and Delete stands apart from Save.
-- **The sidebar has two lists, Sessions and Bots, picked on the app rail, and leaves the branch out.** Bots holds bots and channels, latest activity first, with the sessions each bot opened under it. A session's branch, changes and pull request are in its row's tooltip.
+- **The sidebar has two lists, Sessions and Bots, picked on the app rail, and leaves the branch out.** Bots holds bots and channels, latest activity first, with the sessions each bot opened under it, and a dot on either button says its list waits on you or has something new. A session's branch, changes and pull request are in its row's tooltip.
 - **A layout's sidebar draws its bots as the Bots list does.** The rail lights Sessions or Bots as you move between the layout's panes.
+- **A bot's pane in a layout says its role.** It stands after the bot's name in the pane's header.
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.
 - **The background shells of a Claude Code chat stand in the message box.** Each one is a line over your text with what it is for, its last line of output and how long it has run; click it for its output and Stop. A failed one stays until you dismiss it with its ×.
 - **The Pulls screen is redrawn, and its list is sorted by what each pull request needs.** Open ones are grouped into Ready to merge, Needs work, In review and Drafts, in place of the All, Ready, Drafts and Failing filters and the Approved state. Inside a pull request, its facts stand beside the conversation, and Copy link and Copy Markdown are in the `⋯` menu.
@@ -115,7 +116,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A pull request that cannot merge no longer stands under Ready to merge.** In the Pulls list, one with conflicts now sits under Needs work and names the base branch, and a GitLab merge request also says when a rebase, an open discussion, its pipeline or another rule holds it.
-
 - **What you type into a pull request stays on that pull request.** A comment, a review summary or a pending comment being reworded no longer shows under the next one you open, where sending it posted it there.
 - **Changing who is in a channel no longer undoes another change made at the same moment.** A member someone just took out stays out when you, or an agent, add somebody else or rename the channel.
 - **Closing a sandboxed session right after opening it no longer leaves its agent running.** On Linux, a terminal closed in its first moments could leave the agent alive with no card, and an empty folder in the project.
@@ -195,7 +195,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **lich no longer closes when the item you are dragging disappears.** If a session, project or channel member goes away while you hold it, or another screen opens over its list, nothing moves unless you drop it yourself.
 - **The Pulls screen follows you to the project you switch to.** It used to stay on the previous project, with its search, until you closed it. What you had typed and not sent stays with its own project.
 - **An extension panel grown over the sessions no longer hides what an agent points at.** Lines an agent shows, or a browser it opens, now come as a notice instead of landing behind the panel.
-- **The Services button no longer stays lit under Changes.** With Changes open over Services, Agents is lit, and Services brings the services back.
+- **The Services button no longer stays lit under Changes.** With Changes open over Services, Sessions is lit, and Services brings the services back.
 
 ### Security
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"image/color"
+	"maps"
 	"slices"
 	"time"
 
@@ -60,6 +61,7 @@ type blockFrame struct {
 // holds the gap below it, so a block closing takes its gap along. Bots is
 // botsList.
 func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string, act *sidebarAction) D {
+	s.dropUnlistedRenames(view)
 	f := blockFrame{view: view, active: active, filtering: s.header.filter().narrows(), act: act}
 	if view.bots {
 		return s.botsList(gtx, th, f)
@@ -140,6 +142,8 @@ func (s *sidebar) botsList(gtx C, th *ui.Theme, f blockFrame) D {
 	view := f.view
 	f.settled = s.botsSettled == view.project
 	s.botsSettled = view.project
+	// Back on Sessions, its blocks are drawn as they stand, not as arriving.
+	s.motion = blockPresence{}
 	blocks := map[string]blockView{}
 	for _, b := range view.blocks {
 		blocks[b.key] = b
@@ -176,6 +180,21 @@ func (s *sidebar) botsList(gtx C, th *ui.Theme, f blockFrame) D {
 	defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
 	s.listHover.Add(gtx.Ops)
 	return d
+}
+
+// dropUnlistedRenames closes the renames whose row left the list, which would
+// hold the keyboard unseen.
+func (s *sidebar) dropUnlistedRenames(view sidebarView) {
+	listed := map[string]bool{}
+	for _, c := range view.channels {
+		listed[channelRowPrefix+c.ID] = true
+	}
+	for _, b := range view.blocks {
+		for _, sv := range b.sessions {
+			listed[sv.ID] = true
+		}
+	}
+	maps.DeleteFunc(s.renames, func(key string, _ *ui.InlineEdit) bool { return !listed[key] })
 }
 
 // holdsOrder is whether the Bots list may not move under the person: the

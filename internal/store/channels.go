@@ -181,6 +181,10 @@ func (s *Service) EditChannel(e ChannelEdit) (MemberChange, error) {
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
 			return errors.Join(err, fmt.Errorf("no channel %q", e.ID))
 		}
+		// A channel every member left is still renamed and given a topic.
+		if len(e.Add)+len(e.Remove) == 0 && e.First == "" {
+			return nil
+		}
 		members, err := editedMembers(tx, e)
 		if err != nil {
 			return err

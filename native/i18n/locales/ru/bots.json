@@ -196,7 +196,8 @@
     "you": "Вы",
     "lastLine": "{name}: {text}",
     "taken": "Это имя уже занято",
-    "addTopic": "Добавить тему"
+    "addTopic": "Добавить тему",
+    "noMessages": "Сообщений пока нет"
   },
   "kind": {
     "pr_opened": {

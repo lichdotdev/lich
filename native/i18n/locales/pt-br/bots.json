@@ -186,7 +186,8 @@
     "you": "Você",
     "lastLine": "{name}: {text}",
     "taken": "Nome já em uso",
-    "addTopic": "Adicionar assunto"
+    "addTopic": "Adicionar assunto",
+    "noMessages": "Nenhuma mensagem ainda"
   },
   "kind": {
     "pr_opened": {

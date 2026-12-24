@@ -148,3 +148,11 @@ func TestASavedAgentsButtonBecomesSessionsAndBots(t *testing.T) {
 	l = parseRailLayout(`{"v":1,"top":["usage"],"foot":["agents","bell"]}`)
 	wantGroups(t, "in the foot", l, nil, []string{"usage", "pulls", "services"}, []string{"sessions", "bots", "bell", "extensions", "guides", "settings"})
 }
+
+func TestNeitherListsButtonHides(t *testing.T) {
+	for _, id := range []string{"sessions", "bots"} {
+		if (railLayout{}).hide(id).isHidden(id) {
+			t.Errorf("%s was hidden", id)
+		}
+	}
+}

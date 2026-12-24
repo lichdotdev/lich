@@ -51,7 +51,7 @@ func (t *botTab) head(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(lookWidget(bot.Look, pickedPose(t.look.picked, gtx.Now, sv.pose(gtx.Now)), lookLarge)),
 			ui.Gap(3),
-			layout.Flexed(1, ui.Stack(1, nameAndRole(th, sv.Label, bot.Role), line)),
+			layout.Flexed(1, ui.Stack(1, nameAndRole(th, th.Text(ui.TextBase, sv.Label).Weight(font.SemiBold), bot.Role), line)),
 			ui.Gap(2),
 			layout.Rigid(gear.Layout),
 		)
@@ -60,10 +60,13 @@ func (t *botTab) head(gtx C, th *ui.Theme, root *ui.Root, id string, bot api.Bot
 
 // nameAndRole is the bot's name with its role after it; a long name gives way
 // to the role, which takes at most botRoleShare of the line.
-func nameAndRole(th *ui.Theme, name, role string) layout.Widget {
-	title := th.Text(ui.TextBase, name).Weight(font.SemiBold).Truncated()
+func nameAndRole(th *ui.Theme, title ui.LabelStyle, role string) layout.Widget {
+	title = title.Truncated()
 	after := th.Text(ui.TextXS, role).Muted().Truncated()
 	return func(gtx C) D {
+		// The line is as tall as its words: held taller by the row around it,
+		// they would stand at its top.
+		gtx.Constraints.Min.Y = 0
 		room := gtx.Constraints.Max.X - gtx.Dp(ui.Space(2))
 		kept := min(textWidth(gtx, after), int(float32(room)*botRoleShare))
 		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,

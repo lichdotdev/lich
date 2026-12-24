@@ -171,3 +171,18 @@ func TestExtensionsAndUsageLeaveWithoutAClose(t *testing.T) {
 		t.Errorf("after Agents: usage %v, extensions %v", u.usageView.open, u.settings.open)
 	}
 }
+
+// Changes covers Services, so the rail lights the list that is up.
+func TestServicesUnderChangesLightsTheListsButton(t *testing.T) {
+	for _, bots := range []bool{false, true} {
+		u, _, _ := bodyRig(t)
+		u.caption.Store(&captionLayout{})
+		u.model.switchList(bots)
+		u.model.openServices("p")
+		u.git = &gitPanel{open: true}
+		f := u.topbarFrame(C{}, stageView{hasConsole: true}, 0)
+		if !f.agents || f.bots != bots || f.servicesOpen {
+			t.Errorf("Bots %v: list lit %v, Bots %v, Services %v; want the list's button alone", bots, f.agents, f.bots, f.servicesOpen)
+		}
+	}
+}

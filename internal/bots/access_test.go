@@ -337,3 +337,14 @@ func TestGitUnheld(t *testing.T) {
 		t.Errorf("a plugin with the hook is unheld: %+v", got)
 	}
 }
+
+// What a session last reported is dropped with its card, so lich does not keep
+// every session that ever ran.
+func TestAClosedCardsStateIsForgotten(t *testing.T) {
+	r := newRig(t, "bot")
+	r.Observe("bot", stateBusy)
+	r.CardClosed("bot")
+	if _, kept := r.states["bot"]; kept {
+		t.Errorf("states = %v, want the closed session gone", r.states)
+	}
+}

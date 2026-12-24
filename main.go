@@ -681,6 +681,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	term.SetCardClosed(func(id string) {
 		closeSessionBrowser(brows, id)
 		chats.End(id)
+		botSvc.CardClosed(id)
 	})
 	term.SetSessionExited(func(id string) {
 		rl.SessionExited(id)

@@ -72,6 +72,9 @@ type InlineEditStyle struct {
 	Size     unit.Sp
 	Font     font.Font
 	PadRight unit.Dp // pr-*: inside the ring
+	// Bleed is the room between text and ring on each side, taken outside the
+	// field's box so the text stays where the label had it.
+	Bleed unit.Dp
 	// MaxLen stops the field at that many characters, 0 for no limit.
 	MaxLen int
 	// Refuse reports a value the field may not commit: Enter leaves it open
@@ -178,8 +181,12 @@ func (s InlineEditStyle) draw(gtx C) D {
 	if s.Refuse != nil && s.Refuse(strings.TrimSpace(ed.Text())) {
 		ring = th.Destructive
 	}
-	inputStroke(gtx, size, gtx.Dp(RadiusSM), float32(gtx.Dp(inlineEditRingWidth)), true, ring)
-	inputFocusOnPress(gtx, ed, size)
+	bleed := gtx.Dp(s.Bleed)
+	box := image.Pt(width+2*bleed, line)
+	out := op.Offset(image.Pt(-bleed, 0)).Push(gtx.Ops)
+	inputStroke(gtx, box, gtx.Dp(RadiusSM), float32(gtx.Dp(inlineEditRingWidth)), true, ring)
+	inputFocusOnPress(gtx, ed, box)
+	out.Pop()
 	defer op.Offset(image.Pt(0, top)).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
 	return D{Size: size, Baseline: d.Baseline + leading - top}

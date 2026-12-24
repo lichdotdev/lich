@@ -485,3 +485,15 @@ func TestALayoutsSidebarHoldsBotsAndTheRailFollowsTheFocus(t *testing.T) {
 		t.Errorf("the name is at y=%d and the role at y=%d, want the role under it", name.Y, role.Y)
 	}
 }
+
+// A bot's pane has its role after its name, as the drawing does.
+func TestABotsPaneHeaderShowsItsRole(t *testing.T) {
+	_, r, _ := besideFrames(t, image.Pt(1200, 800), func(m *model) {
+		m.splitBeside(context.Background(), "orch", "notes", edgeRight, false)
+		m.bots.set("", []api.Bot{{SessionID: "notes", Role: "Plans"}})
+	})
+	// The panes are side by side, so the two names stand on one line.
+	if bot, other, role := r.glyph(t, "notes"), r.glyph(t, "orchestrator"), r.glyph(t, "Plans"); bot.Y != other.Y || max(role.Y-bot.Y, bot.Y-role.Y) > 4 {
+		t.Errorf("the bot's name is at y=%d, the other pane's at y=%d and the role at y=%d, want one line", bot.Y, other.Y, role.Y)
+	}
+}
