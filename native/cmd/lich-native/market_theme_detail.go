@@ -165,6 +165,8 @@ func (s *settingsScreen) themeVariant(gtx C, th *ui.Theme, v appearanceView, m m
 			gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, func(gtx C) D {
+					// The row's height is the button's: the name centers in it, not at its top.
+					gtx.Constraints.Min.Y = 0
 					return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 						layout.Rigid(th.Text(ui.TextSM, m.variantName(t)).Weight(font.Medium).Truncated().Layout),
 						ui.Gap(2),

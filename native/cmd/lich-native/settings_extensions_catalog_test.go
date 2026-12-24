@@ -10,6 +10,9 @@ import (
 	"sync"
 	"testing"
 
+	"gioui.org/font/gofont"
+	"gioui.org/text"
+
 	"gioui.org/io/input"
 
 	"gioui.org/layout"
@@ -356,5 +359,14 @@ func TestAnInstalledRowOpensItsPage(t *testing.T) {
 	r.click(t, layout.FPt(at.Min.Add(at.Max).Div(2)))
 	if s.extensions.page.detail != "" || !s.extensions.row("local").menu.Opened() {
 		t.Errorf("a press on the ⋯: page %q, menu %v", s.extensions.page.detail, s.extensions.row("local").menu.Opened())
+	}
+}
+
+func TestTheSkeletonRowStandsAsTallAsALoadedOne(t *testing.T) {
+	th := &ui.Theme{Palette: ui.Dark, Surface: ui.Dark.Popover, Shaper: text.NewShaper(text.WithCollection(gofont.Collection()))}
+	loaded := marketRow{name: "Board", cover: marketGlyphCover(icExtension, th.Foreground), desc: mutedText("A board"), meta: mutedText("someone")}
+	want := drawn(func(gtx C) D { return loaded.layout(gtx, th) }, 600).Y
+	if got := drawn(func(gtx C) D { return marketSkeleton(gtx, th) }, 600).Y; got != want {
+		t.Errorf("skeleton %d tall, a row %d", got, want)
 	}
 }

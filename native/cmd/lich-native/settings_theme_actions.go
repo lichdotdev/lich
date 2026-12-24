@@ -226,7 +226,7 @@ func joinConflicts(c *packConflict) string {
 	return strings.Join(c.conflicts, ", ")
 }
 
-var flagThemePicker = flag.String("theme-picker", "", "open the Marketplace's Themes at start, for -shot: open, remove (the first imported theme) or replace")
+var flagThemePicker = flag.String("theme-picker", "", "open the Marketplace's Themes at start, for -shot: open, remove (the first imported pack) or replace")
 
 // showThemePicker is -theme-picker.
 func (u *window) showThemePicker(mode string) error {
@@ -242,8 +242,9 @@ func (u *window) showThemePicker(mode string) error {
 	switch {
 	case mode == "open":
 	case mode == "remove" && len(custom) > 0:
-		p.askRemove(themeRemoval{name: custom[0].Name, ids: []string{custom[0].ID},
-			description: i18n.T("settings.appearanceSettings.removeThemeDescription", i18n.Args{"name": custom[0].Name})})
+		packs := installedPacks(u.appearance.view(), nil, p.lookOf)
+		imported := slices.IndexFunc(packs, func(m marketPack) bool { return !m.bundled })
+		p.askRemove(removalOf(packs[imported]))
 	case mode == "replace" && len(custom) > 0 && custom[0].Source != nil:
 		p.with(func(t *themeTasks) {
 			t.pack = &packConflict{url: custom[0].Source.URL, conflicts: []string{custom[0].ID}}

@@ -143,7 +143,8 @@ func (p *marketPack) describe(cat *themeCatalog) {
 	owner, repo, ok := strings.Cut(repoLabel(first.Source.URL), "/")
 	p.publisher = owner
 	if ok && len(p.themes) > 1 {
-		p.name = repo
+		// a theme repository is named <pack>-lich (docs/themes.md)
+		p.name = strings.TrimSuffix(repo, "-lich")
 	}
 }
 

@@ -416,7 +416,9 @@ func marketSkeleton(gtx C, th *ui.Theme) D {
 	fill.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(marketRowH)))
 	ui.Fill(fill, th.Card, ui.RadiusMenu)
 	fill.Constraints = layout.Exact(fill.Constraints.Max)
-	return layout.Inset{Left: marketRowPad, Right: marketRowPad, Top: ui.Space(3)}.Layout(gtx, func(gtx C) D {
+	bars := layout.Inset{Left: marketRowPad, Right: marketRowPad, Top: ui.Space(3)}
+	bars.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.Y = 0
 		return layout.Flex{}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(marketCoverW), gtx.Dp(marketCoverH)))
@@ -433,6 +435,8 @@ func marketSkeleton(gtx C, th *ui.Theme) D {
 			}),
 		)
 	})
+	// The loaded row's height exactly, so nothing moves when the rows land.
+	return D{Size: fill.Constraints.Max}
 }
 
 // marketBackButton is a detail page's way back to its list.
