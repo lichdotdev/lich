@@ -43,25 +43,15 @@ func TestTallyCountsUpAndFailed(t *testing.T) {
 	}
 }
 
-func TestServiceStateTextSaysHowItRunsOrEnded(t *testing.T) {
+// The console's words for a state (contract changed: a row no longer says how
+// long a service has run, serviceEndText has what it ends on).
+func TestConsoleStateTextSaysHowItRunsOrEnded(t *testing.T) {
 	now := time.Date(2026, 10, 23, 9, 40, 0, 0, time.Local)
-	running := svc("a", "p", api.ServiceRunning)
-	running.StartedAt = now.Add(-2*time.Hour - 14*time.Minute).UnixMilli()
-	if got := serviceStateText(running, now); got != formatAge(2*time.Hour+14*time.Minute) {
-		t.Errorf("running: %q", got)
-	}
 	code := 255
 	failed := svc("a", "p", api.ServiceFailed)
 	failed.ExitCode = &code
-	if got := serviceStateText(failed, now); got != "exit 255" {
-		t.Errorf("failed: %q", got)
-	}
 	if got := consoleStateText(failed, now); got != "Failed · exit 255" {
 		t.Errorf("console failed: %q", got)
-	}
-	failed.ExitCode = nil
-	if got := serviceStateText(failed, now); got != "failed" {
-		t.Errorf("failed without a code: %q", got)
 	}
 	stopped := svc("a", "p", api.ServiceStopped)
 	if got := consoleStateText(stopped, now); got != "Not started yet" {
@@ -103,13 +93,13 @@ func TestServiceMenuOffersWhatTheStateAllows(t *testing.T) {
 		}
 		return out
 	}
-	if got := labels(svc("a", "p", api.ServiceRunning)); !slices.Equal(got, []string{"Stop", "Restart", "Show output", "Edit service…", "(Delete service)"}) {
+	if got := labels(svc("a", "p", api.ServiceRunning)); !slices.Equal(got, []string{"Stop", "Restart", "Edit service…", "(Delete service)"}) {
 		t.Errorf("running: %v", got)
 	}
-	if got := labels(svc("a", "p", api.ServiceStopping)); !slices.Equal(got, []string{"Force stop", "Show output", "Edit service…", "(Delete service)"}) {
+	if got := labels(svc("a", "p", api.ServiceStopping)); !slices.Equal(got, []string{"Force stop", "Edit service…", "(Delete service)"}) {
 		t.Errorf("stopping: %v", got)
 	}
-	if got := labels(svc("a", "p", api.ServiceFailed)); !slices.Equal(got, []string{"Start", "Show output", "Edit service…", "Delete service"}) {
+	if got := labels(svc("a", "p", api.ServiceFailed)); !slices.Equal(got, []string{"Start", "Edit service…", "Delete service"}) {
 		t.Errorf("failed: %v", got)
 	}
 	var act sidebarAction

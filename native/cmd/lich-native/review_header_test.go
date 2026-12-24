@@ -7,7 +7,6 @@ import (
 
 	"gioui.org/io/semantic"
 
-	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -30,20 +29,6 @@ func TestAListPageDrawsItsTitleOnce(t *testing.T) {
 		if count != 2 {
 			t.Errorf("%s: %q drawn %d times, want the nav's and the header's:\n%s", section, title, count, r.drawn())
 		}
-	}
-}
-
-// The counts sit on the title's line.
-func TestServicesCountsShareTheTitleLine(t *testing.T) {
-	services := newServicesScreen()
-	r := newFrameRig(image.Pt(900, 200), func(gtx C, th *ui.Theme) {
-		services.header(gtx, th, "", servicesTally{up: 1, failed: 1}, &sidebarAction{})
-	})
-	r.frames(2)
-	title := labelBox(t, r, i18n.T("sidebar.services.title"))
-	running := labelBox(t, r, i18n.T("sidebar.services.screen.running", i18n.Args{"count": 1}))
-	if d := running.Min.Y - title.Min.Y; d < -3 || d > 3 {
-		t.Errorf("counts at %v, title at %v", running, title)
 	}
 }
 

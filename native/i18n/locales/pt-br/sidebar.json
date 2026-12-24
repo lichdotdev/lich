@@ -223,12 +223,10 @@
     "stopping": "parando…",
     "exitCode": "saída {code}",
     "failed": "falhou",
-    "stopped": "parado",
     "start": "Iniciar",
     "stop": "Parar",
     "restart": "Reiniciar",
     "forceStop": "Forçar parada",
-    "showOutput": "Mostrar saída",
     "edit": "Editar serviço…",
     "editShort": "Editar",
     "delete": "Excluir serviço",
@@ -240,17 +238,10 @@
       "running": "Rodando · {age}",
       "failedCode": "Falhou · saída {code}",
       "never": "Ainda não iniciado",
-      "stoppedAt": "Parado · {time}"
+      "stoppedAt": "Parado · {time}",
+      "waiting": "A saída aparece aqui quando ele iniciar."
     },
     "screen": {
-      "running": {
-        "one": "{count} rodando",
-        "other": "{count} rodando"
-      },
-      "failed": {
-        "one": "{count} com falha",
-        "other": "{count} com falha"
-      },
       "emptyTitle": "Nenhum serviço ainda",
       "emptyBody": "Um serviço é um comando que o lich mantém rodando para este projeto, como um servidor de desenvolvimento."
     }

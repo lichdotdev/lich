@@ -389,13 +389,16 @@ func (m *model) openConsole(id string) {
 	m.mu.Unlock()
 }
 
-// openServices puts the Services screen on the stage with the console it
-// showed last when that service is projectID's, else its first service's.
+// openServices puts the Services screen on the stage on projectID's first
+// failed service, else on the console it showed last when that service is the
+// project's, else on its first.
 func (m *model) openServices(projectID string) {
 	list := m.services.of(projectID)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !slices.ContainsFunc(list, func(v backend.Service) bool { return v.ID == m.console }) {
+	if failed := slices.IndexFunc(list, func(v backend.Service) bool { return v.State == api.ServiceFailed }); failed >= 0 {
+		m.console = list[failed].ID
+	} else if !slices.ContainsFunc(list, func(v backend.Service) bool { return v.ID == m.console }) {
 		m.console = ""
 		if len(list) > 0 {
 			m.console = list[0].ID
