@@ -2400,7 +2400,9 @@ A face drags to another place in the order, with no handle: it lifts onto `Popov
 
 One thing floats at a time: a member's card, Add member or a floating Work. A docked Work stays under the first
 two, so the thread keeps its width. What floats hangs with its right edge 14 from the rail and closes on Esc or a
-click outside, as every popover does; Esc leaves a docked Work alone, whose button stays lit.
+click outside, as every popover does; Esc leaves a docked Work alone, whose button stays lit. It hangs where it
+opened until it closes or the stage changes size, whatever the rail does under it, and a floating Work shuts with
+the channel it was opened on.
 
 - **Work** is a 300dp island between the thread and the rail, shut until asked for. Where docking it would leave
   the thread under 480dp (`channelThreadMin`) it floats over the thread instead. A screen header's line ("Work"
@@ -2411,7 +2413,8 @@ click outside, as every popover does; Esc leaves a docked Work alone, whose butt
   GitLab keep), with the clock in `ToneWait` while it waits, or else its corner while it works and a faint check
   once done. No session is one `Dim` line where the first row would start.
 - **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it
-  does and for how long, a Work row per session it opened from this channel, the order line ("Answers first.
+  does and for how long, a Work row per session it opened from this channel, scrolling in the room left, and always
+  under them the order line ("Answers first.
   Drag to change the order." on the first alone) and Open conversation (`VariantSecondary`), its seat or, before
   it has one, the bot's own session.
 - **Add member**, 280dp, its top level with `+`'s: the search and a row per bot of the project, each check saved

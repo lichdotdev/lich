@@ -1766,10 +1766,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   ends with nothing else happening reaches it at the next tick, up to 60 s plus the `gh` reads ahead of it in the
   cycle (about 0.5 s each, one after another), sooner when the window regains focus. On GitLab the row keeps the
   merge request's state: `glab mr list` carries no pipeline, and no second call is made for it. A GitHub token
-  that cannot read check runs gets the badge without them, at the cost of a second `gh` call on every read. The face's pose and dot, the card's step and Work's groups read the status: a seat or a
-  session whose provider reports none (Crush below 0.99.0) holds a still face with no dot, its card says nothing
-  about what it does, and its sessions stand under Done with no mark. A provider whose subagents stay inside it
-  (Cursor CLI drawn as a chat) lists none of them.
+  that cannot read check runs gets the badge without them, at the cost of a second `gh` call on every read.
+  The face's pose and dot, the card's step and Work's groups read the status: a seat or a session whose provider
+  reports none (Crush below 0.99.0) holds a still face with no dot, its card says nothing about what it does, and
+  its sessions stand under Done with no mark. The amber dot and Waiting on you also need a waiting report: in a
+  terminal, Antigravity, oh-my-pi, Kiro CLI and Cursor CLI raise no permission event, so one blocked on a
+  confirmation reads as working there. In a chat lich reports the wait itself (`internal/chat/session.go`). A
+  provider whose subagents stay inside it (Cursor CLI drawn as a chat) lists none of them.
 - **A member's turn enters a channel's thread only from its first step that is not reading**
   (`native/cmd/lich-native/channel_live.go`, `reads`). Reading is a tool the chat counts as a read or a search
   (`kindOf`), a step that only plans (Claude Code's `ToolSearch` and `TodoWrite`, ACP's `think`), and lich's
@@ -1782,7 +1785,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   call is not measured, so such a chat seat may enter the thread on its first `channel_read`. Codex reads and searches through `Bash`, so a Codex member enters on its first read. Crush
   names its file read `view` and its listing `ls`, which the chat's tool table does not hold, so a Crush member
   enters on its first file read; its `grep` and `glob` stay off the thread. A read-only turn shows on the
-  member's Members row alone, and one ending in `[[quiet]]` leaves no trace in the thread.
+  member's face on the rail alone, and one ending in `[[quiet]]` leaves no trace in the thread.
 - **A bot's git switches hold at the tool call, not in git** (`internal/bots/access.go`, `gitcmd.go`,
   docs/hooks/bot-access.md). lich-plugin's pre-tool hook asks `/bot-access` before every shell command and MCP
   tool, and lich reads the command line: `git push`, `gh`/`glab` merges, releases and `--push`, their API merge
