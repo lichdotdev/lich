@@ -8,6 +8,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/extension"
 	"github.com/lichdotdev/lich/native/backend"
@@ -98,9 +99,6 @@ func TestAScreenOfTheRailTakesTheWindowAndGivesItBack(t *testing.T) {
 			if r.shows(i18n.T("dock.artifacts.empty")) {
 				t.Error("the dock is drawn under the screen")
 			}
-			if u.hasSidebar() || u.canRename() {
-				t.Error("the sidebar's shortcuts still act")
-			}
 			u.showAgents()
 			slid(t, r)
 			if *edge != beside || !r.shows(drawnNew) || u.sidebar.widthRem != width || !u.sidebar.open {
@@ -121,6 +119,74 @@ func TestEscapeLeavesAnExtensionsScreen(t *testing.T) {
 	slid(t, r)
 	if u.extension.open || *edge != beside {
 		t.Errorf("after Escape open %v, the stage at %d; want closed, at %d", u.extension.open, *edge, beside)
+	}
+}
+
+var fullScreens = map[string]func(*window){
+	"settings": func(u *window) { u.settings.open = true },
+	"usage":    func(u *window) { u.usageView.open = true },
+	"services": func(u *window) { u.model.openServices("p") },
+}
+
+func TestShortcutsOnTheSessionAreGoneUnderAFullScreen(t *testing.T) {
+	u, _, _ := bodyRig(t)
+	unseen := []hotkeyID{hotkeyRenameSession, hotkeyCloseSession, hotkeyTogglePin, hotkeyZoomPane,
+		hotkeyUnsplitPane, hotkeyRotateSplit, hotkeyToggleSidebar, hotkeyToggleDock}
+	check := func(screen string, want bool) {
+		t.Helper()
+		for _, id := range unseen {
+			if u.offered(id) != want || u.paletteAvailable(id) != want {
+				t.Errorf("%s: %s offered %v, in the palette %v, want %v", screen, id, u.offered(id), u.paletteAvailable(id), want)
+			}
+		}
+	}
+	check("agents", true)
+	for name, open := range fullScreens {
+		open(u)
+		check(name, false)
+		u.showAgents()
+	}
+	u.pulls.open = true
+	check("pulls", true)
+	u.pulls.open, u.git.open = false, true
+	check("changes", true)
+}
+
+func TestAShortcutThatLeadsToASessionBringsTheSidebarBack(t *testing.T) {
+	for name, run := range map[hotkeyID]func(*window){
+		hotkeyOtherPane:     func(u *window) { u.hotkeyOtherPane(C{}) },
+		hotkeySplitBeside:   func(u *window) { u.pickBeside(edgeRight) },
+		hotkeyFocusTerminal: func(u *window) { u.hotkeyFocusTerminal(C{Ops: new(op.Ops)}) },
+		hotkeySearchInFiles: func(u *window) { u.hotkeySearch(C{}) },
+	} {
+		for screen, open := range fullScreens {
+			u, _, _ := bodyRig(t)
+			open(u)
+			run(u)
+			if u.fullScreen() {
+				t.Errorf("%s from %s left the screen up", name, screen)
+			}
+		}
+	}
+}
+
+// Open terminal opens a session, which takes the screen down as it arrives.
+func TestOpenTerminalBringsTheSidebarBack(t *testing.T) {
+	for screen, open := range fullScreens {
+		u, _ := newSessionsWindow(t)
+		open(u)
+		u.hotkeyTerminal(C{})
+		deadline := time.Now().Add(5 * time.Second)
+		for !u.model.takeOpened() {
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: no session opened", screen)
+			}
+			time.Sleep(time.Millisecond)
+		}
+		u.uncoverStage()
+		if u.fullScreen() {
+			t.Errorf("%s stayed up over the new terminal", screen)
+		}
 	}
 }
 

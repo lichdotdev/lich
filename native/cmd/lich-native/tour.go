@@ -200,8 +200,8 @@ func (u *window) startGuide(id string) {
 	}
 	// A guide points at the sidebar and the stage. A window with no screens yet
 	// has none to leave.
-	if u.settings != nil && u.fullScreen() {
-		u.showAgents()
+	if u.settings != nil {
+		u.leaveFullScreen()
 	}
 	steps := make([]driver.Step, len(g.steps))
 	for i, s := range g.steps {

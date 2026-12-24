@@ -29,13 +29,13 @@ type hotkeyHandler struct {
 var hotkeyHandlers = map[hotkeyID]hotkeyHandler{
 	hotkeySplitBeside:        {(*window).hasActiveSession, func(u *window, _ C) { u.pickBeside(edgeRight) }},
 	hotkeySplitBelow:         {(*window).hasActiveSession, func(u *window, _ C) { u.pickBeside(edgeBottom) }},
-	hotkeyOtherPane:          {(*window).hasLayout, func(u *window, _ C) { u.model.cyclePane(u.ctx, 1); u.model.invalidate() }},
+	hotkeyOtherPane:          {(*window).hasLayout, (*window).hotkeyOtherPane},
 	hotkeyZoomPane:           {(*window).hasLayout, func(u *window, _ C) { u.model.toggleZoom(); u.model.invalidate() }},
 	hotkeyUnsplitPane:        {(*window).hasLayout, (*window).hotkeyUnsplit},
 	hotkeyRotateSplit:        {(*window).hasLayout, func(u *window, _ C) { u.model.rotateFocused(); u.model.invalidate() }},
 	hotkeyNewSession:         {(*window).canNewSession, (*window).hotkeyNewSession},
 	hotkeyNewWorktree:        {(*window).hasProject, func(u *window, _ C) { u.showWorktreeDialog() }},
-	hotkeyRenameSession:      {(*window).canRename, (*window).hotkeyRename},
+	hotkeyRenameSession:      {(*window).hasActiveSession, (*window).hotkeyRename},
 	hotkeyCloseSession:       {(*window).canCloseActive, (*window).hotkeyClose},
 	hotkeyTogglePin:          {(*window).hasActiveSession, (*window).hotkeyPin},
 	hotkeyOpenTerminal:       {(*window).canOpenTerminal, (*window).hotkeyTerminal},
@@ -45,7 +45,7 @@ var hotkeyHandlers = map[hotkeyID]hotkeyHandler{
 	hotkeyFocusTerminal:      {(*window).hasActiveSession, (*window).hotkeyFocusTerminal},
 	hotkeyNextProject:        {func(u *window) bool { _, ok := u.neighborTab(1); return ok }, func(u *window, _ C) { u.hotkeyTab(1) }},
 	hotkeyPrevProject:        {func(u *window) bool { _, ok := u.neighborTab(-1); return ok }, func(u *window, _ C) { u.hotkeyTab(-1) }},
-	hotkeyToggleSidebar:      {(*window).hasSidebar, (*window).hotkeySidebar},
+	hotkeyToggleSidebar:      {nil, (*window).hotkeySidebar},
 	hotkeyToggleDock:         {nil, (*window).hotkeyDock},
 	hotkeyToggleFullscreen:   {nil, func(u *window, _ C) { u.toggleFullscreen() }},
 	hotkeySearchInFiles:      {(*window).hasProject, (*window).hotkeySearch},
@@ -70,6 +70,16 @@ func init() {
 	}
 }
 
+// unseenHotkeys act on the session where it stands, which nobody sees under a
+// full screen: their chords and palette rows are gone there.
+var unseenHotkeys = map[hotkeyID]bool{
+	hotkeyRenameSession: true, hotkeyCloseSession: true, hotkeyTogglePin: true,
+	hotkeyZoomPane: true, hotkeyUnsplitPane: true, hotkeyRotateSplit: true,
+	hotkeyToggleSidebar: true, hotkeyToggleDock: true,
+}
+
+func (u *window) offered(id hotkeyID) bool { return !unseenHotkeys[id] || u.hasSidebar() }
+
 // pollHotkeys is pollChords over the actions this window can carry out now,
 // then the ones the command palette picked.
 func (u *window) pollHotkeys(gtx C) []hotkeyID {
@@ -79,7 +89,7 @@ func (u *window) pollHotkeys(gtx C) []hotkeyID {
 	chatKeeps := u.chatKeeps(gtx, runtime.GOOS, controlCodes)
 	fired := pollChords(gtx, &u.settings.hotkeys, runtime.GOOS, controlCodes, func(id hotkeyID) bool {
 		handler, ok := hotkeyHandlers[id]
-		return ok && (handler.ready == nil || handler.ready(u)) && !leftToFocus(id, inTerminal, picking) && !chatKeeps(id)
+		return ok && u.offered(id) && (handler.ready == nil || handler.ready(u)) && !leftToFocus(id, inTerminal, picking) && !chatKeeps(id)
 	})
 	return append(fired, u.pickedHotkeys()...)
 }
@@ -183,8 +193,6 @@ func (u *window) hasActiveSession() bool {
 func (u *window) canNewSession() bool {
 	return u.hasProject() && u.model.newSessionKind() != ""
 }
-
-func (u *window) canRename() bool { return u.hasActiveSession() && u.hasSidebar() }
 
 // canCloseActive is no ×, which is what the pin withholds: the shortcut
 // withholds it too. Over the stage editor it closes the file instead.
@@ -302,10 +310,16 @@ func (m *model) isWaiting(id string) bool {
 	return m.phaseOfSession(id) == phaseWaiting
 }
 
+func (u *window) hotkeyOtherPane(C) {
+	u.leaveFullScreen()
+	u.model.cyclePane(u.ctx, 1)
+	u.model.invalidate()
+}
+
 // hotkeyFocusTerminal leaves the screens that render over the terminals, and
 // drops the focus so the active session's terminal takes it back this frame.
 func (u *window) hotkeyFocusTerminal(gtx C) {
-	u.uncoverStage()
+	u.showAgents()
 	gtx.Execute(key.FocusCmd{})
 }
 
@@ -359,7 +373,7 @@ func (u *window) hotkeyDock(C) {
 
 // hotkeySearch opens the Code tab with its search bar open and the field focused.
 func (u *window) hotkeySearch(C) {
-	u.uncoverStage()
+	u.showAgents()
 	u.dock.show(dockCode)
 	u.dock.code.openSearch()
 }

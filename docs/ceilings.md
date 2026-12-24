@@ -3151,10 +3151,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Window, sidebar and settings
 
-- **A full screen takes the sidebar, not the shortcuts that act on the session** (`native/cmd/lich-native/full_screen.go`):
-  under Settings, Extensions, Services, Usage or an extension's screen, Collapse sidebar and Rename session do
-  nothing, while Close session, Pin and Open terminal still act on the session nobody sees. Pulls keeps the
-  sidebar until its own layout takes the window.
+- **A new shortcut on the session has to choose under a full screen** (`native/cmd/lich-native/hotkeys_dispatch.go`,
+  `unseenHotkeys`): one that acts on the session where it stands is listed there, or it acts on what nobody sees;
+  one that leads to a session calls `leaveFullScreen`. Nothing fails when it does neither.
 - **Pinned project tabs are a window preference, not a close lock** (`native/cmd/lich-native/projects.go`,
   `pinnedProjectsKey`): the global setting keeps project ids even while their tabs are closed, so reopening one
   brings it back to the pinned group. The tab's × is hidden, but Close project in its right-click menu and

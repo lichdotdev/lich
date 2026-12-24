@@ -18,9 +18,16 @@ func (u *window) fullScreen() bool {
 	return u.settings.open || u.extension.open || u.usageView.open || u.model.servicesShown() && !u.pulls.open
 }
 
-// hasSidebar is what the sidebar's own shortcuts ask: under a full screen
-// they would act on what nobody sees.
+// hasSidebar is whether the session on screen is in sight, its card and all.
 func (u *window) hasSidebar() bool { return !u.fullScreen() }
+
+// leaveFullScreen brings the sessions back for an action that leads to one.
+// Pulls and Changes, which keep the sidebar, stay.
+func (u *window) leaveFullScreen() {
+	if u.fullScreen() {
+		u.showAgents()
+	}
+}
 
 // sidebarColumn lays the sidebar out and answers the stage's left edge. A
 // full screen slides it out under the app rail, in the collapse's own time,

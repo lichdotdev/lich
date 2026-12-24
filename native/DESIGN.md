@@ -482,8 +482,10 @@ own layout takes the window.
 - **The sidebar slides out under the rail and back**, in its collapse's time and curve, and the tabs ride the
   stage's edge with it. The stage takes its new width at once and slides, so a terminal is never resized to a
   width in between. Nothing of a sliding or hidden sidebar takes the pointer or a key, its peek included.
-- **The collapse and rename shortcuts do nothing** there: they would act on what nobody sees. What leads to a
-  session (a card shortcut, a notification, the palette, a guide) brings the sidebar back with it.
+- **A shortcut on the session where it stands does nothing** there, and is not in the palette: rename, close,
+  pin, the pane's zoom, unsplit and rotate, the sidebar and dock toggles. It would act on what nobody sees. What
+  leads to a session (a card, pane or terminal shortcut, Search in files, a split, a notification, the palette, a
+  guide) brings the sidebar back with it.
 - **No dock and no extension panel** under a full screen; both return as they were.
 - **Width goes to columns, not to stretched rows.** The extension and theme cards take as many columns as fit; a
   Settings form keeps its 760 cap.
