@@ -190,6 +190,12 @@
       "other": "{count} 件失敗"
     },
     "threadsResolved": "スレッド解決済み",
+    "needsRebase": "リベースが必要",
+    "openDiscussions": "未解決のディスカッションあり",
+    "pipelineMustPass": "パイプラインの成功が必要",
+    "mergeBlocked": "マージがブロック中",
+    "pipelineRunning": "パイプライン実行中",
+    "cantMergeYet": "まだマージできません",
     "checkedOutIn": "{name} でチェックアウト中"
   },
   "pullsFiles": {

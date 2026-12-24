@@ -355,7 +355,7 @@ func (g githubForge) pullRequestDiff(path string, number int) (string, error) {
 // silent — a filter typed over a truncated list would otherwise read as the
 // repository's whole answer.
 const (
-	prListFields = "number,title,author,state,isDraft,reviewDecision,headRefName,isCrossRepository,updatedAt,statusCheckRollup"
+	prListFields = "number,title,author,state,isDraft,reviewDecision,headRefName,isCrossRepository,updatedAt,statusCheckRollup,mergeable,baseRefName"
 	prListLimit  = 50
 )
 
@@ -378,6 +378,22 @@ type ghPRListItem struct {
 	IsCrossRepository bool        `json:"isCrossRepository"`
 	UpdatedAt         string      `json:"updatedAt"`
 	StatusCheckRollup []checkItem `json:"statusCheckRollup"`
+	Mergeable         string      `json:"mergeable"`
+	BaseRefName       string      `json:"baseRefName"`
+}
+
+// mergeState is the row's PRSummary.MergeState; gh answers UNKNOWN for every
+// pull request that is over.
+func (it ghPRListItem) mergeState() string {
+	switch {
+	case it.State != prOpen:
+		return ""
+	case it.Mergeable == prConflicting:
+		return api.MergeConflicting
+	case it.Mergeable == prUnknown:
+		return api.MergeUnknown
+	}
+	return ""
 }
 
 type ghPRAuthor struct {
@@ -441,6 +457,8 @@ func parsePRList(out []byte) ([]PRSummary, error) {
 			IsCrossRepository: it.IsCrossRepository,
 			UpdatedAt:         it.UpdatedAt,
 			Checks:            reduceChecks(it.StatusCheckRollup),
+			MergeState:        it.mergeState(),
+			BaseRefName:       it.BaseRefName,
 		})
 	}
 	return list, nil
