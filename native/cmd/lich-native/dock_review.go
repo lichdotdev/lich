@@ -574,9 +574,14 @@ func (p *reviewPanel) setFont(family string, size unit.Sp) error {
 		return err
 	}
 	p.cells, p.family, p.size = cells, family, size
-	for _, c := range p.cards {
-		c.view, c.viewFail, c.gen, c.filled = nil, false, c.gen+1, map[int]int{}
-	}
+	dropViews(p.cards)
 	p.invalidate()
 	return nil
+}
+
+// dropViews has each card build its diff again.
+func dropViews(cards map[string]*fileCard) {
+	for _, c := range cards {
+		c.view, c.viewFail, c.gen, c.filled = nil, false, c.gen+1, map[int]int{}
+	}
 }

@@ -361,11 +361,6 @@
   "pullsNav": {
     "back": "Назад к pull request’ам",
     "backGitLab": "Назад к merge request’ам",
-    "previous": "Предыдущий pull request",
-    "previousGitLab": "Предыдущий merge request",
-    "next": "Следующий pull request",
-    "nextGitLab": "Следующий merge request",
-    "position": "{index} из {total}",
     "more": "Другие действия",
     "create": "Новый pull request",
     "createGitLab": "Новый merge request"

@@ -10,12 +10,12 @@ import (
 
 // skeletonHeading is titleRow: the title beside the actions Open in Session,
 // Merge, and ⋯, as blocks of their size.
-func skeletonHeading(gtx C, th *ui.Theme, island int, below layout.Widget) D {
+func skeletonHeading(gtx C, th *ui.Theme, island int) D {
 	var session, merge, more ui.Clickable
 	sessionB := th.Button(&session, i18n.T("pulls.pulls.openInSession"))
 	sessionB.Icon, sessionB.Variant, sessionB.Size = icPullSession, ui.VariantSecondary, ui.SizeSM
 	mergeB := th.Button(&merge, i18n.T("pulls.pullRequestView.merge"))
-	mergeB.Icon, mergeB.Variant, mergeB.Size = icPullMerged, ui.VariantOutline, ui.SizeSM
+	mergeB.Icon, mergeB.Variant, mergeB.Size = icPullMerged, ui.VariantSecondary, ui.SizeSM
 	moreB := th.Button(&more, "")
 	moreB.Icon, moreB.Variant, moreB.Size = icPullMore, ui.VariantGhost, ui.SizeIconSM
 	actions := func(gtx C) D {
@@ -25,7 +25,7 @@ func skeletonHeading(gtx C, th *ui.Theme, island int, below layout.Widget) D {
 		)
 	}
 	title := func(gtx C) D { return th.SkeletonText(ui.TextSM, ui.Space(64)).Layout(gtx) }
-	return pullHead(gtx, island, title, actions, th.SkeletonShape(moreB.Layout).Layout, below)
+	return pullHead(gtx, island, title, actions, th.SkeletonShape(moreB.Layout).Layout)
 }
 
 // skeletonTabOrder is every tab a pull request can show, as tabsOf lists them.
@@ -45,9 +45,9 @@ func (v *pullView) skeletonTabs(gtx C, th *ui.Theme) D {
 
 // skeletonConversationTab is conversationTab: the messages' shapes beside the
 // facts, stacked the same way on an island too narrow for both.
-func skeletonConversationTab(gtx C, th *ui.Theme, here []layout.Widget) D {
+func skeletonConversationTab(gtx C, th *ui.Theme, split unit.Dp, here []layout.Widget) D {
 	facts := func(gtx C) D { return skeletonFacts(gtx, th, here) }
-	return besideFacts(gtx, facts, func(gtx C, over layout.Widget) D {
+	return besideFacts(gtx, split, facts, func(gtx C, over layout.Widget) D {
 		rows := func(gtx C) D { return skeletonConversation(gtx, th) }
 		if over == nil {
 			return rows(gtx)
@@ -86,5 +86,5 @@ func (v *pullView) skeletonTab(gtx C, th *ui.Theme, p *pullsScreen) D {
 	case tabChecks:
 		return skeletonList(gtx, th)
 	}
-	return skeletonConversationTab(gtx, th, p.hereLines(th, p.knownHead()))
+	return skeletonConversationTab(gtx, th, p.factsSplit(), p.hereLines(th, p.knownHead()))
 }

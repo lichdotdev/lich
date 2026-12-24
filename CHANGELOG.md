@@ -63,7 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The button on an empty screen is easier to see.** It stands on a stronger fill in both themes, so Restart, New session and the others no longer fade into the panel behind them.
 - **lich has a new look, dark and light.** Darker islands, tighter rows and one spacing scale run through every screen, and the light theme has a new palette. A theme can now name its own `canvas` color.
 - **A rail at the window's left opens lich's screens and your extensions', in the order you arrange.** Sessions, Bots, Pull requests, Services, Usage, Notifications, Extensions, Guides and Settings left the top bar and its menu, and Sessions or Bots leaves any screen. Drag one to move it or right-click to hide it; in a short window the rest are under ⋯.
-- **Settings, Extensions, Services and Usage now take the whole window, without the sessions sidebar.** So do the screens your extensions add. Click Sessions or Bots in the rail or press Esc to get the sidebar back as you left it.
+- **Settings, Extensions, Services, Pull requests and Usage now take the whole window, without the sessions sidebar.** So do the screens your extensions add. Click Sessions or Bots in the rail or press Esc to get the sidebar back as you left it.
+- **Pull requests keeps the list in view while you read one.** Rest the pointer on a row for its reason, branch, author and age. A narrow window shows one at a time.
 - **The chat and its message box are redrawn.** The box has no outline and lines up with your messages, and the files a turn changed sit together in one card.
 - **The terminal, layouts and channels are redrawn.** The terminal, its header and its footer share one background, each pane of a layout has a footer of its own, and channels line up with the chat.
 - **In the light theme, a split's pane out of focus stays easy to read.** It fades only a little beside the one that takes your keys, a chat next to its browser included.
@@ -112,6 +113,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **What you type into a pull request stays on that pull request.** A comment, a review summary or a pending comment being reworded no longer shows under the next one you open, where sending it posted it there.
 - **Changing who is in a channel no longer undoes another change made at the same moment.** A member someone just took out stays out when you, or an agent, add somebody else or rename the channel.
 - **Closing a sandboxed session right after opening it no longer leaves its agent running.** On Linux, a terminal closed in its first moments could leave the agent alive with no card, and an empty folder in the project.
 - **Text in a chat message no longer disappears or shifts after an emoji.** The words after one are drawn, the spaces around it are the text's own, and a line with accents is no longer followed by an empty one.

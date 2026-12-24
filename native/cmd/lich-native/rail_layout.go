@@ -29,7 +29,7 @@ const (
 	railSettings   = "settings"
 )
 
-// railAgents is the one button the sessions and the bots shared up to 0.96, as
+// railAgents is the one button the sessions and the bots once shared, as
 // an arrangement saved then still names it.
 const railAgents = "agents"
 
