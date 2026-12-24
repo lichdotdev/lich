@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Extensions and themes now live together in the Marketplace.** The store button on the rail opens it, with what you installed above what you can install, and themes moved there from Settings. The Theme in use and Auto light/dark are on Settings › Interface, where System is now the lich theme with Auto on.
 - **Settings' sidebar is shorter, and a project's lists only what that project can change.** The scope is one line with the search beside it, and picking a project or server no longer shows who is working there. A search result a project cannot change opens in Global.
 - **The button on an empty screen is easier to see.** It stands on a stronger fill in both themes, so Restart, New session and the others no longer fade into the panel behind them.
 - **lich has a new look, dark and light.** Darker islands, tighter rows and one spacing scale run through every screen, and the light theme has a new palette. A theme can now name its own `canvas` color.

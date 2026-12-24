@@ -11,7 +11,7 @@ Imported themes are stored under the user config directory:
 
 The file name is managed by lich on import. A stored theme lich cannot load (a
 file that fails the rules below, is named anything but its own `<id>.json`, or
-carries a newer `formatVersion`) is not dropped: Settings › Appearance lists it
+carries a newer `formatVersion`) is not dropped: Marketplace › Themes lists it
 as a theme that can't load, with the reason, and it can be removed from there. A
 file whose name is not a valid theme id is not one lich could have written, and
 is skipped silently.
@@ -143,11 +143,11 @@ it clones each repository once, whatever number of its themes are installed,
 and compares the manifest's `version` with the installed one. A repository the
 [catalog](#listing-in-the-catalog) lists is not cloned: its newer version is the
 one the catalog lists, so a pack from the catalog never moves past what the
-catalog vouched for. A newer version shows on the theme's row in Settings ›
-Appearance › Themes › Installed, with **Update**, and raises a toast once per
+catalog vouched for. A newer version shows on the pack's row under Installed in
+Marketplace › Themes, with **Update**, and raises a toast once per
 version: **Update** installs it, **Later** puts that version off. Several packs
-at once share one toast that opens Settings. **Check for updates**, on the
-Installed tab, looks now. lich never installs an update by itself, and a theme
+at once share one toast that opens the Marketplace. **Check for updates**,
+beside Installed, looks now. lich never installs an update by itself, and a theme
 imported as a single file has nothing to check.
 
 Updating re-clones that URL, or fetches the commit the catalog lists for it,
@@ -179,7 +179,7 @@ cat > lich-theme.json <<'EOF'
 EOF
 ```
 
-Put a theme beside it. Settings › Appearance › Themes › **Install from…** › **Download template** writes a valid
+Put a theme beside it. Marketplace › Themes › **Install from…** › **Download template** writes a valid
 starter naming every supported color — save it into the repository, then set its
 `id`, `name` and `scheme`. File names inside the repository are yours; lich
 stores each theme as `<id>.json` under its own directory on install.
@@ -198,7 +198,7 @@ once with **Check for updates**; forget the bump and nothing is offered.
 
 ## Listing in the catalog
 
-Settings › Appearance › Themes opens on a catalog of packs anyone can install
+Marketplace › Themes lists, under Available, a catalog of packs anyone can install
 with one click. It is built from
 [github.com/lichdotdev/themes](https://github.com/lichdotdev/themes): its
 `themes.json` lists repositories as `"<owner>/<repo>"`, and a build there reads
@@ -288,9 +288,14 @@ A lich that predates `syntax` ignores the key, so a pack can add it without a
 `pair` is optional and names the theme's variant for the other scheme, by id:
 `"pair": "everforest-light"` in Everforest Dark, `"pair": "everforest-dark"` in
 Everforest Light. In the native window, with Auto light/dark turned on (Settings ›
-Appearance › Theme, beside the theme list), the window draws the pair while the
-OS asks for the pair's scheme and goes back when it stops; the theme chosen
-stays the one in use. The bundled Light and Dark pair each other.
+Appearance › Interface), the window draws the pair while the OS asks for the
+pair's scheme and goes back when it stops; the theme chosen stays the one in use.
+The bundled Light and Dark pair each other.
+
+Picking a theme by name (a variant's Use, Keep after Try, or the list in Settings)
+always shows that theme: where Auto light/dark would show its pair instead, the
+choice turns it off. A pack's Use, which names no variant, wears the pack's variant
+of the scheme on screen (else the one it has) and leaves Auto as it is.
 
 A pair can be any installed theme, bundled or custom, and need not point back:
 Rosé Pine and Rosé Pine Moon can both pair with Rosé Pine Dawn, and Dawn with

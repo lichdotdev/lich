@@ -78,7 +78,7 @@ func (s *settingsScreen) shows(id, scope string) bool {
 // leaveHiddenPage takes Settings off a page the scope does not have. A project
 // whose answer about its Browser page is on its way keeps it.
 func (s *settingsScreen) leaveHiddenPage() {
-	if s.section == sectionExtensions || s.shows(s.section, s.scope) {
+	if s.onMarket() || s.shows(s.section, s.scope) {
 		return
 	}
 	if s.section == sectionBrowser && s.inProject() && s.shownServer == "" {

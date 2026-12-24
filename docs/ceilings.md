@@ -3456,8 +3456,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   cannot be reached (offline, a private one whose credentials need a prompt) keeps the last answer of this run
   and is only logged; **Check for updates** shows the error. A pack whose newer version this lich refuses
   (`minLichVersion`, an invalid theme) is not offered at all. Later is remembered per pack version in
-  `lich.themeUpdatesDismissed`, and the card keeps offering the update. A theme imported as a single file has
-  no repository and is never checked.
+  `lich.themeUpdatesDismissed`, and the pack's row and page in the Marketplace keep offering Update. A theme
+  imported as a single file has no repository and is never checked.
+- **The window names a theme pack's repository by its whole address**, ignoring only a final `.git` or slash:
+  one installed over ssh, or typed in another case, shows without the listing's name and badge, and Available
+  offers the listed pack again.
 - **Following the OS's light or dark is polled on macOS**: a theme's `pair` and `lich theme switch` reach the
   window through the backend's `theme-selection` event. Following the OS
   reads the freedesktop appearance portal on Linux and `AppsUseLightTheme` in the registry on Windows, both

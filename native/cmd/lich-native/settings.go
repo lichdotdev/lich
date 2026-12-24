@@ -86,9 +86,11 @@ type settingsScreen struct {
 
 	nav  settingsNav
 	pane widget.List
-	// paneTab is the tab of a tabbed pane the list was last laid out for.
-	paneTab int
-	resets  map[string]*ui.Clickable
+	// listAt is where the Marketplace's list was left, and drawnDetail the
+	// detail page the last frame drew, "" for the list.
+	listAt      layout.Position
+	drawnDetail string
+	resets      map[string]*ui.Clickable
 	// openGlobal is the pane foot's way to the rows a project cannot change.
 	openGlobal ui.Clickable
 	// lit is the row the search sent the user to, lit until litUntil.
@@ -100,7 +102,7 @@ type settingsScreen struct {
 	theme  *themePicker
 	footer *footer
 	look   appearanceControls
-	// behindSection and behindPage are the page Extensions covers.
+	// behindSection and behindPage are the page the Marketplace covers.
 	behindSection, behindPage string
 	// revealing is the row reveal asked for, lit on the next frame.
 	revealing *settingHit
@@ -121,6 +123,7 @@ type settingsScreen struct {
 	library     librarySettings
 	subagents   subagentSettings
 	extensions  extensionsSettings
+	market      marketState
 	browser     browserSettings
 }
 
@@ -146,7 +149,7 @@ func (s *settingsScreen) load() error {
 	raw, err := s.client.GetSetting(s.ctx, settingsSectionKey, "")
 	s.section, s.page = parseSettingsSection(raw), settingsPageOf(raw)
 	// Stored by the lich that had Extensions among Settings' pages.
-	if s.section == sectionExtensions {
+	if isMarket(s.section) {
 		s.section, s.page = defaultSection, ""
 	}
 	return err
@@ -171,7 +174,7 @@ func (s *settingsScreen) hide() {
 	if s == nil {
 		return
 	}
-	s.leaveExtensions()
+	s.leaveMarket()
 	s.open = false
 	s.watchPlans()
 }
@@ -226,16 +229,6 @@ func (s *settingsScreen) choose(gtx C, h settingHit) {
 		s.scope = global
 	}
 	s.openPage(h.section, sectionByID(h.section).pageOfRow(h.title))
-	if h.section == sectionExtensions {
-		s.extensions.awaiting = false
-		s.extensions.view.Selected = extensionsViewCatalog
-		if h.title == i18n.T("settings.extensionsSettings.listRow") {
-			s.extensions.view.Selected = extensionsViewInstalled
-		}
-	}
-	if s.theme != nil && h.title == i18n.T("settings.themesPage.installedRow") {
-		s.theme.view.Selected = themesViewInstalled
-	}
 	s.providers.open = h.providerID
 	s.lit, s.litUntil, s.scrollTo = h.title, gtx.Now.Add(settingsLitFor), -1
 	for i, e := range s.shown().rows {
@@ -277,7 +270,7 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	}
 	s.leaveHiddenPage()
 	if !s.escapeTaken(th) && escapePressed(gtx) {
-		if s.nav.searching() && s.section != sectionExtensions {
+		if s.nav.searching() && !s.onMarket() {
 			s.nav.closeSearch(gtx)
 		} else {
 			s.open = false
@@ -292,9 +285,9 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	values := s.snapshot()
 	s.watchPlans(s.planKeys(values)...)
 	gtx.Constraints.Min = gtx.Constraints.Max
-	// Extensions is a screen of the app rail: it has no nav of Settings'.
-	if s.section == sectionExtensions {
-		s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.paneLayout(gtx, th, values) })
+	// The Marketplace is a screen of the app rail, with a menu of its own.
+	if s.onMarket() {
+		s.island(gtx, th, th.Sidebar, s.marketLayout)
 		return
 	}
 	s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
@@ -354,8 +347,6 @@ func (s *settingsScreen) paneLayout(gtx C, th *ui.Theme, values scopedValues) D 
 		switch {
 		case s.onDetailPage(sec):
 			top = ui.Space(2)
-		case sec.id == sectionExtensions || s.onThemesPage():
-			top = ui.Space(1) // a grid or its filters, off the header's tabs
 		}
 		return layout.Inset{Left: settingsPanePadX, Top: top, Bottom: settingsPanePadY}.Layout(gtx, func(gtx C) D {
 			return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
@@ -392,10 +383,6 @@ func (s *settingsScreen) onDetailPage(sec settingsSection) bool {
 // paneHeader is the section's title line with the section's own action.
 func (s *settingsScreen) paneHeader(th *ui.Theme, sec settingsSection) layout.Widget {
 	switch {
-	case sec.id == sectionExtensions:
-		return s.extensionsTitle(th, sec.label())
-	case s.onThemesPage():
-		return s.themesTitle(th, sec.label())
 	case sec.id == sectionServers && s.serverHeader != nil:
 		return s.serverHeader(th)
 	}
@@ -437,12 +424,6 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 	}
 	if sec.id == sectionServices {
 		return append(rows, s.servicesPaneRows(th)...)
-	}
-	if sec.id == sectionExtensions {
-		return append(rows, s.extensionsPaneRows(th)...)
-	}
-	if s.onThemesPage() {
-		return append(rows, s.themesPaneRows(th)...)
 	}
 	if sec.id == sectionHotkeys {
 		return append(rows, s.hotkeyPaneRows(th)...)

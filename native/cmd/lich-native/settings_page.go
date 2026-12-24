@@ -29,8 +29,6 @@ type settingsPage struct {
 	icon     *icons.Icon
 }
 
-func (p settingsPage) label() string { return i18n.T(p.groupKey) }
-
 // settingsPageOf is the page part of a "section/page" id, "" without one.
 func settingsPageOf(raw string) string {
 	_, page, _ := strings.Cut(raw, pageSeparator)
@@ -95,34 +93,37 @@ func (s *settingsScreen) shown() settingsSection {
 	return sec
 }
 
-// coverWithExtensions shows Extensions over Settings' own page, which is kept:
-// Extensions is the rail's screen, never the page Settings reopens on.
-func (s *settingsScreen) coverWithExtensions() {
-	if s.section != sectionExtensions {
+// coverWithMarket shows the Marketplace over Settings' own page, which is
+// kept: it is the rail's screen, never the page Settings reopens on.
+func (s *settingsScreen) coverWithMarket(section string) {
+	if !s.onMarket() {
 		s.behindSection, s.behindPage = s.section, s.page
 	}
-	s.section, s.page = sectionExtensions, ""
-	s.extensions.view.Selected = s.extensions.openingView()
-	s.extensions.awaiting = s.extensions.store != nil && !s.extensions.store.landed()
+	s.section, s.page = section, ""
+	s.extensions.page.detail = ""
+	if s.theme != nil {
+		s.theme.page.detail = ""
+	}
+	s.pane.Position, s.listAt, s.drawnDetail = layout.Position{}, layout.Position{}, ""
 }
 
-// leaveExtensions puts Settings back on the page Extensions covered.
-func (s *settingsScreen) leaveExtensions() {
-	if s.section == sectionExtensions {
+// leaveMarket puts Settings back on the page the Marketplace covered.
+func (s *settingsScreen) leaveMarket() {
+	if s.onMarket() {
 		s.section, s.page = cmp.Or(s.behindSection, defaultSection), s.behindPage
 	}
 }
 
 // openPage opens section on page, "" for its first, and remembers both.
 func (s *settingsScreen) openPage(section, page string) {
-	if section == sectionExtensions {
-		s.coverWithExtensions()
+	if section == sectionAppearance && page == themesPage {
+		section, page = sectionThemes, ""
+	}
+	if isMarket(section) {
+		s.coverWithMarket(section)
 		return
 	}
 	s.section, s.page = section, page
-	if s.theme != nil {
-		s.theme.view.Selected = themesViewCatalog
-	}
 	saved := section
 	if page != "" {
 		saved += pageSeparator + page
@@ -135,12 +136,8 @@ func (s *settingsScreen) openPage(section, page string) {
 }
 
 // readingColumn lays w out in the pane's reading column, at its left so a row
-// starts under the header's title at any width. The extension and theme
-// catalogs keep the pane's width: their grids take columns as the pane grows.
+// starts under the header's title at any width.
 func (s *settingsScreen) readingColumn(gtx C, w layout.Widget) D {
-	if s.section == sectionExtensions || s.onThemesPage() {
-		return w(gtx)
-	}
 	full := gtx.Constraints.Max.X
 	width := min(full, gtx.Dp(settingsColumn))
 	gtx.Constraints.Max.X, gtx.Constraints.Min.X = width, min(gtx.Constraints.Min.X, width)

@@ -30,13 +30,13 @@ type themeTrialBar struct {
 }
 
 // layoutThemeTrial is the bar while a theme is worn on approval: Revert and
-// Keep. Revert, Escape and closing Settings go back to the selection.
+// Keep. Revert, Escape and leaving the Marketplace go back to the selection.
 func (s *settingsScreen) layoutThemeTrial(gtx C, th *ui.Theme) {
 	p := s.theme
 	if p == nil || p.look == nil {
 		return
 	}
-	if !s.open {
+	if !s.open || !s.onMarket() {
 		p.look.endTrial()
 		p.bar.motion.track(gtx.Now, false, "")
 		return
@@ -113,11 +113,15 @@ func trialBar(gtx C, th *ui.Theme, b *themeTrialBar, name string, busy bool) {
 // keep makes the theme on approval the selection, installing its pack first
 // when the theme is not installed yet.
 func (p *themePicker) keep(packID, themeID string) {
+	use := func() {
+		e, _ := themeByID(p.look.view().themes, themeID)
+		p.useNamed(themeID, e.def.Name)
+	}
 	if _, ok := themeByID(p.look.view().themes, themeID); ok {
-		p.look.choose(themeID)
+		use()
 		return
 	}
-	p.installCatalog(packID, false, func() { p.look.choose(themeID) })
+	p.installCatalog(packID, false, use)
 }
 
 // replacePack is the pack confirmation's Replace: the install it stopped,
@@ -154,11 +158,12 @@ func (p *themePicker) installCatalog(id string, overwrite bool, then func()) {
 		case len(res.Conflicts) > 0:
 			p.look.endTrial()
 		default:
-			p.success(i18n.T("settings.appearanceSettings.installed", i18n.Args{"count": len(res.Themes), "pack": res.Pack, "version": res.Version}))
 			p.reloadThemes()
 			if then != nil {
-				then()
+				then() // Keep's own toast says it
+				return
 			}
+			p.success(i18n.T("settings.appearanceSettings.installed", i18n.Args{"count": len(res.Themes), "pack": res.Pack, "version": res.Version}))
 		}
 	}()
 }

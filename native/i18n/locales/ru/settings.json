@@ -80,31 +80,17 @@
   },
   "themePicker": {
     "system": "Системная",
-    "followsOs": "как в системе",
-    "inUse": "используется",
-    "bundled": "встроенная",
     "updateAvailable": "доступна v{version}",
     "checkUpdates": "Проверить обновления",
     "checkFailed": "Не удалось проверить обновления тем: {error}",
     "allUpToDate": "Все темы актуальны"
   },
   "brokenThemeList": {
-    "heading": {
-      "one": "{count} тема не загрузилась",
-      "few": "{count} темы не загрузились",
-      "many": "{count} тем не загрузились",
-      "other": "{count} темы не загрузились"
-    },
     "remove": "Удалить"
   },
   "importThemeDialog": {
-    "title": "Импорт темы",
-    "description": "Установите из git-репозитория, чтобы у темы были версии, или выберите отдельный файл темы.",
-    "repositoryUrl": "URL репозитория",
     "install": "Установить",
     "installing": "Установка…",
-    "repositoryHint": "Репозиторий с файлом {file} и одним или несколькими файлами тем. При обновлении lich сравнивает версию из его манифеста.",
-    "or": "или",
     "chooseFile": "Выбрать файл…",
     "fileHint": "Отдельный файл темы. У него нет версии, и обновлений он не получает.",
     "downloadTemplate": "Скачать шаблон"
@@ -860,8 +846,6 @@
     "remove": "Удалить",
     "removeMenuItem": "Удалить…",
     "restart": "Перезапустить",
-    "installedTab": "Установленные",
-    "installedEmpty": "Пока ничего не установлено.",
     "rowOptions": "Параметры {name}",
     "installRow": "Установить расширение",
     "installSearchWords": "расширения добавить установить плагин mod github репозиторий релиз папка",
@@ -875,7 +859,6 @@
       "stopped": "Остановлено"
     },
     "update": "Обновить",
-    "updateTo": "Обновить до {version}",
     "updating": "Обновление…",
     "updateTitle": "Обновить {name} до {version}?",
     "updated": "{name}: установлена версия {version}",
@@ -888,24 +871,15 @@
     "installFrom": "Установить из…",
     "removedFromCatalog": "Удалено из каталога lich: {reason}",
     "catalog": {
-      "title": "Каталог",
-      "all": "Все",
-      "search": "Поиск по каталогу",
-      "sortRecent": "По дате обновления",
-      "sortStars": "По звёздам",
-      "sortName": "По названию",
       "official": "Официальное",
       "notFor": "Нет для {os}",
-      "installed": "Установлено",
-      "installedVersion": "{version}",
       "version": "Версия",
       "released": "Выпущено",
       "license": "Лицензия",
-      "permissions": "Разрешения",
       "platforms": "Платформы",
       "runsAsYou": "Расширение будет работать на вашем компьютере от вашего имени, с доступом к вашим файлам и аккаунтам.",
+      "runsAsYouInstalled": "Расширение работает на вашем компьютере от вашего имени, с доступом к вашим файлам и аккаунтам.",
       "readme": "README на GitHub",
-      "noBuild": "Сборки для {platform} нет.",
       "readFailed": "Не удалось прочитать каталог lich. Установка по URL с GitHub по-прежнему работает.",
       "noMatch": "Ничего не найдено."
     }
@@ -918,10 +892,26 @@
     "searchWords": "gui tui вид чат терминал по умолчанию новая сессия"
   },
   "themesPage": {
+    "comesWithLich": "Входит в lich",
+    "nowUsing": "Теперь используется {name}",
+    "switchBack": "Вернуть прежнюю",
+    "cantLoad": "Не загружается: {reason}",
+    "fromRepo": "Из репозитория",
+    "repoHint": "lich сообщит, когда выйдет новая версия.",
+    "fromFile": "Из файла",
+    "tryingState": "Примеряется",
+    "browse": "Обзор тем",
+    "themeRow": "Тема",
+    "noLight": "У {name} нет светлого варианта",
+    "noDark": "У {name} нет тёмного варианта",
+    "removeVariants": {
+      "one": "lich удалит {count} вариант. Его можно снова установить отсюда.",
+      "few": "lich удалит {count} варианта. Их можно снова установить отсюда.",
+      "many": "lich удалит {count} вариантов. Их можно снова установить отсюда.",
+      "other": "lich удалит {count} варианта. Их можно снова установить отсюда."
+    },
     "title": "Темы",
     "installFrom": "Установить из…",
-    "catalogTab": "Каталог",
-    "installedTab": "Установленные",
     "catalogRow": "Каталог тем",
     "catalogSearchWords": "обзор установить цвета палитра тёмная светлая",
     "installedRow": "Установленные темы",
@@ -931,7 +921,6 @@
     "light": "Светлые",
     "search": "Поиск тем",
     "inUse": "Используется",
-    "installed": "Установлена",
     "variantsDark": {
       "one": "{count} вариант · тёмный",
       "few": "{count} варианта · тёмные",
@@ -953,9 +942,7 @@
     "readFailed": "Не удалось прочитать каталог тем. Установка по URL репозитория по-прежнему работает.",
     "noMatch": "Ни одна тема не подходит.",
     "use": "Применить",
-    "version": "Версия",
     "pairs": "Пары",
-    "license": "Лицензия",
     "updated": "Обновлено",
     "repository": "Репозиторий",
     "needsLich": "Нужен lich {version} или новее",
@@ -965,18 +952,12 @@
     "update": "Обновить",
     "rowOptions": "Параметры {name}",
     "preview": {
-      "ask": "Добавь повторные попытки в хелпер fetch",
-      "askShort": "Добавь повторы",
-      "reply": "Обернул вызов в цикл, который ждёт дольше после каждой ошибки:",
-      "sessionRefactor": "Рефакторинг auth",
-      "sessionFlaky": "Починить нестабильный тест",
-      "sessionReview": "Ревью PR #42"
+      "askShort": "Добавь повторы"
     },
     "try": "Примерить",
-    "inUseGroup": "Используется",
-    "otherGroup": "Другие темы",
-    "imported": "импортирована из файла",
-    "pairsWith": "В паре с {name}"
+    "imported": "Импортирована из файла",
+    "autoRow": "Светлая и тёмная автоматически",
+    "autoSearchWords": "система следовать ос тема"
   },
   "providerGroups": {
     "accounts": "Аккаунты",
@@ -1036,5 +1017,18 @@
   },
   "serversSettings": {
     "searchWords": "серверы удалённый ssh хост машина подключить отключить остановить"
+  },
+  "market": {
+    "title": "Маркетплейс",
+    "installed": "Установленные",
+    "available": "Доступные",
+    "updated": "Обновлено {ago}",
+    "about": "Сведения",
+    "publisher": "Издатель",
+    "source": "Источник",
+    "status": "Состояние",
+    "reviewInstall": "Проверить и установить",
+    "reviewUpdate": "Посмотреть обновление",
+    "searchExtensions": "Поиск расширений"
   }
 }

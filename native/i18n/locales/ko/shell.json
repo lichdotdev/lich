@@ -24,7 +24,7 @@
       "other": "테마 팩 {count}개에 새 버전이 있습니다"
     },
     "update": "업데이트",
-    "openSettings": "설정 열기"
+    "openMarketplace": "마켓플레이스 열기"
   },
   "emptySessions": {
     "title": "열린 세션이 없습니다",

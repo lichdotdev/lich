@@ -74,7 +74,7 @@ func (u *window) applyTopbar(act topbarAction) {
 		u.showList(act.bots)
 	}
 	if act.extensions {
-		u.toggleExtensionsScreen()
+		u.toggleMarketplace()
 	}
 	if act.home || act.show != "" {
 		// A project tab leaves Pulls up, to follow it.
@@ -164,14 +164,14 @@ func (u *window) applyTopbar(act topbarAction) {
 func (u *window) applySettingsAction(act topbarAction) {
 	open := func(scope string) {
 		tabs, _ := u.model.projectTabs()
-		u.settings.leaveExtensions()
+		u.settings.leaveMarket()
 		u.settings.show(scope, settingsProjectsOf(tabs))
 	}
 	leaving := act.home || act.show != ""
 	switch {
 	case act.projectSettings != "":
 		open(act.projectSettings)
-	case act.settings && u.settings.open && u.settings.section != sectionExtensions, leaving && u.settings.open:
+	case act.settings && u.settings.open && !u.settings.onMarket(), leaving && u.settings.open:
 		u.settings.hide()
 	case act.settings:
 		open("")
@@ -191,10 +191,10 @@ func (u *window) showAgents() {
 	u.model.invalidate()
 }
 
-// toggleExtensionsScreen opens the extensions, this computer's, or closes them
-// while they are open.
-func (u *window) toggleExtensionsScreen() {
-	if u.settings.open && u.settings.section == sectionExtensions {
+// toggleMarketplace opens the Marketplace, this computer's, or closes it
+// while it is open.
+func (u *window) toggleMarketplace() {
+	if u.settings.open && u.settings.onMarket() {
 		u.settings.hide()
 	} else {
 		u.uncoverStage()

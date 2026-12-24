@@ -308,6 +308,33 @@ func (th *Theme) Strong() color.NRGBA {
 	}
 }
 
+// The shares of Foreground over the surface that draw lich's own list rows: at
+// rest, under the pointer, and the bones of one still loading. They are derived
+// rather than read from Card and Accent, which a theme may give the surface's
+// own color.
+const (
+	listFillDark, listFillLight   = 0.03, 0.045
+	listHoverDark, listHoverLight = 0.052, 0.078
+	listBoneDark, listBoneLight   = 0.078, 0.118
+)
+
+// ListFill is a row of a list standing on th.Surface.
+func (th *Theme) ListFill() color.NRGBA { return th.listTone(listFillDark, listFillLight) }
+
+// ListHover is that row under the pointer.
+func (th *Theme) ListHover() color.NRGBA { return th.listTone(listHoverDark, listHoverLight) }
+
+// ListBone is what stands in a loading row for its picture and lines.
+func (th *Theme) ListBone() color.NRGBA { return th.listTone(listBoneDark, listBoneLight) }
+
+func (th *Theme) listTone(dark, light float32) color.NRGBA {
+	share := dark
+	if isLight(th) {
+		share = light
+	}
+	return th.Over(Alpha(th.Foreground, share))
+}
+
 // The shares of Foreground over Accent that make Tile the gray the design
 // draws in each bundled theme.
 const (

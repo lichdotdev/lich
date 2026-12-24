@@ -1,13 +1,14 @@
 package main
 
 import (
+	"cmp"
+
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -21,45 +22,6 @@ var (
 	extensionInstallPanelPad = ui.Space(2)
 	extensionSourceGap       = ui.Space(3)
 )
-
-// extensionsTitle is the section's title line: its two tabs, then the
-// Installed tab's actions and Install from… at the end. The panel gives way to
-// the confirmation once a source is staged.
-func (s *settingsScreen) extensionsTitle(th *ui.Theme, label string) layout.Widget {
-	return func(gtx C) D {
-		p := &s.extensions
-		if p.snapshot().asking {
-			p.installPanel.Close()
-		}
-		if p.awaiting && p.store.landed() {
-			p.awaiting = false
-			p.view.Selected = p.openingView()
-			// The rows were built from the tab before.
-			gtx.Execute(op.InvalidateCmd{})
-		}
-		s.topOnNewTab(p.view.Selected)
-		var list []backend.Extension
-		if p.store != nil {
-			list = p.store.all()
-		}
-		pop := th.DropdownPanel(s.root, &p.installPanel, extensionInstallPanelW, func(gtx C, th *ui.Theme) D {
-			return layout.UniformInset(extensionInstallPanelPad).Layout(gtx, func(gtx C) D { return s.installSources(gtx, th) })
-		})
-		pop.AlignEnd = true
-		open := th.Button(&p.installFrom, i18n.T("settings.extensionsSettings.installFrom"))
-		open.Variant, open.Size, open.TrailingIcon, open.Lit = ui.VariantSecondary, ui.SizeSM, icSettingsOpens, p.installPanel.Opened()
-		var actions []layout.Widget
-		if p.view.Selected == extensionsViewInstalled {
-			actions = s.installedActions(gtx, th, list)
-		}
-		actions = append(actions, func(gtx C) D { return pop.Layout(gtx, open.Layout) })
-		// The folder's error stands under the title, in sight however far the
-		// list is scrolled.
-		return withErrorLine(gtx, th, p.snapshot().errorAt(errAtFolder), ui.Space(4), func(gtx C) D {
-			return titleLine(gtx, th, label, s.extensionsTabs(th, list), actions)
-		})
-	}
-}
 
 // withErrorLine is w over text in the destructive tone, at the row's left
 // edge padX; text "" is w alone.
@@ -95,8 +57,11 @@ func (s *settingsScreen) installSources(gtx C, th *ui.Theme) D {
 	}
 	git := installSource{title: i18n.T("settings.extensionsSettings.fromGit"), description: i18n.T("settings.extensionsSettings.gitDescription"),
 		err: t.errorAt(installFromGit), control: func(gtx C) D { return p.gitControl(gtx, th, t.installing) }}
+	if p.folder.Clicked(gtx) {
+		go s.openExtensionsFolder()
+	}
 	dir := installSource{title: i18n.T("settings.extensionsSettings.fromDir"), description: i18n.T("settings.extensionsSettings.dirDescription"),
-		err: t.errorAt(installFromDir), control: func(gtx C) D { return p.dirControl(gtx, th, t.installing) }}
+		err: cmp.Or(t.errorAt(installFromDir), t.errorAt(errAtFolder)), control: func(gtx C) D { return p.dirControl(gtx, th, t.installing) }}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return git.layout(gtx, th) }),
 		layout.Rigid(func(gtx C) D {
@@ -169,27 +134,24 @@ func (p *extensionsSettings) gitControl(gtx C, th *ui.Theme, installing string) 
 }
 
 // dirControl is Choose folder…, which shows the busy state while its install
-// runs.
+// runs, and the way to the extensions' own folder, for one placed by hand.
 func (p *extensionsSettings) dirControl(gtx C, th *ui.Theme, installing string) D {
 	choose := th.Button(&p.choose, i18n.T("settings.extensionsSettings.chooseFolder"))
 	if installing == installFromDir {
 		choose.Text = i18n.T("settings.extensionsSettings.installing")
 	}
-	choose.Variant, choose.Size, choose.Icon, choose.Disabled = ui.VariantOutline, ui.SizeSM, icExtensionPick, installing != ""
-	return choose.Layout(gtx)
+	choose.Size, choose.Icon, choose.Disabled = ui.SizeSM, icExtensionPick, installing != ""
+	open := th.Button(&p.folder, i18n.T("settings.extensionsSettings.openFolder"))
+	open.Variant, open.Size = ui.VariantGhost, ui.SizeSM
+	return layout.Flex{}.Layout(gtx, layout.Rigid(choose.Layout), ui.Gap(2), layout.Rigid(open.Layout))
 }
 
-// layoutExtensionDialogs draws the catalog's detail and the install, update
-// and remove confirmations. The
-// window lays it out with its own constraints, before the content, as every
+// layoutExtensionDialogs draws the install, update and remove confirmations.
+// The window lays it out with its own constraints, before the content, as every
 // dialog is.
 func (s *settingsScreen) layoutExtensionDialogs(gtx C, th *ui.Theme) {
 	p := &s.extensions
 	t := p.snapshot()
-	if t.asking {
-		p.grid.detail.id = ""
-	}
-	s.layoutCatalogDetail(gtx, th, t)
 	install := extensionConfirm{state: &p.installDialog, slot: 0, open: t.asking,
 		title: installTitle(t.preview), action: i18n.T("settings.extensionsSettings.install"),
 		desc: previewSource(t.preview),

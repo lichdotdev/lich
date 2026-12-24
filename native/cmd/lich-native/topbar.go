@@ -125,8 +125,8 @@ type topbarFrame struct {
 	// something not seen.
 	bots, sessionsWait, botsWait bool
 	sessionsNews, botsNews       bool
-	// extensionsOpen and extensionUpdates are the rail's Extensions button and its dot.
-	agents, extensionsOpen, extensionUpdates bool
+	// extensionsOpen and marketUpdates are the rail's Marketplace button and its dot.
+	agents, extensionsOpen, marketUpdates bool
 	// project is whether a project is on screen, whose services the Services
 	// button tallies; servicesOpen is whether their screen is.
 	project       bool

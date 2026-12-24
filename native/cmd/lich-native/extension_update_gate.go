@@ -74,7 +74,7 @@ func (u *window) offerExtensionUpdates() {
 }
 
 // extensionUpdateToast offers one extension's update in place, and several
-// as the way to their rows in Settings.
+// as the way to their rows in the Marketplace.
 func (u *window) extensionUpdateToast(pending []backend.Extension) ui.Toast {
 	t := ui.Toast{ID: extensionUpdateToastID, Variant: ui.ToastInfo, Duration: ui.ToastForever,
 		Cancel: &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.later"), OnClick: func() {
@@ -96,7 +96,7 @@ func (u *window) extensionUpdateToast(pending []backend.Extension) ui.Toast {
 	t.Secondary = &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.viewRelease"), OnClick: func() {
 		u.settings.openExternal(e.Source + "/releases/tag/" + e.Latest)
 	}}
-	t.Action = &ui.ToastButton{Label: i18n.T("settings.extensionsSettings.update"), OnClick: func() {
+	t.Action = &ui.ToastButton{Label: i18n.T("settings.market.reviewUpdate"), OnClick: func() {
 		u.extUpdates.settle(e)
 		u.settings.updateExtension(e)
 	}}
@@ -110,7 +110,7 @@ func (u *window) showMCPSettings() {
 	u.settings.show("", settingsProjectsOf(tabs))
 }
 
-// showExtensionSettings opens Settings on Extensions.
+// showExtensionSettings opens the Marketplace on Extensions.
 func (u *window) showExtensionSettings() {
 	tabs, _ := u.model.projectTabs()
 	u.settings.openSection(sectionExtensions)

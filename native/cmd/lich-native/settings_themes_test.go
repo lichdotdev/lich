@@ -1,14 +1,17 @@
 package main
 
 import (
+	"cmp"
 	"image"
 	"slices"
 	"strings"
 	"testing"
 
-	"gioui.org/io/key"
+	"gioui.org/f32"
+	"gioui.org/io/input"
 	"gioui.org/layout"
-	"gioui.org/op"
+
+	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -51,52 +54,75 @@ func TestAThemeWhoseColorsDoNotParseIsLeftOutOfTheCatalog(t *testing.T) {
 	}
 }
 
-func TestTheThemeFilterNarrowsBySchemeAndQueryAndOrders(t *testing.T) {
-	packs := readThemeCatalog(testThemeCatalog()).packs
-	cases := []struct {
-		scheme int
-		query  string
-		order  catalogSort
-		want   []string
+// The contract changed: the orders are gone, the listed packs come newest
+// first and the filter is the scheme and the search.
+func TestTheThemeFilterNarrowsBySchemeAndQuery(t *testing.T) {
+	packs := availablePacks(readThemeCatalog(testThemeCatalog()), nil)
+	for _, c := range []struct {
+		scheme, query string
+		want          []string
 	}{
-		{themeTabAll, "", sortRecent, []string{"ember", "moss"}},
-		{themeTabAll, "", sortName, []string{"ember", "moss"}},
-		{themeTabAll, "", sortStars, []string{"ember", "moss"}},
-		{themeTabLight, "", sortRecent, []string{"moss"}},
-		{themeTabDark, "", sortRecent, []string{"ember", "moss"}},
-		{themeTabAll, "LATE", sortRecent, []string{"ember"}},
-		{themeTabAll, "lichdotdev", sortRecent, []string{"moss"}},
-		{themeTabAll, "zzz", sortRecent, nil},
-	}
-	for _, c := range cases {
-		if got := packIDs(themesShown(packs, c.scheme, c.query, c.order)); !slices.Equal(got, c.want) {
-			t.Errorf("scheme %d, %q, order %d: %v, want %v", c.scheme, c.query, c.order, got, c.want)
+		{themeFilterAll, "", []string{"Ember", "Moss"}},
+		{themeFilterLight, "", []string{"Moss"}},
+		{themeFilterDark, "", []string{"Ember", "Moss"}},
+		{themeFilterAll, "LATE", []string{"Ember"}},
+		{themeFilterAll, "lichdotdev", []string{"Moss"}},
+		{themeFilterAll, "zzz", nil},
+	} {
+		var got []string
+		for _, p := range packsShown(packs, c.scheme, c.query) {
+			got = append(got, p.name)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s, %q: %v, want %v", c.scheme, c.query, got, c.want)
 		}
 	}
 }
 
-func TestAPackSaysInUseOverInstalled(t *testing.T) {
-	moss, _ := readThemeCatalog(testThemeCatalog()).pack("moss")
-	installed := map[string]bool{"moss-day": true}
-	for _, c := range []struct {
-		selected string
-		want     int
-	}{{"moss-night", packInUse}, {themeSystem, packInstalled}} {
-		if got := packState(moss, c.selected, installed); got != c.want {
-			t.Errorf("%s selected: %d, want %d", c.selected, got, c.want)
-		}
+// The contract changed: a row is a whole pack, so a repository's themes are
+// one row, a file is a pack of one and the bundled two are lich's.
+func TestInstalledThemesAreGroupedByPack(t *testing.T) {
+	day, night := customTheme("moss-day", "Moss Day"), customTheme("moss-night", "Moss Night")
+	source := &backend.ThemeSource{URL: "https://github.com/lichdotdev/moss-lich", Version: "1.0.0"}
+	day.Source, night.Source = source, source
+	night.Latest = &backend.ThemeLatest{Version: "1.1.0"}
+	entries, _ := readThemes([]backend.Theme{bundledTheme(t, themeLight), bundledTheme(t, themeDark), day, night, customTheme("file", "File")}, nil)
+	p := &themePicker{}
+	v := appearanceView{themes: entries, selected: "moss-night", resolved: entries[0]}
+	cat := readThemeCatalog(testThemeCatalog())
+	packs := installedPacks(v, cat, p.lookOf)
+	var names []string
+	for _, m := range packs {
+		names = append(names, m.name)
 	}
-	if got := packState(moss, themeSystem, nil); got != packListed {
-		t.Errorf("nothing installed: %d", got)
+	if !slices.Equal(names, []string{"lich", "File", "Moss"}) {
+		t.Fatalf("packs %v", names)
+	}
+	moss := packs[2]
+	if version, id := moss.latest(); version != "1.1.0" || id != "moss-night" {
+		t.Errorf("update %q through %q", version, id)
+	}
+	if ids := removalOf(moss).ids; len(ids) != 2 || !slices.Contains(ids, "moss-day") || !slices.Contains(ids, "moss-night") {
+		t.Errorf("removes %v, want every variant", ids)
+	}
+	// The contract changed: a row's Use takes the variant of the window's scheme,
+	// light here, not the chosen one.
+	if !moss.inUse(v) || moss.preferred(v.resolved.light()) != "moss-day" || !packs[0].inUse(v) || packs[1].inUse(v) {
+		t.Error("in use is the chosen theme's pack and the one on screen")
+	}
+	for _, m := range availablePacks(cat, packs) {
+		if m.name == "Moss" {
+			t.Error("an installed pack is still listed under Available")
+		}
 	}
 }
 
 func TestVariantNamesAndPairs(t *testing.T) {
-	moss, _ := readThemeCatalog(testThemeCatalog()).pack("moss")
+	packs := availablePacks(readThemeCatalog(testThemeCatalog()), nil)
+	ember, moss := packs[0], packs[1]
 	if got := packPairs(moss); got != "Day ↔ Night" {
 		t.Errorf("pairs %q", got)
 	}
-	ember, _ := readThemeCatalog(testThemeCatalog()).pack("ember")
 	if got := ember.variantName(ember.themes[0]); got != "Ember" {
 		t.Errorf("a theme named as its pack is %q", got)
 	}
@@ -117,23 +143,6 @@ func TestOnlyAnOlderReleaseIsRefused(t *testing.T) {
 		if got := olderRelease(c.lich, c.need); got != c.older {
 			t.Errorf("olderRelease(%q, %q) = %v", c.lich, c.need, got)
 		}
-	}
-}
-
-func TestEveryThemeCardAndTheSkeletonStandAsTall(t *testing.T) {
-	th := shapingTheme()
-	s := newSettingsScreen(t.Context(), nil, new(ui.Root), func() {})
-	s.theme = &themePicker{look: &appearance{}}
-	cat := readThemeCatalog(testThemeCatalog())
-	height := func(w func(gtx C) D) int {
-		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(340, 2000)}}
-		return w(gtx).Size.Y
-	}
-	inUse := height(func(gtx C) D { return s.themeCard(gtx, th, cat.packs[0], packInUse) })
-	listed := height(func(gtx C) D { return s.themeCard(gtx, th, cat.packs[1], packListed) })
-	skeleton := height(func(gtx C) D { return themeSkeletonCard(gtx, th) })
-	if inUse != listed || skeleton != listed {
-		t.Errorf("heights: in use %d, listed %d, skeleton %d; want one height", inUse, listed, skeleton)
 	}
 }
 
@@ -170,7 +179,7 @@ func TestATrialLetsGoOnASelectionFromElsewhereAndOnTheSystemsSwitch(t *testing.T
 // and the trial's bar the way the window frames them.
 func themesFrames(t *testing.T) (*settingsScreen, *frameRig, *sidebarBackend) {
 	t.Helper()
-	s, r, f := settingsFramesOn(t, sectionAppearance+pageSeparator+themesPage)
+	s, r, f := settingsFramesOn(t, sectionThemes)
 	f.themes = []backend.Theme{bundledTheme(t, themeLight), bundledTheme(t, themeDark)}
 	a := &appearance{ctx: t.Context(), client: s.client, invalidate: r.invalidate}
 	if err := a.load(); err != nil {
@@ -196,7 +205,22 @@ func themesFrames(t *testing.T) (*settingsScreen, *frameRig, *sidebarBackend) {
 func tryMossNight(t *testing.T, r *frameRig) {
 	t.Helper()
 	r.clickLabel(t, "Moss")
-	r.clickLabel(t, i18n.T("settings.themesPage.try"))
+	r.settle(t)
+	// Night's Try, the second of the page: Day's comes first.
+	var tries []image.Rectangle
+	for _, n := range r.nodes() {
+		if n.Desc.Label != i18n.T("settings.themesPage.try") {
+			continue
+		}
+		if at, ok := r.smallestClickAt(n.Desc.Bounds.Min.Add(image.Pt(2, 2))); ok {
+			tries = append(tries, at)
+		}
+	}
+	if len(tries) != 2 {
+		t.Fatalf("no Try on each variant:\n%s", r.drawn())
+	}
+	night := slices.MaxFunc(tries, func(a, b image.Rectangle) int { return cmp.Or(a.Min.Y-b.Min.Y, a.Min.X-b.Min.X) })
+	r.click(t, layout.FPt(night.Min.Add(night.Max).Div(2)))
 	r.settle(t)
 	if !r.shows(i18n.T("settings.themesPage.trying", i18n.Args{"name": "Moss Night"})) {
 		t.Fatalf("no bar after Try:\n%s", r.drawn())
@@ -251,17 +275,6 @@ func TestClosingSettingsLetsTheTrialGo(t *testing.T) {
 	}
 }
 
-func TestTheThemesTabsSwitchInTheFrameThatTookTheClick(t *testing.T) {
-	s, r, _ := themesFrames(t)
-	r.clickLabel(t, i18n.T("settings.themesPage.installedTab"))
-	if s.theme.view.Selected != themesViewInstalled {
-		t.Fatal("still on the catalog")
-	}
-	if !r.shows(strings.ToUpper(i18n.T("settings.themesPage.inUseGroup"))) {
-		t.Errorf("no In use group:\n%s", r.drawn())
-	}
-}
-
 func TestEscapeRevertsATrial(t *testing.T) {
 	s, r, _ := themesFrames(t)
 	tryMossNight(t, r)
@@ -273,9 +286,9 @@ func TestEscapeRevertsATrial(t *testing.T) {
 	}
 }
 
-// A card's Update is its own: the press that updates the pack does not also
-// choose the theme under it, while a press on the rest of the card does.
-func TestUpdatingAnInstalledThemeDoesNotChooseIt(t *testing.T) {
+// A row's Update is its own: the press that updates the pack neither opens its
+// page nor chooses a theme. Use chooses it, and the toast switches back.
+func TestUseWearsAThemeAtOnceAndSwitchBackUndoesIt(t *testing.T) {
 	s, r, f := themesFrames(t)
 	rose := customTheme("rose-test", "Rose Test")
 	rose.Source = &backend.ThemeSource{URL: "https://github.com/o/rose-lich", Version: "1.0.0"}
@@ -284,17 +297,22 @@ func TestUpdatingAnInstalledThemeDoesNotChooseIt(t *testing.T) {
 	if err := s.theme.look.load(); err != nil {
 		t.Fatal(err)
 	}
-	r.clickLabel(t, i18n.T("settings.themesPage.installedTab"))
 	r.clickLabel(t, i18n.T("settings.themesPage.update"))
-	if got := f.get(themeSettingKey + "@"); got == "rose-test" {
-		t.Error("Update chose the theme it updated")
+	if got := f.get(themeSettingKey + "@"); got != "" || s.theme.page.detail != "" {
+		t.Errorf("Update stored %q and opened %q", got, s.theme.page.detail)
 	}
-	r.clickLabel(t, "Rose Test")
+	r.clickLabel(t, i18n.T("settings.themesPage.use"))
 	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
+	toasts := s.theme.toaster
+	r.draw = func(gtx C, th *ui.Theme) { th.Toaster(toasts).Layout(gtx) }
+	// Nothing stored reads as lich following the OS: both are kept that way.
+	waitForSetting(t, f, followSystemKey+"@", "true")
+	r.clickLabel(t, i18n.T("settings.themesPage.switchBack"))
+	waitForSetting(t, f, themeSettingKey+"@", themeDark)
 }
 
-// Escape closes Settings when nothing in it took the key: a trial's bar
-// reverts first, and the search field empties first.
+// Escape closes the Marketplace when nothing in it took the key: a trial's bar
+// reverts first, and an open confirmation shuts first.
 func TestEscapeClosesSettingsAfterWhatTakesItFirst(t *testing.T) {
 	s, r, _ := themesFrames(t)
 	// the window counts the overlays each frame, as Settings reads them
@@ -304,22 +322,32 @@ func TestEscapeClosesSettingsAfterWhatTakesItFirst(t *testing.T) {
 		th.Overlays.Frame()
 		draw(gtx, th)
 	}
-	tryMossNight(t, r)
-	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
-	r.frame()
-	r.frame()
-	if !s.open {
-		t.Fatal("the Escape that reverted the trial also closed Settings")
+	escape := func() {
+		r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+		r.frame()
+		r.frame()
 	}
-	s.theme.openImport()
-	r.frames(2)
-	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
-	r.frame()
-	r.frame()
+	tryMossNight(t, r)
+	escape()
 	if !s.open {
-		t.Fatal("the Escape that shut the import dialog also closed Settings")
+		t.Fatal("the Escape that reverted the trial also closed the Marketplace")
+	}
+	s.theme.askRemove(themeRemoval{name: "x"})
+	r.frames(2)
+	escape()
+	if !s.open {
+		t.Fatal("the Escape that shut the confirmation also closed the Marketplace")
 	}
 	// The dialog counts as an overlay until its fade ends.
+	r.settle(t)
+	escape()
+	if s.open {
+		t.Error("Escape left the Marketplace open")
+	}
+}
+
+func TestEscapeEmptiesTheSettingsSearchFirst(t *testing.T) {
+	s, r := settingsFrames(t, sectionGeneral)
 	r.settle(t)
 	r.router.Queue(key.Event{Name: "F", Modifiers: key.ModShortcut, State: key.Press})
 	r.frame()
@@ -330,12 +358,6 @@ func TestEscapeClosesSettingsAfterWhatTakesItFirst(t *testing.T) {
 	r.frame()
 	if !s.open || s.nav.query.Text() != "" {
 		t.Fatalf("Escape in the search: open %v, query %q", s.open, s.nav.query.Text())
-	}
-	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
-	r.frame()
-	r.frame()
-	if s.open {
-		t.Error("Escape left Settings open")
 	}
 }
 
@@ -366,42 +388,109 @@ func TestEscapeWhileRecordingAHotkeyOnlyCancelsIt(t *testing.T) {
 	}
 }
 
-func TestTheThemeInUseWearsItsCheckBesideItsName(t *testing.T) {
-	s, r, _ := themesFrames(t)
-	r.clickLabel(t, i18n.T("settings.themesPage.installedTab"))
-	if s.theme.view.Selected != themesViewInstalled {
-		t.Fatal("still on the catalog")
+// Removing the pack in use hands the window back to System, every variant gone.
+func TestRemovingThePackInUseFallsBackToSystem(t *testing.T) {
+	s, _, f := themesFrames(t)
+	f.themes = append(f.themes, customTheme("rose-test", "Rose Test"))
+	if err := s.theme.look.load(); err != nil {
+		t.Fatal(err)
 	}
-	r.settle(t)
-	check := r.glyph(t, i18n.T("settings.themesPage.inUse"))
-	name := r.glyph(t, i18n.T("settings.themePicker.system"))
-	if check.X <= name.X || check.Y < name.Y-4 || check.Y > name.Y+16 {
-		t.Errorf("check at %v, name at %v, want them on one line", check, name)
+	s.theme.look.choose("rose-test")
+	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
+	// The success toast is the last thing a removal does.
+	done := make(chan struct{}, 1)
+	s.theme.toaster.Invalidate = func() { done <- struct{}{} }
+	s.theme.removeThemes(themeRemoval{name: "Other", ids: []string{"other"}})
+	<-done
+	if got := s.theme.look.view().selected; got != "rose-test" {
+		t.Errorf("removing another theme chose %q", got)
+	}
+	s.theme.toaster.Invalidate = nil
+	s.theme.removeThemes(themeRemoval{name: "Rose Test", ids: []string{"rose-test"}})
+	waitForSetting(t, f, themeSettingKey+"@", themeSystem)
+}
+
+// The longest variants line, dark and light, on the narrowest page.
+func TestTheVariantsLineIsWholeInEveryLanguage(t *testing.T) {
+	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
+		_, r, _ := themesFrames(t)
+		r.theme, r.size = th, image.Pt(wideSidebarIsland, 800)
+		r.settle(t)
+		line := variantsLine(availablePacks(readThemeCatalog(testThemeCatalog()), nil)[1])
+		nodes := r.nodes()
+		i := slices.IndexFunc(nodes, func(n input.SemanticNode) bool { return n.Desc.Label == line })
+		if i < 0 {
+			t.Fatalf("%q is not drawn:\n%s", line, r.drawn())
+		}
+		// Too long for one line, it wraps: what follows stands two lines down.
+		one := drawn(th.Text(ui.TextXS, line).Layout, 5000)
+		at := nodes[i].Desc.Bounds
+		if below := nodes[i+1].Desc.Bounds.Min.Y - at.Min.Y; at.Dx() < one.X && below < 2*one.Y {
+			t.Errorf("%q is cut: %dpx wide in %dpx, the next line %dpx down", line, one.X, at.Dx(), below)
+		}
+	})
+}
+
+// What was stored before the Marketplace wears what it wore, reads as lich
+// following the OS when it was System, and is left as it was until changed.
+func TestStoredSelectionsWearWhatTheyWore(t *testing.T) {
+	themes := []themeEntry{}
+	defs, _ := readThemes([]backend.Theme{bundledTheme(t, themeDark), bundledTheme(t, themeLight), customTheme("rose-test", "Rose Test")}, nil)
+	themes = append(themes, defs...)
+	for _, c := range []struct {
+		stored             string
+		follow, systemDark bool
+		worn, shown        string
+		shownFollow        bool
+	}{
+		{"", false, false, themeLight, themeDark, true},
+		{themeSystem, false, true, themeDark, themeDark, true},
+		{themeSystem, true, false, themeLight, themeDark, true},
+		{"gone", false, false, themeLight, themeDark, true},
+		{themeDark, false, false, themeDark, themeDark, false},
+		{themeDark, true, false, themeLight, themeDark, true},
+		{themeLight, false, true, themeLight, themeLight, false},
+		{"rose-test", true, false, "rose-test", "rose-test", true},
+	} {
+		a := &appearance{themes: themes, selected: c.stored, followSystem: c.follow, systemDark: c.systemDark}
+		v := a.view()
+		if v.resolved.def.ID != c.worn || v.selected != c.shown || v.followSystem != c.shownFollow {
+			t.Errorf("%q follow %v dark %v: wears %q, shows %q follow %v", c.stored, c.follow, c.systemDark, v.resolved.def.ID, v.selected, v.followSystem)
+		}
+		if a.selected != c.stored || a.followSystem != c.follow {
+			t.Errorf("%q: reading it rewrote it to %q, %v", c.stored, a.selected, a.followSystem)
+		}
 	}
 }
 
-// The longest variants line, dark and light, on the narrowest card a line of
-// the grid draws.
-func TestTheVariantsLineIsWholeInEveryLanguage(t *testing.T) {
-	cat := readThemeCatalog(testThemeCatalog())
-	pack := cat.packs[slices.IndexFunc(cat.packs, func(p themePack) bool { return p.def.ID == "moss" })]
-	// Six variants, as a pack of accents has: the dots take their room too.
-	pack.themes = slices.Repeat(pack.themes, 3)
-	t.Cleanup(func() { i18n.SetCurrent(i18n.EN) })
-	width := 0
-	r := newFrameRig(image.Point{}, nil)
-	r.draw = func(gtx C, th *ui.Theme) { themeCardMeta(gtx, th, pack) }
-	r.size = image.Pt(int(catalogCardMin-2*(catalogCardPad+catalogTextX)), 200)
-	for _, l := range i18n.Locales {
-		i18n.SetCurrent(l)
-		line := variantsLine(pack)
-		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(10000, 100)}}
-		width = r.theme.Text(ui.TextXS, line).Truncated().Layout(gtx).Size.X
-		r.frame()
-		for _, n := range r.nodes() {
-			if n.Desc.Label == line && n.Desc.Bounds.Dx() < width {
-				t.Errorf("%s: %q needs %d, gets %d", l, line, width, n.Desc.Bounds.Dx())
-			}
-		}
+func TestTurningAutoOffUnderSystemKeepsTheThemeOnScreen(t *testing.T) {
+	s, _, f := themesFrames(t)
+	s.theme.look.setSystemDark(false)
+	s.theme.look.setFollowSystem(false)
+	waitForSetting(t, f, themeSettingKey+"@", themeLight)
+	waitForSetting(t, f, followSystemKey+"@", "false")
+}
+
+// Settings › Interface chooses among the installed themes and leads to the
+// Marketplace; a theme with no pair says why Auto light/dark is off.
+func TestTheInterfacePageChoosesAThemeAndBrowsesTheRest(t *testing.T) {
+	s, r, f := themesFrames(t)
+	f.themes = append(f.themes, customTheme("rose-test", "Rose Test"))
+	if err := s.theme.look.load(); err != nil {
+		t.Fatal(err)
+	}
+	s.openPage(sectionAppearance, "interface")
+	r.clickLabel(t, lichPackKey)
+	r.clickLabel(t, "Rose Test")
+	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
+	// A select's list stays up on a radio item: a press beside it shuts it.
+	r.click(t, f32.Pt(1100, 700))
+	r.settle(t)
+	if why := i18n.T("settings.themesPage.noLight", i18n.Args{"name": "Rose Test"}); !r.shows(why) {
+		t.Errorf("no %q:\n%s", why, r.drawn())
+	}
+	r.clickLabel(t, i18n.T("settings.themesPage.browse"))
+	if s.section != sectionThemes {
+		t.Errorf("Browse themes opened %q", s.section)
 	}
 }

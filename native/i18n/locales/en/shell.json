@@ -24,7 +24,7 @@
       "other": "{count} theme packs have a new version"
     },
     "update": "Update",
-    "openSettings": "Open Settings"
+    "openMarketplace": "Open Marketplace"
   },
   "emptySessions": {
     "title": "No session open",

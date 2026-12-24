@@ -45,17 +45,20 @@ func drawn(w layout.Widget, width int) image.Point {
 		Constraints: layout.Constraints{Max: image.Pt(width, 1000)}}).Size
 }
 
-// The file hint too long for one line beside Choose file wraps in the import
-// dialog, never cut.
+// The file hint too long for one line wraps in the Install from panel, never
+// cut.
 func TestImportThemeHintWrapsInsteadOfBeingCut(t *testing.T) {
 	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
 		const room = 200
-		row := func(gtx C) D {
-			return importFileRow(gtx, th, func(gtx C) D { return D{} })
+		row := func(description string) layout.Widget {
+			return func(gtx C) D {
+				return installSource{description: description, control: func(C) D { return D{} }}.layout(gtx, th)
+			}
 		}
-		hint := drawn(th.Text(ui.TextXS, i18n.T("settings.importThemeDialog.fileHint")).Layout, 5000)
-		if got := drawn(row, room); hint.X > room && got.Y <= hint.Y {
-			t.Errorf("a hint %dpx wide in %dpx drew %dpx tall, one line", hint.X, room, got.Y)
+		text := i18n.T("settings.importThemeDialog.fileHint")
+		hint := drawn(th.Text(ui.TextXS, text).Layout, 5000)
+		if got := drawn(row(text), room).Y - drawn(row(""), room).Y; hint.X > room && got <= 0 {
+			t.Errorf("a hint %dpx wide in %dpx stayed on one line", hint.X, room)
 		}
 	})
 }

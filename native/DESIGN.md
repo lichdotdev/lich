@@ -68,8 +68,7 @@ Elements are defined by space, hover and islands, not by enclosure.
 
 Inside an island, a change that adds a border, a rule, a pill, a second line or a nested surface is probably wrong. Reach for spacing,
 a hover state or the tooltip first. The folder tray is the one nested surface, and the reason is written
-under it; the bar of comments to send at a panel's foot is the other, set apart from the code it lies under. The extension and theme
-catalogs, their Installed tabs included, are the screens of cards, and the reason is written under them.
+under it; the bar of comments to send at a panel's foot is the other, set apart from the code it lies under.
 
 ## Foundations
 
@@ -491,7 +490,7 @@ is the card variant, `th.TooltipCard`, on the row's right side.
 
 ### Full screens
 
-Settings, Extensions, Services, Pull requests, Usage and an extension's own screen take the whole window under the
+Settings, the Marketplace, Services, Pull requests, Usage and an extension's own screen take the whole window under the
 top bar, from the app rail to its right edge, with no sessions sidebar (`full_screen.go`). Sessions, Bots and Esc
 leave them, and the sidebar comes back as it was left: open or collapsed, its width, scroll, folds and selection. The
 project tabs start at the island's left edge, over the screen; where the window's own buttons sit on the left
@@ -509,19 +508,19 @@ server's cover takes Pulls' place with the sidebar beside it, as over the sessio
 - **An extension's screen has an island only where lich draws it:** starting and stopped. A live surface, and its
   last tree dimmed through a restart, sit on the canvas and draw their own islands. The project's tab stays lit
   over it, as over the others, and a click on it goes back to the sessions.
-- **Width goes to columns, not to stretched rows.** The extension and theme cards take as many columns as fit; a
+- **Width goes to columns, not to stretched rows.** The Marketplace's rows take a second column when it fits; a
   Settings form keeps its 760 cap.
 
 ### The screen header
 
-Settings, Usage, Services, Pull requests, Extensions and Changes open with one line, `th.ScreenHeader`:
+Settings, Usage, Services, Pull requests and Changes open with one line, `th.ScreenHeader`:
 28 tall (`ui.ScreenHeaderHeight`), 8 from the island's top and 8 over the body. The title is `TextSM`
 semibold, 16 from the island's edge, what belongs to it (a count) 8 after it, the actions at the right ending
 8 from the edge. Pull requests has no title, its filter field starts the line, and neither has Changes, whose way
 back to the session does. The title does not scroll with
-the body. No screen the rail opens has a close ×: Sessions and Bots leave each, and Esc leaves Usage, Services, Extensions,
-Settings and an extension's screen once no field, dialog, menu or extension shortcut takes it.
-A detail page inside Settings (a provider, a skill, a provider's subagents) has no header, its way back and
+the body. No screen the rail opens has a close ×: Sessions and Bots leave each, and Esc leaves Usage, Services, the
+Marketplace, Settings and an extension's screen once no field, dialog, menu or extension shortcut takes it.
+The Marketplace's title heads its own column. A detail page inside Settings (a provider, a skill, a provider's subagents) has no header, its way back and
 name lead it. The dock's, a pane's, the browser's and the sidebar's headers are not this one.
 
 ### The island's edge
@@ -1842,15 +1841,14 @@ muted and uppercase, set apart by the space above them (`navHeading`). Updates a
 apart by space, with no label.
 
 A section whose rows fall into groups gives each group an entry and a page of its own (`settingsSection.pages`):
-General is Language, Window and Notifications; Appearance is Interface, Themes, Terminal (its font, its size
+General is Language, Window and Notifications; Appearance is Interface, Terminal (its font, its size
 and Copy on select) and Footer. The entry is named after the group, the page's title is that name, and the page draws no
 group heading under it. A section with a structure of its own (Providers, Sandbox, Extensions, Services, Version
 Control, Hotkeys, Updates, Help) stays one entry. A search result's path is its nav group and its page
 ("Appearance › Editor"); a provider's block names Providers and the provider, Updates and Help stand alone.
 
 The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
-they start on the title's line; the
-extension catalog and the Themes page keep the pane's width, since their grids take columns as the pane grows. A page
+they start on the title's line. A page
 may carry a subtitle: one muted `TextXS` line under the header saying what the page decides, for a page whose rows
 cannot say it alone, because the idea is new to the reader or the list starts in a state worth naming
 (everything off). It never repeats the title or the rows; a page whose rows read plainly has none. The Footer's line, first in
@@ -1961,8 +1959,11 @@ pointer again, every frame, and the cursor flickers with no click landing.
 
 #### Appearance, Hotkeys and the rest
 
-- **Theme.** Interface has no Theme row: choosing, trying and installing a theme live on the Themes page alone.
-- **Interface** is Zoom, the interface font and Chat width, a segmented control of Comfortable (the chat's
+- **Theme.** Interface opens on two rows. Theme is Browse themes (secondary, `SizeMD`, level with the select
+  beside it) and a select of the installed themes, the bundled two named "lich Dark" and "lich Light", or one "lich"
+  while the OS picks between them. Auto light/dark is a switch; a theme with no pair leaves it off and disabled,
+  and only then does the row carry a description, saying which variant is missing.
+- **Interface** then holds Zoom, the interface font and Chat width, a segmented control of Comfortable (the chat's
   960px column), Wide (1280px) and Full (the pane less its edges), which the chat's messages, its composer and
   its start screen follow (`chatColumnWidth`).
 - **Version Control.** A tool is a row (`settings_vcs_setup.go`): its brand mark on a `Muted` square of 36px
@@ -2030,92 +2031,61 @@ measure, so nothing moves when the content arrives:
 A test pins the skeleton row's height to the loaded row's. A generic block of bars is a bug, and so is a
 skeleton that only looks close: compare it with a shot of the loaded screen at the same size.
 
-### The extension catalog: cards and a detail dialog
+### The Marketplace
 
-Extensions draws the catalog as the site's extensions page does: a grid of cards, as many to a
-line as keep each 260 to 360px wide (two in the pane at the window's default size; a wider pane takes columns,
-never a bigger cover),
-each a `Card` fill at `RadiusXL` with 8px of it around a 16:10 cover, and a click opens the listing in a dialog instead of
-under its card. Both break rules above on purpose. The catalog is a shop window: the cover and the
-screenshots are what someone chooses by, a row has no room for a picture, and an inline detail would push
-the rest of the grid out of sight while it is read. The site and the window drawing it the same way also
-teaches it once. The installed extensions on the tab beside it are cards of the same grid, as the installed
-themes are: the cover is how a listed one is known, and the tab reads as the catalog it came from. Keep the
-exception to these two screens; a list of things you have anywhere else stays rows, and an action anchored on
-a row still opens beside it.
+The rail's store button opens the Marketplace (`market.go`): a menu of its own, as wide as Settings' nav, with
+Extensions and Themes, a red 6px dot (`MarkDot`) on the page with an update or something broken, then the page. No × closes it.
+One page a kind: the title, the search, Installed, then Available. No tabs, categories, sorting or stars; a
+listing is found by the search, and the listed ones come newest first.
 
-The screen opens on the installed extensions, or on the catalog while there are none. Installed and Catalog
-are a segmented control on the title line, the actions that belong to one tab at the right of that line and
-only while it shows; a rare way in (a GitHub URL, a folder) is a `DropdownPanel` off a named button there.
-With nothing installed the tab has no count and no Check for updates, and says "Nothing installed yet.". A tab
-out of sight says what waits on it with a count and a dot in a semantic tone, never by opening itself. The
-catalog's categories, search and order share one line, two when the pane is narrow (`stripLine`).
+- **A row, not a card.** 78px on `ListFill` at `RadiusMenu`: an 88×54 cover, the name in medium with the check
+  for an official one, up to two lines of description and a line of facts, then its buttons. Two to a line from
+  880px of page, one below that; under 420px of row the buttons take a line of their own under it, and a ⋯ that
+  would be alone there stands on the name's line. A row's press opens its page, `ListHover` fills it under the
+  pointer, and its buttons are siblings of the press, never inside it. `ListFill` and its hover are the
+  Foreground over the island rather than `Card`, which a published theme may give the island's own color.
+- **One strong button.** A row's and a variant's buttons are `VariantSecondary`; only Install from… and the main
+  button of a detail's head take `VariantDefault`. Removing what the catalog took down stays `Destructive`.
+- **A narrow page** stands 16 from the menu's line and 8 from the right, where the scrollbar takes its width
+  off the page, having no margin to hold it.
+- **Search** is a field on `Raised()` with what narrows or adds after it: the All, Dark and Light group on
+  Themes, and Install from… (a `DropdownPanel`). Under `marketNarrow` they wrap below the field.
+- **States.** Skeleton rows, their cover and lines pulsing in `ListBone`, while the catalog is read; a failed read says so with Try again and leaves
+  Installed usable; a search with no result says it in one muted line. With nothing installed there is no
+  Installed heading: the page starts at Available.
+- **A running extension says nothing.** Failed, Restarting, Stopped and Invalid take the row's last line in
+  their tone, its tooltip holding the source, the error and the permissions. Failed offers Restart, on the row
+  and in the menu of any that is not running; an invalid one says why where the description goes; one taken
+  out of the catalog says why there in `Destructive`, with Remove… and no last line.
+- **A detail is a page**, not a dialog: Back, the cover, name and buttons on one head, then what is read. A
+  state that is not Stopped takes the list's tone on its Status line, and an installed one "runs" as you where
+  the rest "will run". An extension's head carries README on GitHub before its buttons, and why the last
+  install or restart failed above them. Its screenshots stand left of About (facts, permissions), under it in a
+  narrow page. A theme's variants are its painted covers at `RadiusLG`, two to a line while each keeps 300px,
+  each with Use or Try. Only the variant on screen says "In use": with Auto on, the chosen one its pair stands in
+  for offers Use, which pins it.
+- **Permissions are always asked.** Review & install and Review update open the confirmation with author,
+  source and permissions, from a row, a detail, the update toast and Install from… alike. No path installs or
+  updates an extension without it.
+- **An extension's cover** is the publisher's picture, else its icon in the same space; one that fails to load
+  falls back to the icon.
 
-On both screens the title line's actions and tabs stay whole while the island, nav included, is 500 wide or more:
-where they do not share a line, the actions take lines of their own, at the right, and the tabs one under the title
-(`titleLine`). Narrower than that, Themes cuts them in the longest languages. Another tab opens at its top. A folder that would not open
-says so under the title, over the list however far it is scrolled. Opened before the installed list landed, the
-screen moves to Installed when it does, unless a tab was picked. The preview's composer wears the real one's
-`Raised()` over the island, so no theme loses it.
+#### Themes
 
-A card's text never changes its height: the name is one line and the description always holds its two, so
-every card on a line stands as tall as the next and the skeleton matches them (a test pins it). The tokens,
-the text sizes and the buttons are the window's.
-
-The detail is sized by the window's height, not a dialog width, its close the ghost `SizeIconXS` × and its foot
-set off by space: a screenshot at 16:10 across it takes about
-45% of the window, so a tall or ultrawide window gets a wider detail. It is never narrower than the site's
-736. An installed extension the catalog lists opens the same detail from its
-card on the Installed tab.
-
-An installed extension's card (`settings_extensions_list.go`) is the listing's cover, or its icon on the
-empty cover's ground when the catalog has none, then its name and version in mono with the `⋯` at the line's
-end, two lines of description (or why the catalog took it down, in `Destructive`), and at the foot its status,
-the dot alone for running or stopped (its word the semantic label) and the dot and its word for a failure, an
-invalid extension or a restart, with the source, the error and the permissions in the tooltip, and at the right
-a `SizeXS` button: Update filled, Restart filled (it mends the failure), Remove on a revoked extension
-destructive. The foot keeps a button's height with no button in it, so the
-cards on a line stand as tall.
-
-A card's press sits under its buttons, never around them: the card lays out first, its click and hover areas
-go under the content, and a press on Update or the `⋯` is theirs alone. Wrapping the buttons in the card's
-clickable makes one press do both, as it once chose a theme while updating it.
-
-### The theme catalog
-
-Settings › Appearance › Themes is the extension catalog's shape for themes, and takes its exception for cards
-for the same reason: a theme is chosen by looking at it, the ones you have included. The catalog tab is what the
-page opens on, with All, Dark and Light (a pack is in each scheme one of its themes is in), the search and the
-order on one line over the grid; the installed themes are the second tab, as cards too. Catalog and Installed
-are a segmented control on the title line, and Install from… there opens the import dialog (a
-repository URL, a file, the template).
-
-- **A cover is drawn, never a picture.** The catalog carries every theme in full, so a card's 16:10 cover is a
-  small lich window in the pack's first dark theme: on the canvas, a sidebar island with New in its primary and a
-  stage island with a person's message on the theme's accent, a code
-  block in its syntax colors, a check and two counts in its tones and a strip of its terminal colors
-  (`settings_themes_cover.go`). Under it, the name with a check at its right, bright for In use and muted for
-  Installed, the word its semantic label, the publisher in mono, a dot per
-  variant in its background with the stars at the right, then the count of variants and their schemes on a
-  line of its own, whole in every language.
-- **The detail** is the pack's whole window in the chosen variant (`settings_themes_preview.go`): the tabs, the
-  rail, a sidebar of sessions, a chat with its turn's line and its code block, a terminal with all sixteen colors and the
-  composer. The variants are a segmented control over the description; the one Primary is Install, or Use once
-  installed. A pack written for a newer lich keeps Install disabled, the version it needs in the tooltip.
-- **Try** paints the window in the variant and stores nothing: a bar on `Popover` at the window's foot, on
-  `ui.ElevationMid` with the floating ring and growing in from there, says "Trying <name>" with Revert and Keep
-  (Primary). Keep installs the pack if it must and chooses the theme;
-  everything else gives the window its theme back: Revert, Escape, closing Settings, a selection from outside,
-  the system's light and dark switching, and a Keep that failed.
-- **Installed** opens on the theme in use, so nobody scrolls to find it: In use is one wide card on `Accent`,
-  its cover larger, the name with the in-use check after it (its word the semantic label), the pack and its version in mono, the theme it pairs with and Auto light/dark
-  at its foot (`settings_themes_installed.go`); in a narrow island that text goes under the cover, which then takes
-  the card's whole width, the text on a card's line. Under Other themes, every other theme is a card of the catalog's
-  grid, one per theme (a theme, not a pack, is what is worn): its cover, its name, the pack and version in mono
-  ("imported from a file" for one with no repository), Update, filled, while a newer version waits and the `⋯`
-  holding Remove, which asks first. A click on a card wears the theme; its press sits under Update and the `⋯`. The imported themes come first, then System and
-  the bundled ones; the themes that cannot load end the page. Check for updates stands on the title line
-  while this tab shows, and the tab wears a dot while an update or a broken theme waits on it.
+- **A row is a pack.** Its picture is painted from the colors of its first dark theme, else its first
+  (`themeThumb`), never fetched; lich's own is painted light on a light window. Update and Remove act on every variant; an imported file is a pack of one and
+  the bundled two are the pack "lich", with no ⋯. The variants line wraps before it is cut.
+- **Use** wears a theme at once (a row's takes the pack's variant of the window's scheme, else the one it
+  has), and its toast offers Switch back, which restores the theme and Auto
+  light/dark. A theme picked by name (a variant's Use, Keep, Settings' select) is the one on screen: when Auto
+  would wear its pair, the choice turns Auto off. A row's Use and the one "lich" option name no variant and
+  leave Auto alone.
+- **Try** paints the window in a theme not yet installed and stores nothing: a bar on `Popover` at the
+  window's foot, on `ui.ElevationMid` with the floating ring, says "Trying <name>" with Revert and Keep
+  (Primary). Keep installs the pack if it must and chooses the theme; everything else gives the window its
+  theme back: Revert, Escape, leaving the Marketplace, a selection from outside, the system's light and dark
+  switching, and a Keep that failed.
+- A theme that cannot load is a row under Installed with its reason and Remove.
 
 ### Fixed headings
 
@@ -2533,12 +2503,12 @@ gutter in from the window's edge and a gutter off the sidebar, 16px icons, `Spac
 filled with `Accent`. It is the only way into those screens from the chrome: the top bar keeps the lich mark over
 the rail and the project tabs from the stage's edge. Sessions and Bots leave any of them. An extension's button is the
 rail's own, its `iconFile` picture in its colors or as a silhouette, and wears an amber dot while the extension
-restarts, a red one once it failed. Notifications wear an amber dot while something is pending, Extensions a red
-one while an update is out. Extensions is a screen of its own, without Settings' nav.
+restarts, a red one once it failed. Notifications wear an amber dot while something is pending, the Marketplace a red
+one while an extension or theme update is out. The Marketplace is a screen of its own, without Settings' nav.
 
 It is one list in two groups, the person's to arrange (`rail_layout.go`). By default: at the top Sessions, Bots,
 Pull requests, Services (with a project on screen), Usage and one button per extension screen; at the foot
-Notifications, Extensions, Guides (with the Welcome) and Settings. A new extension's screen enters at the end of
+Notifications, Marketplace, Guides (with the Welcome) and Settings. A new extension's screen enters at the end of
 the top, and one that left keeps its place.
 
 - **⋯** shows only when the height cannot hold every screen, after the last icon of the top: the top gives way

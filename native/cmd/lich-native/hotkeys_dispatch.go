@@ -414,7 +414,7 @@ func (u *window) hotkeyOpenSettings(C) {
 		return
 	}
 	tabs, _ := u.model.projectTabs()
-	u.settings.leaveExtensions()
+	u.settings.leaveMarket()
 	u.settings.show(p.ID, settingsProjectsOf(tabs))
 }
 

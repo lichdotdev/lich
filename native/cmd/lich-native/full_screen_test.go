@@ -26,6 +26,7 @@ func bodyRig(t *testing.T) (*window, *frameRig, *int) {
 	u, r, _ := chatFramesIn(t, api.ViewTerminal, image.Pt(1440, 900), busySession())
 	u.model.activeProject = "p"
 	u.model.setActive(context.Background(), "s1")
+	u.appearance = &appearance{ctx: t.Context(), client: u.client, invalidate: r.invalidate}
 	u.settings = newSettingsScreen(t.Context(), u.client, &u.root, r.invalidate)
 	u.usageView = newUsageScreen(&u.root, t.Context(), func(context.Context, api.UsageReportOptions) (api.UsageReport, error) {
 		return api.UsageReport{}, nil
@@ -68,7 +69,7 @@ var bareEdge = int(appRailWidth) + int(gutter)
 func TestAScreenOfTheRailTakesTheWindowAndGivesItBack(t *testing.T) {
 	for name, open := range map[string]func(*window){
 		"settings":   func(u *window) { u.settings.open = true },
-		"extensions": func(u *window) { u.toggleExtensionsScreen() },
+		"extensions": func(u *window) { u.toggleMarketplace() },
 		"usage":      func(u *window) { u.usageView.open = true },
 		"extension": func(u *window) {
 			u.model.extensions.list = []backend.Extension{{ID: "board", Status: api.ExtensionRunning, Surfaces: []backend.ExtensionSurface{{ID: "main"}}}}
@@ -355,19 +356,20 @@ func TestTheTabsStartOnTheIslandsEdgeClearOfTheWindowsButtons(t *testing.T) {
 	}
 }
 
-// At 1440 wide the drawing's catalog has four columns, and a form its cap.
+// At 1440 wide the drawing's Marketplace has two rows to a line, and a form
+// its cap. The contract changed: rows took the place of the catalog's cards.
 func TestAFullScreensCardsAndFormAtTheDrawingsWidth(t *testing.T) {
 	u, r, _ := bodyRig(t)
 	pane := 1440 - bareEdge - int(gutter) - 2*int(ui.Space(4))
 	var cards, form int
 	r.draw = func(gtx C, th *ui.Theme) {
 		gtx.Constraints.Max.X = pane
-		cards = catalogColumns(gtx, pane)
+		cards = marketColumns(gtx, pane-int(settingsNavWidth)-2*int(marketPad))
 		u.settings.section = sectionProviders
 		u.settings.readingColumn(gtx, func(gtx C) D { form = gtx.Constraints.Max.X; return D{} })
 	}
 	r.frame()
-	if cards != 4 || form != int(settingsColumn) {
-		t.Errorf("%d columns, a form %d wide; want 4 and %d", cards, form, int(settingsColumn))
+	if cards != 2 || form != int(settingsColumn) {
+		t.Errorf("%d columns, a form %d wide; want 2 and %d", cards, form, int(settingsColumn))
 	}
 }

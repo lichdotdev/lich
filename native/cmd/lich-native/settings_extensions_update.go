@@ -8,9 +8,9 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// updateExtension stages e's newer release and puts it in e's place: at once
-// when it asks for nothing e does not already have, after the confirmation
-// otherwise. Nothing happens while an install runs or waits for its answer.
+// updateExtension stages e's newer release and opens the confirmation: an
+// extension runs outside the sandbox, so none is updated without it. Nothing
+// happens while an install runs or waits for its answer.
 func (s *settingsScreen) updateExtension(e backend.Extension) {
 	p := &s.extensions
 	start := false
@@ -27,18 +27,15 @@ func (s *settingsScreen) updateExtension(e backend.Extension) {
 	}
 	go func() {
 		preview, err := s.client.PrepareExtensionUpdate(s.ctx, e.ID)
-		switch {
-		case err != nil:
+		if err != nil {
 			s.updateFailed(e, err)
-		case len(newPermissions(e.Permissions, preview.Permissions)) == 0:
-			s.commitUpdate(e, preview)
-		default:
-			p.with(func(t *extensionTasks) {
-				t.installing = ""
-				t.asking, t.preview, t.askingFrom, t.replacing = true, preview, errAtRow(e.ID), &e
-			})
-			s.invalidate()
+			return
 		}
+		p.with(func(t *extensionTasks) {
+			t.installing = ""
+			t.asking, t.preview, t.askingFrom, t.replacing = true, preview, errAtRow(e.ID), &e
+		})
+		s.invalidate()
 	}()
 }
 
@@ -62,14 +59,14 @@ func (s *settingsScreen) commitUpdate(e backend.Extension, preview backend.Exten
 }
 
 // updateFailed puts the backend's words under e's row, and in a toast when
-// Settings is not open to show that row: the update may have started from
+// Extensions is not open to show that row: the update may have started from
 // the toast that offered it.
 func (s *settingsScreen) updateFailed(e backend.Extension, err error) {
 	s.extensions.with(func(t *extensionTasks) {
 		t.installing, t.err = "", extensionError{errAtRow(e.ID), backend.ErrorText(err)}
 	})
 	s.invalidate()
-	if s.open {
+	if s.open && s.section == sectionExtensions {
 		return
 	}
 	s.theme.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("settings.extensionsSettings.updateFailed", i18n.Args{"name": extensionName(e)}), Description: backend.ErrorText(err)})

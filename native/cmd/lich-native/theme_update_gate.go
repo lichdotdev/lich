@@ -103,16 +103,14 @@ func (u *window) dismissThemeUpdates(pending []themePackUpdate) {
 	u.writePref(themeUpdatesDismissedKey, strings.Join(keys, "\n"))
 }
 
-// showThemeUpdates opens Settings › Appearance › Themes on Installed, where
-// each pack's update is.
+// showThemeUpdates opens the Marketplace's Themes, where each pack's update is.
 func (u *window) showThemeUpdates() {
-	u.settings.section, u.settings.page = sectionAppearance, themesPage
+	u.settings.openSection(sectionThemes)
 	u.settings.show("", nil)
-	u.settings.theme.view.Selected = themesViewInstalled
 }
 
 // themeUpdateToast is the app update's prompt for theme packs: one pack
-// updates from the toast, several lead to Settings.
+// updates from the toast, several lead to the Marketplace.
 func themeUpdateToast(fresh []themePackUpdate, later func(), update func(theme string), settings func()) ui.Toast {
 	t := ui.Toast{ID: themeUpdateToastID, Variant: ui.ToastInfo, Duration: ui.ToastForever,
 		Cancel: &ui.ToastButton{Label: i18n.T("shell.appUpdateGate.later"), OnClick: later}}
@@ -123,6 +121,6 @@ func themeUpdateToast(fresh []themePackUpdate, later func(), update func(theme s
 		return t
 	}
 	t.Title = i18n.T("shell.themeUpdateGate.several", i18n.Args{"count": len(fresh)})
-	t.Action = &ui.ToastButton{Label: i18n.T("shell.themeUpdateGate.openSettings"), OnClick: settings}
+	t.Action = &ui.ToastButton{Label: i18n.T("shell.themeUpdateGate.openMarketplace"), OnClick: settings}
 	return t
 }

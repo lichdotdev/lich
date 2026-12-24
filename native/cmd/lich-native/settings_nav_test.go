@@ -392,7 +392,7 @@ func TestEveryResultPathIsItsNavGroupAndPage(t *testing.T) {
 		sectionPlugins: "Agents › Plugins", sectionSandbox: "Agents › Sandbox",
 		sectionChat: "Agents › Chat", sectionBrowser: "Agents › Browser",
 		sectionVersionControl: "Workspace › Version Control", sectionServices: "Workspace › Services",
-		sectionExtensions: "Workspace › Extensions", sectionServers: "Workspace › Servers",
+		sectionExtensions: "Marketplace › Extensions", sectionThemes: "Marketplace › Themes", sectionServers: "Workspace › Servers",
 		sectionUpdates: "Updates", sectionHelp: "Help",
 	}
 	for _, section := range settingsSections {

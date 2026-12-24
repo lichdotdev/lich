@@ -233,8 +233,8 @@ func (t *topbar) railScreens(on *ui.Theme, f topbarFrame) (map[string]railScreen
 		bell.dot = on.ToneWait
 	}
 	add(bell)
-	extensions := screen(railExtensions, i18n.T("settings.settings.section.extensions"), icExtension, f.extensionsOpen, func(a *topbarAction) { a.extensions = true })
-	if f.extensionUpdates {
+	extensions := screen(railExtensions, i18n.T("settings.market.title"), icRailMarket, f.extensionsOpen, func(a *topbarAction) { a.extensions = true })
+	if f.marketUpdates {
 		extensions.dot = on.Destructive
 	}
 	add(extensions)

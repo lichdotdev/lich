@@ -24,7 +24,7 @@
       "other": "{count} paquetes de temas tienen una versión nueva"
     },
     "update": "Actualizar",
-    "openSettings": "Abrir Ajustes"
+    "openMarketplace": "Abrir Marketplace"
   },
   "emptySessions": {
     "title": "No hay ninguna sesión abierta",
