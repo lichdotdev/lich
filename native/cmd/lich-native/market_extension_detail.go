@@ -254,7 +254,7 @@ func (s *settingsScreen) extensionAbout(gtx C, th *ui.Theme, d extensionPageData
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// tipError is the error the page shows: none for a revoked extension, whose
+// tipError is the error the page and the tooltip show: none for a revoked extension, whose
 // head already says why.
 func tipError(e backend.Extension) string {
 	if e.Revoked != "" {

@@ -481,8 +481,8 @@ func statusTip(gtx C, th *ui.Theme, e backend.Extension) D {
 	if src := extensionSourceLine(e); src != "" {
 		add(th.Text(ui.TextXS, src).Mono().Muted().Wrapped().Layout)
 	}
-	if e.Error != "" {
-		add(th.Text(ui.TextXS, e.Error).Mono().Wrapped().Layout)
+	if err := tipError(e); err != "" {
+		add(th.Text(ui.TextXS, err).Mono().Wrapped().Layout)
 	}
 	if len(e.Permissions) > 0 {
 		add(func(gtx C) D { return permissionList(gtx, th, e.Permissions, nil) })
