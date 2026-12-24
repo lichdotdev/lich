@@ -27,7 +27,7 @@ type liveMember struct {
 }
 
 // liveMembers are c's members whose seat is in a turn that has acted, the
-// earliest woken first. A turn that only reads shows on the member's row
+// earliest woken first. A turn that only reads shows on the member's face
 // alone. A member's own session is the person's conversation with it, never a
 // channel's wake, so a member without a seat is never live.
 func liveMembers(c api.Channel, view func(string) (sessionView, bool), kids func(string) []sessionView, now time.Time) []liveMember {

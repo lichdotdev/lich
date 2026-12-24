@@ -1752,6 +1752,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`docs/hooks/subagent-cards.md`): Cursor CLI drawn as a chat runs no hooks, so its subagents stay inside it and
   the block lists none, and a subagent type kept native is not listed on any provider. Who it asked is read off
   its `channel_handoff` lines since the seat went busy.
+- **The channel's rail and Work panel show only what a session reports** (`native/cmd/lich-native/channel_work.go`).
+  Work lists the open sessions whose `OriginSessionID` is a member's seat in this channel: one closed leaves it,
+  there is no history, and a session a member opened from its own chat is not there. A pull request shows its
+  state's glyph, not its checks': the branch read behind the sidebar's badge carries no checks, and only the Pulls
+  screen's reads do. The face's pose and dot, the card's step and Work's groups read the status: a seat or a
+  session whose provider reports none (Crush below 0.99.0) holds a still face with no dot, its card says nothing
+  about what it does, and its sessions stand under Done with no mark. A provider whose subagents stay inside it
+  (Cursor CLI drawn as a chat) lists none of them.
 - **A member's turn enters a channel's thread only from its first step that is not reading**
   (`native/cmd/lich-native/channel_live.go`, `reads`). Reading is a tool the chat counts as a read or a search
   (`kindOf`), a step that only plans (Claude Code's `ToolSearch` and `TodoWrite`, ACP's `think`), and lich's
