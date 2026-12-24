@@ -440,6 +440,8 @@ the current tool reads as a button that can switch tools.
   focus alone while `Root.MenuOpen` says so, so Escape closes the popup wherever its trigger stands.
 - **Escape closes only what is on top.** A widget in a panel that answers Escape takes it first, then the panel,
   then the dialog the panel is in (which needs its `Root` for that).
+- **A held Escape closes one thing.** From the press a menu, panel or dialog takes until the release, the
+  repeats are taken too (`OverlayCount.TakeHeldEscape`), so none reaches what was under it.
 
 ### Pickers, steppers and add rows
 

@@ -111,7 +111,7 @@ func (th *Theme) Dialog(state *DialogState, open bool, title, description string
 // then closes it by passing Open false from the next frame on.
 func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 	s := d.State
-	dismissed = d.Open && s.dismissed(gtx) && !d.Held
+	dismissed = d.Open && s.dismissed(gtx, d.theme.Overlays) && !d.Held
 	if s.shown.set(gtx, d.Open && !dismissed) && s.shown.open {
 		gtx.Execute(key.FocusCmd{Tag: &s.panel})
 	}
@@ -134,10 +134,42 @@ func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 type OverlayCount struct {
 	shown, last int
 	boxes       []Cover
+	// escape is set from the Escape press a popup or a dialog took until its
+	// release.
+	escape bool
 }
 
 // Frame closes a frame's count; call it once a frame, before the overlays.
 func (c *OverlayCount) Frame() { c.last, c.shown, c.boxes = c.shown, 0, c.boxes[:0] }
+
+// TakeHeldEscape takes the repeats of the Escape that closed a popup or a
+// dialog while the key is held, so they do not reach what was under it; call
+// it once a frame, before everything that reads Escape.
+//
+// shortcut: a release the window never sees costs the next Escape; watch the
+// window's focus if that is ever noticed.
+func (c *OverlayCount) TakeHeldEscape(gtx C) {
+	const mods = key.ModCtrl | key.ModCommand | key.ModShift | key.ModAlt | key.ModSuper
+	for c.escape {
+		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape, Optional: mods})
+		if !ok {
+			return
+		}
+		if ke, ok := ev.(key.Event); ok {
+			c.escape = ke.State == key.Press
+		}
+	}
+}
+
+// took notes a key event a popup or a dialog read; a Theme with no count
+// ignores it. What follows a press is taken at once: a reader under it would
+// otherwise take the release in this same frame.
+func (c *OverlayCount) took(gtx C, ev event.Event) {
+	if ke, ok := ev.(key.Event); ok && c != nil && ke.Name == key.NameEscape {
+		c.escape = ke.State == key.Press
+		c.TakeHeldEscape(gtx)
+	}
+}
 
 // Settle asks for one more frame when this one shows fewer than the last did;
 // call it once a frame, after the overlays. The focus leaves with a dialog as
@@ -179,7 +211,7 @@ func (s *DialogState) Animating(gtx C) bool {
 	return s.shown.drawing(gtx, s.transition())
 }
 
-func (s *DialogState) dismissed(gtx C) bool {
+func (s *DialogState) dismissed(gtx C, overlays *OverlayCount) bool {
 	dismissed := s.close.Clicked(gtx)
 	// The press only: the release of an Escape that closed a popup inside
 	// the dialog arrives a frame later, with the popup already gone.
@@ -188,6 +220,7 @@ func (s *DialogState) dismissed(gtx C) bool {
 		if !ok {
 			break
 		}
+		overlays.took(gtx, ev)
 		if ke, ok := ev.(key.Event); ok && ke.State == key.Press {
 			dismissed = true
 		}

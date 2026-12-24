@@ -144,6 +144,7 @@ func (p DropdownPanelStyle) escaped(gtx C, focus event.Tag) bool {
 		if !ok {
 			return escaped
 		}
+		p.theme.Overlays.took(gtx, ev)
 		if ke, ok := ev.(key.Event); ok && ke.State == key.Press {
 			escaped = true
 		}

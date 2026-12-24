@@ -3353,6 +3353,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   font picker for the first time is not affected.
   A Chinese, Japanese or Korean font downloaded while a terminal is open leaves the characters that terminal already
   drew as empty boxes empty until lich restarts or its font or font size changes.
+- **On X11 a held Escape still reaches what is under what it closed.** X sends each repeat as a release and a
+  press, and the Gio fork does not ask for `XkbSetDetectableAutoRepeat`, so lich cannot tell a repeat from a
+  second tap. Wayland, Windows and macOS repeat the press alone, which `OverlayCount.TakeHeldEscape` swallows;
+  Windows and macOS were read in the fork's code, not run.
 - **Emoji are drawn from a font lich downloads, and from the system's until it arrives**
   (`native/fonts/download.go`, `NotoColorEmoji`; `fetchEmojiFont`): Noto Color Emoji, pinned by commit and
   SHA-256, is fetched into lich's font cache in the background the first time the window opens. Until it lands,

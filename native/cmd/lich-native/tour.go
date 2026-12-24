@@ -140,6 +140,7 @@ func (u *window) frameTour(gtx C) {
 		u.tourEnded(e)
 	}
 	u.theme.Overlays.Frame()
+	u.theme.Overlays.TakeHeldEscape(gtx)
 	u.layerTour(gtx.Now)
 }
 
