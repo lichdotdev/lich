@@ -231,13 +231,6 @@ func (s settingsSection) projectScoped() bool {
 	return slices.ContainsFunc(s.entries(), func(e settingEntry) bool { return e.scope != scopeGlobalOnly })
 }
 
-// drawsInProject reports whether a project's page has the row titled title; a
-// title that is no row, the section's own, it does.
-func (s settingsSection) drawsInProject(title string) bool {
-	i := slices.IndexFunc(s.rows, func(e settingEntry) bool { return e.titleText() == title })
-	return i < 0 || s.rows[i].scope != scopeGlobalOnly || s.rows[i].inProject
-}
-
 // settingHit is one search result: a row, or a section itself, whose title
 // is its label.
 type settingHit struct {
@@ -249,6 +242,9 @@ type settingHit struct {
 	providerID string
 	// isSection is the section as its own result, not a row titled like it.
 	isSection bool
+	// globalOnly is a row a project's page leaves out. It travels with the
+	// result: two rows may share a title in some language.
+	globalOnly bool
 }
 
 // path is the line a result shows under its title: the nav group, then the
@@ -304,13 +300,14 @@ func searchSettings(query string, providers ...launchProvider) []settingHit {
 	}
 	for _, s := range settingsSections {
 		for _, e := range s.rows {
+			globalOnly := e.scope == scopeGlobalOnly && !e.inProject
 			if !e.perProvider {
-				consider(settingHit{section: s.id, group: e.groupText(), title: e.titleText()}, e.alsoText()+" "+e.groupText())
+				consider(settingHit{section: s.id, group: e.groupText(), title: e.titleText(), globalOnly: globalOnly}, e.alsoText()+" "+e.groupText())
 				continue
 			}
 			for _, p := range providers {
 				if len(e.onlyFor) == 0 || slices.Contains(e.onlyFor, p.id) {
-					consider(settingHit{section: s.id, group: p.name, title: e.titleText(), providerID: p.id}, e.alsoText()+" "+p.name)
+					consider(settingHit{section: s.id, group: p.name, title: e.titleText(), providerID: p.id, globalOnly: globalOnly}, e.alsoText()+" "+p.name)
 				}
 			}
 		}

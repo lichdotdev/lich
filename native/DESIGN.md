@@ -1894,7 +1894,8 @@ servers and Plugins count what appeared on the machine since the last visit.
 A project's nav has only the pages it can change (Providers, MCP servers, Plugins, Sandbox, Browser, Version
 Control, Services), and no note under them. A scope that lacks the open page shows Providers' list; a search result it
 cannot show, a page or a row it lacks, opens in the Global of its machine, or this computer's where the server
-has no such page.
+has no such page. While a project's server is out of reach, a result that would open that server's Global is not
+listed and the page's last line has no Open Global: neither ever falls back to this computer's.
 
 A server's scope is that machine's own Global, and it draws what a lich holds: Providers (with profiles and
 sign-in), Subagents, Skills, MCP servers, Plugins, Sandbox and Version control. What belongs to this window

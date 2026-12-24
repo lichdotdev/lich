@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"slices"
 	"testing"
 
 	"gioui.org/f32"
@@ -224,9 +225,9 @@ func TestAResultAProjectCannotShowOpensInItsMachinesGlobal(t *testing.T) {
 		want string
 	}{
 		"a page it lacks":            {settingHit{section: sectionSubagents, title: "x"}, serverScope("box")},
-		"a row it lacks":             {settingHit{section: sectionSandbox, title: i18n.T("settings.sandboxSettings.confinedTitle")}, serverScope("box")},
+		"a row it lacks":             {settingHit{section: sectionSandbox, title: i18n.T("settings.sandboxSettings.confinedTitle"), globalOnly: true}, serverScope("box")},
 		"a page the server lacks":    {settingHit{section: sectionAppearance, title: "x"}, ""},
-		"a provider row it lacks":    {settingHit{section: sectionProviders, title: i18n.T("settings.restoreSetting.title"), providerID: claudeKind}, serverScope("box")},
+		"a provider row it lacks":    {settingHit{section: sectionProviders, title: i18n.T("settings.restoreSetting.title"), providerID: claudeKind, globalOnly: true}, serverScope("box")},
 		"a provider row it has":      {settingHit{section: sectionProviders, title: i18n.T("settings.providerBinary.title"), providerID: claudeKind}, remote.id},
 		"a chat preference":          {settingHit{section: sectionProviders, title: i18n.T("settings.chatPrefSetting.modelTitle"), providerID: claudeKind}, remote.id},
 		"a row a project may change": {settingHit{section: sectionSandbox, title: i18n.T("settings.sandboxSettings.sshTitle")}, remote.id},
@@ -423,6 +424,116 @@ func TestEveryResultPathIsItsNavGroupAndPage(t *testing.T) {
 			if h.isSection && h.path() != "" {
 				t.Errorf("%s: the section as a result has the path %q", section.id, h.path())
 			}
+		}
+	}
+}
+
+// A server out of reach keeps its project's tab: nothing on it may land in
+// this computer's Global instead of the server's.
+func TestAServerOutOfReachNeverSendsItsProjectToThisComputer(t *testing.T) {
+	remote := settingsProject{id: backend.Key("box", "p"), name: "api", server: "devbox"}
+	for _, how := range []string{"click", "enter", "open global"} {
+		t.Run(how, func(t *testing.T) {
+			u, local, box := boxSettings(t)
+			done := make(chan struct{})
+			t.Cleanup(func() { close(done) })
+			go func() {
+				for {
+					select {
+					case <-local.calls:
+					case <-box.calls:
+					case <-done:
+						return
+					}
+				}
+			}()
+			s := u.settings
+			r := newFrameRig(rigWindow, nil)
+			root := new(ui.Root)
+			s.root, s.invalidate = root, r.invalidate
+			r.draw = func(gtx C, th *ui.Theme) {
+				root.Layout(gtx, func(gtx C) D {
+					s.layout(gtx, th, []settingsProject{remote})
+					return D{Size: gtx.Constraints.Max}
+				})
+			}
+			s.show(remote.id, []settingsProject{remote})
+			s.section = sectionSandbox
+			r.frames(6)
+			openGlobal := i18n.T("settings.settingsRow.openGlobal")
+			button := r.at(t, openGlobal)
+			u.model.setServerReconnecting("box", true)
+			switch how {
+			case "open global":
+				r.queueClick(button)
+				r.frames(4)
+				if r.shows(openGlobal) {
+					t.Error("Open Global is still offered")
+				}
+			default:
+				pressKey(r, "F", key.ModShortcut)
+				s.nav.query.SetText(i18n.T("settings.sandboxSettings.confinedTitle"))
+				r.frames(3)
+				if hits := s.searchHits(); len(hits) != 0 {
+					t.Errorf("offered: %+v", hits)
+				}
+				if how == "enter" {
+					pressKey(r, key.NameReturn, 0)
+				} else {
+					r.queueClick(f32.Pt(60, 60))
+				}
+				r.frames(4)
+			}
+			if s.scope != remote.id || s.machine().Server() != "box" {
+				t.Errorf("scope %q writes to %q", s.scope, s.machine().Server())
+			}
+		})
+	}
+}
+
+func TestAServerOutOfReachKeepsOnlyWhatItsProjectCanOpen(t *testing.T) {
+	u, _, _ := boxSettings(t)
+	s := u.settings
+	remote := settingsProject{id: backend.Key("box", "p"), name: "api", server: "devbox"}
+	s.show(remote.id, []settingsProject{remote})
+	u.model.setServerReconnecting("box", true)
+	for title, c := range map[string]struct {
+		offered bool
+		scope   string
+	}{
+		i18n.T("settings.settings.section.subagents"):         {false, remote.id},
+		i18n.T("settings.sandboxSettings.confinedTitle"):      {false, remote.id},
+		i18n.T("settings.sandboxSettings.sshTitle"):           {true, remote.id},
+		i18n.T("settings.settingsAppearance.editorFontTitle"): {true, ""},
+	} {
+		s.scope = remote.id
+		s.nav.query.SetText(title)
+		offered := slices.ContainsFunc(s.searchHits(), func(h settingHit) bool { return h.title == title })
+		s.choose(C{}, searchSettings(title)[0])
+		if offered != c.offered || s.scope != c.scope {
+			t.Errorf("%s: offered %v, opened in %q", title, offered, s.scope)
+		}
+	}
+}
+
+// Japanese and Korean give a provider's profile row and its list one title.
+func TestARowOnlyGlobalHasIsNotTakenForItsNamesake(t *testing.T) {
+	defer i18n.SetCurrent(i18n.EN)
+	for _, locale := range []i18n.Locale{i18n.JA, i18n.KO} {
+		i18n.SetCurrent(locale)
+		s, _ := settingsFrames(t, sectionProviders)
+		title := i18n.T("settings.settingsProfiles.profilesTitle")
+		var got []string
+		for _, h := range searchSettings(title, launchProvider{id: claudeKind, name: "Claude Code"}) {
+			if h.title != title || h.providerID != claudeKind {
+				continue
+			}
+			s.scope = "pg"
+			s.choose(C{}, h)
+			got = append(got, s.scope)
+		}
+		if want := []string{"pg", ""}; !slices.Equal(got, want) {
+			t.Errorf("%s: %q opened in %q, want %q", locale, title, got, want)
 		}
 	}
 }

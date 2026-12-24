@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"image/color"
 	"slices"
 
 	"gioui.org/font"
@@ -207,30 +208,35 @@ func (s *settingsScreen) scopeRow(gtx C, th *ui.Theme, p settingsProject, values
 					// Bounded too: the list hands its rows no height, and a
 					// label's area would reach down it.
 					gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = gtx.Dp(scopeRowHeight), gtx.Dp(scopeRowHeight)
-					return layout.Inset{Left: ui.Space(1), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-						return layout.W.Layout(gtx, func(gtx C) D {
-							gtx.Constraints.Min.Y = 0
-							half := gtx.Constraints.Max.X / 2
-							children := []layout.FlexChild{
-								layout.Rigid(inNodeColumn(func(gtx C) D { return scopeIcon(p).Layout(gtx, navIconSize, on.MutedForeground) })),
-								ui.Gap(2),
-								layout.Flexed(1, on.Text(ui.TextSM, scopeTitle(p)).In(fg).Layout),
-							}
-							if note != "" {
-								children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
-									// A long server name is cut before the scope's own is.
-									gtx.Constraints.Max.X = half
-									return on.Text(ui.TextXS, note).Muted().Layout(gtx)
-								}))
-							}
-							if current {
-								children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return icScopeCheck.Layout(gtx, navIconSize, on.Foreground) }))
-							}
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-						})
-					})
+					return scopeRowLine(gtx, on, p, note, fg, current)
 				},
 			)
+		})
+	})
+}
+
+// scopeRowLine is what a menu row says, centered in its height.
+func scopeRowLine(gtx C, th *ui.Theme, p settingsProject, note string, fg color.NRGBA, current bool) D {
+	return layout.Inset{Left: ui.Space(1), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.W.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = 0
+			half := gtx.Constraints.Max.X / 2
+			children := []layout.FlexChild{
+				layout.Rigid(inNodeColumn(func(gtx C) D { return scopeIcon(p).Layout(gtx, navIconSize, th.MutedForeground) })),
+				ui.Gap(2),
+				layout.Flexed(1, th.Text(ui.TextSM, scopeTitle(p)).In(fg).Layout),
+			}
+			if note != "" {
+				children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
+					// A long server name is cut before the scope's own is.
+					gtx.Constraints.Max.X = half
+					return th.Text(ui.TextXS, note).Muted().Layout(gtx)
+				}))
+			}
+			if current {
+				children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return icScopeCheck.Layout(gtx, navIconSize, th.Foreground) }))
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 		})
 	})
 }

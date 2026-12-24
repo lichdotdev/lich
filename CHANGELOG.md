@@ -115,6 +115,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A disconnected server's project can no longer change this computer's settings.** While the server is out of reach, Settings leaves out Open Global and the search results that live in that server's Global.
 - **On macOS, browser pages you are not looking at stop using the machine at full speed.** A page minimized, or opened by an agent and never shown, slows down after a minute without use, as a background tab does; it wakes when you or the agent goes back to it.
 - **Notices no longer cover the message box of a chat or a channel.** They stand above it, rising as it grows, and step aside, timer paused, while a list opened from it is up.
 - **A pull request that cannot merge no longer stands under Ready to merge.** In the Pulls list, one with conflicts now sits under Needs work and names the base branch, and a GitLab merge request also says when a rebase, an open discussion, its pipeline or another rule holds it.
