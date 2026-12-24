@@ -55,22 +55,15 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 	on := th.On(th.Canvas)
 	a := &t.arrange
 	items, ext := t.railScreens(on, f)
-	if next, adopted := a.layout.adopt(ext); adopted {
-		a.commit(gtx, next)
-	}
+	// In memory alone: a window writes the order only when the person arranges
+	// it, never over what another window has stored since.
+	a.layout, _ = a.layout.adopt(ext)
 	t.railInput(gtx, items, ext, act)
 
 	size := gtx.Constraints.Max
+	top, foot, menu := t.railSplit(gtx, items, ext)
 	pad, row, step := gtx.Dp(appRailPad), gtx.Dp(ui.RowHeight), gtx.Dp(ui.RowHeight)+gtx.Dp(appRailGap)
 	left, width := gtx.Dp(gutter), gtx.Dp(appRailButtonW)
-	pin := t.tourPin()
-	top, foot := a.current().shown(ext, t.railKeeps(items, pin))
-	top, foot, menu := railFit(top, foot, (size.Y-2*pad+gtx.Dp(appRailGap))/step, pin)
-	a.rows, a.ext, a.spots, a.more, a.size = menu, ext, a.spots[:0], image.Rectangle{}, size
-	a.topEnd, a.footStart = pad+len(top)*step, size.Y-pad-len(foot)*step+gtx.Dp(appRailGap)
-	if len(menu) == 0 {
-		a.panel.Close()
-	}
 
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &a.tag)
@@ -89,7 +82,7 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 		y := a.topEnd
 		a.more = image.Rect(left, y, left+width, y+row)
 		a.topEnd += step
-		at(y, func(gtx C) D { return t.moreButton(gtx, th, f, items, menu, ext, act) })
+		at(y, func(gtx C) D { return t.moreButton(gtx, th, f, items, menu, act) })
 	}
 	for j, id := range foot {
 		place(id, a.footStart+j*step)
@@ -98,6 +91,27 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 
 	t.railContextMenu(gtx, th, items, ext, act)
 	t.railGhost(gtx, on, items)
+}
+
+// railSplit is what a rail this tall shows of each group and what its menu
+// lists, kept for the reading of the next frame's input.
+func (t *topbar) railSplit(gtx C, items map[string]railScreen, ext []string) (top, foot, menu []string) {
+	a := &t.arrange
+	size := gtx.Constraints.Max
+	pad, step := gtx.Dp(appRailPad), gtx.Dp(ui.RowHeight)+gtx.Dp(appRailGap)
+	pin, slots := t.tourPin(), (size.Y-2*pad+gtx.Dp(appRailGap))/step
+	top, foot = a.current().shown(ext, t.railKeeps(items, pin))
+	top, foot, menu = railFit(top, foot, slots, pin)
+	a.rows, a.ext, a.spots, a.more, a.size, a.slots = menu, ext, a.spots[:0], image.Rectangle{}, size, slots
+	a.topEnd, a.footStart = pad+len(top)*step, size.Y-pad-len(foot)*step+gtx.Dp(appRailGap)
+	if len(menu) == 0 {
+		a.panel.Close()
+	}
+	// A closed menu opens with no row lit, however it is opened.
+	if !a.panel.Opened() {
+		a.highlight, a.hovered = -1, ""
+	}
+	return top, foot, menu
 }
 
 // railSlot is one screen's place on the rail: its button, or the dashed slot

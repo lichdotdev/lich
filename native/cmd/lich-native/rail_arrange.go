@@ -81,6 +81,8 @@ type railArrange struct {
 	hovered       string
 	queued        []key.Name
 	cancel        bool
+	dropped       bool // a drag ended on the last frame
+	refocus       bool // hand the open menu its focus back
 	press         railPress
 	drag          *railDrag
 
@@ -92,6 +94,7 @@ type railArrange struct {
 	topEnd, footStart int
 	rows              []string
 	ext               []string
+	slots             int // how many buttons the height holds
 }
 
 func (a *railArrange) current() railLayout {
@@ -154,13 +157,24 @@ func (a *railArrange) keys(gtx C) {
 			}
 		}
 	}
-	if !a.panel.Opened() || a.context.Opened() {
+	if a.context.Opened() {
+		a.refocus = true
 		return
 	}
-	filters := []event.Filter{key.Filter{Name: key.NameF10, Required: key.ModShift}}
+	if !a.panel.Opened() {
+		return
+	}
+	// A row's menu or a drag from a row took the focus with it.
+	tag := a.panel.FocusTag()
+	if a.refocus && a.drag == nil {
+		a.refocus = false
+		gtx.Execute(key.FocusCmd{Tag: tag})
+	}
+	// Only while the menu has the focus: a field or a dialog over it keeps its keys.
+	filters := []event.Filter{key.Filter{Focus: tag, Name: key.NameF10, Required: key.ModShift}}
 	for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameHome, key.NameEnd,
 		key.NameReturn, key.NameEnter, key.NameSpace, key.NameRightArrow, key.NameEscape} {
-		filters = append(filters, key.Filter{Name: name})
+		filters = append(filters, key.Filter{Focus: tag, Name: name})
 	}
 	for {
 		ev, ok := gtx.Event(filters...)
@@ -290,6 +304,12 @@ func (t *topbar) railHiddenScreens(items map[string]railScreen) []railScreen {
 // drew.
 func (t *topbar) railInput(gtx C, items map[string]railScreen, ext []string, act *topbarAction) {
 	a := &t.arrange
+	// A drag that pressed, moved and was let go in one frame had the bell or
+	// Guides open on that press, after the drop.
+	if a.dropped {
+		a.dropped = false
+		t.closeRailPopups()
+	}
 	for id, it := range items {
 		click := t.railClick(id)
 		for {
@@ -308,7 +328,6 @@ func (t *topbar) railInput(gtx C, items map[string]railScreen, ext []string, act
 	}
 	if a.moreClick.Clicked(gtx) && !a.panel.Opened() {
 		a.panel.OpenFromKeys()
-		a.highlight = -1
 	}
 	t.railPointer(gtx, items, ext)
 	for _, name := range a.queued {
@@ -375,6 +394,10 @@ func (t *topbar) railPointer(gtx C, items map[string]railScreen, ext []string) {
 			case e.Kind == pointer.Drag:
 				a.moved(gtx, src.tag, at)
 			case e.Kind == pointer.Release:
+				// Another button's release leaves the drag in the hand.
+				if e.Buttons.Contain(pointer.ButtonPrimary) {
+					break
+				}
 				if a.drag != nil {
 					a.drag.at, drop = at, true
 				} else {
@@ -393,7 +416,7 @@ func (t *topbar) railPointer(gtx C, items map[string]railScreen, ext []string) {
 		t.railDragOver(gtx, ext)
 	}
 	if drop || a.cancel {
-		a.drop(gtx, drop && !a.cancel)
+		a.drop(gtx, drop && !a.cancel, t.railKeeps(items, t.tourPin()))
 	}
 }
 
@@ -401,7 +424,7 @@ func (t *topbar) railPressed(gtx C, items map[string]railScreen, tag event.Tag, 
 	a := &t.arrange
 	id, box := a.under(gtx, e.Position.Round(), menu)
 	switch {
-	case e.Buttons.Contain(pointer.ButtonSecondary):
+	case e.Buttons.Contain(pointer.ButtonSecondary) && a.drag == nil:
 		t.openRailContext(items, id, at.Round())
 	case e.Buttons.Contain(pointer.ButtonPrimary) && id != "" && a.drag == nil:
 		a.press = railPress{id: id, pid: e.PointerID, at: at, hold: e.Position.Sub(layout.FPt(box.Min))}
@@ -443,11 +466,17 @@ func (a *railArrange) moved(gtx C, tag event.Tag, at f32.Point) {
 // frame's drawing, and opens the menu under a drag resting on the ⋯.
 func (t *topbar) railDragOver(gtx C, ext []string) {
 	// The press on the bell or on Guides opened it; a drag is no click.
-	t.bell.popover.Close()
-	t.menu = ui.MenuState{}
+	t.closeRailPopups()
 	a := &t.arrange
 	d, id := a.drag, a.press.id
-	gtx.Execute(op.InvalidateCmd{})
+	before := d.preview
+	// A frame more only where the preview moved, or a still pointer would
+	// keep the window drawing.
+	defer func() {
+		if !slices.Equal(before.Top, d.preview.Top) || !slices.Equal(before.Foot, d.preview.Foot) {
+			gtx.Execute(op.InvalidateCmd{})
+		}
+	}()
 	if row, ok := a.menuRowOf(gtx, d.at); ok {
 		if a.rows[row] != id {
 			d.preview = d.preview.take(ext, id, a.rows[row])
@@ -460,13 +489,17 @@ func (t *topbar) railDragOver(gtx C, ext []string) {
 		return
 	}
 	if p.In(a.more) {
-		switch {
-		case d.over.IsZero():
+		if d.over.IsZero() {
 			d.over = gtx.Now
-			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(railDwell)})
-		case gtx.Now.Sub(d.over) >= railDwell && !a.panel.Opened():
+		}
+		switch {
+		case a.panel.Opened():
+		case gtx.Now.Sub(d.over) >= railDwell:
 			a.panel.OpenFromKeys()
-			a.highlight, d.opened = -1, true
+			d.opened = true
+			gtx.Execute(op.InvalidateCmd{})
+		default:
+			gtx.Execute(op.InvalidateCmd{At: d.over.Add(railDwell)})
 		}
 		return
 	}
@@ -480,6 +513,11 @@ func (t *topbar) railDragOver(gtx C, ext []string) {
 		}
 	}
 	d.preview = a.betweenGroups(d.preview, ext, id, p.Y)
+}
+
+func (t *topbar) closeRailPopups() {
+	t.bell.popover.Close()
+	t.menu = ui.MenuState{}
 }
 
 // betweenGroups moves id for a drag at height y in the room between the groups,
@@ -521,14 +559,14 @@ func (a *railArrange) menuRowOf(gtx C, at f32.Point) (int, bool) {
 }
 
 // drop ends the drag: kept when let go over the rail or its menu.
-func (a *railArrange) drop(gtx C, let bool) {
+func (a *railArrange) drop(gtx C, let bool, shown func(string) bool) {
 	d, id := a.drag, a.press.id
 	p, rail := a.onRail(gtx, d.at)
 	_, menu := a.menuRowOf(gtx, d.at)
 	if let && (rail || menu) {
 		// Let go on the ⋯, it goes into the menu, at its head.
 		if rail && p.In(a.more) && !slices.Contains(a.rows, id) {
-			d.preview = d.preview.take(a.ext, id, a.rows[0])
+			d.preview = a.intoMenu(d.preview, id, shown)
 		}
 		a.commit(gtx, d.preview)
 	}
@@ -536,5 +574,18 @@ func (a *railArrange) drop(gtx C, let bool) {
 		a.panel.Close()
 	}
 	a.drag, a.press, a.cancel = nil, railPress{}, false
+	a.dropped, a.refocus = true, true
 	gtx.Execute(op.InvalidateCmd{})
+}
+
+// intoMenu moves id to the head of the menu: after the last of the top the
+// rail still shows without it, the ⋯ and the foot keeping their slots.
+func (a *railArrange) intoMenu(l railLayout, id string, shown func(string) bool) railLayout {
+	top, foot := l.shown(a.ext, func(other string) bool { return other != id && shown(other) })
+	n := max(a.slots-1, 0)
+	before := ""
+	if at := n - min(len(foot), n); at < len(top) {
+		before = top[at]
+	}
+	return l.move(a.ext, id, false, before)
 }

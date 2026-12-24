@@ -62,6 +62,9 @@ func (s *DropdownPanelState) openUnder(origin, size image.Point) {
 	s.panel = menuLevel{}
 }
 
+// FocusTag holds the focus of an open panel that nothing else has taken.
+func (s *DropdownPanelState) FocusTag() event.Tag { return &s.backdrop }
+
 // Close hides the panel, as a row of its content does once chosen.
 func (s *DropdownPanelState) Close() { s.open = false }
 

@@ -73,7 +73,10 @@ func (t *topbar) railMenuKey(gtx C, name key.Name, items map[string]railScreen, 
 	default:
 		switch {
 		case h >= 0 && h < len(a.rows):
-			t.railChoose(gtx, items[a.rows[h]], act)
+			// The rows are the last frame's: one's screen may have left since.
+			if it, ok := items[a.rows[h]]; ok {
+				t.railChoose(gtx, it, act)
+			}
 		case h == len(a.rows) && h < n:
 			t.openRailHidden(gtx)
 		}
@@ -105,7 +108,7 @@ func (a *railArrange) guidesAt(gtx C) image.Point {
 // moreButton is the ⋯ after the top's last screen, with the menu of the ones
 // that do not fit. It lights while its menu or one of its screens is open and
 // wears the worst dot among them.
-func (t *topbar) moreButton(gtx C, th *ui.Theme, f topbarFrame, items map[string]railScreen, menu, ext []string, act *topbarAction) D {
+func (t *topbar) moreButton(gtx C, th *ui.Theme, f topbarFrame, items map[string]railScreen, menu []string, act *topbarAction) D {
 	a := &t.arrange
 	on := th.On(th.Canvas)
 	size := image.Pt(gtx.Dp(appRailButtonW), gtx.Dp(ui.RowHeight))
@@ -230,8 +233,12 @@ func (a *railArrange) menuArea(gtx C, th *ui.Theme, rows []layout.Widget) D {
 // went to what is dragged over a row.
 func (a *railArrange) menuList(gtx C, th *ui.Theme, rows []layout.Widget) D {
 	row := gtx.Dp(railRowHeight)
-	// The separator above the last row is a little more than the rows count.
-	total := len(rows)*row + gtx.Dp(2*ui.Space(1)+1)
+	// Hidden items, past the screens' rows, has the menu's rule over it.
+	rule := 0
+	if len(rows) > len(a.rows) {
+		rule = gtx.Dp(2*ui.Space(1) + 1)
+	}
+	total := len(rows)*row + rule
 	if total <= gtx.Constraints.Max.Y {
 		a.scroll = 0
 		children := make([]layout.FlexChild, len(rows))
@@ -244,7 +251,11 @@ func (a *railArrange) menuList(gtx C, th *ui.Theme, rows []layout.Widget) D {
 	a.list.Axis = layout.Vertical
 	if h := a.highlight; a.reveal && h >= 0 {
 		top := a.list.Position.First*row + a.list.Position.Offset
-		top = min(max(top, (h+1)*row-view), h*row)
+		bottom := (h + 1) * row
+		if h == len(a.rows) {
+			bottom += rule
+		}
+		top = min(max(top, bottom-view), h*row)
 		a.list.Position.First, a.list.Position.Offset, a.list.Position.BeforeEnd = top/row, top%row, true
 		a.reveal = false
 	}
