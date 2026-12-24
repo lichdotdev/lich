@@ -27,7 +27,8 @@ func TestACheckSendsOnlyWhatWasChecked(t *testing.T) {
 	r.draw = func(gtx C, th *ui.Theme) { u.memberPicks(gtx, th, c, bots) }
 	r.settle(t)
 	c.Members = c.Members[:1]
-	r.click(t, r.at(t, "Scout"))
+	// the list the rows scroll in takes clicks itself, so aim at the label
+	r.click(t, r.glyphAt(t, "Scout"))
 	body := f.waitCall(t, "channels.EditMembers")
 	if !strings.Contains(body, `"add":["scout"]`) || strings.Contains(body, "forge") || strings.Contains(body, "atlas") {
 		t.Fatalf("the check sent %s", body)

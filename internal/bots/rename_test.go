@@ -11,7 +11,7 @@ import (
 
 // A bot's seats are named after it at birth, "<bot> #<channel>" and
 // "<bot> · <routine>": renaming the bot renames them, and the channels are
-// announced again so the Members panel shows the new name.
+// announced again so the channel's rail shows the new name.
 func TestRenamingABotRenamesItsSeats(t *testing.T) {
 	for _, kind := range providerKinds() {
 		t.Run(kind, func(t *testing.T) {

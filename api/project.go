@@ -476,6 +476,9 @@ type PullRequest struct {
 	IsDraft     bool   `json:"isDraft"`
 	HeadRefName string `json:"headRefName"`
 	BaseRefName string `json:"baseRefName"`
+	// Checks is the head commit's CI from the same read. All zero where the
+	// read carries none (GitLab, no CI), which is not a pass.
+	Checks ChecksRollup `json:"checks"`
 }
 
 // BranchPullRequest is one read of the pull request of the branch checked out

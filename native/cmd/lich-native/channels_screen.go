@@ -11,7 +11,6 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
@@ -28,22 +27,19 @@ var (
 	icPaused       = icons.Lucide("octagon-pause")
 	icMemberWaits  = icons.Lucide("clock")
 	icChannelChevr = icons.Lucide("chevron-right")
-	icMemberCount  = icons.Lucide("users")
 )
 
-// The channel's geometry, from the approved mockup: the members panel beside
-// the thread is 280dp, a member's message stands 32dp in from the thread's
-// column, its 24dp face and the space after it, and the thread keeps the
-// chat's column.
+// The channel's geometry, from the approved mockup: a member's message stands
+// 32dp in from the thread's column, its 24dp face and the space after it, and
+// the thread keeps the chat's column.
 var (
-	channelMembersWidth = ui.Space(70)
-	channelMarkColumn   = ui.Space(8)
+	channelMarkColumn = ui.Space(8)
 	// channelComposerBottom is the box's room over the island's foot.
 	channelComposerBottom = ui.Space(3)
 )
 
 // channelsScreen is a channel on the stage: its thread, its composer, its
-// members panel and the New channel dialog.
+// rail, its Work panel and the New channel dialog.
 type channelsScreen struct {
 	// panes are each channel's thread and composer, a chat's own state: the
 	// draft, cards and quotes stay with their channel. links are a member's
@@ -52,7 +48,7 @@ type channelsScreen struct {
 	panes, links map[string]*chatPane
 	opens        map[string]*ui.Clickable
 	members      map[string]*ui.Clickable
-	// order drags the members panel's rows; reordered is a channel's order
+	// order drags the rail's faces; reordered is a channel's order
 	// dropped there, shown until the channel the backend sends holds it or
 	// the backend refuses it.
 	order      ui.Sortable
@@ -60,7 +56,9 @@ type channelsScreen struct {
 	reordered  map[string][]string
 	addMember  ui.DropdownPanelState
 	addButton  ui.Clickable
+	rail       channelRail
 	search     widget.Editor
+	pickRows   widget.List
 	picks      map[string]*ui.Bool
 	newChannel channelDialog
 	// loaded is the channels whose thread was read, marked the unread count a
@@ -72,6 +70,7 @@ func newChannelsScreen() channelsScreen {
 	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
 		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}}
 	s.search.SingleLine = true
+	s.rail.faces.Axis, s.rail.body.Axis = layout.Vertical, layout.Vertical
 	return s
 }
 
@@ -90,35 +89,10 @@ func (u *window) deleteChannel(id string) {
 	go func() { u.logErr("delete a channel", u.client.For(id).DeleteChannel(u.ctx, id)) }()
 }
 
-// channelOnStage is whether a channel holds the stage: the members panel
-// takes the dock's place then.
+// channelOnStage is whether a channel holds the stage: its rail takes the
+// dock's place then.
 func (u *window) channelOnStage(v stageView) bool {
 	return v.hasConsole && u.model.channelsShown() && !u.pulls.open && !u.settings.open && !u.extension.open
-}
-
-// channelStage is the stage row while a channel is on it: the thread's island
-// and, at its right, the members panel.
-func (u *window) channelStage(gtx C, v stageView) error {
-	size := gtx.Constraints.Max
-	w := gtx.Dp(channelMembersWidth)
-	island := gtx
-	island.Constraints = layout.Exact(image.Pt(max(size.X-w-gtx.Dp(gutter), 0), size.Y))
-	if err := u.island(island, v, 0, 0); err != nil {
-		return err
-	}
-	c, ok := u.model.channels.byID(u.model.channelShown())
-	if !ok {
-		return nil
-	}
-	defer op.Offset(image.Pt(size.X-w, 0)).Push(gtx.Ops).Pop()
-	gtx.Constraints = layout.Exact(image.Pt(w, size.Y))
-	r := gtx.Dp(ui.RadiusIsland)
-	defer clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, r).Push(gtx.Ops).Pop()
-	ui.Fill(gtx, u.theme.Sidebar, 0)
-	on := u.theme.On(u.theme.Sidebar)
-	defer on.IslandEdge(gtx, gtx.Constraints.Max, u.theme.Sidebar)
-	u.channelMembers(gtx, on, c)
-	return nil
 }
 
 // channelsIsland is the channel on the stage: its head, its thread and the
@@ -181,7 +155,7 @@ func (u *window) readThread(id string) {
 	}()
 }
 
-// channelHead is the channel's name, its topic and how many its members are.
+// channelHead is the channel's name and topic.
 func (u *window) channelHead(gtx C, th *ui.Theme, c api.Channel) D {
 	row := []layout.FlexChild{
 		ui.Gap(2),
@@ -192,12 +166,6 @@ func (u *window) channelHead(gtx C, th *ui.Theme, c api.Channel) D {
 		layout.Flexed(1, th.Text(ui.TextXS, c.Topic).Muted().Truncated().Layout),
 		ui.Gap(2),
 	}
-	row = append(row,
-		layout.Rigid(func(gtx C) D { return icMemberCount.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
-		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(len(c.Members))).Muted().Layout),
-		ui.Gap(2),
-	)
 	return th.ScreenHeader(gtx, "", row...)
 }
 
