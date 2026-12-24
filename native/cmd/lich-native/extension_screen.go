@@ -447,7 +447,7 @@ func (s *extensionScreen) failed(gtx C, th *ui.Theme, k extensionKey, name, reas
 	}
 	restart := th.Button(&b.restart, i18n.T("shell.extensionScreen.restart"))
 	folder := th.Button(&b.folder, i18n.T("shell.extensionScreen.openFolder"))
-	folder.Variant, restart.Variant = ui.VariantGhost, ui.VariantRaised
+	folder.Variant, restart.Variant = ui.VariantGhost, ui.VariantSecondary
 	actions := func(gtx C) D {
 		return layout.Flex{}.Layout(gtx, layout.Rigid(folder.Layout), ui.Gap(2), layout.Rigid(restart.Layout))
 	}
