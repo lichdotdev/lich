@@ -283,26 +283,18 @@ func (u *window) memberPicks(gtx C, th *ui.Theme, c api.Channel, candidates []ba
 	search := th.Input(&s.search, i18n.T("bots.channels.searchBots"))
 	search.Leading, search.Height, search.TextSize = icSearch, ui.Space(8), ui.TextXS
 	rows := []layout.FlexChild{layout.Rigid(search.Layout), ui.VGap(1)}
-	var toggled string
 	for _, sess := range candidates {
 		if query != "" && !strings.Contains(strings.ToLower(sess.Label), query) {
 			continue
 		}
 		b := pick(s.picks, sess.ID)
-		rows = append(rows, layout.Rigid(func(gtx C) D {
-			was := b.Value
-			d := u.memberPick(gtx, th, b, sess, "")
-			if b.Value != was {
-				toggled = sess.ID
-			}
-			return d
-		}))
+		// Read before the row is drawn, so a box put back is never drawn unchecked.
+		if b.Update(gtx) {
+			u.toggleMember(c, sess.ID, b)
+		}
+		rows = append(rows, layout.Rigid(func(gtx C) D { return u.memberPick(gtx, th, b, sess, "") }))
 	}
-	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-	if toggled != "" {
-		u.toggleMember(c, toggled, pick(s.picks, toggled))
-	}
-	return d
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
 // toggleMember sends the one change b made: the popover's other boxes may be
