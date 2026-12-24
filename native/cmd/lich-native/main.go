@@ -174,6 +174,9 @@ type window struct {
 	// they fit under it; 0 with no such composer.
 	toastFoot image.Point
 	toastRoom int
+	// toastLifted is a stack that left that foot for the top of the composer:
+	// it stays up until it empties or the start screen goes.
+	toastLifted bool
 	// toastCovered holds the stack back, unseen, while the composer under it
 	// has a list or a picker open.
 	toastCovered bool

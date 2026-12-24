@@ -249,6 +249,20 @@ func (t *Toaster) Covers() []Cover {
 	return slices.Clone(t.covers)
 }
 
+// Empty reports whether the stack has no toast, not even one on its way out.
+func (t *Toaster) Empty() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return len(t.stack.entries) == 0
+}
+
+// Hovered reports whether the pointer was on the stack at its last frame.
+func (t *Toaster) Hovered() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.hovered
+}
+
 // Show raises t, or replaces the toast with its ID, and returns that ID.
 func (t *Toaster) Show(toast Toast) string {
 	t.mu.Lock()

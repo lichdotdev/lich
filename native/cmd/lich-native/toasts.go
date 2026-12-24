@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
@@ -30,14 +31,8 @@ func (u *window) layoutToasts(gtx C) {
 	// balloons begin, never darkening them
 	reach := gtx.Dp(ui.ElevationMid.Reach())
 	floor, right := u.toastFloor, u.toastRight
-	if u.toastRoom > 0 {
-		foot := toasts
-		if u.toastLeft > 0 {
-			foot.Width, _ = u.inStage(gtx, u.toastFoot.X)
-		}
-		if u.toastFoot.Y+reach+foot.Height(gtx) <= u.toastRoom {
-			floor, right = u.toastFoot.Y, u.toastFoot.X
-		}
+	if foot, ok := u.toastsAtFoot(gtx, toasts, reach); ok {
+		floor, right = foot.Y, foot.X
 	}
 	toasts.Bottom = floor + reach
 	if u.toastLeft > 0 {
@@ -48,6 +43,27 @@ func (u *window) layoutToasts(gtx C) {
 		gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
 	}
 	toasts.Layout(gtx)
+	if u.toaster.Empty() {
+		u.toastLifted = false
+	}
+}
+
+// toastsAtFoot is where the stack stands under a start screen's composer, and
+// whether it does. It leaves once it no longer fits, never from under the
+// pointer, and does not come back while it has a toast, so a toast arriving,
+// clicked or running out moves none from under a click.
+func (u *window) toastsAtFoot(gtx C, toasts ui.ToasterStyle, reach int) (image.Point, bool) {
+	if u.toastRoom == 0 {
+		u.toastLifted = false
+		return image.Point{}, false
+	}
+	if u.toastLeft > 0 {
+		toasts.Width, _ = u.inStage(gtx, u.toastFoot.X)
+	}
+	if !u.toastLifted && !u.toaster.Hovered() {
+		u.toastLifted = u.toastFoot.Y+reach+toasts.Height(gtx) > u.toastRoom
+	}
+	return u.toastFoot, !u.toastLifted
 }
 
 // inStage is the width of a stack over a composer and the edge to give it: the
