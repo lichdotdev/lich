@@ -1844,7 +1844,8 @@ A section whose rows fall into groups gives each group an entry and a page of it
 General is Language, Window and Notifications; Appearance is Interface, Terminal (its font, its size
 and Copy on select) and Footer. The entry is named after the group, the page's title is that name, and the page draws no
 group heading under it. A section with a structure of its own (Providers, Sandbox, Extensions, Services, Version
-Control, Hotkeys, Updates, Help) stays one entry. A search result's path names the section and the group.
+Control, Hotkeys, Updates, Help) stays one entry. A search result's path is its nav group and its page
+("Appearance › Editor"); a provider's block names Providers and the provider, Updates and Help stand alone.
 
 The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
 they start on the title's line. A page
@@ -1880,23 +1881,29 @@ path and nothing about what runs there: the line picks where a setting applies.
 
 The search takes that line: the icon on the icon column, the text where a row's label starts and × at the end.
 Escape or × gives the scope back and clears the text, whether or not anything was typed; the next Escape closes
-Settings. With text, the results take the whole column, the foot's entries gone: the count, then each hit's
-title over its muted path.
+Settings. With text, the results take the whole column, the foot's entries gone: each hit's title over its muted path,
+the first 8 under the field, with no count.
 
 The menu, on `Popover` and as wide as the nav's inside, holds Global and each server the window reaches now (a
 reconnecting one is left out), a menu line, then every open project: rows of 26, radius 6, the active fill on
 the scope being edited and under the pointer, a check on the former. At its right end a row says only what
 helps to choose: "This computer" on Global once a server is listed, a remote project's server, or how many
 settings a project of this computer changed (a remote one shows its server, which tells it from a namesake; its
-nav counts the changes). A project's path and a server's ssh destination are the row's tooltip. A long name is
-cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
-name alone (`scopePill`), a server's as well.
+nav counts the changes). The row's tooltip is where the scope is: a project's path, under its server's name for
+a remote one, or a server's ssh destination. The scope's line has the same tooltip, "Scope" on this computer's
+Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
+name alone (`scopePill`), a server's as well. The menu keeps to the window and scrolls, opening with the current
+scope in view. The note at a row's end is muted, on the active row too.
 
-The nav's count is a gray pill (`TallyBadge`): amber is for someone waiting.
+The nav's count is a gray pill (`TallyBadge`): amber is for someone waiting. Only a project's nav counts
+settings, the ones it changed; a Global's page already says who overrides each row. In a Global, Skills, MCP
+servers and Plugins count what appeared on the machine since the last visit.
 
 A project's nav has only the pages it can change (Providers, MCP servers, Plugins, Sandbox, Browser, Version
-Control, Services), and no note under them. A scope that lacks the open page shows Providers; a search result on
-one opens it in Global.
+Control, Services), and no note under them. A scope that lacks the open page shows Providers' list; a search result it
+cannot show, a page or a row it lacks, opens in the Global of its machine, or this computer's where the server
+has no such page. While a project's server is out of reach, a result that would open that server's Global is not
+listed and the page's last line has no Open Global: neither ever falls back to this computer's.
 
 A server's scope is that machine's own Global, and it draws what a lich holds: Providers (with profiles and
 sign-in), Subagents, Skills, MCP servers, Plugins, Sandbox and Version control. What belongs to this window

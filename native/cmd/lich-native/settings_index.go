@@ -49,6 +49,9 @@ type settingEntry struct {
 	// result opens that provider's screen.
 	perProvider bool
 	onlyFor     []string
+	// inProject is a provider's block a project's screen draws although the
+	// entry names no key a project sets: its keys are one per provider.
+	inProject bool
 }
 
 func (e settingEntry) titleText() string { return keyText(e.titleKey) }
@@ -239,19 +242,36 @@ type settingHit struct {
 	// providerID is the provider whose screen holds the row, "" for a row
 	// that is not on one.
 	providerID string
+	// isSection is the section as its own result, not a row titled like it.
+	isSection bool
+	// globalOnly is a row a project's page leaves out. It travels with the
+	// result: two rows may share a title in some language.
+	globalOnly bool
 }
 
-// path is the line a result shows above its title: the section, then the
-// group; "" when it would repeat the title.
+// path is the line a result shows under its title: the nav group, then the
+// page. A provider's screen is a page under Providers, the footer's sections
+// have no group, and a section's own result already is the page.
 func (h settingHit) path() string {
-	label := sectionByID(h.section).label()
+	section := sectionByID(h.section)
 	switch {
-	case h.group != "":
-		return label + " › " + h.group
-	case label == h.title:
+	case h.isSection:
+		return ""
+	case h.providerID != "":
+		return section.label() + " › " + h.group
+	case isMarket(h.section):
+		return i18n.T("settings.market.title") + " › " + section.label()
+	case section.navGroupKey == "":
+		if label := section.label(); label != h.title {
+			return label
+		}
 		return ""
 	}
-	return label
+	page := section.label()
+	if len(section.pages) > 0 {
+		page = h.group
+	}
+	return i18n.T(section.navGroupKey) + " › " + page
 }
 
 // searchSettings searches the rows and the sections: a title that is the
@@ -284,19 +304,20 @@ func searchSettings(query string, providers ...launchProvider) []settingHit {
 	}
 	for _, s := range settingsSections {
 		for _, e := range s.rows {
+			globalOnly := e.scope == scopeGlobalOnly && !e.inProject
 			if !e.perProvider {
-				consider(settingHit{section: s.id, group: e.groupText(), title: e.titleText()}, e.alsoText()+" "+e.groupText())
+				consider(settingHit{section: s.id, group: e.groupText(), title: e.titleText(), globalOnly: globalOnly}, e.alsoText()+" "+e.groupText())
 				continue
 			}
 			for _, p := range providers {
 				if len(e.onlyFor) == 0 || slices.Contains(e.onlyFor, p.id) {
-					consider(settingHit{section: s.id, group: p.name, title: e.titleText(), providerID: p.id}, e.alsoText()+" "+p.name)
+					consider(settingHit{section: s.id, group: p.name, title: e.titleText(), providerID: p.id, globalOnly: globalOnly}, e.alsoText()+" "+p.name)
 				}
 			}
 		}
 	}
 	for _, s := range settingsSections {
-		consider(settingHit{section: s.id, title: s.label()}, "")
+		consider(settingHit{section: s.id, title: s.label(), isSection: true}, "")
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].rank < found[j].rank })
 	hits := make([]settingHit, len(found))

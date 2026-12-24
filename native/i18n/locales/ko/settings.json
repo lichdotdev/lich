@@ -16,9 +16,6 @@
   },
   "settings": {
     "search": "설정 검색",
-    "resultCount": {
-      "other": "설정 {count}개"
-    },
     "noMatch": "{query} 검색 결과가 없습니다. 설정 값은 검색하지 않고 설정 이름만 검색합니다.",
     "section": {
       "appearance": "모양",

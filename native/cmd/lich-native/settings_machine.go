@@ -55,6 +55,21 @@ func shownIn(id, scope string) bool {
 	return backend.ServerOf(scope) == "" || !slices.Contains(windowSections, id)
 }
 
+// globalFor is the Global that has section's page: the scope's own machine's,
+// else this computer's.
+func (s *settingsScreen) globalFor(section string) string {
+	if global := serverScope(backend.ServerOf(s.scope)); s.shows(section, global) {
+		return global
+	}
+	return ""
+}
+
+// reachable reports whether server's lich can be edited now: this computer's
+// always, a server's only while the scope selector lists it.
+func (s *settingsScreen) reachable(server string) bool {
+	return server == "" || slices.ContainsFunc(s.scopeServers(), func(srv settingsServer) bool { return srv.id == server })
+}
+
 // showMachine follows a scope that moved to another lich: its books in place
 // of the last one's, its providers and the verdicts asked again, and a page it
 // has none of left for Providers. The providers are read again even when the

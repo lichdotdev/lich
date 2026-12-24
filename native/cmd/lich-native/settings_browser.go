@@ -7,6 +7,7 @@ import (
 
 	"gioui.org/layout"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -85,13 +86,19 @@ func (s *settingsScreen) leaveHiddenPage() {
 			return
 		}
 	}
-	s.section, s.page = defaultSection, ""
+	s.section, s.page, s.providers.open = defaultSection, "", ""
 }
 
 // searchHits are the search's results this scope has a page for.
 func (s *settingsScreen) searchHits() []settingHit {
 	hits := searchSettings(s.nav.query.Text(), s.providers.snapshot().launchEnabled()...)
-	return slices.DeleteFunc(hits, func(h settingHit) bool { return h.section == sectionBrowser && !s.shows(h.section, s.scope) })
+	return slices.DeleteFunc(hits, func(h settingHit) bool {
+		// Browser has no Global to open instead.
+		if h.section == sectionBrowser {
+			return !s.shows(h.section, s.scope)
+		}
+		return s.leaves(h) && !s.reachable(backend.ServerOf(s.globalFor(h.section)))
+	})
 }
 
 func (s *settingsScreen) loadLogins(projects []settingsProject) {

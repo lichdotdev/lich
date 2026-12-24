@@ -16,10 +16,6 @@
   },
   "settings": {
     "search": "搜索设置",
-    "resultCount": {
-      "one": "{count} 项设置",
-      "other": "{count} 项设置"
-    },
     "noMatch": "没有与 {query} 匹配的内容。搜索只看设置名称，不搜索设置值。",
     "section": {
       "appearance": "外观",

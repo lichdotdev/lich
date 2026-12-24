@@ -16,10 +16,6 @@
   },
   "settings": {
     "search": "Buscar ajustes",
-    "resultCount": {
-      "one": "{count} ajuste",
-      "other": "{count} ajustes"
-    },
     "noMatch": "Nada coincide con {query}. La búsqueda mira el nombre de cada ajuste, no su valor.",
     "section": {
       "appearance": "Apariencia",
