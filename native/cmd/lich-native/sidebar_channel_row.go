@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 	"slices"
@@ -30,6 +31,18 @@ type channelView struct {
 	api.Channel
 	looks []string
 	shown bool
+	// waiting is a member waiting on the person and working one the thread
+	// shows live, each nil when none is.
+	waiting, working *sessionView
+}
+
+// mark is the member whose corner ends the row, nil where the unread count or
+// nothing does: someone waiting beats the count, and the count beats work.
+func (c channelView) mark() *sessionView {
+	if c.waiting != nil || c.Unread > 0 {
+		return c.waiting
+	}
+	return c.working
 }
 
 // channelViews are projectID's channels as their rows show them. Callers
@@ -41,9 +54,27 @@ func (m *model) channelViews(projectID string) []channelView {
 	}
 	var out []channelView
 	for _, c := range m.channels.of(projectID) {
-		out = append(out, channelView{Channel: c, looks: m.memberLooks(c), shown: c.ID == shown})
+		v := channelView{Channel: c, looks: m.memberLooks(c), shown: c.ID == shown}
+		v.waiting, v.working = m.channelMembersAt(c)
+		out = append(out, v)
 	}
 	return out
+}
+
+// channelMembersAt follows the thread's rules: whom it says is waiting, and
+// whose live block it draws first. Callers hold m.mu.
+func (m *model) channelMembersAt(c api.Channel) (waiting, working *sessionView) {
+	for _, member := range c.Members {
+		if sv, ok := m.sessionViewLocked(cmp.Or(member.Seat, member.SessionID)); ok && sv.status == statusWaiting {
+			waiting = &sv
+			break
+		}
+	}
+	noWorkers := func(string) []sessionView { return nil }
+	if live := liveMembers(c, m.sessionViewLocked, noWorkers, time.Now()); len(live) > 0 {
+		working = &live[0].seat
+	}
+	return waiting, working
 }
 
 // looksOf is memberLooks for a caller not holding m.mu.
@@ -84,8 +115,9 @@ func channelMenu(id string, act *sidebarAction, rename func()) []ui.MenuEntry {
 
 // channelRow is a channel in the Bots list: its members' faces, its name and
 // when it last moved, and its last message, under the count of what the person
-// has not read there. A click opens it on the stage; renaming, the name is a
-// field over the message.
+// has not read there. The end of the second line holds one thing: a member
+// waiting on the person, else that count, else a member at work. A click opens
+// it on the stage; renaming, the name is a field over the whole first line.
 func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarAction, names []api.Channel) D {
 	c := r.channel
 	menu := s.menuState(s.menus, r.key)
@@ -109,6 +141,7 @@ func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarActi
 	name := func(gtx C) D {
 		if rename.Active() {
 			field := th.InlineEdit(rename, ui.TextSM).Weight(font.Medium)
+			field.Bleed = ui.Space(1)
 			field.MaxLen, field.Refuse = api.ChannelNameLimit, taken
 			d, res := field.Layout(gtx)
 			if res.Outcome == ui.InlineEditCommitted {
@@ -133,6 +166,10 @@ func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarActi
 		}
 		return th.Text(ui.TextXS, lastMessage(c.Channel)).In(ink).Truncated().Layout(gtx)
 	}
+	top := []layout.FlexChild{layout.Flexed(1, name)}
+	if !rename.Active() {
+		top = append(top, rowStamp(th, c.LastAt))
+	}
 	row := th.ContextMenuLazy(s.root, menu, entries)
 	return row.Layout(gtx, func(gtx C) D {
 		return hover.Layout(gtx, func(gtx C) D {
@@ -141,7 +178,7 @@ func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarActi
 				func(gtx C) D {
 					return itemRow(gtx,
 						func(gtx C) D { return channelPicture(gtx, th, c.looks, botTile) },
-						[]layout.FlexChild{layout.Flexed(1, name), rowStamp(th, c.LastAt)},
+						top,
 						[]layout.FlexChild{layout.Flexed(1, last), ui.Gap(1.5), layout.Rigid(func(gtx C) D {
 							size := gtx.Dp(cardSlotSize)
 							slot := image.Pt(size, size)
@@ -153,6 +190,10 @@ func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarActi
 										return th.CornerButton(clickable(s.moreClicks, r.key), icGroupMore, more.Opened()).Layout(gtx)
 									})
 								})
+							case c.mark() != nil:
+								gtx.Constraints = layout.Exact(slot)
+								d, _ := s.statusCorner(gtx, th, c.mark())
+								return d
 							case c.Unread > 0:
 								gtx.Constraints = layout.Constraints{Min: image.Pt(size, 0), Max: gtx.Constraints.Max}
 								return layout.Center.Layout(gtx, func(gtx C) D { return unreadPill(gtx, th, c.Unread) })
@@ -165,10 +206,11 @@ func (s *sidebar) channelRow(gtx C, th *ui.Theme, r sessionRow, act *sidebarActi
 	})
 }
 
-// lastMessage is a channel row's second line: who wrote last and what.
+// lastMessage is a channel row's second line: who wrote last and what, else
+// what the channel is for.
 func lastMessage(c api.Channel) string {
 	if c.LastText == "" {
-		return ""
+		return cmp.Or(c.Topic, i18n.T("bots.channels.noMessages"))
 	}
 	author := c.LastAuthor
 	if author == "" {
@@ -225,9 +267,9 @@ func rowTime(t, now time.Time) string {
 	case sameDay(t, now):
 		return t.Format(chatClock)
 	case t.Year() == now.Year():
-		return t.Format("Jan 2")
+		return usageDate(t)
 	}
-	return t.Format("Jan 2, 2006")
+	return i18n.T("usage.dateYear", i18n.Args{"month": shortMonth(t.Month()), "day": t.Day(), "year": strconv.Itoa(t.Year())})
 }
 
 // pictureSide is the side the places of a channel's picture are given in.
@@ -266,7 +308,7 @@ func channelPicture(gtx C, th *ui.Theme, looks []string, side unit.Dp) D {
 	if side < botTile {
 		radius = ui.RadiusMD
 	}
-	ui.Fill(gtx, th.Strong(), radius)
+	ui.Fill(gtx, th.Tile(), radius)
 	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(radius)).Push(gtx.Ops).Pop()
 	scale := float32(size.X) / pictureSide
 	at := func(x, y int) image.Point {

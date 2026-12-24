@@ -28,6 +28,7 @@
     }
   },
   "date": "{day} de {month}",
+  "dateYear": "{day} de {month} de {year}",
   "tab": {
     "provider": "Provedor",
     "project": "Projeto",

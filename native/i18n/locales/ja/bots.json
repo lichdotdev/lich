@@ -181,7 +181,8 @@
     "you": "あなた",
     "lastLine": "{name}：{text}",
     "taken": "この名前はすでに使われています",
-    "addTopic": "トピックを追加"
+    "addTopic": "トピックを追加",
+    "noMessages": "まだメッセージはありません"
   },
   "kind": {
     "pr_opened": {

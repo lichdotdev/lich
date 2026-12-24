@@ -304,6 +304,8 @@ func (s *sidebar) draw(gtx C, th *ui.Theme, m *model, active string) (D, sidebar
 
 func (s *sidebar) shape(gtx C, th *ui.Theme, m *model, active string, open bool) (D, sidebarAction) {
 	if !open {
+		// The rail holds nothing still: its order is the one the list has now.
+		s.holding, s.held = false, nil
 		return s.rail.layout(gtx, th, s, m, active)
 	}
 	s.rail.forget()

@@ -2125,7 +2125,8 @@ the stage, and the rail button of a list puts its last item back there.
   routine of it, a message of the channel), ties by name. The sessions a bot opened, at any depth and filed or
   not, stand under it and nowhere in Sessions; one that nobody lists a bot for goes back to Sessions. The order
   holds still while the pointer is over the list, a row's menu or rename is open or the keyboard is on a row,
-  and reorders once after. With neither a bot nor a channel the stage says so with New bot.
+  and reorders once after; what is new meanwhile waits at the foot. Previous and next session follow the order
+  on screen. With neither a bot nor a channel the stage says so with New bot.
 
 ### A row
 
@@ -2158,12 +2159,18 @@ active one.
   counts what it hides at the end of the second line. Nothing on the row says a routine is running: the status is
   the session's.
 - **A channel row**: its picture, the name in medium with the time of the last message at the end, and under it
-  "Author: text" (You for the person's) cut to the line. Unread, the name is semibold `Foreground` and a gray
-  pill counts what is new, where the `⋯` takes its place under the pointer. Its menu is Open, Rename, Delete
-  channel; Rename edits the name on the row, stops at the name's limit and stays open with "Name already taken".
-- **A channel's picture** (`channelPicture`) is its members' faces on a `th.Strong` tile, `RadiusLG`: one fills
-  it, two stand on the diagonal, three as a triangle, four as a grid, and past four the last place counts the
-  rest.
+  "Author: text" (You for the person's) cut to the line; with no message yet, its topic, else "No messages yet".
+  The end of that line holds one thing: the waiting corner while a member waits for the person, else a gray pill
+  counting what is unread, else the working corner while a member shows a live block in the thread (a turn that
+  only reads shows nothing). Work starting moves neither the time nor the row. The `⋯` takes the place under the
+  pointer. Unread, the name is semibold `Foreground`. Its menu is Open, Rename, Delete channel; Rename edits the
+  name on the row, over the whole first line, stops at the name's limit and stays open with "Name already taken".
+- **A channel's picture** (`channelPicture`) is its members' faces on a `th.Tile` tile, one opaque gray on any
+  surface, `RadiusLG`: one fills it, two stand on the diagonal, three as a triangle, four as a grid, and past
+  four the last place counts the rest.
+- **A rename or topic field on a channel** keeps `Space(1)` between text and ring, outside its box
+  (`InlineEditStyle.Bleed`), so the text does not move when it opens.
+- **A row's date** is in the interface language (`usage.date`, `usage.dateYear` for another year).
 - **A child row**: a 12px glyph under its session's name and the label in muted `TextXS`, `Foreground` while on
   the stage.
 - **The provider's mark** is its book's medallion in pixel art (`grimoire.Mark`), 1dp a pixel, in the
@@ -2185,7 +2192,7 @@ active one.
 - **A layout's sidebar**: the layout's name where New stands, then its sessions under each
   project's name in `TextXS` `MutedForeground`, in the same list of session, browser and editor rows, with their motion. The
   focused pane's session wears the active fill, which follows the focus, and its header names it in
-  `Foreground`, the others' in `MutedForeground`. A pane wears no frame for focus, only its 1px hairline.
+  `Foreground`, the others' in `MutedForeground`. A bot's pane header has its role after the name, muted, giving way before it. A pane wears no frame for focus, only its 1px hairline.
 - **A pane's motion**: a pane new to the stage grows out of the edge it was split on in 200ms ease-out, and
   one that leaves shrinks back into it in 180ms ease-in, the neighbours giving and taking the room over the
   same time. A zoom, a divider and a change of tab move at once.

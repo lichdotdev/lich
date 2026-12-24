@@ -40,7 +40,7 @@ func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.N
 	strip := gtx
 	strip.Constraints = layout.Exact(image.Pt(size.X, band))
 	th := u.theme.Grounded(bg)
-	u.sessionHeader(strip, th, sv, "", th.Foreground, nil)
+	u.sessionHeader(strip, th, sv, "", "", th.Foreground, nil)
 	defer op.Offset(image.Pt(0, band)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-band, 0)))
 	err := u.content(gtx, sv, terminalInset(band, foot), keys)
@@ -54,13 +54,13 @@ func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.N
 // pane alike: the provider's mark and the session's name floating at the left, with
 // no ground, cut with "…" when the room is short, then the selector and
 // controls, a pane's own, which take their room first. project, when set,
-// leads the name; ink is the name's color.
-func (u *window) sessionHeader(gtx C, th *ui.Theme, sv sessionView, project string, ink color.NRGBA, controls layout.Widget) {
+// leads the name and role follows it; ink is the name's color.
+func (u *window) sessionHeader(gtx C, th *ui.Theme, sv sessionView, project, role string, ink color.NRGBA, controls layout.Widget) {
 	gtx.Constraints.Min = gtx.Constraints.Max
 	// the name on the text's column, the controls' boxes on the boxes' one
 	layout.Inset{Left: ui.Space(4), Right: balloonInset}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return u.sessionName(gtx, th, sv, project, ink) }),
+			layout.Flexed(1, func(gtx C) D { return u.sessionName(gtx, th, sv, project, role, ink) }),
 			layout.Rigid(func(gtx C) D { return u.chatSwitch(gtx, th, sv) }),
 			layout.Rigid(func(gtx C) D {
 				if controls == nil {
@@ -76,8 +76,9 @@ func (u *window) sessionHeader(gtx C, th *ui.Theme, sv sessionView, project stri
 // color as in the sidebar, and then "Cart totals a cent off": the
 // project leads the name when set, and the card's label is in semibold, the
 // one cut first when the room is short, all in ink: the backdrop's dots run
-// behind them, and a muted name would sink into it.
-func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string, ink color.NRGBA) D {
+// behind them, and a muted name would sink into it. role, a bot's in a
+// layout's pane, follows muted.
+func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project, role string, ink color.NRGBA) D {
 	gtx.Constraints.Min.X = 0
 	label, look := sv.Label, sv.look
 	if c, m, ok := u.model.channels.seatOf(sv.ID); ok {
@@ -92,7 +93,12 @@ func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project string
 	if project != "" {
 		row = append(row, layout.Rigid(th.Text(ui.TextSM, project+" · ").In(ink).Truncated().Layout))
 	}
-	row = append(row, layout.Flexed(1, th.Text(ui.TextSM, label).In(ink).Weight(font.SemiBold).Truncated().Layout))
+	name := th.Text(ui.TextSM, label).In(ink).Weight(font.SemiBold).Truncated()
+	if role == "" {
+		row = append(row, layout.Flexed(1, name.Layout))
+	} else {
+		row = append(row, layout.Flexed(1, nameAndRole(th, name, role)))
+	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }
 

@@ -1022,6 +1022,10 @@ func (m *model) setConversation(id, providerSessionID string) {
 func (m *model) sessionViewOf(id string) (sessionView, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.sessionViewLocked(id)
+}
+
+func (m *model) sessionViewLocked(id string) (sessionView, bool) {
 	p, i := m.sessionAt(id)
 	if p == nil {
 		return sessionView{}, false

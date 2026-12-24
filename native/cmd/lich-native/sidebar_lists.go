@@ -157,16 +157,17 @@ func (m *model) botsOrder(blocks []sessionBlock, channels []channelView) []strin
 }
 
 // heldOrder is order as a list held still draws it: what it already showed
-// stays where it was, and what is new stands on top.
+// stays where it was, and what is new waits at the foot, so nothing moves under
+// the pointer.
 func heldOrder(held, order []string) []string {
 	var out []string
-	for _, key := range order {
-		if !slices.Contains(held, key) {
+	for _, key := range held {
+		if slices.Contains(order, key) {
 			out = append(out, key)
 		}
 	}
-	for _, key := range held {
-		if slices.Contains(order, key) {
+	for _, key := range order {
+		if !slices.Contains(held, key) {
 			out = append(out, key)
 		}
 	}

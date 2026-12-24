@@ -68,8 +68,8 @@ func TestTheBotsListOrdersByActivityAndHolds(t *testing.T) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
 	moved := []string{"d", "c", "a"}
-	if got := heldOrder([]string{"a", "b", "c"}, moved); !slices.Equal(got, []string{"d", "a", "c"}) {
-		t.Errorf("held = %v, want the new one on top and the rest as they were", got)
+	if got := heldOrder([]string{"a", "b", "c"}, moved); !slices.Equal(got, []string{"a", "c", "d"}) {
+		t.Errorf("held = %v, want the order as it was and the new one at the foot", got)
 	}
 }
 

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -261,7 +263,14 @@ func (u *window) hotkeyTerminal(C) {
 // a folded block or under a folded mother marked hidden.
 func (u *window) hotkeyCards() []hotkeyCard {
 	var cards []hotkeyCard
-	for _, b := range u.model.sidebarBlocks(u.sidebar.header.filter()).blocks {
+	view := u.model.sidebarBlocks(u.sidebar.header.filter())
+	if view.bots && u.sidebar.holding {
+		order := heldOrder(u.sidebar.held, view.order)
+		slices.SortStableFunc(view.blocks, func(a, b blockView) int {
+			return cmp.Compare(slices.Index(order, a.key), slices.Index(order, b.key))
+		})
+	}
+	for _, b := range view.blocks {
 		drawn := map[string]bool{}
 		for _, r := range blockRows(b, b.sessions) {
 			if r.kind == rowCard {

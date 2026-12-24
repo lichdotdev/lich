@@ -305,7 +305,7 @@ func (u *window) paneHeader(gtx C, th *ui.Theme, v stageView, sv sessionView, fo
 	if focused {
 		ink = th.Foreground
 	}
-	u.sessionHeader(gtx, th, sv, v.projectNames[sv.projectID], ink, func(gtx C) D {
+	u.sessionHeader(gtx, th, sv, v.projectNames[sv.projectID], sv.role, ink, func(gtx C) D {
 		return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return u.delegatesChip(gtx, th, v, sv, p) }),

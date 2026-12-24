@@ -28,6 +28,7 @@
     }
   },
   "date": "{month} {day}일",
+  "dateYear": "{year}년 {month} {day}일",
   "tab": {
     "provider": "프로바이더",
     "project": "프로젝트",

@@ -293,6 +293,13 @@ func (s *Service) Observe(sessionID, state string) {
 	}
 }
 
+// CardClosed forgets what a closed session last reported.
+func (s *Service) CardClosed(sessionID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.states, sessionID)
+}
+
 // noteActive stamps the bot session id works as when its state changes, a
 // repeat of the state it was in being no news.
 func (s *Service) noteActive(sessionID, state string) {

@@ -181,7 +181,8 @@
     "you": "你",
     "lastLine": "{name}：{text}",
     "taken": "该名称已被使用",
-    "addTopic": "添加主题"
+    "addTopic": "添加主题",
+    "noMessages": "暂无消息"
   },
   "kind": {
     "pr_opened": {
