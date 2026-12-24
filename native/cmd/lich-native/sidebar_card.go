@@ -243,14 +243,17 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 func (s *sidebar) botBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	top := s.cardMarks(th, sv)
 	if s.renaming(sv.ID) {
-		top = append(top, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID]) }))
+		// As a channel's: room between the name and the ring.
+		top = append(top, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID], ui.Space(1)) }))
 	} else {
 		top = append(top, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).Weight(font.Medium).In(rowInk(th, th.Surface == th.Accent)).Truncated().Layout))
 	}
 	if sv.split != "" && !sv.guest {
 		top = append(top, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icSplit.Layout(gtx, 12, th.MutedForeground) }))
 	}
-	top = append(top, rowStamp(th, sv.lastAt))
+	if !s.renaming(sv.ID) {
+		top = append(top, rowStamp(th, sv.lastAt))
+	}
 	bottom := []layout.FlexChild{layout.Flexed(1, th.Text(ui.TextXS, sv.role).In(th.Dim()).Truncated().Layout)}
 	if sv.place.folded {
 		bottom = append(bottom, ui.Gap(1.5))
@@ -310,7 +313,7 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 	}
 	row = append(row, s.cardMarks(th, sv)...)
 	if s.renaming(sv.ID) {
-		return append(row, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID]) }))
+		return append(row, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID], 0) }))
 	}
 	ink := th.Soft()
 	if th.Surface == th.Accent {
@@ -328,8 +331,9 @@ func sessionKind(sv *sessionView) string {
 }
 
 // renameField is the label as a field while the card is being renamed.
-func (s *sidebar) renameField(gtx C, th *ui.Theme, id string, rename *ui.InlineEdit) D {
+func (s *sidebar) renameField(gtx C, th *ui.Theme, id string, rename *ui.InlineEdit, bleed unit.Dp) D {
 	field := th.InlineEdit(rename, ui.TextSM)
+	field.Bleed = bleed
 	d, res := field.Layout(gtx)
 	if res.Outcome == ui.InlineEditCommitted {
 		s.renamed = sessionRename{id: id, label: res.Value}

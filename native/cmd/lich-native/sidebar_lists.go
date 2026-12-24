@@ -219,8 +219,9 @@ type listMark struct{ waits, news bool }
 
 // listMarks are the two lists' marks. A turn that ended unseen is news only on
 // a session with a row, which showing it reads: a channel's seat or a routine's
-// session would hold the mark for good.
-func (m *model) listMarks() (sessions, bots listMark) {
+// session would hold the mark for good. rowed are the sessions with a row on
+// screen already, which say their news there.
+func (m *model) listMarks(rowed map[string]bool) (sessions, bots listMark) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p := m.shownProject()
@@ -237,7 +238,7 @@ func (m *model) listMarks() (sessions, bots listMark) {
 		}
 		status := m.status.status(s.ID)
 		list.waits = list.waits || status == statusWaiting
-		list.news = list.news || !seats[s.ID] && status == statusDone && m.status.unread(s.ID)
+		list.news = list.news || !seats[s.ID] && !rowed[s.ID] && status == statusDone && m.status.unread(s.ID)
 	}
 	for _, c := range m.channels.of(p.ID) {
 		bots.news = bots.news || c.Unread > 0

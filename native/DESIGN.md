@@ -2170,7 +2170,8 @@ active one.
   four the last place counts the rest.
 - **A rename or topic field on a channel** keeps `Space(1)` between text and ring, outside its box
   (`InlineEditStyle.Bleed`), so the text does not move when it opens. Both are 22 tall: the topic's smaller line
-  takes 2 more above and below (`BleedY`).
+  takes 2 more above and below (`BleedY`). A bot's rename field keeps the same room and, as a channel's,
+  covers the time.
 - **A row's date** is in the interface language (`usage.date`, `usage.dateYear` for another year).
 - **A child row**: a 12px glyph under its session's name and the label in muted `TextXS`, `Foreground` while on
   the stage.
@@ -2503,9 +2504,10 @@ the top, and one that left keeps its place.
   there and at the end of the ⋯ menu only while something is hidden; the empty rail offers it too. A hidden
   screen shows no dot, and hiding the open one goes back to the sessions. Sessions and Bots wear an amber dot
   while something in their list waits on the person. Otherwise, and only while their list is out of sight (the
-  other list up, or a full screen over it), a 5dp `Foreground` dot with no count says it holds something not seen:
-  a turn that ended unread on a row, or for Bots an unread channel too. It goes when that was read, not when the
-  list opens. One dot a button.
+  other list up, or a full screen or a layout's sidebar in its place), a 5dp `Foreground` dot with no count says
+  it holds something not seen: a turn that ended unread on a row, or for Bots an unread channel too. A pane of
+  the layout on screen has its row there and lights nothing. It goes when that was read, not when the list
+  opens. One dot a button.
 - The guided tour keeps the button it points at on the rail, hidden or not.
 
 ### The collapsed sidebar

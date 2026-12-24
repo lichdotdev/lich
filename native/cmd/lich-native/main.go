@@ -1203,9 +1203,11 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	}
 	f.agents = !u.settings.open && !u.extension.open && !f.usage && !f.pulls && !f.servicesOpen
 	f.bots = u.model.botsListShown()
-	sessions, bots := u.model.listMarks()
-	// A list in sight says its news on its rows.
-	seen := !u.fullScreen()
+	rowed := u.layoutRows()
+	sessions, bots := u.model.listMarks(rowed)
+	// A list in sight says its news on its rows. A layout's sidebar stands in
+	// for both, with rows for its panes alone.
+	seen := !u.fullScreen() && rowed == nil
 	f.sessionsWait, f.sessionsNews = sessions.waits, sessions.news && (!seen || f.bots)
 	f.botsWait, f.botsNews = bots.waits, bots.news && (!seen || !f.bots)
 	switch {
@@ -1216,6 +1218,22 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 		f.extension = u.extension.shown
 	}
 	return f
+}
+
+// layoutRows are the sessions with a row on a layout's sidebar, nil when none
+// is drawn.
+func (u *window) layoutRows() map[string]bool {
+	_, _, groups, split := u.model.splitSidebar(time.Now())
+	if !split || u.fullScreen() || !u.sidebar.wide() {
+		return nil
+	}
+	rows := map[string]bool{}
+	for _, g := range groups {
+		for _, sv := range g.block.sessions {
+			rows[sv.ID] = true
+		}
+	}
+	return rows
 }
 
 // stageRow is the island and, to its right, the dock, which covers the whole
