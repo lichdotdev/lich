@@ -12,6 +12,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -55,10 +56,11 @@ type channelRail struct {
 	talk      ui.Clickable
 	faces     layout.List
 	body      widget.List
+	cardRows  widget.List
 	tips      map[string]*ui.Tooltip
-	// workAt, cardAt and addAt are where each floating panel was last hung,
-	// in window coordinates.
-	workAt, cardAt, addAt image.Point
+	// workFor, cardFor and addFor are the stage each open floating panel was
+	// hung on, zero for one that has yet to be.
+	workFor, cardFor, addFor image.Point
 }
 
 func (r *channelRail) tip(key string) *ui.Tooltip {
@@ -105,10 +107,6 @@ func (u *window) channelStage(gtx C, v stageView) error {
 	size := gtx.Constraints.Max
 	c, shown := u.model.channels.byID(u.model.channelShown())
 	r := &u.channels.rail
-	if r.channel != c.ID {
-		r.channel = c.ID
-		u.channels.shutPopovers()
-	}
 	u.railActs(gtx, c)
 	railX := size.X - gtx.Dp(channelRailWidth)
 	end := railX - gtx.Dp(gutter)
@@ -164,46 +162,71 @@ func (u *window) sideIsland(gtx C, x int, width unit.Dp, body func(gtx C, th *ui
 func (u *window) railActs(gtx C, c api.Channel) {
 	s := &u.channels
 	r := &s.rail
+	floats := workFloats(gtx, gtx.Constraints.Max.X)
+	if r.channel != c.ID {
+		r.channel = c.ID
+		s.shutPopovers()
+		// a floating Work panel would cover the channel come to
+		if floats {
+			r.work.Close()
+		}
+	}
 	if r.workClick.Clicked(gtx) {
 		open := r.work.Opened()
 		s.shutRail()
 		if !open {
-			r.work.OpenAt(r.workAt)
+			r.workFor = image.Point{}
+			r.work.OpenAt(image.Point{})
 		}
 	}
 	if s.addButton.Clicked(gtx) {
 		s.syncPicks(c)
 		s.shutPopovers()
-		s.addMember.OpenAt(r.addAt)
+		r.addFor = image.Point{}
+		s.addMember.OpenAt(image.Point{})
 	}
+	dragged := u.dragFaces(gtx, c)
 	for _, m := range c.Members {
 		// A drag let go over its own face is no click.
-		if clickable(s.members, m.SessionID).Clicked(gtx) && !s.order.Moved() {
+		if clickable(s.members, m.SessionID).Clicked(gtx) && !dragged {
 			s.shutPopovers()
 			r.cardOf = m.SessionID
-			r.card.OpenAt(r.cardAt)
+			r.cardFor, r.cardRows.Position = image.Point{}, layout.Position{}
+			r.card.OpenAt(image.Point{})
 		}
 	}
 	// One floating thing at a time: a Work panel that floats, as when the
 	// window narrows, gives way.
-	if (r.card.Opened() || s.addMember.Opened()) && workFloats(gtx, gtx.Constraints.Max.X) {
+	if (r.card.Opened() || s.addMember.Opened()) && floats {
 		r.work.Close()
 	}
 }
 
-// hang draws panel with its right edge at at.X and its top at at.Y of the
-// stage.
-func (u *window) hang(gtx C, state *ui.DropdownPanelState, last *image.Point, at image.Point, width unit.Dp, content func(gtx C, th *ui.Theme) D) {
-	// a DropdownPanel hangs 4 under its anchor
-	want := at.Add(u.islandAt).Sub(image.Pt(0, gtx.Dp(ui.Space(1))))
-	if want != *last {
-		*last = want
-		if state.Opened() {
-			state.OpenAt(want)
-		}
+// dragFaces reorders c as a dragged face is dropped, and reports whether a
+// drag ended in this frame.
+func (u *window) dragFaces(gtx C, c api.Channel) bool {
+	s := &u.channels
+	before := s.order.Dragging()
+	d, dropped := s.order.Update(gtx)
+	if dropped && d.ID != d.Over {
+		u.reorderMembers(c, arrayMove(memberIDs(s.shownOrder(c)), d.ID, d.Over))
 	}
+	return dropped || before != "" && s.order.Dragging() == ""
+}
+
+// hang draws an open panel with its right edge at at.X and its top at at.Y of
+// the stage. It is placed as it opens and stays put while it is open, so a
+// tick that moves the rail's plus neither takes the keyboard from the search
+// nor slides the rows under the pointer. A stage of another size places it
+// again.
+func (u *window) hang(gtx C, state *ui.DropdownPanelState, placed *image.Point, at image.Point, width unit.Dp, content func(gtx C, th *ui.Theme) D) {
 	if !state.Opened() {
 		return
+	}
+	if stage := gtx.Constraints.Max; *placed != stage {
+		*placed = stage
+		// a DropdownPanel hangs 4 under its anchor
+		state.OpenAt(at.Add(u.islandAt).Sub(image.Pt(0, gtx.Dp(ui.Space(1)))))
 	}
 	panel := u.theme.DropdownPanel(&u.root, state, width, content)
 	panel.AlignEnd = true
@@ -213,7 +236,7 @@ func (u *window) hang(gtx C, state *ui.DropdownPanelState, last *image.Point, at
 
 func (u *window) floatingWork(gtx C, c api.Channel, at image.Point) {
 	r := &u.channels.rail
-	u.hang(gtx, &r.work, &r.workAt, at, channelWorkWidth, func(gtx C, th *ui.Theme) D { return u.channelWorkBody(gtx, th, c) })
+	u.hang(gtx, &r.work, &r.workFor, at, channelWorkWidth, func(gtx C, th *ui.Theme) D { return u.channelWorkBody(gtx, th, c) })
 }
 
 // channelRailBody is the rail: Work, the members' faces in the order they
@@ -222,9 +245,6 @@ func (u *window) floatingWork(gtx C, c api.Channel, at image.Point) {
 func (u *window) channelRailBody(gtx C, th *ui.Theme, c api.Channel) (top, height int) {
 	s := &u.channels
 	r := &s.rail
-	if d, ok := s.order.Update(gtx); ok && d.ID != d.Over {
-		u.reorderMembers(c, arrayMove(memberIDs(s.shownOrder(c)), d.ID, d.Over))
-	}
 	members := s.shownOrder(c)
 	ids := memberIDs(members)
 	pad, button := gtx.Dp(ui.Space(2)), gtx.Dp(channelRailButton)
@@ -293,30 +313,49 @@ func (u *window) railFaceOf(gtx C, th *ui.Theme, m api.ChannelMember) D {
 	if member.role != "" {
 		hint += " · " + member.role
 	}
-	side := gtx.Dp(channelRailButton)
 	on := s.rail.card.Opened() && s.rail.cardOf == m.SessionID
-	if s.order.Dragging() == m.SessionID {
-		r := gtx.Dp(ui.RadiusLG)
-		off := op.Offset(image.Pt((gtx.Constraints.Max.X-side)/2, 0)).Push(gtx.Ops)
-		ui.ElevationMid.Paint(gtx, th, image.Pt(side, side), r)
-		ui.InsetBorder(gtx, image.Pt(side, side), r, th.Border)
-		off.Pop()
+	face := func(th *ui.Theme) D {
+		return u.railButton(gtx, th, clickable(s.members, m.SessionID), s.rail.tip(m.SessionID), hint, on, func(gtx C, _ bool) D {
+			d := memberFace(gtx, th, member.look, sv, gtx.Now)
+			if sv.status == statusWaiting {
+				waitingDot(gtx, th, d.Size)
+			}
+			return d
+		})
 	}
-	return u.railButton(gtx, th, clickable(s.members, m.SessionID), s.rail.tip(m.SessionID), hint, on, func(gtx C, _ bool) D {
-		d := memberFace(gtx, th, member.look, sv, gtx.Now)
-		if sv.status == statusWaiting {
-			ring := gtx.Dp(channelRailDotRing)
-			plate := gtx.Dp(channelRailDot) + 2*ring
-			// the plate ends on the face box's bottom and a step past its
-			// right, where a look's body ends
-			corner := d.Size.Sub(image.Pt(plate-gtx.Dp(channelRailDotOut), plate))
-			defer op.Offset(corner).Push(gtx.Ops).Pop()
-			ui.Dot(gtx, th.Surface, gtx.Metric.PxToDp(plate))
-			defer op.Offset(image.Pt(ring, ring)).Push(gtx.Ops).Pop()
-			ui.Dot(gtx, th.ToneWait, channelRailDot)
-		}
-		return d
-	})
+	if s.order.Dragging() == m.SessionID {
+		return liftedFace(gtx, th, face)
+	}
+	return face(th)
+}
+
+// waitingDot marks a face of size as waiting on the person, on a ring of its
+// ground.
+func waitingDot(gtx C, th *ui.Theme, size image.Point) {
+	ring := gtx.Dp(channelRailDotRing)
+	plate := gtx.Dp(channelRailDot) + 2*ring
+	// the plate ends on the face box's bottom and a step past its right,
+	// where a look's body ends
+	corner := size.Sub(image.Pt(plate-gtx.Dp(channelRailDotOut), plate))
+	defer op.Offset(corner).Push(gtx.Ops).Pop()
+	ui.Dot(gtx, th.Surface, gtx.Metric.PxToDp(plate))
+	defer op.Offset(image.Pt(ring, ring)).Push(gtx.Ops).Pop()
+	ui.Dot(gtx, th.ToneWait, channelRailDot)
+}
+
+// liftedFace draws face off the rail, on the popover, while it is dragged.
+func liftedFace(gtx C, th *ui.Theme, face func(th *ui.Theme) D) D {
+	side, r := gtx.Dp(channelRailButton), gtx.Dp(ui.RadiusLG)
+	size, left := image.Pt(side, side), image.Pt((gtx.Constraints.Max.X-side)/2, 0)
+	off := op.Offset(left).Push(gtx.Ops)
+	ui.ElevationMid.Paint(gtx, th, size, r)
+	off.Pop()
+	on := th.On(th.Popover)
+	d := face(on)
+	// over the face, whose row fills its box
+	defer op.Offset(left).Push(gtx.Ops).Pop()
+	ui.InsetBorder(gtx, size, r, on.Over(on.Border))
+	return d
 }
 
 // memberSessions are m's own session, which holds its look and role, and the
@@ -338,7 +377,7 @@ func (u *window) addMemberPanel(gtx C, c api.Channel, at image.Point) {
 	}
 	s.syncPicks(c)
 	candidates := u.model.bots.among(p.ID)
-	u.hang(gtx, &s.addMember, &s.rail.addAt, at, addMemberWidth, func(gtx C, th *ui.Theme) D {
+	u.hang(gtx, &s.addMember, &s.rail.addFor, at, addMemberWidth, func(gtx C, th *ui.Theme) D {
 		gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(addMemberHeight))
 		return layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D { return u.memberPicks(gtx, th, c, candidates) })
 	})
@@ -356,7 +395,7 @@ func (u *window) memberCardPanel(gtx C, c api.Channel, right, facesTop int) {
 	}
 	step := gtx.Dp(channelRailButton) + gtx.Dp(channelRailGap)
 	top := facesTop + i*step - r.faces.Position.Offset - gtx.Dp(ui.Space(2))
-	u.hang(gtx, &r.card, &r.cardAt, image.Pt(right, max(top, 0)), channelCardWidth, func(gtx C, th *ui.Theme) D {
+	u.hang(gtx, &r.card, &r.cardFor, image.Pt(right, max(top, 0)), channelCardWidth, func(gtx C, th *ui.Theme) D {
 		return u.memberCard(gtx, th, members[i], i == 0)
 	})
 }
@@ -390,35 +429,87 @@ func (u *window) memberCard(gtx C, th *ui.Theme, m api.ChannelMember, first bool
 		r.card.Close()
 		u.openSession(sv.projectID, sv.ID)
 	}
-	step, since, timed := doing(sv, len(kids))
+	step, since, timed := doing(sv, running(kids))
 	if timed {
 		step += " · " + formatAge(since)
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(nextAgeChange(since))})
 	}
-	inset := func(w layout.Widget) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D { return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, w) })
-	}
 	head := func(gtx C) D { return memberCardHead(gtx, th, m.Label, member, sv, step) }
-	rows := []layout.FlexChild{ui.VGap(1), inset(head), ui.VGap(2)}
+	gtx.Constraints.Min.Y = 0
+	return layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
+		// The foot is measured first: the sessions scroll in what it leaves.
+		macro := op.Record(gtx.Ops)
+		end := u.memberCardFoot(gtx, th, first)
+		foot := macro.Stop()
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			ui.VGap(1),
+			layout.Rigid(func(gtx C) D { return rowInsetOf(gtx, head) }),
+			ui.VGap(2),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Max.Y = max(gtx.Constraints.Max.Y-end.Size.Y, 0)
+				return u.memberCardSessions(gtx, th, m, kids)
+			}),
+			layout.Rigid(func(gtx C) D {
+				foot.Add(gtx.Ops)
+				return end
+			}),
+		)
+	})
+}
+
+// running is how many of a member's sessions still work or wait, the ones it
+// waits on.
+func running(kids []sessionView) int {
+	n := 0
 	for _, k := range kids {
-		rows = append(rows, layout.Rigid(func(gtx C) D { return u.workRow(gtx, th, "card:", channelSession{member: m, sv: k}) }))
+		if childRank(k) <= 1 {
+			n++
+		}
 	}
-	if len(kids) > 0 {
-		rows = append(rows, ui.VGap(2))
+	return n
+}
+
+func rowInsetOf(gtx C, w layout.Widget) D {
+	return layout.Inset{Left: rowInset, Right: rowInset}.Layout(gtx, w)
+}
+
+// memberCardSessions is a Work row per session the member opened.
+func (u *window) memberCardSessions(gtx C, th *ui.Theme, m api.ChannelMember, kids []sessionView) D {
+	if len(kids) == 0 {
+		return D{}
 	}
+	return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		rows := &u.channels.rail.cardRows
+		rows.Axis = layout.Vertical
+		list := th.ScrollArea(rows)
+		// a row ends in its state, which a bar laid over it hides
+		list.AnchorStrategy = material.Overlay
+		if overflows(rows.Position, len(kids)) {
+			list.AnchorStrategy = material.Occupy
+		}
+		return list.Layout(gtx, len(kids), func(gtx C, i int) D {
+			return u.workRow(gtx, th, "card:", channelSession{member: m, sv: kids[i]})
+		})
+	})
+}
+
+// memberCardFoot is a card's place in the answer order and the way to the
+// member's conversation, always in reach.
+func (u *window) memberCardFoot(gtx C, th *ui.Theme, first bool) D {
 	order := th.Text(ui.TextXS, orderLine(first)).Muted()
 	order.MaxLines = 0
-	b := th.Button(&r.talk, i18n.T("bots.channels.openConversation"))
+	b := th.Button(&u.channels.rail.talk, i18n.T("bots.channels.openConversation"))
 	b.Icon, b.Variant, b.Size = icChannelOpen, ui.VariantSecondary, ui.SizeSM
 	hug := func(gtx C) D {
 		gtx.Constraints.Min.X = 0
 		return b.Layout(gtx)
 	}
-	rows = append(rows, inset(order.Layout), ui.VGap(2), inset(hug), ui.VGap(1))
-	gtx.Constraints.Min.Y = 0
-	return layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-	})
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return rowInsetOf(gtx, order.Layout) }),
+		ui.VGap(2),
+		layout.Rigid(func(gtx C) D { return rowInsetOf(gtx, hug) }),
+		ui.VGap(1),
+	)
 }
 
 // memberCardHead is a card's look, name, role and what the member does.

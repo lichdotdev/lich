@@ -25,6 +25,8 @@ import (
 func railFrames(t *testing.T, size image.Point) (*window, *frameRig, *chatBackend) {
 	t.Helper()
 	u, r, f := channelFrames(t)
+	u.model.client = u.client
+	u.model.forges = newForgeStore(u.client, r.invalidate)
 	u.model.projects = []backend.Project{{ID: "p", Path: "/wt", Sessions: []backend.Session{
 		{ID: "atlas", Kind: "claude", Label: "Atlas"}, {ID: "forge", Kind: "codex", Label: "Forge"}, {ID: "scout", Kind: "opencode", Label: "Scout"},
 		{ID: "atlas-seat", Kind: "claude", Label: "Atlas #launch"}, {ID: "forge-seat", Kind: "codex", Label: "Forge #launch"},
@@ -194,6 +196,11 @@ func TestDraggingAFaceSetsTheTurnOrder(t *testing.T) {
 	r.frame()
 	if body := f.waitCall(t, "channels.Reorder"); !strings.Contains(body, `"members":["forge","atlas","scout"]`) {
 		t.Fatalf("the drop sent %s", body)
+	}
+	// The rail shows the new order without waiting for the backend's answer.
+	c, _ := u.model.channels.byID("c1")
+	if got := memberIDs(u.channels.shownOrder(c)); !slices.Equal(got, []string{"forge", "atlas", "scout"}) {
+		t.Fatalf("the rail shows %v after the drop", got)
 	}
 	r.frames(3)
 	if u.channels.rail.card.Opened() {
