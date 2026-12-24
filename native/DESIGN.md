@@ -350,7 +350,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **A picker** is a ghost chip, `RadiusMD`, its value in `TextXS` and a chevron (the composer's model and mode
   chips). Its menu opens below the chip, clear of it, never over it.
 - **An alert dot** on a rail icon or a tab says something there needs the person: `Destructive` for a failure,
-  `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color.
+  `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color. On the rail it has no ring and
+  stands 4 from its button's top and right, clear of the glyph.
 - **Toasts stand over the composer**, in the stage's column, on a floating panel. Their buttons stand on a row under the
   text, taking another row when one is full.
 
@@ -547,9 +548,10 @@ flush (see the sidebar).
 
 A scrolling list lays its bar over the rows (`material.Overlay`), never beside them: a bar that takes its
 own width pushes the rows' right edge in, and their hover lands farther from the right edge than the left.
-Two exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
+Three exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
 own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
-a count, and a channel's thread (`channelsIsland`), whose messages end in their time at the right.
+a count, a channel's thread (`channelsIsland`), whose messages end in their time at the right, and the rail's
+⋯ menu, whose rows end in a dot or a chevron.
 
 The geometry is shared; the look is not. Every screen lays out on the island's edge, its rows' padding and
 the sidebar's hover shape, and keeps what makes it itself: the Settings pane its reading column, the Pulls list

@@ -12,6 +12,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/unit"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -259,7 +260,10 @@ func (a *railArrange) menuList(gtx C, th *ui.Theme, rows []layout.Widget) D {
 		a.reveal = false
 	}
 	gtx.Constraints.Min.Y = view
-	d := th.ThinScrollArea(&a.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
+	list := th.ThinScrollArea(&a.list)
+	// The rows end in a dot or a chevron, which the bar would touch.
+	list.AnchorStrategy = material.Occupy
+	d := list.Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 	a.scroll = a.list.Position.First*row + a.list.Position.Offset
 	return d
 }

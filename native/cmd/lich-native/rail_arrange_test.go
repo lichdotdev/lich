@@ -125,7 +125,43 @@ func TestABellAndGuidesInTheMenuStillOpen(t *testing.T) {
 // dotAt is the pixel in the middle of the corner dot of the button at p.
 func (a arrangeRig) dotAt(t *testing.T, p f32.Point) color.RGBA {
 	t.Helper()
-	return renderRig(t, a.frameRig).RGBAAt(int(p.X)+int(appRailButtonW)/2-12, int(p.Y)+8-int(ui.RowHeight)/2)
+	return renderRig(t, a.frameRig).RGBAAt(int(p.X)+int(appRailButtonW)/2-8, int(p.Y)+8-int(ui.RowHeight)/2)
+}
+
+func TestTheScrolledMenusBarStandsClearOfARowsDot(t *testing.T) {
+	list := screens(12, api.ExtensionRunning)
+	list[0].Status = api.ExtensionFailed
+	a := newArrangeRig(200, topbarFrame{extensions: list})
+	a.ground = a.theme.Canvas
+	a.frame()
+	a.openMore(t)
+	a.frames(30)
+	img := renderRig(t, a.frameRig)
+	c := a.theme.On(a.theme.Canvas).Destructive
+	dot := color.RGBA{c.R, c.G, c.B, 0xff}
+	// The dots' rightmost pixel outside the rail is the row's.
+	var end image.Point
+	for y := range img.Bounds().Dy() {
+		for x := int(appRailWidth) + 4; x < img.Bounds().Dx(); x++ {
+			if img.RGBAAt(x, y) == dot && x >= end.X {
+				end = image.Pt(x, y)
+			}
+		}
+	}
+	if end.X == 0 {
+		t.Fatalf("no failed row's dot in the menu:\n%s", a.drawn())
+	}
+	// The bar is laid over the menu's edge, 8 wide, below the dot's row or
+	// beside it: what the row keeps free past the dot has to hold the bar and
+	// 8 more, inside the panel's padding.
+	ground := img.RGBAAt(end.X-16, end.Y)
+	free := 0
+	for img.RGBAAt(end.X+2+free, end.Y) == ground {
+		free++
+	}
+	if want := int(2*ui.Space(2) + railMenuPad); free+1 < want {
+		t.Errorf("%d free past the dot, want %d: the bar and 8 to it", free+1, want)
+	}
 }
 
 func TestTheMoreButtonWearsTheWorstDotInItsMenuAndLightsForItsScreen(t *testing.T) {

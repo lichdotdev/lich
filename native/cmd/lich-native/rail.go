@@ -25,6 +25,9 @@ var (
 	appRailPad     = ui.Space(2)
 	appRailIcon    = ui.Space(4)
 	appRailDot     = ui.Space(2)
+	// appRailDotInset is the dot's distance from its button's top and right,
+	// past which it covers the glyph.
+	appRailDotInset = ui.Space(1)
 )
 
 var (
@@ -171,14 +174,9 @@ func railFace(gtx C, th *ui.Theme, e railEntry) D {
 	}
 	layout.Center.Layout(gtx, func(gtx C) D { return e.icon.Layout(gtx, appRailIcon, fg) })
 	if e.dot.A != 0 {
-		ring := gtx.Dp(ui.Space(0.5))
-		side := gtx.Dp(appRailDot) + 2*ring
-		at := image.Pt(size.X-gtx.Dp(ui.Space(1.5))-side, gtx.Dp(ui.Space(0.5)))
-		off := op.Offset(at).Push(gtx.Ops)
-		ui.Dot(gtx, th.Canvas, gtx.Metric.PxToDp(side))
-		inner := op.Offset(image.Pt(ring, ring)).Push(gtx.Ops)
+		inset := gtx.Dp(appRailDotInset)
+		off := op.Offset(image.Pt(size.X-inset-gtx.Dp(appRailDot), inset)).Push(gtx.Ops)
 		ui.Dot(gtx, e.dot, appRailDot)
-		inner.Pop()
 		off.Pop()
 	}
 	return D{Size: size}
