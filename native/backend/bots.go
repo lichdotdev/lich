@@ -57,6 +57,23 @@ func (c *Client) SetBotMCP(ctx context.Context, sessionID, name string, on bool)
 	return err
 }
 
+// BotEnv is a bot's secrets: names and descriptions, never a value.
+func (c *Client) BotEnv(ctx context.Context, sessionID string) (api.BotEnv, error) {
+	return callMethod(ctx, c, api.BotsEnv, api.SessionIDOptions{ID: sessionID})
+}
+
+// SetBotEnv writes one secret of a bot.
+func (c *Client) SetBotEnv(ctx context.Context, opts api.SetBotEnvOptions) error {
+	_, err := callMethod(ctx, c, api.BotsSetEnv, opts)
+	return err
+}
+
+// DeleteBotEnv removes one secret of a bot.
+func (c *Client) DeleteBotEnv(ctx context.Context, opts api.BotEnvNameOptions) error {
+	_, err := callMethod(ctx, c, api.BotsDeleteEnv, opts)
+	return err
+}
+
 // SetBotGit sets which git actions a bot's sessions may run.
 func (c *Client) SetBotGit(ctx context.Context, sessionID string, git api.BotGit) error {
 	_, err := callMethod(ctx, c, api.BotsSetGit, api.SetBotGitOptions{SessionID: sessionID, Git: git})

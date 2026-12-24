@@ -106,7 +106,8 @@ type botTab struct {
 	// logins are the logged-in profiles of a provider, one agent row each.
 	logins func(kind string) []backend.Profile
 
-	mcp botMCPState
+	mcp     botMCPState
+	secrets botSecrets
 	// git is the settings' switches, push, tag and merge.
 	git [3]ui.SwitchState
 	// gitWant is the switches as last clicked, until the bots event says so
@@ -145,6 +146,9 @@ func (t *botTab) holdsKeys(gtx C) bool {
 			return true
 		}
 	}
+	if t.secrets.form.holdsKeys(gtx) {
+		return true
+	}
 	return t.look.panel.Opened() || t.runtime.picker.panel.Opened() || t.formRuntime.picker.panel.Opened() || t.form.event.Opened()
 }
 
@@ -174,6 +178,7 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.mu.Lock()
 	t.memory = botMemoryState{gen: t.bots.memoryGeneration(id)}
 	t.history, t.home, t.seen, t.gitWant = nil, api.BotFiles{}, "\x00", nil
+	t.secrets = botSecrets{}
 	t.mu.Unlock()
 }
 

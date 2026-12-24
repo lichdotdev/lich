@@ -41,6 +41,8 @@ func (t *botTab) openSettings() {
 	t.settings.open = true
 	t.settings.list.Position = layout.Position{}
 	t.seen = "\x00"
+	c, id := t.client(t.id), t.id
+	go t.readSecrets(c, id)
 	t.invalidate()
 }
 
@@ -48,6 +50,10 @@ func (t *botTab) handleSettings(gtx C, id string) {
 	if t.settings.back.Clicked(gtx) {
 		t.settings.open = false
 	}
+	if !t.settings.open {
+		t.secrets.form = nil
+	}
+	t.handleSecrets(gtx, id)
 	sv, _ := t.session(id)
 	if name := strings.TrimSpace(t.name.Text()); t.committed(gtx, &t.name, &t.nameFocused) && name != "" && name != t.nameShown && name != sv.Label {
 		t.nameShown = name
@@ -88,6 +94,8 @@ func (t *botTab) settingsPage(gtx C, th *ui.Theme, root *ui.Root, id string, bot
 		rows = append(rows, limitNote(th, t.pausedWhy(bot, now), &t.resume, i18n.T("bots.tab.resume")))
 	}
 	rows = append(rows, t.accessRows(th, id, bot)...)
+	t.secrets.drawn = true
+	rows = append(rows, t.secretRows(th, id, sv.Label)...)
 	if known := t.homeRows(th, root, id); len(known) > 0 {
 		rows = append(rows, botSection(th, i18n.T("bots.tab.knows"), ""))
 		rows = append(rows, known...)

@@ -2343,6 +2343,16 @@ its separator), and Open in chat `VariantSecondary` `xs` while the session it ra
 **Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (`messages-square`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat.
 
+**Secrets** (`bot_tab_secrets.go`), in the settings between MCP servers and What it knows: a 32dp `NavRow` a secret,
+its name in mono medium, its description muted and truncated (the name keeps two thirds at most), a chevron; Add secret
+ghost `xs` under them, and with none, one muted line saying what a secret is for. A row unfolds in place into its form on
+a `Card` (`RadiusIsland`), and Add secret gives way to the same card for a new one: each label muted over a 32dp field,
+12 apart, name and value in mono, the value masked, never filled from what is saved, and not copyable. A refused name
+rings its field in `Destructive` with the reason under it and Save off. The foot is Remove in `Destructive` at the left
+for a secret there is, Cancel and Save (`VariantDefault`) at the right; Remove turns it into its question. The line
+about the next start shows under the section only while the backend says a change is pending. Enter saves, Escape
+closes the form, and a draft does not outlive the page.
+
 A routine's page (`bot_routine_page.go`) is its name with Run now `VariantSecondary` `xs` at the title's right, disabled
 while the routine runs or the form holds changes it would not run; the routine's small `Switch` with "On" and, muted,
 "next run in *12m*", or "Off", which acts at once and has no part in Save; the form; then **LAST RUNS**, the routine's

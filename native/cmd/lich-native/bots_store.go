@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"time"
@@ -32,6 +33,77 @@ type botsStore struct {
 	// runs counts the runs of each bot that started, waited or ended
 	// (api.BotRunEvent), for the Bot tab to read its history again.
 	runs map[string]int
+	// env is each bot's secrets, names and descriptions, as the backend last
+	// said them (api.BotEnvEvent, or a read of them); envSaid counts the events.
+	env     map[string]api.BotEnv
+	envSaid map[string]int
+}
+
+// setEnv takes a BotEnvEvent.
+func (s *botsStore) setEnv(env api.BotEnv) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.envSaid == nil {
+		s.envSaid = map[string]int{}
+	}
+	s.envSaid[env.SessionID]++
+	s.keepEnv(env)
+}
+
+func (s *botsStore) keepEnv(env api.BotEnv) {
+	if s.env == nil {
+		s.env = map[string]api.BotEnv{}
+	}
+	s.env[env.SessionID] = env
+}
+
+// envOf is bot id's secrets, false while they were never read, as on a tab
+// with no store (the tests').
+func (s *botsStore) envOf(id string) (api.BotEnv, bool) {
+	if s == nil {
+		return api.BotEnv{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	env, ok := s.env[id]
+	return env, ok
+}
+
+// readEnv reads bot id's secrets; an event that came meanwhile is newer than
+// the answer, which is then dropped.
+func (s *botsStore) readEnv(ctx context.Context, client *backend.Client, id string) error {
+	s.mu.Lock()
+	said := s.envSaid[id]
+	s.mu.Unlock()
+	env, err := client.BotEnv(ctx, id)
+	if err != nil {
+		return err
+	}
+	env.SessionID = id
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.envSaid[id] == said {
+		s.keepEnv(env)
+	}
+	return nil
+}
+
+// reloadEnv reads again the secrets held of client's server, after a drop that
+// may have lost their events.
+func (s *botsStore) reloadEnv(ctx context.Context, client *backend.Client) error {
+	s.mu.Lock()
+	var ids []string
+	for id := range s.env {
+		if backend.ServerOf(id) == client.Server() {
+			ids = append(ids, id)
+		}
+	}
+	s.mu.Unlock()
+	var errs []error
+	for _, id := range ids {
+		errs = append(errs, s.readEnv(ctx, client, id))
+	}
+	return errors.Join(errs...)
 }
 
 // ran takes a BotRunEvent.

@@ -190,6 +190,9 @@ func (m *model) readServerExtras(ctx context.Context, client *backend.Client) {
 	if err := m.bots.load(ctx, client); err != nil {
 		log.Printf("lich server %s: read the bots: %v", client.Server(), err)
 	}
+	if err := m.bots.reloadEnv(ctx, client); err != nil {
+		log.Printf("lich server %s: read the bots' secrets: %v", client.Server(), err)
+	}
 	if err := m.channels.load(ctx, client); err != nil {
 		log.Printf("lich server %s: read the channels: %v", client.Server(), err)
 	}

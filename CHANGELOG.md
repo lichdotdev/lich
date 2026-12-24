@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Give a bot the secrets it needs.** Behind the Bot tab's gear, Secrets holds the API keys and tokens the bot reads as environment variables from its next start. A saved value is never shown again, and you can change its description without typing it.
 - **Search sessions, bots and channels together.** Click the magnifying glass in either sidebar list, then type a name or checkout path, or pick one or more session states. Press Esc to return to the list.
 - **Close a browser tab without opening it first.** Middle-click it, or right-click it for Close tab and Close others. Closing the last tab now closes the browser.
 - **Rename a channel and change its topic where they stand.** Rename is in the channel's menu in the sidebar, and the topic is edited in the channel's header.

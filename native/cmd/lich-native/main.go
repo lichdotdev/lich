@@ -570,6 +570,9 @@ func (u *window) readLive() error {
 	if err := u.model.bots.load(u.ctx, u.client); err != nil {
 		log.Printf("load the bots: %v", err)
 	}
+	if err := u.model.bots.reloadEnv(u.ctx, u.client); err != nil {
+		log.Printf("load the bots' secrets: %v", err)
+	}
 	if err := u.model.channels.load(u.ctx, u.client); err != nil {
 		log.Printf("load the channels: %v", err)
 	}
@@ -889,6 +892,7 @@ func (u *window) layout(gtx C) error {
 		return D{Size: gtx.Constraints.Max}
 	}
 	u.root.Layout(gtx, func(gtx C) D { return u.tour.Layout(gtx, content) })
+	u.dock.bot.endFrame()
 	u.theme.Overlays.Settle(gtx)
 	u.settings.worktrees.store.follow(u.settings.worktreeProjects())
 	u.extension.settle()
