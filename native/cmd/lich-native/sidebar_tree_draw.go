@@ -29,7 +29,8 @@ type treePlace struct {
 	// sidebar, which its ring is mixed over whatever the row paints.
 	ground color.NRGBA
 	sessionRowLinks
-	kids int
+	inset unit.Dp
+	kids  int
 	// descendants is every session under the card's, what its menu closes
 	// with Close child sessions.
 	descendants []string
@@ -59,7 +60,7 @@ func (r sessionRow) place(tree bool) treePlace {
 	p := treePlace{
 		tree:  tree,
 		depth: r.depth, lanes: r.lanes, tail: r.tail, stub: r.stub,
-		kids: r.kids, folded: r.folded, mark: r.mark,
+		kids: r.kids, folded: r.folded, inset: r.inset, mark: r.mark,
 	}
 	if r.motion != nil {
 		p.sweep, p.entry = &r.motion.sweep, r.motion.entry
@@ -80,14 +81,24 @@ var (
 	// treeRowInset is a row's padding; its height is the row's role
 	// (itemNode, botRow, childRow).
 	treeRowInset = layout.Inset{Left: rowInset, Right: rowInset}
+	// underBotInset puts a session's mark under its bot's face, the middle of
+	// the botTile column, and as much room after it puts the name under the
+	// bot's.
+	underBotInset = (botTile - 2*sessionTreeRingR) / 2
 	// itemNode is a session's or a channel's row, botRow a bot's, whose face
 	// is taller, and childRow one that hangs under an item: a browser, an
 	// editor.
 	itemNode = ui.RowHeight
-	botRow   = ui.Space(8)
+	botRow   = ui.Space(12)
+	// botTile is the column a bot's face or a channel's picture stands in.
+	botTile  = ui.Space(9)
 	childRow = ui.Space(6)
-	// botFaceSize is a bot's look on its row, centred on the node's column.
-	botFaceSize = ui.Space(6)
+	// botFaceSize is a bot's look on its row, centred on botTile.
+	botFaceSize = ui.Space(8)
+	// A bot's row in a layout's sidebar is one line, its face over the node's
+	// column.
+	layoutBotRow  = ui.Space(8)
+	layoutBotFace = ui.Space(6)
 	// childIcon is a child row's glyph, and childRowLead the room before it
 	// that puts it under its session's name.
 	childIcon    = ui.Space(3)
@@ -121,11 +132,16 @@ func foldIcon(open bool) *icons.Icon {
 
 // treeLead is what a row draws before its ring: the indent of its level.
 func treeLead(p treePlace) []layout.FlexChild {
-	if !p.tree || p.depth == 0 {
+	depth := p.depth
+	if !p.tree {
+		depth = 0
+	}
+	if depth == 0 && p.inset == 0 {
 		return nil
 	}
 	return []layout.FlexChild{layout.Rigid(func(gtx C) D {
-		return D{Size: image.Pt(gtx.Dp(sessionTreeIndent)*p.depth, 0)}
+		w := gtx.Dp(sessionTreeIndent)*depth + gtx.Dp(p.inset)
+		return D{Size: image.Pt(w, 0)}
 	})}
 }
 

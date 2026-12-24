@@ -81,6 +81,7 @@ browser.Type(BrowserTypeOptions) None
 browser.Window(BrowserWindowOptions) None
 channels.CreateOwn(CreateOwnChannelOptions) Channel
 channels.Delete(ChannelIDOptions) None
+channels.Edit(EditChannelOptions) Channel
 channels.EditMembers(EditChannelMembersOptions) Channel
 channels.EditOwn(EditOwnChannelOptions) Channel
 channels.Handoff(ChannelHandoffOptions) ChannelPosted
@@ -675,6 +676,7 @@ Bot {
 	runState string
 	git BotGit
 	gitUnheld []BotGitUnheld
+	lastAt int64
 }
 
 MarkBotMemorySeenOptions {
@@ -1024,10 +1026,18 @@ Channel {
 	members []ChannelMember
 	unread int
 	lastAt int64
+	lastText string
+	lastAuthor string
 }
 
 ChannelIDOptions {
 	id string
+}
+
+EditChannelOptions {
+	id string
+	name,omitempty *string
+	topic,omitempty *string
 }
 
 EditChannelMembersOptions {
@@ -2727,6 +2737,7 @@ Session {
 	originSessionId string
 	originLabel string
 	forked bool
+	gitBot string
 	scheduledAt int64
 	scheduledPrompt string
 	scheduledBy string

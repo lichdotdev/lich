@@ -426,6 +426,8 @@ func (u *window) modelChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	content := optionContent(glyph, strings.Join(names, " · "))
 	w := u.footer.w(chipModel)
 	if working {
+		// an open panel nothing draws would still hold the toasts back
+		p.picker.panel.Close()
 		return th.Tooltip(&u.root, &w.tip, i18n.T("chat.option.busy")).Layout(gtx, func(gtx C) D {
 			return buttonFace(gtx, th, true, false, true, content)
 		})
@@ -469,6 +471,7 @@ func (u *window) modeChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, work
 func (u *window) optionChip(gtx C, th *ui.Theme, p *chatPane, id, title string, working bool, content footerContent, entries func() []ui.MenuEntry) D {
 	w := u.footer.w(id)
 	if working {
+		p.optionMenu(id).Close()
 		return th.Tooltip(&u.root, &w.tip, i18n.T("chat.option.busy")).Layout(gtx, func(gtx C) D {
 			return buttonFace(gtx, th, true, false, true, content)
 		})

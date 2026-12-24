@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -33,10 +34,6 @@ type blockView struct {
 	folder string
 	path   string // checkout, "" for the project root and gathered blocks
 	color  string // a folder's shared card color, "" for none
-	// look is the look of the bot that opened most of this folder's sessions,
-	// more than the sessions no bot opened (botOpenedIn): it leads the header
-	// in place of the folder glyph. "" for none.
-	look string
 	// checkouts is where a folder's + opens a session, titled like their
 	// blocks; nil for every other kind.
 	checkouts []launchCheckout
@@ -67,31 +64,30 @@ type sidebarView struct {
 	notice  string // the empty filter's sentence, "" while something matched
 	counts  map[sessionPhase]int
 	folders []string // every folder of the project, filter or not
-	// channels are the project's channels, in a section of their own over
-	// the blocks.
+	// bots says this is the Bots list, with the project's channels beside its
+	// blocks and order the keys of both, the latest active first.
+	bots     bool
 	channels []channelView
-	// channelsFolded and sessionsFolded are those sections folded under their
-	// heading; the bots' block folds as any block does.
-	channelsFolded, sessionsFolded bool
-	// sessionsMark is the folded sessions section's mark (collapsedMark).
-	sessionsMark string
+	order    []string
+	// named is every channel of the project, filter or not: the names a
+	// rename may not take.
+	named []api.Channel
 }
-
-// The keys of the sections that fold as a whole, stored as a block's fold is.
-const (
-	channelsSectionKey = "__section__:channels"
-	sessionsSectionKey = "__section__:sessions"
-)
 
 // foldKey is a block's entry in m.folds: the project id is hex, so the
 // separator cannot collide.
 func foldKey(projectID, blockKey string) string { return projectID + ":" + blockKey }
 
-// sidebarBlocks derives the shown project's blocks:
-// filter the stored list, group the survivors, and dress each block.
+// sidebarBlocks derives the rows of the shown project's list, Sessions or
+// Bots: filter the stored sessions, group the survivors and dress each block.
 func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.listLocked(f, m.listBotsLocked())
+}
+
+// listLocked is sidebarBlocks for the list bots picks. Callers hold m.mu.
+func (m *model) listLocked(f sidebarFilter, bots bool) sidebarView {
 	shown := m.shownProject()
 	if shown == nil {
 		return sidebarView{}
@@ -99,60 +95,42 @@ func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	p := *shown
 	seats := m.channels.seats()
 	maps.Copy(seats, m.bots.routineSeats())
+	owners := m.botOwners(shown.Sessions)
 	// A member's seat in a channel is opened from the channel, and a routine's
-	// own session from its bot: neither is listed.
-	p.Sessions = slices.DeleteFunc(slices.Clone(p.Sessions), func(s backend.Session) bool { return seats[s.ID] })
+	// own session from its bot: neither is listed. Each session is listed in
+	// one of the two lists.
+	p.Sessions = slices.DeleteFunc(slices.Clone(p.Sessions), func(s backend.Session) bool { return seats[s.ID] || (owners[s.ID] != "") != bots })
 	visible, matched := filterSessions(p.Sessions, f.query, p.Path, m.active, f.phases, m.phaseOfSession)
-	bots, rest := splitBots(visible, func(id string) bool { _, ok := m.bots.of(id); return ok })
-	blocks := sessionBlocks(rest)
-	// A folder's face reads the whole folder, so a search or a phase filter
-	// does not flip it; unfiltered, the blocks are the folder.
-	whole := map[string][]backend.Session{}
-	if f.narrows() {
-		_, allRest := splitBots(p.Sessions, func(id string) bool { _, ok := m.bots.of(id); return ok })
-		for _, b := range sessionBlocks(allRest) {
-			whole[b.key] = b.sessions
-		}
+	group := sessionBlocks
+	if bots {
+		group = func(sessions []backend.Session) []sessionBlock { return botBlocks(sessions, owners) }
 	}
-	// The chain a worker's origin walks runs through a seat, which the list
-	// above no longer holds.
-	origin := make(map[string]string, len(shown.Sessions))
-	for _, s := range shown.Sessions {
-		origin[s.ID] = s.OriginSessionID
-	}
-	if len(bots) > 0 {
-		blocks = append([]sessionBlock{{key: botsBlockKey, kind: blockBots, sessions: bots}}, blocks...)
-	}
+	blocks := group(visible)
 	v := sidebarView{
 		project: p.ID,
+		bots:    bots,
 		matched: matched,
 		counts:  phaseCounts(p.Sessions, f.query, p.Path, m.phaseOfSession),
 		folders: foldersOf(p.Sessions),
 	}
-	if !matched {
+	if bots {
+		v.channels, v.named = channelsShown(m.channelViews(p.ID), f), m.channels.of(p.ID)
+		v.matched = matched || len(v.channels) > 0
+		v.order = m.botsOrder(blocks, v.channels)
+		slices.SortStableFunc(blocks, func(a, b sessionBlock) int {
+			return cmp.Compare(slices.Index(v.order, a.key), slices.Index(v.order, b.key))
+		})
+	}
+	if !v.matched {
 		v.notice = noMatchNotice(f.query, f.phases)
 	}
 	pending := m.status.pending()
 	now := time.Now()
 	for _, b := range blocks {
-		members, ok := whole[b.key]
-		if !ok {
-			members = b.sessions
-		}
-		v.blocks = append(v.blocks, m.dressBlock(p, b, members, origin, pending, now))
+		v.blocks = append(v.blocks, m.dressBlock(p, b, pending, now))
 	}
 	m.hangEditors(v.blocks)
 	m.hangSeatPages(*shown, v.blocks, now)
-	v.channels = channelsShown(m.channelViews(p.ID), f)
-	v.channelsFolded = m.folds[foldKey(p.ID, channelsSectionKey)]
-	v.sessionsFolded = m.folds[foldKey(p.ID, sessionsSectionKey)]
-	if v.sessionsFolded {
-		var ids []string
-		for _, s := range rest {
-			ids = append(ids, s.ID)
-		}
-		v.sessionsMark = collapsedMark(pending, ids)
-	}
 	return v
 }
 
@@ -197,7 +175,7 @@ func (m *model) hangSeatPages(p backend.Project, blocks []blockView, now time.Ti
 		}
 		if c, member, ok := m.channels.seatOf(s.ID); ok {
 			title := i18n.T("bots.channels.seatTitle", i18n.Args{"name": member.Label, "channel": c.Name})
-			pages[member.SessionID] = append(pages[member.SessionID], seatPage{sv: m.viewOf(p, s, now), from: "#" + c.Name, title: title})
+			pages[member.SessionID] = append(pages[member.SessionID], seatPage{sv: m.viewOf(p, s, now), from: c.Name, title: title})
 		} else if r, ok := m.bots.ofRoutineSeat(s.ID); ok {
 			pages[r.SessionID] = append(pages[r.SessionID], seatPage{sv: m.viewOf(p, s, now), from: r.Name, title: r.Name})
 		}
@@ -210,13 +188,19 @@ func (m *model) hangSeatPages(p backend.Project, blocks []blockView, now time.Ti
 }
 
 // dressBlock reads one block into its view. Callers hold m.mu.
-func (m *model) dressBlock(p backend.Project, b sessionBlock, members []backend.Session, origin map[string]string, pending []pendingStatus, now time.Time) blockView {
+func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingStatus, now time.Time) blockView {
 	collapsed := m.folds[foldKey(p.ID, b.key)]
 	v := blockView{key: b.key, kind: b.kind, folder: b.folder, path: b.path, collapsed: collapsed}
 	ids := make([]string, 0, len(b.sessions))
 	for _, s := range b.sessions {
 		ids = append(ids, s.ID)
-		v.sessions = append(v.sessions, m.viewOf(p, s, now))
+		sv := m.viewOf(p, s, now)
+		sv.ofBot = b.kind == blockBots
+		v.sessions = append(v.sessions, sv)
+	}
+	// Once, here: the rows and the menu's descendants have to read the same tree.
+	if b.kind == blockBots {
+		v.sessions = hungUnder(v.sessions, strings.TrimPrefix(b.key, botBlockPrefix))
 	}
 	if collapsed {
 		v.mark = collapsedMark(pending, ids)
@@ -230,10 +214,7 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, members []backend.
 	switch b.kind {
 	case blockPinned:
 		v.title = i18n.T("sidebar.sessionGroup.pinned")
-	case blockBots:
-		v.title = i18n.T("bots.channels.botsSection")
 	case blockFolder:
-		v.look = m.botOpenedIn(members, origin)
 		v.title, v.color = b.folder, sharedColor(slices.DeleteFunc(slices.Clone(b.sessions), func(s backend.Session) bool { return s.Folder == "" }))
 		// A child drawn here by her mother is not filed here, so nothing
 		// painted her: she wears the folder's color unless she has her own.
@@ -249,57 +230,6 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, members []backend.
 		v.title = checkoutLabel(b.path, p.Path, p.ID)
 	}
 	return v
-}
-
-// botOpenedIn is the look of the bot that opened most of members, "" when none
-// opened more than the sessions no bot opened: a folder mixing openers leads
-// with the likeliest owner, the first drawn among bots tied. A session is its
-// bot's when the bot is the nearest ancestor on its origin chain, so a subagent
-// card a worker opened counts for the bot. A bot moved to a new session by a
-// runtime change still owns what its former session opened, the last one only
-// (api.Bot.Former), and that old chat, left open, counts for nobody. origin is
-// every session's origin, seats included, which the chain walks; a worker
-// closed mid-chain breaks it, its cards then count as nobody's. Callers hold m.mu.
-func (m *model) botOpenedIn(members []backend.Session, origin map[string]string) string {
-	owners := make([]api.Bot, len(members))
-	count := map[string]int{}
-	unowned, best := 0, 0
-	for i, s := range members {
-		if _, moved := m.bots.leftBy(s.ID); moved {
-			continue
-		}
-		bot, ok := m.botAbove(s.OriginSessionID, origin)
-		if !ok {
-			unowned++
-			continue
-		}
-		owners[i] = bot
-		count[bot.SessionID]++
-		best = max(best, count[bot.SessionID])
-	}
-	if best <= unowned {
-		return ""
-	}
-	for _, bot := range owners {
-		if bot.SessionID != "" && count[bot.SessionID] == best {
-			return bot.Look
-		}
-	}
-	return ""
-}
-
-// botAbove is the first bot on the origin chain from id upward. Callers hold m.mu.
-func (m *model) botAbove(id string, origin map[string]string) (api.Bot, bool) {
-	for seen := map[string]bool{}; id != "" && !seen[id]; id = origin[id] {
-		seen[id] = true
-		if bot, ok := m.bots.of(id); ok {
-			return bot, true
-		}
-		if bot, ok := m.bots.leftBy(id); ok {
-			return bot, true
-		}
-	}
-	return api.Bot{}, false
 }
 
 // phaseOfSession looks up a session's phase. Callers hold m.mu.
@@ -318,7 +248,7 @@ func (m *model) loadFolds(ctx context.Context) error {
 	}
 	projectID := shown.ID
 	var unread []string
-	keys := []string{botsBlockKey, channelsSectionKey, sessionsSectionKey}
+	var keys []string
 	for _, b := range sessionBlocks(shown.Sessions) {
 		// Up to 0.93 this key's block had a header and could be folded; with no
 		// header now, that stored fold would hide its sessions for good.

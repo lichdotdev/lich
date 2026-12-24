@@ -82,7 +82,7 @@ func organizeItems(sv *sessionView, folders []string, act *sidebarAction, startR
 			act.color, act.colorTo = sv.ID, name
 		})},
 	)
-	if !sv.guest {
+	if !sv.guest && !sv.ofBot {
 		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sessionCard.moveToFolder"), Icon: icFolder, Sub: cardFolderMenu(sv, folders, act, newFolder)})
 	}
 	if sv.split != "" {

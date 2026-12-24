@@ -133,6 +133,12 @@ func (c *Client) ReorderChannel(ctx context.Context, o api.ReorderChannelOptions
 	return callMethod(ctx, c, api.ChannelsReorder, o)
 }
 
+// EditChannel renames a channel or changes its topic.
+func (c *Client) EditChannel(ctx context.Context, o api.EditChannelOptions) error {
+	_, err := callMethod(ctx, c, api.ChannelsEdit, o)
+	return err
+}
+
 // DeleteChannel removes a channel and its thread.
 func (c *Client) DeleteChannel(ctx context.Context, id string) error {
 	_, err := callMethod(ctx, c, api.ChannelsDelete, api.ChannelIDOptions{ID: id})

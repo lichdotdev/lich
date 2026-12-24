@@ -145,15 +145,12 @@
     "agent": "代理"
   },
   "channels": {
-    "section": "频道",
-    "sessionsSection": "会话",
-    "botsSection": "机器人",
     "newItem": "频道",
     "open": "打开",
     "delete": "删除频道",
     "paused": "链条太长，已停止唤醒成员。发一条消息即可继续。",
     "waiting": "{name} 在等你",
-    "composer": "在 #{name} 发消息，@ 请成员回答",
+    "composer": "在 {name} 发消息，@ 请成员回答",
     "members": "成员",
     "first": "首位",
     "worked": "{name} 在自己的会话里工作了 {duration}",
@@ -162,8 +159,8 @@
     "waitingOn": {
       "other": "在等 {count} 个会话"
     },
-    "seatTitle": "#{channel} 里的 {name}",
-    "seatComposer": "给 #{channel} 里的 {name} 发消息",
+    "seatTitle": "{channel} 里的 {name}",
+    "seatComposer": "给 {channel} 里的 {name} 发消息",
     "addMember": "添加成员",
     "work": "工作",
     "noWork": "没有从这个频道打开的会话",
@@ -176,11 +173,16 @@
     "noBots": "频道成员只能是机器人，而这个项目还没有机器人。",
     "name": "名称",
     "namePlaceholder": "launch",
-    "nameTaken": "这个项目已经有 #{name} 了。",
+    "nameTaken": "这个项目已经有 {name} 了。",
     "topic": "主题",
     "topicPlaceholder": "周五发布",
     "picked": "{count} / {total}",
-    "firstHint": "回答你没有点名任何人的消息。"
+    "firstHint": "回答你没有点名任何人的消息。",
+    "you": "你",
+    "lastLine": "{name}：{text}",
+    "taken": "该名称已被使用",
+    "addTopic": "添加主题",
+    "noMessages": "暂无消息"
   },
   "kind": {
     "pr_opened": {
@@ -233,5 +235,9 @@
     "left": "{bot} 现在在 {provider} 上运行。此聊天仍使用 {old}。",
     "handOff": "交接",
     "openNew": "打开新聊天"
+  },
+  "empty": {
+    "title": "还没有机器人",
+    "description": "机器人是带角色的会话，能记住事情，也能自己干活。"
   }
 }

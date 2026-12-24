@@ -17,7 +17,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// The Services button is the app rail's third while a project is on screen,
+// The Services button is the app rail's fourth while a project is on screen,
 // and a click on it asks for the screen.
 func TestTheRailsServicesButtonOpensTheScreen(t *testing.T) {
 	f := topbarFrame{project: true, services: servicesTally{up: 1, total: 2}}
@@ -33,7 +33,7 @@ func TestTheRailsServicesButtonOpensTheScreen(t *testing.T) {
 	r.frame()
 	// The rig draws at one pixel a dp.
 	row := float32(ui.RowHeight + appRailGap)
-	r.click(t, f32.Pt(float32(appRailWidth)/2, float32(topbarHeight+appRailPad)+2*row+float32(ui.RowHeight)/2))
+	r.click(t, f32.Pt(float32(appRailWidth)/2, float32(topbarHeight+appRailPad)+3*row+float32(ui.RowHeight)/2))
 	if !act.services {
 		t.Error("a click on the Services button asked for nothing")
 	}

@@ -366,6 +366,9 @@ type Session struct {
 	// Forked is whether the session was born branching its origin's
 	// conversation, rather than delegated or opened as a subagent.
 	Forked bool `json:"forked"`
+	// GitBot is the bot the session that opened this one worked for, "" for
+	// none: it outlives that session's row.
+	GitBot string `json:"gitBot"`
 	// ScheduledAt is when the prompt below is due, in unix seconds, 0 for a
 	// session with nothing waiting. It rides the session row so the card that
 	// draws the countdown and the relay that delivers it read the same hydration

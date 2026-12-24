@@ -37,6 +37,7 @@ type channelDialog struct {
 func (d *channelDialog) show(projectID string, bots []backend.Session) {
 	d.projectID, d.open, d.first = projectID, true, ""
 	d.name.SingleLine, d.topic.SingleLine = true, true
+	d.name.MaxLen = api.ChannelNameLimit
 	d.name.SetText("")
 	d.topic.SetText("")
 	d.bots = bots
@@ -121,7 +122,6 @@ func (u *window) layoutChannelDialog(gtx C, th *ui.Theme) {
 func (u *window) channelDialogBody(gtx C, th *ui.Theme, taken bool) D {
 	d := &u.channels.newChannel
 	name := th.InputGroup(&d.name, i18n.T("bots.channels.namePlaceholder"))
-	name.Start = ui.InputGroupAddon{Items: []layout.Widget{th.InputGroupText("#")}}
 	name.Invalid = taken
 	children := []layout.FlexChild{
 		layout.Rigid(th.Label(i18n.T("bots.channels.name")).Layout), ui.VGap(1.5),

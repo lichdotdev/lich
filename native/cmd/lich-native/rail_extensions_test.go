@@ -43,8 +43,8 @@ func railButtonAt(n int) f32.Point {
 }
 
 // afterUsage is the row of the first extension with no project on screen:
-// Agents, Pull requests and Usage come before it.
-const afterUsage = 3
+// Sessions, Bots, Pull requests and Usage come before it.
+const afterUsage = 4
 
 func TestAnExtensionsScreenOpensFromTheRailAfterUsage(t *testing.T) {
 	r, act := extensionRailRig(700, topbarFrame{extensions: screens(2, api.ExtensionRunning)})
@@ -91,13 +91,17 @@ func TestARailButtonOfAnExtensionWearsItsStateAndPicture(t *testing.T) {
 	if got := at(api.ExtensionRunning, extensionKey{}, 0, 0); got != opaque(blue) {
 		t.Errorf("the picture draws %v, want its own blue", got)
 	}
-	// The dot's middle: 6 in from the button's right and 2 from its top, then
-	// the 2 of its ring and half its 8.
-	dotX, dotY := int(appRailButtonW)/2-12, 8-int(ui.RowHeight)/2
-	for status, want := range map[string]color.NRGBA{api.ExtensionRestarting: th.ToneWait, api.ExtensionFailed: th.Destructive, api.ExtensionRunning: blue} {
+	// The dot's middle: 8 in from the button's right and from its top. It
+	// falls just past the picture, so what a running one leaves uncovered is
+	// read 2 to its left.
+	dotX, dotY := int(appRailButtonW)/2-8, 8-int(ui.RowHeight)/2
+	for status, want := range map[string]color.NRGBA{api.ExtensionRestarting: th.ToneWait, api.ExtensionFailed: th.Destructive} {
 		if got := at(status, extensionKey{}, dotX, dotY); got != opaque(want) {
 			t.Errorf("%s: the corner is %v, want %v", status, got, want)
 		}
+	}
+	if got := at(api.ExtensionRunning, extensionKey{}, dotX-2, dotY); got != opaque(blue) {
+		t.Errorf("running: the corner is %v, want the picture uncovered", got)
 	}
 	edge := -int(appRailButtonW)/2 + 3
 	if got := at(api.ExtensionRunning, key, edge, 0); got != opaque(th.Over(th.Accent)) {
@@ -142,8 +146,8 @@ func TestTheRailsMenuReachesTheLastExtension(t *testing.T) {
 		t.Errorf("the menu's last row is %v, want %v", a.act.extension, want)
 	}
 	*a.act = topbarAction{}
-	a.click(t, a.spot(t, "agents"))
-	if !a.act.agents {
+	a.click(t, a.spot(t, "sessions"))
+	if !a.act.sessions {
 		t.Error("Agents left the rail with the extensions")
 	}
 }
@@ -154,7 +158,7 @@ func TestOneRailButtonIsLitAroundAnExtensionsScreen(t *testing.T) {
 	board, other := extensionKey{"x0", "main"}, extensionKey{"x1", "main"}
 	actions := map[string]topbarAction{
 		"board": {extension: board}, "other": {extension: other}, "pulls": {pulls: true}, "services": {services: true},
-		"usage": {usage: true}, "extensions": {extensions: true}, "settings": {settings: true}, "agents": {agents: true},
+		"usage": {usage: true}, "extensions": {extensions: true}, "settings": {settings: true}, "sessions": {sessions: true}, "bots": {bots: true},
 	}
 	for name, action := range actions {
 		if name == "board" {
@@ -172,7 +176,7 @@ func TestOneRailButtonIsLitAroundAnExtensionsScreen(t *testing.T) {
 			t.Helper()
 			f := u.topbarFrame(C{}, stageView{hasConsole: u.model.projectScreenShown()}, 0)
 			var on []string
-			for button, is := range map[string]bool{"agents": f.agents, "pulls": f.pulls, "services": f.servicesOpen, "usage": f.usage,
+			for button, is := range map[string]bool{"sessions": f.agents && !f.bots, "bots": f.agents && f.bots, "pulls": f.pulls, "services": f.servicesOpen, "usage": f.usage,
 				"extensions": f.extensionsOpen, "settings": f.settings, "board": f.extension == board, "other": f.extension == other} {
 				if is {
 					on = append(on, button)
