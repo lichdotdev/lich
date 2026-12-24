@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/relay"
 	"github.com/lichdotdev/lich/internal/spawn"
 )
@@ -82,7 +83,7 @@ func (c *client) file(args []string) error {
 	if *asJSON {
 		return c.emit(filed)
 	}
-	fmt.Fprint(c.stdout, filedText(filed))
+	fmt.Fprint(c.stdout, filedText(c.lang(), filed))
 	return nil
 }
 
@@ -140,8 +141,10 @@ func (c *client) colorFolder(args []string) error {
 
 // filedText says where the session is now, and where it came out of when the
 // answer is that it is in no folder.
-func filedText(filed spawn.Filed) string {
+func filedText(lang prompt.Lang, filed spawn.Filed) string {
 	switch {
+	case filed.FolderIgnored:
+		return strings.TrimSpace(prompt.For(lang).FolderIgnored) + "\n"
 	case filed.Folder != "":
 		return fmt.Sprintf("Filed %q under %q.\n", filed.Label, filed.Folder)
 	case filed.Previous != "":
@@ -230,7 +233,7 @@ var folderTools = []mcpTool{
 			if err != nil {
 				return "", err
 			}
-			return filedText(filed), nil
+			return filedText(c.lang(), filed), nil
 		},
 	},
 	{

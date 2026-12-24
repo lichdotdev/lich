@@ -8,8 +8,8 @@ import (
 )
 
 // OpenSeat opens the session a member talks in one channel from: Handoff's
-// successor (the member's checkout, folder, provider, model, effort and
-// profile) that also keeps the member's files key, so a sandbox binds the seat
+// successor (the member's checkout, provider, model, effort and profile, in
+// no folder) that also keeps the member's files key, so a sandbox binds the seat
 // the member's notes: a bot's home (bots.Service.SpawnOf), else its artifacts.
 // label names it at birth: a rename after the start races the provider's own
 // naming.
@@ -25,10 +25,10 @@ type SeatOptions struct {
 }
 
 // OpenSeatOn is a seat born on another provider, model or effort, and not lean:
-// a bot moved to a new runtime, its own chat from then on.
+// a bot moved to a new runtime, its own chat from then on, in the folder it was.
 func (s *Service) OpenSeatOn(ctx context.Context, o SeatOptions) (Session, error) {
 	return s.openSession(ctx, request{
-		fromID: o.Member, kind: o.Kind, model: o.Model, effort: o.Effort, profile: o.Profile, handoff: true, sharesFiles: true, label: o.Label,
+		fromID: o.Member, kind: o.Kind, model: o.Model, effort: o.Effort, profile: o.Profile, handoff: true, sharesFiles: true, replaces: true, label: o.Label,
 	})
 }
 

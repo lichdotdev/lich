@@ -77,7 +77,11 @@ func (s *Service) Self(ctx context.Context, opts SelfOptions) (Peer, error) {
 	for _, p := range projects {
 		for _, sess := range p.Sessions {
 			if sess.ID == id {
-				return s.peerOf(p, sess), nil
+				self := s.peerOf(p, sess)
+				if self.UnderBot, err = s.sessions.BotSession(id); err != nil {
+					return Peer{}, err
+				}
+				return self, nil
 			}
 		}
 	}

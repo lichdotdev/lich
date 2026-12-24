@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -343,8 +344,8 @@ func mcpDiscovery(lang prompt.Lang, cards string) map[string]any {
 
 // markModern adds what a modern result carries over a legacy one. Both are
 // cached privately, since one session's copy is not another's: discovery's
-// briefing is written in the calling session's language, and a subagent card is
-// listed fewer tools (offeredTools).
+// briefing is written in the calling session's language, and a subagent card or a
+// bot's session is listed fewer tools (offeredTools).
 func markModern(method string, result map[string]any, version string) {
 	result["resultType"] = "complete"
 	result["_meta"] = map[string]any{"io.modelcontextprotocol/serverInfo": mcpServerInfo(version)}
@@ -412,7 +413,8 @@ func mcpText(text string, failed bool) map[string]any {
 }
 
 // offeredTools is the tool list this server shows: a subagent card gets
-// cardTools, everything else every tool. A session lich cannot name is offered
+// cardTools, everything else every tool, and a session that works for a bot
+// either one without the folders (botSessionTools). A session lich cannot name is offered
 // everything, as before lich knew cards.
 func (c *client) offeredTools(ctx context.Context) []mcpTool {
 	if c.sessionID() == "" {
@@ -423,10 +425,35 @@ func (c *client) offeredTools(ctx context.Context) []mcpTool {
 		fmt.Fprintf(c.stderr, "lich mcp: offering every tool, since this session's subagent depth could not be read: %v\n", err)
 		return mcpTools
 	}
+	tools := mcpTools
 	if self.Subagent > 0 {
-		return cardTools
+		tools = cardTools
 	}
-	return mcpTools
+	if self.UnderBot {
+		tools = botSessionTools(tools)
+	}
+	return tools
+}
+
+const botOpenUsage = " The new session stays under your bot in the sidebar, in no folder."
+
+// botSessionTools is tools for a session that works for a bot, whose sessions
+// are filed in no folder: no folder tools, and open_session without one.
+func botSessionTools(tools []mcpTool) []mcpTool {
+	tools = slices.DeleteFunc(slices.Clone(tools), func(tool mcpTool) bool {
+		return slices.ContainsFunc(folderTools, func(folder mcpTool) bool { return folder.Name == tool.Name })
+	})
+	for i, tool := range tools {
+		if tool.Name != "open_session" {
+			continue
+		}
+		properties := maps.Clone(tool.Schema["properties"].(map[string]any))
+		delete(properties, "folder")
+		tools[i].Schema = maps.Clone(tool.Schema)
+		tools[i].Schema["properties"] = properties
+		tools[i].Description += botOpenUsage
+	}
+	return tools
 }
 
 func mcpToolList(tools []mcpTool) []map[string]any {

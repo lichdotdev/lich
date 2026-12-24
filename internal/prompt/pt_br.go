@@ -191,6 +191,7 @@ Esta sessão tem um navegador próprio (ferramentas browser_*). Ele roda sem jan
 	LargeTargetCLI:        "O contexto da sessão %[1]q tem cerca de %[2]dk tokens, e cada chamada que ela faz ao modelo lê tudo de novo. Uma tarefa que não precisa do que essa sessão já sabe sai mais barata numa sessão nova (`lich open`).\n",
 	OpenedProject:         "projeto %q",
 	OpenedWorktree:        "%[1]s, na worktree %[2]s",
+	FolderIgnored:         " A pasta foi ignorada: as sessões de um bot ficam embaixo dele na barra lateral, e o lich não as arquiva.",
 	OpenedConfined: " Ela roda confinada: um home vazio com só o estado do próprio agente, a " +
 		"máquina somente leitura, e escrita só dentro do checkout dela.",
 	OpenedSession: "Sessão %[1]q (%[2]s) aberta em %[3]s.%[4]s\n" +
