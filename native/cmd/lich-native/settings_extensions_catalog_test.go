@@ -196,14 +196,15 @@ func extensionFrames(s *settingsScreen) *frameRig {
 func TestThePageIsInstalledOverAvailable(t *testing.T) {
 	s := catalogScreen(t, &extensionBackend{}, testCatalog())
 	installed, available := i18n.T("settings.market.installed"), i18n.T("settings.market.available")
-	empty, none := i18n.T("settings.extensionsSettings.installedEmpty"), i18n.T("settings.extensionsSettings.catalog.noMatch")
+	none := i18n.T("settings.extensionsSettings.catalog.noMatch")
 	r := extensionFrames(s)
-	if !r.showsAll(installed, empty, available, "LichNotes") {
+	// The drawing: with nothing installed the page starts at Available.
+	if !r.showsAll(available, "LichNotes") || r.shows(installed) {
 		t.Errorf("nothing installed: %s", r.drawn())
 	}
 	s.extensions.store.setStatus(backend.Extension{ID: "local", Name: "Local", Status: api.ExtensionRunning})
 	r.frames(2)
-	if !r.showsAll(installed, "Local", available) || r.shows(empty) {
+	if !r.showsAll(installed, "Local", available) {
 		t.Errorf("one installed: %s", r.drawn())
 	}
 	s.extensions.page.query.SetText("zzz")
@@ -368,5 +369,43 @@ func TestTheSkeletonRowStandsAsTallAsALoadedOne(t *testing.T) {
 	want := drawn(func(gtx C) D { return loaded.layout(gtx, th) }, 600).Y
 	if got := drawn(func(gtx C) D { return marketSkeleton(gtx, th) }, 600).Y; got != want {
 		t.Errorf("skeleton %d tall, a row %d", got, want)
+	}
+}
+
+// A running row says nothing of its state; the others say it in the last
+// line, offer Restart only when it failed, and Remove once the catalog took it
+// down.
+func TestAnInstalledRowSaysItsState(t *testing.T) {
+	restart, remove := i18n.T("settings.extensionsSettings.restart"), i18n.T("settings.extensionsSettings.removeMenuItem")
+	for _, c := range []struct {
+		name            string
+		e               backend.Extension
+		says            string
+		restart, remove bool
+	}{
+		{"running", backend.Extension{Status: api.ExtensionRunning}, "", false, false},
+		{"stopped", backend.Extension{Status: api.ExtensionStopped}, extensionStatusText(api.ExtensionStopped), false, false},
+		{"restarting", backend.Extension{Status: api.ExtensionRestarting}, extensionStatusText(api.ExtensionRestarting), false, false},
+		{"failed", backend.Extension{Status: api.ExtensionFailed, Error: "exit status 1"}, extensionStatusText(api.ExtensionFailed), true, false},
+		{"invalid", backend.Extension{Status: api.ExtensionInvalid, Error: "no program"}, extensionStatusText(api.ExtensionInvalid), false, false},
+		{"revoked", backend.Extension{Status: api.ExtensionStopped, Revoked: "reads files"}, "", false, true},
+	} {
+		s := catalogScreen(t, &extensionBackend{}, testCatalog())
+		c.e.ID, c.e.Name, c.e.Description = "local", "Local", "A local board"
+		s.extensions.store.setStatus(c.e)
+		r := extensionFrames(s)
+		r.settle(t)
+		for _, state := range []string{api.ExtensionStopped, api.ExtensionRestarting, api.ExtensionFailed, api.ExtensionInvalid} {
+			if word := extensionStatusText(state); r.shows(word) != (word == c.says) {
+				t.Errorf("%s: %q drawn %v:\n%s", c.name, word, r.shows(word), r.drawn())
+			}
+		}
+		if r.shows(restart) != c.restart || r.shows(remove) != c.remove {
+			t.Errorf("%s: Restart %v, Remove %v", c.name, r.shows(restart), r.shows(remove))
+		}
+		// The description stays, but for why it is invalid or was taken down.
+		if described := c.e.Status != api.ExtensionInvalid && c.e.Revoked == ""; r.shows("A local board") != described {
+			t.Errorf("%s: description drawn %v", c.name, !described)
+		}
 	}
 }

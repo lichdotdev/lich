@@ -36,6 +36,7 @@ var (
 	// marketTwoColumns is the narrowest page that holds two rows to a line,
 	// marketStacked the widest row whose buttons go under its text.
 	marketTwoColumns = unit.Dp(880)
+	marketErrorW     = ui.Space(90)
 	marketStacked    = unit.Dp(420)
 )
 
@@ -450,7 +451,7 @@ func marketBackButton(gtx C, th *ui.Theme, click *ui.Clickable, label string) D 
 
 // marketHead is a detail page's cover, name and line, its actions at the
 // right, under them on a narrow page.
-func marketHead(gtx C, th *ui.Theme, cover func(C, *ui.Theme) D, name string, official bool, line string, actions []layout.Widget) D {
+func marketHead(gtx C, th *ui.Theme, cover func(C, *ui.Theme) D, name string, official bool, line, failed string, actions []layout.Widget) D {
 	var buttons []layout.FlexChild
 	for i, a := range actions {
 		if i > 0 {
@@ -458,9 +459,21 @@ func marketHead(gtx C, th *ui.Theme, cover func(C, *ui.Theme) D, name string, of
 		}
 		buttons = append(buttons, layout.Rigid(a))
 	}
-	right := func(gtx C) D {
+	row := func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, buttons...)
+	}
+	right := row
+	if failed != "" {
+		right = func(gtx C) D {
+			gtx.Constraints.Min = image.Point{}
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(marketErrorW))
+			return layout.Flex{Axis: layout.Vertical, Alignment: layout.End}.Layout(gtx,
+				layout.Rigid(th.Text(ui.TextXS, failed).In(th.Destructive).Wrapped().Layout),
+				ui.VGap(2),
+				layout.Rigid(row),
+			)
+		}
 	}
 	stacked := gtx.Constraints.Max.X < gtx.Dp(marketNarrow)
 	head := func(gtx C) D {

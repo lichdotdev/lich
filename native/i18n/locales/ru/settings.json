@@ -846,7 +846,6 @@
     "remove": "Удалить",
     "removeMenuItem": "Удалить…",
     "restart": "Перезапустить",
-    "installedEmpty": "Пока ничего не установлено.",
     "rowOptions": "Параметры {name}",
     "installRow": "Установить расширение",
     "installSearchWords": "расширения добавить установить плагин mod github репозиторий релиз папка",

@@ -94,6 +94,7 @@ type extensionRowState struct {
 	update, remove ui.Clickable
 	menu, context  ui.MenuState
 	moreTip        ui.Tooltip
+	state          ui.Tooltip
 }
 
 // extensionsSettings is the Marketplace's Extensions page: what the store

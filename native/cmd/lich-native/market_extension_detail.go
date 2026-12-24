@@ -87,8 +87,8 @@ func (s *settingsScreen) extensionDetail(th *ui.Theme, cat *backend.ExtensionCat
 	return []layout.Widget{back, s.extensionHead(th, d), s.extensionColumns(th, d)}
 }
 
-// extensionHead is the cover, name, description and what can be done, with
-// why it failed under them.
+// extensionHead is the cover, name, description and what can be done, why the
+// last of it failed above the buttons.
 func (s *settingsScreen) extensionHead(th *ui.Theme, d extensionPageData) layout.Widget {
 	return func(gtx C) D {
 		p := &s.extensions
@@ -98,19 +98,33 @@ func (s *settingsScreen) extensionHead(th *ui.Theme, d extensionPageData) layout
 				s.prepareInstall(installFromCatalog, d.entry.Repo)
 				gtx.Execute(op.InvalidateCmd{})
 			}
-			return withErrorLine(gtx, th, p.snapshot().errorAt(installFromCatalog), 0, func(gtx C) D {
-				return marketHead(gtx, th, s.listingCover(d.entry), entryName(d.entry), d.entry.Official, entryDescription(d.entry),
-					[]layout.Widget{s.reviewInstall(th, d.cat, d.entry, &l.install)})
-			})
+			actions := append(s.readmeLink(gtx, th, d), s.reviewInstall(th, d.cat, d.entry, &l.install))
+			return marketHead(gtx, th, s.listingCover(d.entry), entryName(d.entry), d.entry.Official, entryDescription(d.entry),
+				p.snapshot().errorAt(installFromCatalog), actions)
 		}
 		e := *d.installed
 		r := p.row(e.ID)
 		s.extensionClicks(gtx, e, r)
-		actions := append(s.extensionButtons(th, e, r), func(gtx C) D { return s.extensionMore(gtx, th, e, r, s.extensionMenu(e)) })
-		return withErrorLine(gtx, th, p.snapshot().errorAt(errAtRow(e.ID)), 0, func(gtx C) D {
-			return marketHead(gtx, th, s.installedCover(e, d.entry), extensionName(e), d.listed && d.entry.Official, extensionDescription(e), actions)
-		})
+		actions := append(s.readmeLink(gtx, th, d), s.extensionButtons(th, e, r)...)
+		actions = append(actions, func(gtx C) D { return s.extensionMore(gtx, th, e, r, s.extensionMenu(e)) })
+		return marketHead(gtx, th, s.installedCover(e, d.entry), extensionName(e), d.listed && d.entry.Official, extensionDescription(e),
+			p.snapshot().errorAt(errAtRow(e.ID)), actions)
 	}
+}
+
+// readmeLink is README on GitHub before the page's buttons, none for an
+// extension the catalog does not list.
+func (s *settingsScreen) readmeLink(gtx C, th *ui.Theme, d extensionPageData) []layout.Widget {
+	if !d.listed {
+		return nil
+	}
+	g := &s.extensions.page
+	if g.readme.Clicked(gtx) {
+		go func() { _ = s.client.OpenExternal(s.ctx, d.entry.Repo) }()
+	}
+	b := th.Button(&g.readme, i18n.T("settings.extensionsSettings.catalog.readme"))
+	b.Variant, b.Size, b.Icon = ui.VariantGhost, ui.SizeSM, icThemeRepo
+	return []layout.Widget{b.Layout}
 }
 
 // extensionColumns is the screenshots with About at their right, under them on
@@ -213,10 +227,6 @@ func builtFor(e extension.CatalogEntry) string {
 // extensionAbout is the facts, that it runs as you and what else it can do,
 // why it fails, and the way to its README.
 func (s *settingsScreen) extensionAbout(gtx C, th *ui.Theme, d extensionPageData) D {
-	g := &s.extensions.page
-	if g.readme.Clicked(gtx) {
-		go func() { _ = s.client.OpenExternal(s.ctx, d.entry.Repo) }()
-	}
 	children := []layout.FlexChild{
 		layout.Rigid(th.Text(ui.TextSM, i18n.T("settings.market.about")).Weight(font.SemiBold).Layout),
 		ui.VGap(3),
@@ -240,11 +250,6 @@ func (s *settingsScreen) extensionAbout(gtx C, th *ui.Theme, d extensionPageData
 		layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.extensionsSettings.catalog.runsAsYou")).Muted().Wrapped().Layout))
 	if names := d.permissions(); len(names) > 0 {
 		children = append(children, ui.VGap(3), layout.Rigid(func(gtx C) D { return permissionList(gtx, th, names, nil) }))
-	}
-	if d.listed {
-		children = append(children, ui.VGap(4), layout.Rigid(func(gtx C) D {
-			return th.TrailingIconLink(gtx, &g.readme, i18n.T("settings.extensionsSettings.catalog.readme"), icThemeRepo)
-		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }

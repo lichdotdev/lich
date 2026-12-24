@@ -75,7 +75,7 @@ func (s *settingsScreen) themeHead(th *ui.Theme, v appearanceView, m marketPack)
 			}
 			actions = append(actions, func(gtx C) D { return s.packMore(gtx, th, m, r) })
 		}
-		return marketHead(gtx, th, themeThumb(m.cover()), m.name, m.official, strings.Join(line, " · "), actions)
+		return marketHead(gtx, th, themeThumb(m.cover()), m.name, m.official, strings.Join(line, " · "), "", actions)
 	}
 }
 

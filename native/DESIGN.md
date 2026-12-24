@@ -2045,9 +2045,15 @@ listing is found by the search, and the listed ones come newest first.
 - **Search** is a field on `Raised()` with what narrows or adds after it: the All, Dark and Light group on
   Themes, and Install from… (a `DropdownPanel`). Under `marketNarrow` they wrap below the field.
 - **States.** Skeleton rows while the catalog is read; a failed read says so with Try again and leaves
-  Installed usable; a search with no result says it in one muted line; "Nothing installed yet." under Installed.
+  Installed usable; a search with no result says it in one muted line. With nothing installed there is no
+  Installed heading: the page starts at Available.
+- **A running extension says nothing.** Failed, Restarting, Stopped and Invalid take the row's last line in
+  their tone, its tooltip holding the source, the error and the permissions. Failed offers Restart, on the row
+  and in the menu of any that is not running; an invalid one says why where the description goes; one taken
+  out of the catalog says why there in `Destructive`, with Remove… and no last line.
 - **A detail is a page**, not a dialog: Back, the cover, name and buttons on one head, then what is read. An
-  extension's screenshots stand left of About (facts, permissions, README), under it in a narrow page. A
+  extension's head carries README on GitHub before its buttons, and why the last install or restart failed
+  above them. Its screenshots stand left of About (facts, permissions), under it in a narrow page. A
   theme's variants are its painted covers, two to a line while each keeps 300px, each with Use or Try.
 - **Permissions are always asked.** Review & install and Review update open the confirmation with author,
   source and permissions, from a row, a detail, the update toast and Install from… alike. No path installs or

@@ -820,7 +820,6 @@
     "remove": "Remove",
     "removeMenuItem": "Remove…",
     "restart": "Restart",
-    "installedEmpty": "Nothing installed yet.",
     "rowOptions": "Options for {name}",
     "installRow": "Install an extension",
     "installSearchWords": "extensions add install plugin mod github repository release folder",

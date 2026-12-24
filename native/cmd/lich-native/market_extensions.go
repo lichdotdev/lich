@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"image/color"
 	"slices"
 	"strings"
@@ -100,10 +101,7 @@ func (s *settingsScreen) extensionsPage(th *ui.Theme) []layout.Widget {
 			matched = append(matched, e)
 		}
 	}
-	switch {
-	case len(installed) == 0 && query == "":
-		rows = append(rows, marketHeading(th, i18n.T("settings.market.installed"), nil), mutedLine(th, i18n.T("settings.extensionsSettings.installedEmpty")))
-	case len(matched) > 0:
+	if len(matched) > 0 {
 		rows = append(rows, marketHeading(th, i18n.T("settings.market.installed"), s.extensionCheck(th, installed)),
 			marketGrid(len(matched), func(gtx C, i int) D { return s.installedExtension(gtx, th, cat, matched[i]) }))
 	}
@@ -343,7 +341,7 @@ func (s *settingsScreen) installedExtension(gtx C, th *ui.Theme, cat *backend.Ex
 	entries := func() []ui.MenuEntry { return s.extensionMenu(e) }
 	row := marketRow{
 		state: &r.row, name: extensionName(e), official: listed && entry.Official,
-		cover: s.installedCover(e, entry), desc: extensionSecondLine(e), meta: extensionMeta(e, entry, listed),
+		cover: s.installedCover(e, entry), desc: extensionSecondLine(e), meta: s.extensionMeta(e, entry, listed, r),
 		forceHover: r.menu.Opened() || r.context.Opened(),
 		actions: func(th *ui.Theme) []layout.Widget {
 			out := s.extensionButtons(th, e, r)
@@ -417,16 +415,16 @@ func (p *extensionsSettings) updateButton(th *ui.Theme, e backend.Extension, r *
 }
 
 // extensionSecondLine is why the catalog took a revoked extension down or why
-// a broken one does not run, else its description, else where it came from:
-// the manifest asks a description only of a listed one.
+// an invalid one cannot run, else its description, else where it came from: the
+// manifest asks a description only of a listed one.
 func extensionSecondLine(e backend.Extension) func(gtx C, th *ui.Theme) D {
 	return func(gtx C, th *ui.Theme) D {
 		label := th.Text(ui.TextXS, extensionSourceLine(e)).Mono().Muted()
 		switch {
 		case e.Revoked != "":
 			label = th.Text(ui.TextXS, i18n.T("settings.extensionsSettings.removedFromCatalog", i18n.Args{"reason": e.Revoked})).In(th.Destructive)
-		case e.Error != "":
-			label = th.Text(ui.TextXS, e.Error).In(extensionStatusTone(th, e.Status))
+		case e.Status == api.ExtensionInvalid && e.Error != "":
+			label = th.Text(ui.TextXS, e.Error).Muted()
 		case extensionDescription(e) != "":
 			label = th.Text(ui.TextXS, extensionDescription(e)).Muted()
 		}
@@ -444,26 +442,53 @@ func rowStatus(e backend.Extension) string {
 	return e.Status
 }
 
-// extensionMeta is the status of one that is not running, then the publisher
-// and when the listing was updated, or where an unlisted one came from.
-func extensionMeta(e backend.Extension, entry extension.CatalogEntry, listed bool) func(gtx C, th *ui.Theme) D {
-	return func(gtx C, th *ui.Theme) D {
-		var rest layout.Widget
-		if listed {
-			rest = func(gtx C) D { return listingMeta(entry)(gtx, th) }
-		} else {
-			rest = th.Text(ui.Text2XS, extensionSourceLine(e)).In(th.Dim()).Truncated().Layout
-		}
-		status := rowStatus(e)
-		if status == api.ExtensionRunning || status == "" {
-			return rest(gtx)
-		}
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Text(ui.Text2XS, extensionStatusText(status)).In(extensionStatusTone(th, status)).Layout),
-			ui.Gap(2),
-			layout.Flexed(1, rest),
-		)
+// extensionMeta is the row's last line: the state of one that is not running,
+// else the publisher and when the listing was updated, or where an unlisted one
+// came from. A revoked one says nothing more.
+func (s *settingsScreen) extensionMeta(e backend.Extension, entry extension.CatalogEntry, listed bool, r *extensionRowState) func(gtx C, th *ui.Theme) D {
+	switch {
+	case e.Revoked != "":
+		return nil
+	case e.Status != api.ExtensionRunning && e.Status != "":
+		return func(gtx C, th *ui.Theme) D { return s.extensionStatus(gtx, th, e, r) }
+	case listed:
+		return listingMeta(entry)
 	}
+	return func(gtx C, th *ui.Theme) D {
+		return th.Text(ui.Text2XS, extensionSourceLine(e)).In(th.Dim()).Truncated().Layout(gtx)
+	}
+}
+
+// extensionStatus is the state's word; its tooltip holds where the extension
+// came from, why it failed and what it may do.
+func (s *settingsScreen) extensionStatus(gtx C, th *ui.Theme, e backend.Extension, r *extensionRowState) D {
+	word := th.Text(ui.Text2XS, extensionStatusText(e.Status)).In(extensionStatusTone(th, e.Status))
+	// The word keeps its own width, so the tooltip stands on it.
+	gtx.Constraints.Min = image.Point{}
+	if extensionSourceLine(e) == "" && e.Error == "" && len(e.Permissions) == 0 {
+		return word.Layout(gtx)
+	}
+	return th.TooltipCard(s.root, &r.state, func(gtx C) D { return statusTip(gtx, th.On(th.Popover), e) }).Layout(gtx, word.Layout)
+}
+
+func statusTip(gtx C, th *ui.Theme, e backend.Extension) D {
+	var children []layout.FlexChild
+	add := func(w layout.Widget) {
+		if len(children) > 0 {
+			children = append(children, ui.VGap(3))
+		}
+		children = append(children, layout.Rigid(w))
+	}
+	if src := extensionSourceLine(e); src != "" {
+		add(th.Text(ui.TextXS, src).Mono().Muted().Wrapped().Layout)
+	}
+	if e.Error != "" {
+		add(th.Text(ui.TextXS, e.Error).Mono().Wrapped().Layout)
+	}
+	if len(e.Permissions) > 0 {
+		add(func(gtx C) D { return permissionList(gtx, th, e.Permissions, nil) })
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
 // extensionStatusTone is the status word's color: the destructive tone for
@@ -475,7 +500,7 @@ func extensionStatusTone(th *ui.Theme, status string) color.NRGBA {
 	case api.ExtensionRestarting:
 		return th.ToneWait
 	}
-	return th.MutedForeground
+	return th.Dim()
 }
 
 // extensionMore is the ⋯ and the menu it opens.
