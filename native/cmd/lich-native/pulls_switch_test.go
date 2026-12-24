@@ -161,6 +161,7 @@ func TestPullsReopenedOnTheSameProjectKeepsItsPlace(t *testing.T) {
 
 func TestPullsLateCommentLandsOnItsOwnProject(t *testing.T) {
 	s := newSwitchRig(t, api.ForgeGitHub)
+	s.u.pulls.openPR(7)
 	s.u.pulls.view.talk.comment.SetText("sent from a")
 	s.u.applyTalk("/a", 7, pullsAction{comment: "sent from a"})
 	waitFor(t, "the comment in flight", func() bool { return s.u.pulls.view.busyNow() == "comment" })
@@ -373,6 +374,7 @@ func TestPullsFailedWritesKeepTheirDrafts(t *testing.T) {
 	s := newSwitchRig(t, api.ForgeGitHub)
 	v := &s.u.pulls.view
 	release := heldWrites(t, s.u, http.StatusInternalServerError, "")
+	s.u.pulls.openPR(7)
 	v.talk.comment.SetText("c")
 	v.submit.summary.SetText("s")
 	v.edit.url = "ua"
@@ -388,6 +390,7 @@ func TestPullsFailedWritesKeepTheirDrafts(t *testing.T) {
 		t.Errorf("a's failure touched b's box: %q", got)
 	}
 	s.switchTo("a")
+	s.r.frame()
 	v.runQueued()
 	got := [4]string{v.talk.comment.Text(), v.submit.summary.Text(), v.edit.url, v.edit.title.Text()}
 	if want := [4]string{"c", "s", "ua", "t"}; got != want {

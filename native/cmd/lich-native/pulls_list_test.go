@@ -233,7 +233,7 @@ func TestListSkeletonRowIsALoadedRowsHeight(t *testing.T) {
 	pr := backend.PRSummary{Number: 1003, Title: "feat: a title", Author: "ana", HeadRefName: "feat/x",
 		UpdatedAt: rowMetaNow.Format(time.RFC3339), Checks: backend.ChecksRollup{Total: 7}}
 	loaded := drawnRow(th, pr)(gtx).Size.Y
-	if got := skeletonLine(gtx, th, 0.5).Size.Y; got != loaded {
+	if got := skeletonIndexLine(gtx, th, 0.5).Size.Y; got != loaded {
 		t.Errorf("skeleton row is %dpx tall, a loaded row %dpx", got, loaded)
 	}
 }

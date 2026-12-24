@@ -112,6 +112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **What you type into a pull request stays on that pull request.** A comment, a review summary or a pending comment being reworded no longer shows under the next one you open, where sending it posted it there.
 - **Changing who is in a channel no longer undoes another change made at the same moment.** A member someone just took out stays out when you, or an agent, add somebody else or rename the channel.
 - **Closing a sandboxed session right after opening it no longer leaves its agent running.** On Linux, a terminal closed in its first moments could leave the agent alive with no card, and an empty folder in the project.
 - **Text in a chat message no longer disappears or shifts after an emoji.** The words after one are drawn, the spaces around it are the text's own, and a line with accents is no longer followed by an empty one.

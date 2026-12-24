@@ -17,10 +17,20 @@ import (
 // screen. They are read only while nothing holds the keyboard and no dialog or
 // menu is up, so a field, a menu or a dialog keeps its own keys.
 func (p *pullsScreen) keys(gtx C, th *ui.Theme, rows []backend.PRSummary, act *pullsAction) {
-	if !gtx.Source.Focused(nil) || p.view.dialogUp() || th.Overlays.Open() {
+	if p.view.dialogUp() || th.Overlays.Open() {
 		return
 	}
-	filters := []event.Filter{key.Filter{Name: key.NameEscape}}
+	if gtx.Focused(&p.query) {
+		p.filterEscape(gtx, th)
+	}
+	if !gtx.Source.Focused(nil) {
+		return
+	}
+	var filters []event.Filter
+	// The tour's Escape ends the tour, and it asks after the screen.
+	if !p.tour.Active() {
+		filters = append(filters, key.Filter{Name: key.NameEscape})
+	}
 	if p.selected != 0 {
 		filters = append(filters,
 			key.Filter{Name: key.NameUpArrow, Required: key.ModAlt},
@@ -33,7 +43,7 @@ func (p *pullsScreen) keys(gtx C, th *ui.Theme, rows []backend.PRSummary, act *p
 			key.Filter{Name: key.NameReturn}, key.Filter{Name: key.NameEnter},
 			key.Filter{Name: "/"})
 	}
-	for {
+	for len(filters) > 0 {
 		ev, ok := gtx.Event(filters...)
 		if !ok {
 			return
@@ -43,6 +53,25 @@ func (p *pullsScreen) keys(gtx C, th *ui.Theme, rows []backend.PRSummary, act *p
 		th.Overlays.Took(gtx, ev)
 		if e, ok := ev.(key.Event); ok && e.State == key.Press {
 			p.key(gtx, e, p.visible(rows), act)
+		}
+	}
+}
+
+// filterEscape empties the filter, then lets its keyboard go.
+func (p *pullsScreen) filterEscape(gtx C, th *ui.Theme) {
+	for !p.tour.Active() {
+		ev, ok := gtx.Event(key.Filter{Focus: &p.query, Name: key.NameEscape})
+		if !ok {
+			return
+		}
+		th.Overlays.Took(gtx, ev)
+		if e, ok := ev.(key.Event); !ok || e.State != key.Press {
+			continue
+		}
+		if p.query.Text() != "" {
+			p.query.SetText("")
+		} else {
+			gtx.Execute(key.FocusCmd{})
 		}
 	}
 }
@@ -70,7 +99,7 @@ func (p *pullsScreen) key(gtx C, e key.Event, rows []backend.PRSummary, act *pul
 		}
 	case key.NameReturn, key.NameEnter:
 		if p.cursorAt(rows) >= 0 {
-			p.picked = true
+			p.picked, p.chose = true, true
 			p.openPR(p.cursor)
 		}
 	case "/":
@@ -111,6 +140,7 @@ func (p *pullsScreen) stepPR(rows []backend.PRSummary, delta int) {
 		return
 	}
 	if n := stepAlong(rows, p.selected, delta); n != p.selected {
+		p.chose = true
 		p.openPR(n)
 		p.reveal(rows, delta)
 	}

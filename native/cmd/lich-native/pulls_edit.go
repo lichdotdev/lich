@@ -249,8 +249,7 @@ func (u *window) applyEdit(path string, number int, act pullsAction) {
 	title, body, url := act.title, act.body, v.edit.url
 	// The edit this save left, which a project switch stows.
 	sent := func() *editState {
-		_, _, edit := u.pulls.draftsOf(path)
-		return edit
+		return u.pulls.editOf(path)
 	}
 	failedBody := false
 	failed := func(err error) string {

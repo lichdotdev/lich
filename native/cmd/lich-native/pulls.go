@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -79,6 +80,11 @@ type pullsScreen struct {
 	// picked is whether the person opened one from the list since the screen
 	// showed, which the guided tour waits on.
 	picked bool
+	// chose is whether they went to a pull request or back to the list since
+	// then, which the branch's arriving late must not undo.
+	chose bool
+	// arrived owes that late one its opening.
+	arrived bool
 	// branchPR is the PR of the checkout's branch, which the screen opens on.
 	branchPR int
 	branch   string // the checkout's branch, which the index's New names
@@ -98,7 +104,9 @@ type pullsScreen struct {
 
 	view pullView
 	// drafts is the other projects' unsent boxes, by path.
-	drafts  map[string]*pullDrafts
+	drafts map[string]*pullDrafts
+	// unsent is what was typed into the pull requests out of view.
+	unsent  map[prKey]*prBoxes
 	account accountPicker
 	confirm removeConfirm
 	// files is what the Files tab draws with and sends through.
@@ -161,7 +169,7 @@ func (p *pullsScreen) prCheckout(d backend.PRDetail) string {
 }
 
 func newPullsScreen(store *pullsStore, root *ui.Root) *pullsScreen {
-	p := &pullsScreen{store: store, root: root, state: pullsOpen, rowClicks: map[int]*ui.Clickable{}, drafts: map[string]*pullDrafts{}, lastRead: map[string]int{}, tour: new(driver.Tour)}
+	p := &pullsScreen{store: store, root: root, state: pullsOpen, rowClicks: map[int]*ui.Clickable{}, drafts: map[string]*pullDrafts{}, unsent: map[prKey]*prBoxes{}, lastRead: map[string]int{}, tour: new(driver.Tour)}
 	p.rows.Axis = layout.Vertical
 	p.view.init()
 	p.view.root = root
@@ -173,11 +181,35 @@ func (p *pullsScreen) show(project backend.Project, branch string, branchPR int)
 	if p.project.ID != project.ID {
 		p.startOn(project)
 	}
-	p.open, p.project, p.branch, p.branchPR, p.picked = true, project, branch, branchPR, false
+	p.open, p.project, p.branch, p.branchPR = true, project, branch, branchPR
+	p.picked, p.chose, p.arrived = false, false, false
 	if branchPR != 0 {
 		p.selectPR(branchPR)
+		p.cursor, p.keyed = branchPR, false
 	}
 	p.store.stale()
+}
+
+// branchArrived takes the branch's pull request, read only after the screen
+// opened.
+func (p *pullsScreen) branchArrived(branch string, number int) {
+	if number == 0 || p.branch != "" && branch != p.branch {
+		return
+	}
+	p.branch, p.branchPR, p.arrived = branch, number, true
+}
+
+// openArrived opens it, unless the person chose one, is typing or has a dialog
+// or menu up.
+func (p *pullsScreen) openArrived(gtx C, th *ui.Theme) {
+	if !p.arrived {
+		return
+	}
+	p.arrived = false
+	if !p.chose && gtx.Source.Focused(nil) && !p.view.dialogUp() && !th.Overlays.Open() {
+		p.openPR(p.branchPR)
+		p.keyed = false
+	}
 }
 
 func (p *pullsScreen) hide() {
@@ -226,13 +258,16 @@ func (p *pullsScreen) layout(gtx C, th *ui.Theme) pullsAction {
 	p.keys(gtx, th, rows.val, &act)
 	for n, click := range p.rowClicks {
 		if click.Clicked(gtx) {
-			p.keyed, p.picked = false, true
+			p.keyed, p.picked, p.chose = false, true, true
+			// From the filter too, or it would keep the screen's keys.
+			gtx.Execute(key.FocusCmd{})
 			p.openPR(n)
 		}
 	}
 	if p.selected != 0 && p.view.back.Clicked(gtx) {
 		p.backToIndex()
 	}
+	p.openArrived(gtx, th)
 	p.readOn(rows.val)
 	if p.selected != 0 {
 		p.lastRead[p.project.Path] = p.selected
@@ -320,9 +355,11 @@ func (p *pullsScreen) visible(rows []backend.PRSummary) []backend.PRSummary {
 // selectPR changes the pull request in view, and ends what was chosen on the
 // one it leaves.
 func (p *pullsScreen) selectPR(n int) {
-	if n != p.selected {
-		p.view.tree.chosen = false
+	if n == p.selected {
+		return
 	}
+	p.swapBoxes(n)
+	p.view.tree.chosen = false
 	p.selected = n
 }
 
@@ -341,6 +378,7 @@ func (p *pullsScreen) backToIndex() {
 	if p.selected != 0 {
 		p.cursor = p.selected
 	}
+	p.chose = true
 	p.selectPR(0)
 	p.view.log.close()
 	p.store.invalidate()

@@ -1522,7 +1522,11 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   where the list's row or the checkout's chip names the branch.
 - **Keys**: `j`/`k` and the arrows move the list's cursor, Enter opens it, `/` goes to the filter, Alt with an
   arrow steps the pull request along the list. Esc closes an open log, goes back to the list where it is out of
-  sight, else leaves the screen.
+  sight, else leaves the screen; with the tour up it is the tour's. In the filter it empties the field, then lets
+  the keyboard go, and opening a row takes the keyboard from the field.
+- **What is typed into a pull request stays with it**: comment, review summary and the pending comment being
+  reworded follow the pull request, never the box on screen. The branch's pull request read late opens then,
+  unless the person has chosen one, is typing or has a dialog or menu up.
 - **Conversation** opens first, with the facts in a column (260) at its right, a line each (`factLine`):
   branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here. A fact it
   does not have is left out, never "none". The facts stand still while the conversation scrolls; a window that
