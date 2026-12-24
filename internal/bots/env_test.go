@@ -30,11 +30,7 @@ func (r *rig) giveToken(t *testing.T, bot string) {
 // envFile is the file the variables are in, "" once it is gone.
 func (r *rig) envFile(t *testing.T) string {
 	t.Helper()
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "bot-env.json"))
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(r.root), "bot-env.json"))
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
