@@ -1872,19 +1872,22 @@ path and nothing about what runs there: the line picks where a setting applies.
 
 The search takes that line: the icon on the icon column, the text where a row's label starts and × at the end.
 Escape or × gives the scope back and clears the text, whether or not anything was typed; the next Escape closes
-Settings. With text, the results take the whole column, the foot's entries gone: the count, then each hit's
-title over its muted path.
+Settings. With text, the results take the whole column, the foot's entries gone: each hit's title over its muted path,
+the first 8 under the field, with no count.
 
 The menu, on `Popover` and as wide as the nav's inside, holds Global and each server the window reaches now (a
 reconnecting one is left out), a menu line, then every open project: rows of 26, radius 6, the active fill on
 the scope being edited and under the pointer, a check on the former. At its right end a row says only what
 helps to choose: "This computer" on Global once a server is listed, a remote project's server, or how many
 settings a project of this computer changed (a remote one shows its server, which tells it from a namesake; its
-nav counts the changes). A project's path and a server's ssh destination are the row's tooltip. A long name is
-cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
+nav counts the changes). The row's tooltip is where the scope is: a project's path, under its server's name for
+a remote one, or a server's ssh destination. The scope's line has the same tooltip, "Scope" on this computer's
+Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
 name alone (`scopePill`), a server's as well.
 
-The nav's count is a gray pill (`TallyBadge`): amber is for someone waiting.
+The nav's count is a gray pill (`TallyBadge`): amber is for someone waiting. Only a project's nav counts
+settings, the ones it changed; a Global's page already says who overrides each row. Skills, MCP servers and
+Plugins count what appeared on the machine since the last visit, in any scope that lists them.
 
 A project's nav has only the pages it can change (Providers, MCP servers, Plugins, Sandbox, Browser, Version
 Control, Services), and no note under them. A scope that lacks the open page shows Providers; a search result on

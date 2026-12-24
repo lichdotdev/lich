@@ -16,10 +16,6 @@
   },
   "settings": {
     "search": "Buscar",
-    "resultCount": {
-      "one": "{count} configuração",
-      "other": "{count} configurações"
-    },
     "noMatch": "Nada corresponde a {query}. A busca lê o nome de cada configuração, não os valores delas.",
     "section": {
       "appearance": "Aparência",

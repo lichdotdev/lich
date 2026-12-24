@@ -369,7 +369,7 @@ func (s *settingsScreen) sectionRow(gtx C, th *ui.Theme, e navEntry, values scop
 	if p, ok := s.providerScreen(); ok && sec.id == sectionProviders && sec.id == s.section {
 		where = p.name
 	}
-	badge := sectionBadge(sec, s.scope, s.projects, values) + s.libraryBadge(sec.id)
+	badge := sectionBadge(sec, s.scope, values) + s.libraryBadge(sec.id)
 	on := s.on(e)
 	return th.NavRow(gtx, click, on, navRowHeight, navRowPadX, func(gtx C, th *ui.Theme) D {
 		fg, icon := th.Soft(), th.MutedForeground
@@ -389,8 +389,8 @@ func (s *settingsScreen) sectionRow(gtx C, th *ui.Theme, e navEntry, values scop
 	})
 }
 
-// results are the nav while the field has text: the count, then each hit as
-// its title over its path, the one the arrows are on filled.
+// results are the nav while the field has text: each hit as its title over its
+// path, the one the arrows are on filled.
 func (s *settingsScreen) results(gtx C, th *ui.Theme, hits []settingHit) D {
 	n := &s.nav
 	if len(hits) == 0 {
@@ -409,17 +409,7 @@ func (s *settingsScreen) results(gtx C, th *ui.Theme, hits []settingHit) D {
 			s.choose(gtx, hits[i])
 		}
 	}
-	count := i18n.T("settings.settings.resultCount", i18n.Args{"count": len(hits)})
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			h := th.SectionHeading(count)
-			h.Inset = layout.Inset{Left: navRowPadX, Bottom: groupGapBelow}
-			return h.Layout(gtx)
-		}),
-		layout.Flexed(1, func(gtx C) D {
-			return n.list.Layout(gtx, len(hits), func(gtx C, i int) D { return s.hitRow(gtx, th, i, hits[i]) })
-		}),
-	)
+	return n.list.Layout(gtx, len(hits), func(gtx C, i int) D { return s.hitRow(gtx, th, i, hits[i]) })
 }
 
 func (s *settingsScreen) hitRow(gtx C, th *ui.Theme, i int, h settingHit) D {

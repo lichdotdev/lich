@@ -16,12 +16,6 @@
   },
   "settings": {
     "search": "Поиск",
-    "resultCount": {
-      "one": "{count} настройка",
-      "few": "{count} настройки",
-      "many": "{count} настроек",
-      "other": "{count} настройки"
-    },
     "noMatch": "По запросу {query} ничего нет. Поиск идёт по названиям настроек, а не по их значениям.",
     "section": {
       "appearance": "Оформление",

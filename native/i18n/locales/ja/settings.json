@@ -16,10 +16,6 @@
   },
   "settings": {
     "search": "設定を検索",
-    "resultCount": {
-      "one": "{count} 件の設定",
-      "other": "{count} 件の設定"
-    },
     "noMatch": "{query} に一致する項目はありません。検索対象は設定の名前だけで、値は含まれません。",
     "section": {
       "appearance": "外観",

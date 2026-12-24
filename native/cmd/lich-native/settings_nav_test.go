@@ -72,6 +72,10 @@ func TestTheSearchTakesTheScopesLine(t *testing.T) {
 			}
 			s.nav.query.SetText("font")
 			r.settle(t)
+			// the field's 8 and 28, then 8 to the first result
+			if first, ok := r.smallestClickAt(image.Pt(20, 45)); !ok || first.Min.Y != 44 {
+				t.Errorf("the first result starts at %v, want y 44", first.Min)
+			}
 			if r.shows(i18n.T("settings.settings.section.hotkeys")) || r.shows(i18n.T("settings.settings.section.help")) {
 				t.Error("the nav or its foot stands beside the results")
 			}
@@ -139,7 +143,7 @@ func TestTheScopeMenuSaysOnlyWhatHelpsToChoose(t *testing.T) {
 func TestTheScopeMenusNotesWithAServer(t *testing.T) {
 	u, _, _ := boxSettings(t)
 	s := u.settings
-	remote := settingsProject{id: backend.Key("box", "p"), name: "api", server: "devbox"}
+	remote := settingsProject{id: backend.Key("box", "p"), name: "api", path: "/srv/api", server: "devbox"}
 	values := scopedValues{sshAgentKey: {remote.id: "true", "p": "true"}}
 	for _, c := range []struct {
 		entry        settingsProject
@@ -147,7 +151,7 @@ func TestTheScopeMenusNotesWithAServer(t *testing.T) {
 	}{
 		{settingsProject{}, "This computer", ""},
 		{settingsProject{id: serverScope("box"), name: "devbox", path: "me@box"}, "", "me@box"},
-		{remote, "devbox", ""},
+		{remote, "devbox", "devbox\n/srv/api"},
 		{settingsProject{id: "p", name: "repo"}, "1 changed", ""},
 	} {
 		if note, detail := s.scopeNote(c.entry, values), scopeDetail(c.entry); note != c.note || detail != c.detail {
@@ -160,7 +164,7 @@ func TestTheScopeMenusNotesWithAServer(t *testing.T) {
 // being for a person waited on.
 func TestTheNavsCountIsGray(t *testing.T) {
 	s, r := settingsFrames(t, sectionProviders)
-	s.values = scopedValues{sshAgentKey: {"pg": "true"}}
+	s.scope, s.values = "pg", scopedValues{sshAgentKey: {"pg": "true"}}
 	r.settle(t)
 	if !r.shows("1") {
 		t.Fatalf("no count on the nav:\n%s", r.drawn())
@@ -172,6 +176,35 @@ func TestTheNavsCountIsGray(t *testing.T) {
 			if int(red>>8)-int(blue>>8) > 40 {
 				t.Fatalf("a colored pixel at %d,%d of the nav", x, y)
 			}
+		}
+	}
+}
+
+// Global's page already says which project overrides a row, so only a
+// project's nav counts: what that project changed.
+func TestOnlyAProjectsNavCountsChanges(t *testing.T) {
+	s, r := settingsFrames(t, sectionProviders)
+	s.values = scopedValues{sshAgentKey: {"pg": "true"}}
+	r.settle(t)
+	if r.shows("1") {
+		t.Errorf("Global's nav has a count:\n%s", r.drawn())
+	}
+	s.scope = "pg"
+	r.settle(t)
+	if !r.shows("1") {
+		t.Errorf("the project's nav has no count:\n%s", r.drawn())
+	}
+}
+
+func TestTheScopesLineTellsWhereTheScopeIs(t *testing.T) {
+	for scope, want := range map[string]string{"pg": "/work/lich-playground", "": i18n.T("settings.settingsNav.scopeLabel")} {
+		s, r := settingsFrames(t, sectionProviders)
+		s.scope = scope
+		r.settle(t)
+		r.hover(f32.Pt(float32(navScopeName.X), float32(navScopeName.Y)))
+		r.settle(t)
+		if !r.shows(want) {
+			t.Errorf("scope %q: no %q in the tooltip:\n%s", scope, want, r.drawn())
 		}
 	}
 }

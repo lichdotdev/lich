@@ -1,6 +1,8 @@
 package main
 
 import (
+	"cmp"
+
 	"gioui.org/font"
 	"gioui.org/layout"
 
@@ -78,10 +80,10 @@ func scopeIcon(p settingsProject) *icons.Icon {
 }
 
 // scopeButton is the trigger: the scope's kind, its name and the chevrons.
-// "Scope" is its tooltip; the menu it opens says the rest.
+// Its tooltip says where the scope is, or "Scope" for this computer's Global.
 func (s *settingsScreen) scopeButton(gtx C, th *ui.Theme) D {
 	n := &s.nav
-	tip := th.Tooltip(s.root, &n.scopeTip, i18n.T("settings.settingsNav.scopeLabel"))
+	tip := th.Tooltip(s.root, &n.scopeTip, cmp.Or(scopeDetail(s.scopeOf()), i18n.T("settings.settingsNav.scopeLabel")))
 	tip.Side = ui.SideBottom
 	return tip.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -131,11 +133,14 @@ func (s *settingsScreen) scopeNote(p settingsProject, values scopedValues) strin
 	return ""
 }
 
-// scopeDetail is a menu row's tooltip: a project's path, a server's ssh
-// destination.
+// scopeDetail is where a scope is, for a tooltip: a project's path, under its
+// server's name for a remote one, or a server's ssh destination.
 func scopeDetail(p settingsProject) string {
-	if p.id == "" || globalScope(p.id) {
+	switch {
+	case p.id == "" || globalScope(p.id):
 		return p.path
+	case p.server != "":
+		return p.server + "\n" + displayPath(p.path)
 	}
 	return displayPath(p.path)
 }

@@ -104,13 +104,12 @@ func overriders(e settingEntry, scope string, projects []settingsProject, values
 	return names
 }
 
-// sectionBadge is the count on a nav row: from Global, the section's rows
-// some open project overrides; from a project, the rows it changed.
-func sectionBadge(s settingsSection, scope string, projects []settingsProject, values scopedValues) int {
+// sectionBadge is how many of the section's rows a project changed. A Global
+// has none: its page names who overrides each row.
+func sectionBadge(s settingsSection, scope string, values scopedValues) int {
 	n := 0
 	for _, e := range s.entries() {
-		k := rowKindOf(e, scope, projects, values)
-		if k == rowOverridden || k == rowChanged {
+		if rowKindOf(e, scope, nil, values) == rowChanged {
 			n++
 		}
 	}
@@ -122,7 +121,7 @@ func sectionBadge(s settingsSection, scope string, projects []settingsProject, v
 func projectChanges(projectID string, values scopedValues) int {
 	n := 0
 	for _, s := range settingsSections {
-		n += sectionBadge(s, projectID, nil, values)
+		n += sectionBadge(s, projectID, values)
 	}
 	return n
 }

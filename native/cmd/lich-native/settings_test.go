@@ -56,13 +56,13 @@ func TestBadgesCountOverridesNotProjectOnlyRows(t *testing.T) {
 		"vcs.account":       {"pg": "omartelo"},
 	}
 	sandbox, vcs := sectionByID(sectionSandbox), sectionByID(sectionVersionControl)
-	if got := sectionBadge(sandbox, "", openTabs, values); got != 2 {
-		t.Errorf("Sandbox from Global = %d, want 2 rows overridden somewhere", got)
+	if got := sectionBadge(sandbox, "", values); got != 0 {
+		t.Errorf("Sandbox from Global = %d, want no count: only a project's nav has one", got)
 	}
-	if got := sectionBadge(sandbox, "pg", openTabs, values); got != 1 {
+	if got := sectionBadge(sandbox, "pg", values); got != 1 {
 		t.Errorf("Sandbox from lich-playground = %d, want its 1 change", got)
 	}
-	if got := sectionBadge(vcs, "pg", openTabs, values); got != 0 {
+	if got := sectionBadge(vcs, "pg", values); got != 0 {
 		t.Errorf("Version Control = %d: a project-only value overrides nothing", got)
 	}
 	if got := projectChanges("ij", values); got != 2 {
