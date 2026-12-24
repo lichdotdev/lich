@@ -21,6 +21,7 @@
     "minimize": "Minimize: the browser keeps running",
     "newTab": "New tab",
     "closeTab": "Close tab",
+    "closeOthers": "Close others",
     "blankTab": "New tab",
     "address": "Search or enter address",
     "newTabAddress": "Enter an address, or pick below",

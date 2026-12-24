@@ -3431,6 +3431,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   up to that late: observing `AppleInterfaceThemeChangedNotification` needs an Objective-C shim no one
   could compile or run without a Mac. The BSDs read no scheme and draw dark.
 
+- **The window decides on its own tab list that a page is the last one** (`browser_tabs.go`, `closeTab`): two
+  closes faster than the backend's tabs event leave the second one refused (logged, nothing on screen), and the
+  browser stays open on the remaining page until it is closed again.
 - **Where lich-browser does not run there is no browser** (`internal/browser/launcher_*.go`, `lichbrowser.go`,
   `docs/browser-tab.md`): Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, a server reached over SSH among
   them; Windows without the WebView2 runtime; a lich with no lich-browser beside it, or a `LICH_BROWSER` pointing
