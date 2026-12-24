@@ -250,6 +250,46 @@ func TestTheLitTabLeavesAnExtensionsScreen(t *testing.T) {
 	}
 }
 
+// A menu open in the sidebar as a shortcut brings a screen up is never drawn
+// again there to be dismissed, and would keep the keyboard off the screen.
+func TestAFullScreenShutsTheSidebarsMenus(t *testing.T) {
+	for name, open := range map[string]func(*sidebar){
+		"card":     func(s *sidebar) { s.menus["s1"].OpenAt(image.Pt(80, 200)) },
+		"new":      func(s *sidebar) { s.header.newMenu.OpenAt(image.Pt(80, 100)) },
+		"rail new": func(s *sidebar) { s.open = false; s.rail.foot.newMenu.OpenAt(image.Pt(60, 100)) },
+		"account":  func(s *sidebar) { s.profile.panel.OpenAt(image.Pt(80, 700)) },
+	} {
+		u, r, _ := bodyRig(t)
+		open(u.sidebar)
+		r.frames(3)
+		if !u.sidebar.holdsKeys() {
+			t.Fatalf("%s: the menu is not open", name)
+		}
+		u.model.extensions.list = []backend.Extension{{ID: "board", Status: api.ExtensionRunning, Surfaces: []backend.ExtensionSurface{{ID: "main"}}}}
+		u.extension.show(extensionKey{"board", "main"})
+		slid(t, r)
+		r.chord(key.NameEscape, 0)
+		slid(t, r)
+		if u.sidebar.holdsKeys() || u.extension.open {
+			t.Errorf("%s: holds keys %v, screen open %v after Escape", name, u.sidebar.holdsKeys(), u.extension.open)
+		}
+	}
+}
+
+// Services stays on as the last project closes, and Home does not show it.
+func TestHomeKeepsItsSidebarWithServicesLeftOn(t *testing.T) {
+	u, r, _ := bodyRig(t)
+	u.model.openServices("p")
+	slid(t, r)
+	u.model.mu.Lock()
+	u.model.projects, u.model.activeProject = nil, ""
+	u.model.mu.Unlock()
+	slid(t, r)
+	if !u.model.servicesShown() || u.fullScreen() {
+		t.Errorf("services on %v, sidebar gone %v; want on and there", u.model.servicesShown(), u.fullScreen())
+	}
+}
+
 // A collapsed sidebar comes out on hover, and must not under a full screen.
 func TestACollapsedSidebarStaysInUnderAFullScreen(t *testing.T) {
 	u, r, edge := bodyRig(t)

@@ -6,6 +6,8 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // fullScreen is whether a screen of the app rail has the window under the
@@ -15,7 +17,10 @@ func (u *window) fullScreen() bool {
 	if u.git != nil && u.git.open {
 		return false
 	}
-	return u.settings.open || u.extension.open || u.usageView.open || u.model.servicesShown() && !u.pulls.open
+	_, project := u.model.project()
+	// Home shows no Services, left on as the last project closed.
+	services := project && u.model.servicesShown() && !u.pulls.open
+	return u.settings.open || u.extension.open || u.usageView.open || services
 }
 
 // hasSidebar is whether the session on screen is in sight, its card and all.
@@ -63,8 +68,16 @@ func (u *window) sidebarColumn(gtx C, v stageView) (int, sidebarAction) {
 }
 
 // leave puts down what the sidebar was doing as a full screen takes its
-// place: a peek or a morph would draw over the screen, and a filter left
-// focused would keep the keyboard off it.
+// place: a peek or a morph would draw over the screen, and a focused filter or
+// a menu open in it would keep the keyboard off it for good, since only the
+// sidebar draws them. Its dialogs are the window's, and stay.
 func (s *sidebar) leave() {
 	s.peek, s.morph.phase, s.header.searchFocused = sidebarPeek{}, morphIdle, false
+	clear(s.menus)
+	clear(s.moreMenus)
+	s.header.newMenu, s.rail.foot.newMenu = ui.MenuState{}, ui.MenuState{}
+	s.profile.panel.Close()
+	for _, b := range s.blocks {
+		b.options, b.context = ui.MenuState{}, ui.MenuState{}
+	}
 }
