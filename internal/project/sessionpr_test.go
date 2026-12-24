@@ -90,7 +90,7 @@ func TestLinkPullRequestByNumberReadsTheCheckoutsRepo(t *testing.T) {
 	if _, err := s.LinkPullRequest(t.Context(), api.LinkPullRequestOptions{Session: "s1", Path: "/repo", Ref: "#7"}); err != nil {
 		t.Fatalf("LinkPullRequest: %v", err)
 	}
-	if want := []string{"pr", "view", "7", "--json", prBadgeFields}; !slices.Equal(gh.args, want) || gh.dir != "/repo" {
+	if want := []string{"pr", "view", "7", "--json", prBadgeFields + prChecksField}; !slices.Equal(gh.args, want) || gh.dir != "/repo" {
 		t.Errorf("gh %v in %q, want %v in /repo", gh.args, gh.dir, want)
 	}
 	got, _ := links.SessionPullRequests()

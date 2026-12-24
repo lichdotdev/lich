@@ -1888,6 +1888,7 @@ PullRequest {
 	isDraft bool
 	headRefName string
 	baseRefName string
+	checks ChecksRollup
 }
 
 PickFileOptions {

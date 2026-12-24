@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"image/color"
 	"strconv"
 
 	"gioui.org/layout"
@@ -9,8 +10,10 @@ import (
 	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // The groups of the Work panel.
@@ -137,9 +140,9 @@ func (u *window) workRow(gtx C, th *ui.Theme, key string, w channelSession) D {
 		}
 		var glyph layout.Widget
 		if k.pr != nil {
-			l := prLookOf(th, k.pr, k.prForge())
-			row = append(row, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, l.number).Mono().Muted().Layout))
-			glyph = iconGlyph(l.glyph, l.tone)
+			row = append(row, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, changeRef(k.prForge(), k.pr.Number)).Mono().Muted().Layout))
+			ic, tone := workPRGlyph(th, k.pr, k.prForge())
+			glyph = func(gtx C) D { return pullGlyph(gtx, th, ic, ui.Space(3.5), tone) }
 		}
 		switch {
 		case k.status == statusWaiting:
@@ -161,6 +164,18 @@ func (u *window) workRow(gtx C, th *ui.Theme, key string, w channelSession) D {
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
+}
+
+// workPRGlyph is an open pull request's checks as the Pulls screen draws them,
+// else the badge's state glyph. A draft shows no checks there either.
+func workPRGlyph(th *ui.Theme, pr *backend.PullRequest, forge string) (*icons.Icon, color.NRGBA) {
+	if isOpenPR(pr) && !pr.IsDraft {
+		if ic, _, tone, ok := checksStat(th, pr.Checks); ok {
+			return ic, tone
+		}
+	}
+	l := prLookOf(th, pr, forge)
+	return l.glyph, l.tone
 }
 
 // smallFace is a member's look standing still, or its provider's mark, in an

@@ -230,24 +230,37 @@ func (s *Service) BranchPullRequest(path string) (*PullRequest, error) {
 }
 
 func (g githubForge) branchPullRequest(path string) (*PullRequest, error) {
-	return g.s.ghPRView(prLookupTimeout, path, "pr", "view", "--json", prBadgeFields)
+	return g.s.ghPRView(prLookupTimeout, path, "pr", "view")
 }
 
-// ghPRView runs a gh pr view and reads its pull request, nil for none.
-func (s *Service) ghPRView(timeout time.Duration, path string, args ...string) (*PullRequest, error) {
-	out, err := s.gh(timeout, path, args...)
+// ghPRView runs the gh pr view that target names and reads its pull request as
+// a badge needs it, nil for none.
+func (s *Service) ghPRView(timeout time.Duration, path string, target ...string) (*PullRequest, error) {
+	read := func(fields string) ([]byte, error) {
+		return s.gh(timeout, path, append(slices.Clone(target), "--json", fields)...)
+	}
+	out, err := read(prBadgeFields + prChecksField)
+	// A fine-grained token cannot read check runs, and gh then answers nothing
+	// at all: the badge is read again without them.
+	if errors.Is(err, errTokenScope) {
+		out, err = read(prBadgeFields)
+	}
 	if err != nil {
 		return nil, err
 	}
-	var pr PullRequest
-	if err := json.Unmarshal(out, &pr); err != nil {
+	var v struct {
+		PullRequest
+		StatusCheckRollup []checkItem `json:"statusCheckRollup"`
+	}
+	if err := json.Unmarshal(out, &v); err != nil {
 		return nil, errUnreadableAnswer(err)
 	}
 	// gh emits `{}` in some no-PR states.
-	if pr.Number == 0 {
+	if v.Number == 0 {
 		return nil, nil
 	}
-	return &pr, nil
+	v.Checks = reduceChecks(v.StatusCheckRollup)
+	return &v.PullRequest, nil
 }
 
 // claim marks a read of path running and answers whether the caller is the one

@@ -2393,7 +2393,8 @@ the rail and closes on Esc or a click outside, as every popover does.
   the thread under 480dp (`channelThreadMin`) it floats over the thread instead. A screen header's line ("Work"
   and the count), then Waiting on you, Working and Done, each a `SectionHeading` with its count, 12 apart, an
   empty one left out. A row is a 28dp `NavRow`: the opener's look, still, in an 18dp box, the session's title in
-  `Soft`, and at the end its pull request (number mono muted and the state's glyph, as the chat's badge), with
+  `Soft`, and at the end its pull request (number mono muted and one glyph: an open one's checks as the Pulls list draws
+  them, running as its ring, else the state's glyph, which drafts and GitLab keep), with
   the clock in `ToneWait` while it waits, or else its corner while it works and a faint check once done. No
   session is one `Dim` line where the first row would start.
 - **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it

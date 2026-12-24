@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // railFrames is a channel's stage with three members, Atlas and Forge with a
@@ -212,6 +214,30 @@ func TestTheRailReopensAfterAClickOutside(t *testing.T) {
 		click(f32.Pt(100, 500))
 		if u.channels.addMember.Opened() {
 			t.Fatalf("round %d: a click outside left it open", i)
+		}
+	}
+}
+
+// An open pull request's row shows its checks as Pulls does; with none, merged,
+// closed or a draft, it keeps the badge's state glyph.
+func TestWorkRowGlyphIsTheChecksOfAnOpenPullRequest(t *testing.T) {
+	th := &ui.Theme{Palette: ui.Dark}
+	passed := backend.ChecksRollup{Passed: 1, Total: 1}
+	for name, tc := range map[string]struct {
+		pr   backend.PullRequest
+		want *icons.Icon
+		tone color.NRGBA
+	}{
+		"running":     {backend.PullRequest{State: "OPEN", Checks: backend.ChecksRollup{Pending: 1, Total: 1}}, icPullRunning, th.ToneWait},
+		"failed":      {backend.PullRequest{State: "OPEN", Checks: backend.ChecksRollup{Failed: 1, Pending: 1, Total: 2}}, icPullX, th.Destructive},
+		"passed":      {backend.PullRequest{State: "OPEN", Checks: passed}, icPullCheck, th.TonePass},
+		"no checks":   {backend.PullRequest{State: "OPEN"}, icPROpen, th.TonePass},
+		"merged":      {backend.PullRequest{State: "MERGED", Checks: passed}, icPRMerged, th.ToneMerged},
+		"closed":      {backend.PullRequest{State: "CLOSED", Checks: passed}, icPRClosed, th.Destructive},
+		"green draft": {backend.PullRequest{State: "OPEN", IsDraft: true, Checks: passed}, icPRDraft, th.MutedForeground},
+	} {
+		if ic, tone := workPRGlyph(th, &tc.pr, ""); ic != tc.want || tone != tc.tone {
+			t.Errorf("%s: glyph %p tone %v, want %p %v", name, ic, tone, tc.want, tc.tone)
 		}
 	}
 }

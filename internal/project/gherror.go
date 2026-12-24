@@ -12,8 +12,11 @@ import (
 func ghFailure(args []string, stderr string, runErr, ctxErr error) error {
 	logToolFailure("gh", args, stderr, runErr)
 	message := ghMessage(stderr, runErr, ctxErr)
-	if message == repoHiddenMessage {
+	switch message {
+	case repoHiddenMessage:
 		return errRepoHidden
+	case tokenScopeMessage:
+		return errTokenScope
 	}
 	return errors.New(message)
 }
@@ -26,6 +29,11 @@ const repoHiddenMessage = "GitHub does not show this repository to the account l
 
 // errRepoHidden is that failure, for GitHubAccountOf to tell apart.
 var errRepoHidden = errors.New(repoHiddenMessage)
+
+const tokenScopeMessage = "GitHub does not let this token read that. Check the token's permissions."
+
+// errTokenScope is that failure, for the badge's read to leave the checks out.
+var errTokenScope = errors.New(tokenScopeMessage)
 
 // errUnreadableAnswer covers gh answering with something this build cannot
 // decode — a field it renamed, a broken pipe mid-JSON. The decoder's own text
@@ -88,6 +96,7 @@ var ghFailures = []toolFailure{
 	{"none of the git remotes", "This checkout's git remotes do not point at GitHub."},
 	{"gh auth login", "gh is not signed in to GitHub. Run `gh auth login` in a terminal."},
 	{"not logged into", "gh is not signed in to GitHub. Run `gh auth login` in a terminal."},
+	{"resource not accessible by", tokenScopeMessage},
 	{"api rate limit exceeded", "GitHub is rate-limiting this account. Try again in a few minutes."},
 	{"no git remotes found", "This checkout has no git remote to look up on GitHub."},
 	{"not a git repository", "This folder is not a git repository."},

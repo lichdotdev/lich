@@ -1754,9 +1754,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   its `channel_handoff` lines since the seat went busy.
 - **The channel's rail and Work panel show only what a session reports** (`native/cmd/lich-native/channel_work.go`).
   Work lists the open sessions whose `OriginSessionID` is a member's seat in this channel: one closed leaves it,
-  there is no history, and a session a member opened from its own chat is not there. A pull request shows its
-  state's glyph, not its checks': the branch read behind the sidebar's badge carries no checks, and only the Pulls
-  screen's reads do. The face's pose and dot, the card's step and Work's groups read the status: a seat or a
+  there is no history, and a session a member opened from its own chat is not there. An open pull request's
+  glyph is its checks', from the branch read behind the sidebar's badge (`internal/project/branchpr.go`). CI that
+  ends with nothing else happening reaches it at the next tick, up to 60 s plus the `gh` reads ahead of it in the
+  cycle (about 0.5 s each, one after another), sooner when the window regains focus. On GitLab the row keeps the
+  merge request's state: `glab mr list` carries no pipeline, and no second call is made for it. A GitHub token
+  that cannot read check runs gets the badge without them, at the cost of a second `gh` call on every read. The face's pose and dot, the card's step and Work's groups read the status: a seat or a
   session whose provider reports none (Crush below 0.99.0) holds a still face with no dot, its card says nothing
   about what it does, and its sessions stand under Done with no mark. A provider whose subagents stay inside it
   (Cursor CLI drawn as a chat) lists none of them.
