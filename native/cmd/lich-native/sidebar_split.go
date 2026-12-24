@@ -70,21 +70,21 @@ func (m *model) aloneLocked() {
 	}
 }
 
-// everySessionInALayout reports whether the shown project has sessions and
-// each is a pane of a layout, so its tab has none to show.
+// everySessionInALayout reports whether the list the sidebar shows has
+// sessions and each is a pane of a layout, so the stage has none to show.
 func (m *model) everySessionInALayout() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	p := m.shownProject()
-	if p == nil || len(p.Sessions) == 0 {
-		return false
-	}
-	for _, s := range p.Sessions {
-		if m.layouts.of(s.ID) < 0 {
-			return false
+	rows := 0
+	for _, b := range m.listLocked(sidebarFilter{}, m.listBotsLocked()).blocks {
+		for _, sv := range b.sessions {
+			if m.layouts.of(sv.ID) < 0 {
+				return false
+			}
+			rows++
 		}
 	}
-	return true
+	return rows > 0
 }
 
 // splitHeader is the layout's name and the collapse button.
@@ -118,6 +118,9 @@ func (s *sidebar) splitList(gtx C, th *ui.Theme, layoutID string, groups []split
 		blocks[i] = g.block
 	}
 	s.dropUndrawnRenames(blocks, nil)
+	for _, st := range s.blocks {
+		st.drawn = false
+	}
 	var rows []layout.FlexChild
 	for g, group := range groups {
 		if g > 0 {
@@ -134,10 +137,12 @@ func (s *sidebar) splitList(gtx C, th *ui.Theme, layoutID string, groups []split
 			}),
 		)
 	}
-	return s.scrollColumn(gtx, th).Layout(gtx, 1, func(gtx C, _ int) D {
+	d := s.scrollColumn(gtx, th).Layout(gtx, 1, func(gtx C, _ int) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Inset{Right: ui.Space(2) - ui.ResizeWidth}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 		})
 	})
+	s.pruneBlocks()
+	return d
 }

@@ -65,11 +65,12 @@ func (m *model) botsEmptyShown() bool {
 	return m.listBotsLocked() && m.active == "" && !m.servicesOn && len(m.listLocked(sidebarFilter{}, true).order) == 0
 }
 
-// otherListStoredLocked is whether the stage is empty and the session stored
-// for p is of the list the person is not on: putting it back would switch to
-// that one.
+// otherListStoredLocked is whether the stage is empty and putting back the
+// session stored for p would switch lists: it is of the other one, or a pane,
+// which aloneLocked trades for the first loose session of either.
 func (m *model) otherListStoredLocked(p *backend.Project) bool {
-	return m.active == "" && m.list.project == p.ID && (m.botOwners(p.Sessions)[p.ActiveSessionID] != "") != m.list.bots
+	return m.active == "" && m.list.project == p.ID &&
+		(m.layouts.of(p.ActiveSessionID) >= 0 || (m.botOwners(p.Sessions)[p.ActiveSessionID] != "") != m.list.bots)
 }
 
 // neighborLocked is the session that takes the stage from the closed id, which
