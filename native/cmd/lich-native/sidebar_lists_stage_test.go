@@ -73,7 +73,7 @@ func TestTheEmptyBotsListIsItsProjectsAlone(t *testing.T) {
 func TestAReloadKeepsAnEmptyList(t *testing.T) {
 	for name, c := range map[string]struct {
 		sessions []string
-		// layout is two sessions side by side, the first of them the stored one.
+		// layout is the two panes of a layout, the first of them the stored session.
 		layout []string
 		bots   bool
 	}{
