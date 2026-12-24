@@ -128,6 +128,7 @@ func (p DropdownPanelStyle) Layout(gtx C, trigger layout.Widget) D {
 		return dims
 	}
 	p.theme.Overlays.count()
+	p.Root.menus++
 	macro := op.Record(gtx.Ops)
 	p.overlay(gtx)
 	op.Defer(gtx.Ops, macro.Stop())

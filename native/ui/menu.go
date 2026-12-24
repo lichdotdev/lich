@@ -286,6 +286,7 @@ func (m menuCore) layout(gtx C) {
 		return
 	}
 	m.th.Overlays.count()
+	m.root.menus++
 	m.panel = m.th.On(m.th.Popover)
 	macro := op.Record(gtx.Ops)
 	m.drawOverlay(gtx)

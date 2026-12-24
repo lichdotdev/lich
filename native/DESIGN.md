@@ -436,6 +436,8 @@ the current tool reads as a button that can switch tools.
   maximum (`DropdownPanelStyle.MaxHeight` caps it lower), so a panel with a fixed part, as the model panel's
   search and effort, keeps it and scrolls the rest itself. `Above()` makes a panel prefer the room over its
   trigger; `Beside()` opens it off the trigger's right, their bottoms level, for a trigger on the rail.
+- **An open menu or dropdown panel holds the keyboard.** What is under it, a terminal or a composer, leaves the
+  focus alone while `Root.MenuOpen` says so, so Escape closes the popup wherever its trigger stands.
 
 ### Pickers, steppers and add rows
 

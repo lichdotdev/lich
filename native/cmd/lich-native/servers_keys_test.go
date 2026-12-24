@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/io/event"
 	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/native/ui"
@@ -65,5 +66,42 @@ func TestAddServerNameKeepsFocusFromTheTerminal(t *testing.T) {
 	}
 	if !rig.router.Source().Focused(&a.host) {
 		t.Fatal("the Host field lost focus to the terminal")
+	}
+}
+
+// Escape closes the notifications over a session: the terminal under them kept
+// the keyboard, took the Escape, and left them to swallow the next click.
+func TestEscapeClosesThePanelOverATerminal(t *testing.T) {
+	terminalTag := new(int)
+	u := keysWindow()
+	bell := &u.topbar.bell.popover
+	rig := newFrameRig(image.Pt(1000, 800), func(gtx C, th *ui.Theme) {
+		u.root.Layout(gtx, func(gtx C) D {
+			if u.terminalTakesKeys(gtx) && !gtx.Focused(terminalTag) {
+				gtx.Execute(key.FocusCmd{Tag: terminalTag})
+			}
+			for {
+				if _, ok := gtx.Event(key.FocusFilter{Target: terminalTag}, key.Filter{Focus: terminalTag}); !ok {
+					break
+				}
+			}
+			event.Op(gtx.Ops, terminalTag)
+			th.DropdownPanel(&u.root, bell, bellWidth, func(gtx C, th *ui.Theme) D { return D{Size: image.Pt(100, 40)} }).
+				Layout(gtx, func(C) D { return D{Size: image.Pt(20, 20)} })
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
+	rig.frame()
+	bell.OpenAt(image.Pt(10, 10))
+	rig.frame()
+	rig.frame()
+	rig.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	rig.frame()
+	if bell.Opened() {
+		t.Error("Escape did not reach the open panel")
+	}
+	rig.frame()
+	if !rig.router.Source().Focused(terminalTag) {
+		t.Error("the terminal did not take the keyboard back")
 	}
 }

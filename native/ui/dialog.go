@@ -182,8 +182,9 @@ func (s *DialogState) dismissed(gtx C) bool {
 	if s.scrim.pressed(gtx) {
 		dismissed = true
 	}
+	// The release with the press, for the reason popupBackdrop.pressed does.
 	for {
-		if _, ok := gtx.Event(key.FocusFilter{Target: &s.panel}, pointer.Filter{Target: &s.panel, Kinds: pointer.Press}); !ok {
+		if _, ok := gtx.Event(key.FocusFilter{Target: &s.panel}, pointer.Filter{Target: &s.panel, Kinds: pointer.Press | pointer.Release}); !ok {
 			break
 		}
 	}
