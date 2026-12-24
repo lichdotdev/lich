@@ -7,10 +7,10 @@
       "idle": "空闲"
     },
     "phaseJoiner": "或",
-    "noMatch": "没有会话。当前会话仍会显示。",
-    "noMatchQuery": "没有与“{query}”匹配的会话。当前会话仍会显示。",
-    "noMatchPhases": "没有{phases}的会话。当前会话仍会显示。",
-    "noMatchPhasesQuery": "没有与“{query}”匹配的{phases}会话。当前会话仍会显示。"
+    "noMatch": "没有会话。",
+    "noMatchQuery": "没有与“{query}”匹配的会话。",
+    "noMatchPhases": "没有{phases}的会话。",
+    "noMatchPhasesQuery": "没有与“{query}”匹配的{phases}会话。"
   },
   "cost": {
     "unpricedModel": "此模型暂无价格，lich 需要联网获取。"

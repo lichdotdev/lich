@@ -117,7 +117,7 @@ func TestFilterKeepsTheMotherOfAMatchedChild(t *testing.T) {
 		{ID: "other", Label: "Docs"},
 		{ID: "child", Label: "Row flake", OriginSessionID: "mother"},
 	}
-	kept, matched := filterSessions(sessions, "flake", "/repo", "", nil, func(string) sessionPhase { return "" })
+	kept, matched := filterSessions(sessions, "flake", "/repo", nil, func(string) sessionPhase { return "" })
 	var ids []string
 	for _, s := range kept {
 		ids = append(ids, s.ID)

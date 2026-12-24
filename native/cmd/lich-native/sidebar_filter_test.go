@@ -38,22 +38,22 @@ func picked(phases ...sessionPhase) map[sessionPhase]bool {
 
 func TestFilterSessionsByQuery(t *testing.T) {
 	cases := []struct {
-		name, query, active string
-		want                string
-		matched             bool
+		name, query string
+		want        string
+		matched     bool
 	}{
-		{"blank hands everything back", "   ", "s3", "s1,s2,s3,s4,s5,s6", true},
+		{"blank hands everything back", "   ", "s1,s2,s3,s4,s5,s6", true},
 		// s5 and s6 ride in on their checkout path, which carries "auth-relay".
-		{"labels across checkouts", "relay", "s3", "s1,s3,s5,s6", true},
-		{"a worktree name", "auth-relay", "s5", "s5,s6", true},
-		{"the project path for a root session", "code/lich", "s3", "s1,s2,s3,s4", true},
-		{"the active session stays", "relay", "s4", "s1,s3,s4,s5,s6", true},
-		{"no match but the active card", "webgl", "s4", "s4", false},
-		{"no match and nothing active", "webgl", "", "", false},
-		{"case-insensitive tokens", "TICKET relay", "", "s3", true},
+		{"labels across checkouts", "relay", "s1,s3,s5,s6", true},
+		{"a worktree name", "auth-relay", "s5,s6", true},
+		{"the project path for a root session", "code/lich", "s1,s2,s3,s4", true},
+		{"only matching labels", "inbox", "s1", true},
+		{"tokens split across cards", "shell inbox", "", false},
+		{"no matching label or path", "webgl", "", false},
+		{"case-insensitive tokens", "TICKET relay", "s3", true},
 	}
 	for _, tc := range cases {
-		kept, matched := filterSessions(filterFixture, tc.query, filterProject, tc.active, nil, allIdle)
+		kept, matched := filterSessions(filterFixture, tc.query, filterProject, nil, allIdle)
 		if idList(kept) != tc.want || matched != tc.matched {
 			t.Errorf("%s: kept %s matched %v, want %s %v", tc.name, idList(kept), matched, tc.want, tc.matched)
 		}
@@ -62,18 +62,18 @@ func TestFilterSessionsByQuery(t *testing.T) {
 
 func TestFilterSessionsByPhase(t *testing.T) {
 	cases := []struct {
-		name, query, active string
-		phases              map[sessionPhase]bool
-		want                string
-		matched             bool
+		name, query string
+		phases      map[sessionPhase]bool
+		want        string
+		matched     bool
 	}{
-		{"any picked phase", "", "", picked(phaseWaiting, phaseUnread), "s1,s3", true},
-		{"query and phase together", "relay", "", picked(phaseRunning), "s5", true},
-		{"the active session whatever its phase", "", "s6", picked(phaseWaiting), "s1,s6", true},
-		{"only the active session left", "patch", "s4", picked(phaseWaiting), "s4", false},
+		{"any picked phase", "", picked(phaseWaiting, phaseUnread), "s1,s3", true},
+		{"query and phase together", "relay", picked(phaseRunning), "s5", true},
+		{"one picked phase", "", picked(phaseWaiting), "s1", true},
+		{"no matching phase", "patch", picked(phaseWaiting), "", false},
 	}
 	for _, tc := range cases {
-		kept, matched := filterSessions(filterFixture, tc.query, filterProject, tc.active, tc.phases, phaseOfFixture)
+		kept, matched := filterSessions(filterFixture, tc.query, filterProject, tc.phases, phaseOfFixture)
 		if idList(kept) != tc.want || matched != tc.matched {
 			t.Errorf("%s: kept %s matched %v, want %s %v", tc.name, idList(kept), matched, tc.want, tc.matched)
 		}
@@ -117,10 +117,10 @@ func TestNoMatchNotice(t *testing.T) {
 		phases map[sessionPhase]bool
 		want   string
 	}{
-		{"", nil, "No sessions. The active session stays."},
-		{" webgl ", nil, "No sessions match “webgl”. The active session stays."},
-		{"", picked(phaseUnread, phaseWaiting), "No waiting or unread sessions. The active session stays."},
-		{"webgl", picked(phaseRunning), "No running sessions match “webgl”. The active session stays."},
+		{"", nil, "No sessions."},
+		{" webgl ", nil, "No sessions match “webgl”."},
+		{"", picked(phaseUnread, phaseWaiting), "No waiting or unread sessions."},
+		{"webgl", picked(phaseRunning), "No running sessions match “webgl”."},
 	}
 	for _, tc := range cases {
 		if got := noMatchNotice(tc.query, tc.phases); got != tc.want {

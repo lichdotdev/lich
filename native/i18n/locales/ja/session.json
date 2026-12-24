@@ -7,10 +7,10 @@
       "idle": "アイドル"
     },
     "phaseJoiner": "または",
-    "noMatch": "セッションはありません。アクティブなセッションは表示されたままです。",
-    "noMatchQuery": "「{query}」に一致するセッションはありません。アクティブなセッションは表示されたままです。",
-    "noMatchPhases": "{phases}のセッションはありません。アクティブなセッションは表示されたままです。",
-    "noMatchPhasesQuery": "「{query}」に一致する{phases}のセッションはありません。アクティブなセッションは表示されたままです。"
+    "noMatch": "セッションはありません。",
+    "noMatchQuery": "「{query}」に一致するセッションはありません。",
+    "noMatchPhases": "{phases}のセッションはありません。",
+    "noMatchPhasesQuery": "「{query}」に一致する{phases}のセッションはありません。"
   },
   "cost": {
     "unpricedModel": "このモデルの料金はまだありません。lich が取得するにはネットワーク接続が必要です。"

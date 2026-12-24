@@ -7,10 +7,10 @@
       "idle": "простаивающих"
     },
     "phaseJoiner": " или ",
-    "noMatch": "Сессий нет. Активная сессия остаётся.",
-    "noMatchQuery": "Нет сессий по запросу «{query}». Активная сессия остаётся.",
-    "noMatchPhases": "Нет {phases} сессий. Активная сессия остаётся.",
-    "noMatchPhasesQuery": "Нет {phases} сессий по запросу «{query}». Активная сессия остаётся."
+    "noMatch": "Сессий нет.",
+    "noMatchQuery": "Нет сессий по запросу «{query}».",
+    "noMatchPhases": "Нет {phases} сессий.",
+    "noMatchPhasesQuery": "Нет {phases} сессий по запросу «{query}»."
   },
   "cost": {
     "unpricedModel": "Цены на эту модель пока нет. Чтобы её получить, lich нужна сеть."

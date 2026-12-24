@@ -7,10 +7,10 @@
       "idle": "유휴"
     },
     "phaseJoiner": " 또는 ",
-    "noMatch": "세션이 없습니다. 활성 세션은 그대로 표시됩니다.",
-    "noMatchQuery": "“{query}”에 해당하는 세션이 없습니다. 활성 세션은 그대로 표시됩니다.",
-    "noMatchPhases": "{phases} 상태인 세션이 없습니다. 활성 세션은 그대로 표시됩니다.",
-    "noMatchPhasesQuery": "“{query}”에 해당하는 {phases} 상태 세션이 없습니다. 활성 세션은 그대로 표시됩니다."
+    "noMatch": "세션이 없습니다.",
+    "noMatchQuery": "“{query}”에 해당하는 세션이 없습니다.",
+    "noMatchPhases": "{phases} 상태인 세션이 없습니다.",
+    "noMatchPhasesQuery": "“{query}”에 해당하는 {phases} 상태 세션이 없습니다."
   },
   "cost": {
     "unpricedModel": "이 모델의 가격 정보가 아직 없습니다. 가격 정보를 가져오려면 네트워크 연결이 필요합니다."

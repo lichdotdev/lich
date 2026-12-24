@@ -118,7 +118,7 @@ func (m *model) listLocked(f sidebarFilter, bots bool) sidebarView {
 	// own session from its bot: neither is listed. Each session is listed in
 	// one of the two lists.
 	p.Sessions = slices.DeleteFunc(slices.Clone(p.Sessions), func(s backend.Session) bool { return seats[s.ID] || (owners[s.ID] != "") != bots })
-	visible, matched := filterSessions(p.Sessions, f.query, p.Path, m.active, f.phases, m.phaseOfSession)
+	visible, matched := filterSessions(p.Sessions, f.query, p.Path, f.phases, m.phaseOfSession)
 	if bots && f.narrows() {
 		visible = withBotParents(p.Sessions, visible, owners)
 	}

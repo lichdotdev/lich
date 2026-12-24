@@ -2245,12 +2245,14 @@ search and collapse, each a 28px raised square.
 **Search** replaces New and the magnifying glass in the same row. Collapse and the first list row stay
 put. The raised field is 28 high with a 14px magnifying glass, a status tag when filtered, the query and
 two 24px buttons for status and close. The status button lights while filtering. Its 160px menu checks
-the selected states and counts the others against the text alone. Any status clears the selection.
-Multiple states share a tag showing the first and how many more are checked.
+the selected states and counts each state against the text alone. Any status clears the selection.
+Multiple states share a tag showing the first and how many more are checked. A long name yields to the count.
 
 An empty search keeps the current list. Text or a status searches both lists in one scroll area, Sessions
-then Bots. Only groups with hits have an uppercase dim heading and a mono count. The active session
-and parents stay for context without adding to counts. No hits puts a single muted line first.
+then Bots. Only groups with hits have an uppercase dim heading and a mono count. Only matches and their
+parents appear. Parents kept for context add nothing to the counts. The active session stays on stage
+even when filtered out of the list. No hits leaves only a muted line where the first row would be.
+From a session outside the results, next picks the first visible session and previous picks the last.
 Opening a result keeps the search and lights its list in the rail. Esc in the field or × restores New.
 A layout keeps its own header and pane list.
 

@@ -6,6 +6,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
+	"github.com/lichdotdev/lich/native/i18n"
 )
 
 func searchRig(t *testing.T) *botsRig {
@@ -178,5 +179,63 @@ func TestSidebarSearchButtonHints(t *testing.T) {
 		if !b.shows(button.hint) {
 			t.Errorf("missing %q on hover", button.hint)
 		}
+	}
+}
+
+func TestSidebarSearchStepsFromOutsideTheResults(t *testing.T) {
+	b := searchRig(t)
+	u, backend := newGateWindow(t)
+	u.model, u.sidebar = b.m, b.s
+	keys := newTerminalRig(t)
+	keys.outside = true
+	b.m.projects[0].Sessions = append(b.m.projects[0].Sessions, ss("hidden")...)
+	b.m.active = "hidden"
+	b.router.Queue(key.EditEvent{Text: "a"})
+	b.frames(4)
+	if b.shows("hidden") || !b.showsAll("plan", "beta", "alpha", "patch") {
+		t.Fatal(b.drawn())
+	}
+	for _, tc := range []struct {
+		mods key.Modifiers
+		want string
+	}{{key.ModCtrl, "plan"}, {key.ModCtrl | key.ModShift, "patch"}} {
+		b.m.active = "hidden"
+		keys.router.Queue(chord(key.NameTab, tc.mods))
+		fired, _ := keys.frame(t, always)
+		u.runHotkeys(C{}, fired)
+		if got := u.activeSessionID(); got != tc.want {
+			t.Fatalf("Tab with %v from a hidden session reached %q, want %q", tc.mods, got, tc.want)
+		}
+		backend.await(t, "store.SetActiveSession")
+	}
+	b.m.active = "hidden"
+	b.router.Queue(key.EditEvent{Text: "zzz"})
+	b.frames(4)
+	if !b.shows("No results") || b.shows("hidden") || len(u.hotkeyCards()) != 0 {
+		t.Fatal(b.drawn())
+	}
+	for _, step := range []int{-1, 1} {
+		u.hotkeyStep(step)
+		if got := u.activeSessionID(); got != "hidden" {
+			t.Fatalf("step %d with no matches changed the stage to %q", step, got)
+		}
+	}
+}
+
+func TestSidebarSearchKeepsTheExtraStateCountBesideALongLabel(t *testing.T) {
+	b := searchRig(t)
+	inLocale(t, i18n.RU)
+	b.s.widthRem = sidebarMinRem
+	b.frames(2)
+	for _, phase := range []sessionPhase{phaseRunning, phaseIdle} {
+		b.click(t, f32.Pt(146, 22))
+		b.frames(3)
+		b.clickMenu(t, phaseChipLabel(phase))
+		b.frames(3)
+	}
+	b.router.Queue(key.EditEvent{Text: "patch"})
+	b.frames(3)
+	if !b.shows("+1") || b.s.header.query.Text() != "patch" || !b.shows("patch") {
+		t.Fatalf("lost the extra state count or the query: %s", b.drawn())
 	}
 }

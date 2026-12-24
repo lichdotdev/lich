@@ -79,12 +79,9 @@ func queryHit(query, projectPath string) func(backend.Session) bool {
 	}
 }
 
-// filterSessions narrows sessions to the ones the query and the picked phases
-// (none picked narrows nothing) match, in stored order. The active session
-// survives whatever the filter says: it is the identity of the terminal
-// beside it, and the card being answered must not vanish as it turns running.
-// matched says whether anything matched, which the kept active card hides.
-func filterSessions(sessions []backend.Session, query, projectPath, activeID string,
+// filterSessions keeps hits and their ancestors in stored order. The
+// selection on the stage has no bearing on which rows match.
+func filterSessions(sessions []backend.Session, query, projectPath string,
 	phases map[sessionPhase]bool, phaseOfSession func(id string) sessionPhase,
 ) (kept []backend.Session, matched bool) {
 	blank := strings.TrimSpace(query) == ""
@@ -97,9 +94,7 @@ func filterSessions(sessions []backend.Session, query, projectPath, activeID str
 	}
 	keep := map[string]bool{}
 	for _, s := range sessions {
-		h := hit(s)
-		matched = matched || h
-		if h || s.ID == activeID {
+		if hit(s) {
 			keep[s.ID] = true
 		}
 	}
@@ -110,7 +105,7 @@ func filterSessions(sessions []backend.Session, query, projectPath, activeID str
 			kept = append(kept, s)
 		}
 	}
-	return kept, matched
+	return kept, len(kept) > 0
 }
 
 // keepAncestors adds to keep every session a kept one descends from, so a

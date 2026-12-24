@@ -69,7 +69,7 @@ func TestAgoLabelReadsLikeIntlInEveryLocale(t *testing.T) {
 func TestNoMatchNoticeJoinsThePhasesInTheLocale(t *testing.T) {
 	inLocale(t, i18n.PtBR)
 	got := noMatchNotice("webgl", picked(phaseUnread, phaseWaiting))
-	want := "Nenhuma sessão aguardando ou não lidas corresponde a “webgl”. A sessão ativa continua."
+	want := "Nenhuma sessão aguardando ou não lidas corresponde a “webgl”."
 	if got != want {
 		t.Errorf("noMatchNotice = %q, want %q", got, want)
 	}

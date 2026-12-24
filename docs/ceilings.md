@@ -835,8 +835,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   below 0.99.0 reports no turn at all and always sits under Idle; Antigravity, oh-my-pi, Kiro CLI and Cursor CLI raise no
   permission event, so they never reach Waiting (a Kiro or Cursor session blocked on a confirmation counts as
   Running).
-  Channels match by name alone and drop out when a state is picked. Counts exclude hidden seats,
-  and exclude parents and the active session kept solely for context. There is no error filter: no provider reports one, and a process that exited is known only to its terminal,
+  Channels match by name alone and drop out when a state is picked. Counts exclude hidden seats
+  and parents kept solely for context. The active session can fall out of the results as its status changes.
+  It keeps the stage. From there next and previous start at opposite ends of the visible cards.
+  There is no error filter: no provider reports one, and a process that exited is known only to its terminal,
   not to a store the sidebar reads. The filters are not persisted, like the query.
 - **Next waiting session reads the same ring** (`waitingTarget`, `native/cmd/lich-native/hotkeys_dispatch.go`):
   it jumps only to a card whose last report is Waiting, so it never lands on the five providers the filters above

@@ -85,18 +85,19 @@ func TestABlocksSessionsKeepTheirOrderWhateverTheirStatus(t *testing.T) {
 	}
 }
 
-func TestSidebarBlocksFilterKeepsTheActiveCardAndSaysWhy(t *testing.T) {
+// The active card follows the same search contract as every other card.
+func TestSidebarBlocksFilterExcludesAnUnmatchedActiveCard(t *testing.T) {
 	m, _ := sidebarModel(t, ss("Relay a", "Docs", "Shell"))
 	reportStatus(m, "Docs", "busy")
 	v := m.sidebarBlocks(sidebarFilter{query: "webgl"})
-	if v.matched || v.notice != "No sessions match “webgl”. The active session stays." {
+	if v.matched || v.notice != "No sessions match “webgl”." {
 		t.Fatalf("no-match view: %+v", v)
 	}
-	if len(v.blocks) != 1 || len(v.blocks[0].sessions) != 1 || v.blocks[0].sessions[0].ID != "Shell" {
+	if len(v.blocks) != 0 {
 		t.Fatalf("kept %+v", v.blocks)
 	}
 	v = m.sidebarBlocks(sidebarFilter{phases: picked(phaseRunning)})
-	if v.blocks[0].sessions[0].ID != "Docs" || v.counts[phaseRunning] != 1 || v.counts[phaseIdle] != 2 || v.notice != "" {
+	if len(v.blocks) != 1 || len(v.blocks[0].sessions) != 1 || v.blocks[0].sessions[0].ID != "Docs" || v.counts[phaseRunning] != 1 || v.counts[phaseIdle] != 2 || v.notice != "" {
 		t.Fatalf("running view: %+v", v)
 	}
 }

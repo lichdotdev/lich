@@ -148,8 +148,9 @@ func (h *sidebarHeader) phaseTag(th *ui.Theme) layout.Widget {
 				break
 			}
 		}
-		if len(h.phases) > 1 {
-			label += " +" + strconv.Itoa(len(h.phases)-1)
+		text := th.Text(ui.TextXS, label).In(th.Soft()).Layout
+		if extra := len(h.phases) - 1; extra > 0 {
+			text = phaseTagWithCount(th, text, extra)
 		}
 		return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			// Reserve two buttons and at least 24 for the scrolling editor.
@@ -157,9 +158,23 @@ func (h *sidebarHeader) phaseTag(th *ui.Theme) layout.Widget {
 			gtx.Constraints.Min.Y = 0
 			gtx.Constraints.Max.Y = gtx.Dp(ui.Space(5))
 			return layout.Background{}.Layout(gtx, func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusSM) }, func(gtx C) D {
-				return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5), Top: ui.Space(.5), Bottom: ui.Space(.5)}.Layout(gtx, th.Text(ui.TextXS, label).In(th.Soft()).Layout)
+				return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5), Top: ui.Space(.5), Bottom: ui.Space(.5)}.Layout(gtx, text)
 			})
 		})
+	}
+}
+
+// Give the count its own space so a long translation can only truncate the name.
+func phaseTagWithCount(th *ui.Theme, name layout.Widget, extra int) layout.Widget {
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.X = 0
+				return name(gtx)
+			}),
+			ui.Gap(1),
+			layout.Rigid(th.Text(ui.TextXS, "+"+strconv.Itoa(extra)).In(th.Soft()).Layout),
+		)
 	}
 }
 
