@@ -183,6 +183,11 @@ func (u *window) chatStartScreen(gtx C, th *ui.Theme, p *chatPane, sv sessionVie
 	off := op.Offset(image.Pt(0, top)).Push(gtx.Ops)
 	composed.Add(gtx.Ops)
 	off.Pop()
+	// Running down, the composer takes the stack with it; at rest it lifts the
+	// stack only when there is no room for it underneath.
+	if u.liftToasts(gtx, cd.Size.Y+below-gtx.Dp(chatComposerGap), p) && p.start.empty {
+		u.toastRoom = u.composerUnder + below
+	}
 }
 
 // chatStartFaded adds call at opacity a, with no layer when it is whole.

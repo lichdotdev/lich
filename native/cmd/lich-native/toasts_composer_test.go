@@ -132,7 +132,7 @@ func TestToastsStandOverTheCornerPanesComposer(t *testing.T) {
 			m.chat.history(tc.chat, []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
 			panes := r.draw
 			r.draw = func(gtx C, th *ui.Theme) {
-				u.toastFloor, u.composerUnder = 0, 0
+				u.toastFloor, u.composerUnder, u.toastRoom = 0, 0, 0
 				panes(gtx, th)
 				lt, _ := m.shownLayoutTab()
 				u.drawBalloons(gtx, stageView{hasLayout: true, layout: lt, panes: m.viewsOf(lt.sessions(), gtx.Now)}, 0)
@@ -166,6 +166,105 @@ func TestToastsStandOverTheCornerPanesComposer(t *testing.T) {
 				t.Errorf("the toast ends at %v, want %v over the composer %v", at, want, box)
 			}
 		})
+	}
+}
+
+// An empty chat's start screen lifts the stack only off a composer it would
+// cover: a low pane's, not one with room for the stack under it.
+func TestToastsNeverCoverTheStartScreensComposer(t *testing.T) {
+	field := i18n.T("chat.composer.placeholder", i18n.Args{"provider": "claude"})
+	t.Run("low pane of a layout", func(t *testing.T) {
+		u, r, m := besideFrames(t, image.Pt(900, 660), func(m *model) {
+			for i, s := range m.projects[0].Sessions {
+				m.projects[0].Sessions[i].Kind = "claude"
+				if s.ID == "notes" {
+					m.projects[0].Sessions[i].View = api.ViewChat
+				}
+			}
+			m.splitBeside(t.Context(), "orch", "notes", edgeBottom, false)
+		})
+		m.refs = newRefStore(u.client, r.invalidate)
+		m.chat.history("notes", nil)
+		panes := r.draw
+		r.draw = func(gtx C, th *ui.Theme) {
+			u.toastFloor, u.composerUnder, u.toastRoom = 0, 0, 0
+			panes(gtx, th)
+			lt, _ := m.shownLayoutTab()
+			u.drawBalloons(gtx, stageView{hasLayout: true, layout: lt, panes: m.viewsOf(lt.sessions(), gtx.Now)}, 0)
+			u.layoutToasts(gtx)
+		}
+		u.toaster.Show(ui.Toast{Title: "Saved", Description: "x", Duration: ui.ToastForever})
+		r.frames(3)
+		toast := u.toaster.Covers()[0].Box
+		box := composerAround(t, r, labelBox(t, r, field))
+		if over := toast.Intersect(box); !over.Empty() {
+			t.Errorf("the toast %v covers the composer %v", toast, box)
+		}
+	})
+	for _, tc := range []struct {
+		name   string
+		height int
+		lifted bool
+	}{{"low window", 420, true}, {"tall window", 900, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			u, r := toastStartFrames(t, image.Pt(1200, tc.height))
+			u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
+			if tc.lifted {
+				overField(t, u, r, field)
+				return
+			}
+			r.frames(3)
+			toast := u.toaster.Covers()[0].Box
+			if foot := tc.height - int(gutter) - int(ui.ElevationMid.Reach()); toast.Max.Y != foot {
+				t.Errorf("the toast %v ends at %d, want the foot, %d", toast, toast.Max.Y, foot)
+			}
+			if box := composerAround(t, r, labelBox(t, r, field)); box.Max.Y > toast.Min.Y {
+				t.Errorf("the composer %v reaches the toast %v", box, toast)
+			}
+			// its list hides the stack even down at the foot
+			u.model.chat.setCommands("s1", []backend.ChatCommand{{Text: "/review", Description: "d"}})
+			typeIn(r, u.chats.pane("s1"), "/")
+			r.frames(2)
+			if !r.shows("/review") || len(u.toaster.Covers()) != 0 {
+				t.Errorf("with the list open the toast is drawn at %v:\n%s", u.toaster.Covers(), r.drawn())
+			}
+		})
+	}
+}
+
+// toastStartFrames is windowFrames over a chat with nothing in it.
+func toastStartFrames(t *testing.T, size image.Point) (*window, *frameRig) {
+	t.Helper()
+	u, r, _ := chatFrames(t, api.ViewChat)
+	u.model.chat.history("s1", nil)
+	u.model.active = "s1"
+	r.size = size
+	windowFrames(t, u, r)
+	return u, r
+}
+
+// As the first message comes in the composer runs down to the foot: the stack
+// takes its place over it once, and only ever comes down with it after.
+func TestToastsRideTheStartScreensComposerDown(t *testing.T) {
+	field := i18n.T("chat.composer.placeholder", i18n.Args{"provider": "claude"})
+	u, r := toastStartFrames(t, image.Pt(1200, 900))
+	r.now = time.Now()
+	u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
+	r.frames(3)
+	u.model.chat.history("s1", []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
+	last := 0
+	for range 20 {
+		r.now = r.now.Add(chatStartRun / 10)
+		r.frame()
+		toast := u.toaster.Covers()[0].Box
+		box := composerAround(t, r, labelBox(t, r, field))
+		if gap := box.Min.Y - toast.Max.Y; gap != int(ui.ElevationMid.Reach()) {
+			t.Fatalf("the toast %v stands %dpx over the running composer %v", toast, gap, box)
+		}
+		if toast.Max.Y < last {
+			t.Fatalf("the toast went back up, from %d to %d", last, toast.Max.Y)
+		}
+		last = toast.Max.Y
 	}
 }
 

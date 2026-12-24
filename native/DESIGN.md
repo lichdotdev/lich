@@ -1806,8 +1806,9 @@ the composer's column, centred or not (`liftToasts`). While that composer has a 
 the model and mode pickers), the stack is not drawn and takes no click, and its time is held as out of focus
 (`ToasterStyle.Covered`); it shows whole once that shuts, and a toast raised meanwhile waits. The window's order of
 drawing does not change for it. The tools panels stay open for long, so the stack stands over them and takes the
-clicks there. In a layout only the bottom-right pane's composer lifts it, and a chat's start screen, its composer
-mid-pane, leaves it at the foot. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on
+clicks there. In a layout only the bottom-right pane's composer lifts it. A chat's start screen, its composer
+mid-pane, leaves the stack at the foot while it fits under the composer expanded, so a hover never moves it, and
+lifts it over the composer otherwise; once the first message comes the stack rides that composer down. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on
 `ui.ElevationMid`, `Space(2)` from the next. Its content is a 14 glyph (info muted, success `TonePass`, warning
 `ToneWait`, error `Destructive`), the title `TextSM` medium, the description `TextXS` muted, and under the text,
 starting where it starts, the buttons at 28: secondary ones lifted, the action strong. The stack grows upward, and a
