@@ -64,14 +64,15 @@
   "sessionSidebar": {
     "newSession": "Nueva sesión",
     "newSessionButton": "Nueva",
-    "filter": "Filtrar sesiones",
+    "filter": "Buscar",
+    "noResults": "Sin resultados",
     "collapse": "Contraer la barra lateral"
   },
   "sidebarRail": {
     "expand": "Expandir la barra lateral"
   },
   "sessionPhaseChips": {
-    "all": "Todas",
+    "all": "Cualquier estado",
     "phase": {
       "waiting": "En espera",
       "running": "En ejecución",

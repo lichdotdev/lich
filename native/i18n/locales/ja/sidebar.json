@@ -64,14 +64,15 @@
   "sessionSidebar": {
     "newSession": "新しいセッション",
     "newSessionButton": "新規",
-    "filter": "セッションを絞り込む",
+    "filter": "検索",
+    "noResults": "結果なし",
     "collapse": "サイドバーを折りたたむ"
   },
   "sidebarRail": {
     "expand": "サイドバーを展開"
   },
   "sessionPhaseChips": {
-    "all": "すべて",
+    "all": "すべての状態",
     "phase": {
       "waiting": "待機中",
       "running": "実行中",

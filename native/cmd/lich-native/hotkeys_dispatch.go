@@ -275,7 +275,7 @@ func (u *window) hotkeyTerminal(C) {
 // a folded block or under a folded mother marked hidden.
 func (u *window) hotkeyCards() []hotkeyCard {
 	view := u.model.sidebarBlocks(u.sidebar.header.filter())
-	if view.bots && u.sidebar.holding {
+	if len(view.order) > 0 && u.sidebar.holding {
 		order := heldOrder(u.sidebar.held, view.order)
 		slices.SortStableFunc(view.blocks, func(a, b blockView) int {
 			return cmp.Compare(slices.Index(order, a.key), slices.Index(order, b.key))
@@ -317,7 +317,10 @@ func (u *window) hotkeyStep(step int) {
 
 // The list up comes first, then the other one, which the rail's dot points at.
 func (u *window) waitingTarget() string {
-	cards := append(u.hotkeyCards(), viewCards(u.model.otherList(u.sidebar.header.filter()))...)
+	cards := u.hotkeyCards()
+	if !u.sidebar.header.filter().narrows() {
+		cards = append(cards, viewCards(u.model.otherList(sidebarFilter{}))...)
+	}
 	return nextShownCard(cards, u.activeSessionID(), 1, u.model.isWaiting)
 }
 

@@ -64,14 +64,15 @@
   "sessionSidebar": {
     "newSession": "新建会话",
     "newSessionButton": "新建",
-    "filter": "筛选会话",
+    "filter": "搜索",
+    "noResults": "无结果",
     "collapse": "折叠侧边栏"
   },
   "sidebarRail": {
     "expand": "展开侧边栏"
   },
   "sessionPhaseChips": {
-    "all": "全部",
+    "all": "所有状态",
     "phase": {
       "waiting": "等待中",
       "running": "运行中",

@@ -100,8 +100,13 @@ func channelsShown(channels []channelView, f sidebarFilter) []channelView {
 	if len(f.phases) > 0 {
 		return nil
 	}
-	query := strings.ToLower(strings.TrimSpace(f.query))
-	return slices.DeleteFunc(channels, func(c channelView) bool { return !strings.Contains(strings.ToLower(c.Name), query) })
+	matches := channelQuery(f.query)
+	return slices.DeleteFunc(channels, func(c channelView) bool { return !matches(c.Name) })
+}
+
+func channelQuery(query string) func(string) bool {
+	query = strings.ToLower(strings.TrimSpace(query))
+	return func(name string) bool { return strings.Contains(strings.ToLower(name), query) }
 }
 
 func channelMenu(id string, act *sidebarAction, rename func()) []ui.MenuEntry {

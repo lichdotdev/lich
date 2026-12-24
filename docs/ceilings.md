@@ -829,16 +829,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   working. Codex, opencode, Crush, Kiro CLI and Cursor CLI's terminal report none of it. The mark comes after
   the unread one and changes neither it nor the notification, so a server left running says nothing new, and a
   session waiting on another session's answer is not marked: the tooltip names that one.
-- **The sidebar's state chips read the ring, nothing more** (`native/cmd/lich-native/sidebar_filter.go`):
+- **The sidebar's status filters read the ring, nothing more** (`native/cmd/lich-native/sidebar_filter.go`):
   Waiting, Running and Unread are the card's amber, spinning and unread green ring, and Idle is everything
   else, a read turn included. A provider that cannot raise a state cannot be filtered into it: Crush
   below 0.99.0 reports no turn at all and always sits under Idle; Antigravity, oh-my-pi, Kiro CLI and Cursor CLI raise no
   permission event, so they never reach Waiting (a Kiro or Cursor session blocked on a confirmation counts as
   Running).
-  There is no error chip: no provider reports one, and a process that exited is known only to its terminal,
-  not to a store the sidebar reads. The chips are not persisted, like the query.
+  Channels match by name alone and drop out when a state is picked. Counts exclude hidden seats,
+  and exclude parents and the active session kept solely for context. There is no error filter: no provider reports one, and a process that exited is known only to its terminal,
+  not to a store the sidebar reads. The filters are not persisted, like the query.
 - **Next waiting session reads the same ring** (`waitingTarget`, `native/cmd/lich-native/hotkeys_dispatch.go`):
-  it jumps only to a card whose last report is Waiting, so it never lands on the five providers the chips above
+  it jumps only to a card whose last report is Waiting, so it never lands on the five providers the filters above
   never put under Waiting. It walks the order next session walks,
   the cards the sidebar shows (`hotkeyCards`): a card in a folded block, under a folded mother, or left out by the
   search and state filter is skipped rather than unfolded, so a waiting session folded away is reached only through

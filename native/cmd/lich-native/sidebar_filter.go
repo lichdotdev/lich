@@ -2,13 +2,14 @@ package main
 
 import (
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 )
 
-// sessionPhase is the filter chip a session sits under .
+// sessionPhase names a status in the sidebar menu.
 type sessionPhase string
 
 const (
@@ -18,12 +19,12 @@ const (
 	phaseIdle    sessionPhase = "idle"
 )
 
-// sessionPhases is the chips' drawn order: what blocks the user, what is
+// sessionPhases is the menu order: what blocks the user, what is
 // moving, what is new, the rest.
 var sessionPhases = []sessionPhase{phaseWaiting, phaseRunning, phaseUnread, phaseIdle}
 
 // phaseNoticeLabel is a phase named inside the empty-filter sentence, lower
-// case, where the chip's label starts a capital.
+// case, where the menu label starts a capital.
 func phaseNoticeLabel(p sessionPhase) string {
 	switch p {
 	case phaseWaiting:
@@ -36,7 +37,7 @@ func phaseNoticeLabel(p sessionPhase) string {
 	return i18n.T("session.filter.phase.idle")
 }
 
-// phaseOf files a status under one chip. A read turn is idle: its ring
+// phaseOf files a status under one status. A read turn is idle: its ring
 // already says nothing is happening and nothing is new. A session that never
 // reports (Crush, Cursor CLI, a shell) is idle for the same reason.
 func phaseOf(status string, unread bool) sessionPhase {
@@ -129,8 +130,8 @@ func keepAncestors(sessions []backend.Session, keep map[string]bool) {
 	}
 }
 
-// phaseCounts is the number beside each chip, counted against the query
-// alone so a count says what picking that chip would add.
+// phaseCounts is the number beside each status, counted against the query
+// alone so a count says what picking that status would add.
 func phaseCounts(sessions []backend.Session, query, projectPath string,
 	phaseOfSession func(id string) sessionPhase,
 ) map[sessionPhase]int {
@@ -146,7 +147,7 @@ func phaseCounts(sessions []backend.Session, query, projectPath string,
 }
 
 // noMatchNotice is the sentence under an empty filter, naming the picked
-// phases in chip order whatever order they were clicked in.
+// phases in menu order whatever order they were clicked in.
 func noMatchNotice(query string, phases map[sessionPhase]bool) string {
 	trimmed := strings.TrimSpace(query)
 	var picked []string
@@ -165,4 +166,24 @@ func noMatchNotice(query string, phases map[sessionPhase]bool) string {
 		return i18n.T("session.filter.noMatchPhases", i18n.Args{"phases": named})
 	}
 	return i18n.T("session.filter.noMatchPhasesQuery", i18n.Args{"phases": named, "query": trimmed})
+}
+
+func (f sidebarFilter) hits(counts map[sessionPhase]int) int {
+	total := 0
+	for phase, n := range counts {
+		if len(f.phases) == 0 || f.phases[phase] {
+			total += n
+		}
+	}
+	return total
+}
+
+// The opener may be a hidden seat or already closed. Keep the listed bot
+// as context even when its own label and status miss the filter.
+func withBotParents(all, visible []backend.Session, owners map[string]string) []backend.Session {
+	keep := map[string]bool{}
+	for _, s := range visible {
+		keep[s.ID], keep[owners[s.ID]] = true, true
+	}
+	return slices.DeleteFunc(slices.Clone(all), func(s backend.Session) bool { return !keep[s.ID] })
 }

@@ -63,14 +63,15 @@
   "sessionSidebar": {
     "newSession": "새 세션",
     "newSessionButton": "새로 만들기",
-    "filter": "세션 필터",
+    "filter": "검색",
+    "noResults": "결과 없음",
     "collapse": "사이드바 접기"
   },
   "sidebarRail": {
     "expand": "사이드바 펼치기"
   },
   "sessionPhaseChips": {
-    "all": "전체",
+    "all": "모든 상태",
     "phase": {
       "waiting": "대기 중",
       "running": "실행 중",

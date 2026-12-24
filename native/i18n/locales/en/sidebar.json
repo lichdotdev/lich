@@ -64,14 +64,15 @@
   "sessionSidebar": {
     "newSession": "New session",
     "newSessionButton": "New",
-    "filter": "Filter sessions",
+    "filter": "Search",
+    "noResults": "No results",
     "collapse": "Collapse sidebar"
   },
   "sidebarRail": {
     "expand": "Expand sidebar"
   },
   "sessionPhaseChips": {
-    "all": "All",
+    "all": "Any status",
     "phase": {
       "waiting": "Waiting",
       "running": "Running",

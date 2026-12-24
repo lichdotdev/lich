@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/op/clip"
@@ -44,12 +45,16 @@ func TestSidebarFilterOpensInTheFrameAfterTheClick(t *testing.T) {
 	}
 }
 
-func TestSidebarPhaseChipFiltersInTheFrameThatTookTheClick(t *testing.T) {
+// Status choices now live in a menu opened from the search field.
+func TestSidebarPhaseMenuFiltersInTheFrameThatTookTheClick(t *testing.T) {
 	s, r := sidebarFrames(t)
 	s.header.toggle()
-	r.clickLabel(t, phaseChipLabel(phaseWaiting))
+	r.settle(t)
+	r.click(t, r.smallestClickIn(t, image.Rect(148, 8, 176, 40)))
+	r.settle(t)
+	r.clickMenu(t, phaseChipLabel(phaseWaiting))
 	if !s.header.phases[phaseWaiting] {
-		t.Fatal("the click missed the chip")
+		t.Fatal("the click missed the menu item")
 	}
 }
 
@@ -101,9 +106,10 @@ func TestSidebarPressOutsideTheFilterFieldLeavesIt(t *testing.T) {
 	if !r.router.Source().Focused(&s.header.query) {
 		t.Fatal("the filter opened without its field focused")
 	}
-	r.click(t, r.at(t, phaseChipLabel(phaseWaiting)))
+	// With the chips gone, press the empty list below the field.
+	r.click(t, f32.Pt(120, 550))
 	if !r.router.Source().Focused(terminal) {
-		t.Error("the field kept the keyboard after a press on a phase chip")
+		t.Error("the field kept the keyboard after a press on the list")
 	}
 }
 

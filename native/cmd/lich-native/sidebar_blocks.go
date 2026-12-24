@@ -58,12 +58,13 @@ type blockView struct {
 
 // sidebarView is the shown project's sidebar under a filter.
 type sidebarView struct {
-	project string // the shown project's id
-	blocks  []blockView
-	matched bool
-	notice  string // the empty filter's sentence, "" while something matched
-	counts  map[sessionPhase]int
-	folders []string // every folder of the project, filter or not
+	project              string // the shown project's id
+	blocks               []blockView
+	matched              bool
+	notice               string // the empty filter's sentence, "" while something matched
+	counts               map[sessionPhase]int
+	sessionHits, botHits int
+	folders              []string // every folder of the project, filter or not
 	// bots says this is the Bots list, with the project's channels beside its
 	// blocks and order the keys of both, the latest active first.
 	bots     bool
@@ -83,7 +84,24 @@ func foldKey(projectID, blockKey string) string { return projectID + ":" + block
 func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.listLocked(f, m.listBotsLocked())
+	bots := m.listBotsLocked()
+	if !f.narrows() {
+		return m.listLocked(f, bots)
+	}
+	sessions := m.listLocked(f, false)
+	agents := m.listLocked(f, true)
+	sessions.sessionHits = f.hits(sessions.counts)
+	sessions.botHits = f.hits(agents.counts) + len(agents.channels)
+	sessions.blocks = append(sessions.blocks, agents.blocks...)
+	sessions.channels, sessions.named, sessions.order = agents.channels, agents.named, agents.order
+	for phase, n := range agents.counts {
+		sessions.counts[phase] += n
+	}
+	if agents.matched {
+		sessions.matched = true
+		sessions.notice = ""
+	}
+	return sessions
 }
 
 // listLocked is sidebarBlocks for the list bots picks. Callers hold m.mu.
@@ -101,6 +119,9 @@ func (m *model) listLocked(f sidebarFilter, bots bool) sidebarView {
 	// one of the two lists.
 	p.Sessions = slices.DeleteFunc(slices.Clone(p.Sessions), func(s backend.Session) bool { return seats[s.ID] || (owners[s.ID] != "") != bots })
 	visible, matched := filterSessions(p.Sessions, f.query, p.Path, m.active, f.phases, m.phaseOfSession)
+	if bots && f.narrows() {
+		visible = withBotParents(p.Sessions, visible, owners)
+	}
 	group := sessionBlocks
 	if bots {
 		group = func(sessions []backend.Session) []sessionBlock { return botBlocks(sessions, owners) }

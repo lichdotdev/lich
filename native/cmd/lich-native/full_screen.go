@@ -90,6 +90,7 @@ func (s *sidebar) leave() {
 	s.peek, s.morph.phase, s.header.searchFocused = sidebarPeek{}, morphIdle, false
 	clear(s.menus)
 	clear(s.moreMenus)
+	s.header.status.Close()
 	s.header.newMenu, s.rail.foot.newMenu = ui.MenuState{}, ui.MenuState{}
 	s.profile.panel.Close()
 	for _, b := range s.blocks {

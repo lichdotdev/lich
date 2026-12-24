@@ -169,13 +169,15 @@ func TestFilterToggleAndEscape(t *testing.T) {
 	if f := h.filter(); f.query != "api" || !f.narrows() {
 		t.Fatalf("open filter = %+v", f)
 	}
+	// Escape now restores New even with a query, just like the close button.
 	h.escape()
-	if !h.open || h.query.Text() != "" || !h.phases[phaseWaiting] {
-		t.Fatal("Escape with text did not just clear the query")
+	if h.open || h.query.Text() != "" || len(h.phases) != 0 || h.filter().narrows() {
+		t.Fatal("Escape did not close and clear search")
 	}
+	h.toggle()
 	h.escape()
-	if h.open || len(h.phases) != 0 || h.filter().narrows() {
-		t.Fatal("Escape on an empty field did not close and clear the filter")
+	if h.open {
+		t.Fatal("Escape did not close an empty field")
 	}
 	h.toggle()
 	h.query.SetText("x")

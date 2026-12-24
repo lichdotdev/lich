@@ -2212,7 +2212,19 @@ active one.
   typed in muted `TextSM` semibold, its count faint mono, and the `⋯` in the corner slot, under the pointer as a row's is.
 
 The header, the same on both lists, is one row of `railHeaderRow` (32): New, white (`Primary`), its `+` and label 10 from its edge, then
-the filter and collapse, each a 28px raised square.
+search and collapse, each a 28px raised square.
+
+**Search** replaces New and the magnifying glass in the same row. Collapse and the first list row stay
+put. The raised field is 28 high with a 14px magnifying glass, a status tag when filtered, the query and
+two 24px buttons for status and close. The status button lights while filtering. Its 160px menu checks
+the selected states and counts the others against the text alone. Any status clears the selection.
+Multiple states share a tag showing the first and how many more are checked.
+
+An empty search keeps the current list. Text or a status searches both lists in one scroll area, Sessions
+then Bots. Only groups with hits have an uppercase dim heading and a mono count. The active session
+and parents stay for context without adding to counts. No hits puts a single muted line first.
+Opening a result keeps the search and lights its list in the rail. Esc in the field or × restores New.
+A layout keeps its own header and pane list.
 
 The corner slot (`cardSlotSize`, 18px, the mark's column) is always reserved, so nothing on the line moves when
 it fills: the `⋯` under the pointer or while its menu is open; at rest the session's status, else the mark of a
