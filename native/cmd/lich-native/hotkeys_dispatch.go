@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -222,6 +223,10 @@ func (u *window) hotkeyNewSession(C) {
 // a channel, or folded away, its field would be one nobody sees.
 func (u *window) canRename() bool {
 	id := u.activeSessionID()
+	// A layout's sidebar has a row for each of its panes.
+	if _, _, _, ok := u.model.splitSidebar(time.Now()); ok {
+		return id != ""
+	}
 	return slices.ContainsFunc(u.hotkeyCards(), func(c hotkeyCard) bool { return c.id == id && c.shown })
 }
 

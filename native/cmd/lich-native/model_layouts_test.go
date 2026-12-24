@@ -453,12 +453,22 @@ func TestALayoutsSidebarLightsTheFocusedPanesSession(t *testing.T) {
 	}
 }
 
-// A bot's card in a layout's sidebar is one line, its name and then its role,
-// not the two the Bots list draws.
-func TestABotInALayoutsSidebarIsOneLine(t *testing.T) {
+// A layout's sidebar draws a bot in its two lines, and the rail lights the
+// kind of the focused pane, a bot of another project included.
+func TestALayoutsSidebarHoldsBotsAndTheRailFollowsTheFocus(t *testing.T) {
 	m, _ := newLayoutsModel(t)
-	m.splitBeside(context.Background(), "orch", "notes", edgeRight, false)
-	m.bots.set("", []api.Bot{{SessionID: "notes", Role: "Plans"}})
+	ctx := context.Background()
+	m.splitBeside(ctx, "orch", "notes", edgeRight, false)
+	m.splitBeside(ctx, "notes", "wa", edgeBottom, false)
+	m.bots.set("", []api.Bot{{SessionID: "notes", Role: "Plans"}, {SessionID: "wa", Role: "Ships"}})
+	for pane, bots := range map[string]bool{"orch": false, "notes": true, "wa": true} {
+		m.focusPane(ctx, "orch")
+		m.botsListShown()
+		m.focusPane(ctx, pane)
+		if got := m.botsListShown(); got != bots {
+			t.Errorf("%s in focus: the rail lights Bots %v, want %v", pane, got, bots)
+		}
+	}
 	root := new(ui.Root)
 	s := newSidebar(root)
 	s.open, s.widthRem = true, 20
@@ -469,9 +479,10 @@ func TestABotInALayoutsSidebarIsOneLine(t *testing.T) {
 			return D{Size: gtx.Constraints.Max}
 		})
 	})
+	m.focusPane(ctx, "orch")
 	r.settle(t)
-	if name, role := r.glyph(t, "notes"), r.glyph(t, "Plans"); max(name.Y-role.Y, role.Y-name.Y) > 4 {
-		t.Errorf("the name is at y=%d and the role at y=%d, want one line", name.Y, role.Y)
+	if name, role := r.glyph(t, "notes"), r.glyph(t, "Plans"); role.Y-name.Y < 10 {
+		t.Errorf("the name is at y=%d and the role at y=%d, want the role under it", name.Y, role.Y)
 	}
 }
 

@@ -88,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An image you open from the chat fills the window.** A screenshot is shown as large as the window allows instead of at a fixed small width, and an icon-sized image is enlarged with its pixels kept sharp.
 - **The dialog that adds or edits a service is easier to read.** The name sits over the command, each the whole width, the dialog names the folder the command runs in, and Delete stands apart from Save.
 - **The sidebar has two lists, Sessions and Bots, picked on the app rail, and leaves the branch out.** Bots holds bots and channels, latest activity first, with the sessions each bot opened under it, and a dot on either button says its list waits on you or has something new. A session's branch, changes and pull request are in its row's tooltip.
+- **A layout's sidebar draws its bots as the Bots list does.** The rail lights Sessions or Bots as you move between the layout's panes. Click either one to leave the layout for that list.
 - **A bot's pane in a layout says its role.** It stands after the bot's name in the pane's header.
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.
 - **The background shells of a Claude Code chat stand in the message box.** Each one is a line over your text with what it is for, its last line of output and how long it has run; click it for its output and Stop. A failed one stays until you dismiss it with its ×.
@@ -116,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A disconnected server's project can no longer change this computer's settings.** While the server is out of reach, Settings leaves out Open Global and the search results that live in that server's Global.
+- **A name being edited in the sidebar closes when its row is hidden.** The field used to stay open out of sight and keep your typing.
 - **On macOS, browser pages you are not looking at stop using the machine at full speed.** A page minimized, or opened by an agent and never shown, slows down after a minute without use, as a background tab does; it wakes when you or the agent goes back to it.
 - **Notices no longer cover the message box of a chat or a channel.** They stand above it, rising as it grows, and step aside, timer paused, while a list opened from it is up.
 - **A pull request that cannot merge no longer stands under Ready to merge.** In the Pulls list, one with conflicts now sits under Needs work and names the base branch, and a GitLab merge request also says when a rebase, an open discussion, its pipeline or another rule holds it.

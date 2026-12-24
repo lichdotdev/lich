@@ -161,3 +161,26 @@ func TestARenameFieldsRingStandsOutsideItsText(t *testing.T) {
 		}
 	}
 }
+
+// A bot's rename field covers its time too, its ring 4 outside the text.
+func TestRenamingABotCoversItsTime(t *testing.T) {
+	b := newBotsRig(t)
+	b.setBots(time.Date(2020, time.March, 4, 12, 0, 0, 0, time.UTC).Unix(), 0)
+	b.frames(2)
+	name := b.glyph(t, "alpha")
+	if !b.shows("Mar 4, 2020") {
+		t.Fatalf("no time on the row:\n%s", b.drawn())
+	}
+	b.s.renames["alpha"] = new(ui.InlineEdit)
+	b.s.renames["alpha"].Start("alpha")
+	b.frames(2)
+	if b.shows("Mar 4, 2020") {
+		t.Error("the time stays beside the rename field")
+	}
+	img := renderRig(t, b.frameRig)
+	// The ring is the 1px line just outside the 4 of room left of the text.
+	at := image.Pt(name.X-5, name.Y+4)
+	if img.RGBAAt(at.X, at.Y) == img.RGBAAt(at.X-2, at.Y) {
+		t.Errorf("no ring 4 left of the name, at %v", at)
+	}
+}
