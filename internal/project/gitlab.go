@@ -495,7 +495,7 @@ func (g gitlabForge) listPullRequests(path, state string) ([]PRSummary, error) {
 	list := make([]PRSummary, 0, len(mrs))
 	for _, mr := range mrs {
 		row := PRSummary{Number: mr.IID, Title: mr.Title, Author: firstNonEmpty(mr.Author.Username, mr.Author.Name),
-			State: glabStates[mr.State], IsDraft: mr.Draft, HeadRefName: mr.SourceBranch,
+			State: glabStates[mr.State], IsDraft: mr.Draft, HeadRefName: mr.SourceBranch, BaseRefName: mr.TargetBranch,
 			IsCrossRepository: mr.crossRepo(), UpdatedAt: mr.UpdatedAt, MergeState: glabListMerge(mr)}
 		switch mr.DetailedMergeStatus {
 		case "not_approved":

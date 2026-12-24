@@ -623,6 +623,7 @@ type PRSummary struct {
 	// constants, "" for nothing the forge's list reports.
 	MergeState  string `json:"mergeState,omitempty"`
 	HeadRefName string `json:"headRefName"`
+	BaseRefName string `json:"baseRefName"`
 	// IsCrossRepository marks a PR whose head branch lives on a fork. lich can
 	// check such a branch out, but the commits would have nowhere to push, so
 	// the session flow refuses it (CreateWorktreeFromPR) and the button reads

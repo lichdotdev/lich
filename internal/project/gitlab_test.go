@@ -273,7 +273,8 @@ func TestGitLabListMapsEachState(t *testing.T) {
 			t.Fatalf("%s list = %+v, %v", state, list, err)
 		}
 		for _, row := range list {
-			if row.State != tc.want || row.Number == 0 || row.HeadRefName == "" || row.Checks.Total != 0 {
+			if row.State != tc.want || row.Number == 0 || row.HeadRefName == "" || row.BaseRefName == "" ||
+				row.Checks.Total != 0 {
 				t.Errorf("%s row = %+v", state, row)
 			}
 		}

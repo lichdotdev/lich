@@ -355,7 +355,7 @@ func (g githubForge) pullRequestDiff(path string, number int) (string, error) {
 // silent — a filter typed over a truncated list would otherwise read as the
 // repository's whole answer.
 const (
-	prListFields = "number,title,author,state,isDraft,reviewDecision,headRefName,isCrossRepository,updatedAt,statusCheckRollup,mergeable"
+	prListFields = "number,title,author,state,isDraft,reviewDecision,headRefName,isCrossRepository,updatedAt,statusCheckRollup,mergeable,baseRefName"
 	prListLimit  = 50
 )
 
@@ -379,6 +379,7 @@ type ghPRListItem struct {
 	UpdatedAt         string      `json:"updatedAt"`
 	StatusCheckRollup []checkItem `json:"statusCheckRollup"`
 	Mergeable         string      `json:"mergeable"`
+	BaseRefName       string      `json:"baseRefName"`
 }
 
 // mergeState is the row's PRSummary.MergeState; gh answers UNKNOWN for every
@@ -457,6 +458,7 @@ func parsePRList(out []byte) ([]PRSummary, error) {
 			UpdatedAt:         it.UpdatedAt,
 			Checks:            reduceChecks(it.StatusCheckRollup),
 			MergeState:        it.mergeState(),
+			BaseRefName:       it.BaseRefName,
 		})
 	}
 	return list, nil

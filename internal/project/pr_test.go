@@ -775,6 +775,18 @@ func TestGitHubListSaysWhatHoldsAMerge(t *testing.T) {
 	}
 }
 
+// A conflicting row names the branch it conflicts with.
+func TestGitHubListCarriesTheBaseBranch(t *testing.T) {
+	t.Parallel()
+	if !slices.Contains(strings.Split(prListFields, ","), "baseRefName") {
+		t.Errorf("the list does not ask gh for baseRefName: %s", prListFields)
+	}
+	list, err := parsePRList([]byte(`[{"number":1,"baseRefName":"release/2"}]`))
+	if err != nil || len(list) != 1 || list[0].BaseRefName != "release/2" {
+		t.Errorf("list = %+v, %v", list, err)
+	}
+}
+
 func TestListPullRequestsFlow(t *testing.T) {
 	t.Parallel()
 	t.Run("the call is scoped and bounded", func(t *testing.T) {
