@@ -95,10 +95,6 @@ var (
 	childRow = ui.Space(6)
 	// botFaceSize is a bot's look on its row, centred on botTile.
 	botFaceSize = ui.Space(8)
-	// A bot's row in a layout's sidebar is one line, its face over the node's
-	// column.
-	layoutBotRow  = ui.Space(8)
-	layoutBotFace = ui.Space(6)
 	// childIcon is a child row's glyph, and childRowLead the room before it
 	// that puts it under its session's name.
 	childIcon    = ui.Space(3)

@@ -150,9 +150,7 @@ const editorRowPrefix = "__editor__:"
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
 	rows := withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
-	if b.kind == blockBots && !b.ofLayout {
-		underBot(rows)
-	}
+	underBot(rows)
 	return rows
 }
 
@@ -172,16 +170,19 @@ func hungUnder(sessions []sessionView, bot string) []sessionView {
 	return out
 }
 
-// underBot sets the rows under a bot, the first one, a level up: they stand
-// under it in its face's column, with no line to it.
+// underBot sets the rows under each bot that hangs from nobody a level up: they
+// stand under it in its face's column, with no line to it.
 func underBot(rows []sessionRow) {
-	if len(rows) == 0 || rows[0].kind != rowCard || !rows[0].sv.isBot() {
-		return
-	}
-	rows[0].stub = false
-	for i := 1; i < len(rows); i++ {
+	under := false
+	for i := range rows {
 		r := &rows[i]
 		if r.depth == 0 {
+			if under = r.kind == rowCard && r.sv.isBot(); under {
+				r.stub = false
+			}
+			continue
+		}
+		if !under {
 			continue
 		}
 		// A browser or a file starts under the name, a session's mark under

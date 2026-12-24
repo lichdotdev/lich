@@ -240,6 +240,18 @@ void lich_tab_resize(LichTab *t, int width, int height) {
 	lich_export(tab);
 }
 
+// WebKit's occlusion detection is off (lich_hold), so what hides a tab from it
+// is its window ordered out.
+void lich_tab_in_sight(LichTab *t, int on) {
+	LichTabObj *tab = TAB(t);
+	if (!on) {
+		[tab.window orderOut:nil];
+		return;
+	}
+	[tab.window orderFrontRegardless];
+	lich_export(tab);
+}
+
 void lich_tab_zoom(LichTab *t, double scale) {
 	TAB(t).scale = scale;
 	lich_fit(TAB(t));

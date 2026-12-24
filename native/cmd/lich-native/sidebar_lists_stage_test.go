@@ -72,12 +72,26 @@ func TestTheEmptyBotsListIsItsProjectsAlone(t *testing.T) {
 // for the project is the other one's.
 func TestAReloadKeepsAnEmptyList(t *testing.T) {
 	for name, c := range map[string]struct {
-		session string
-		bots    bool
-	}{"Sessions in a project of bots": {"bot", false}, "Bots in a project of sessions": {"plain", true}} {
-		m, _ := sidebarModel(t, ss(c.session))
+		sessions []string
+		// layout is the two panes of a layout, the first of them the stored session.
+		layout []string
+		bots   bool
+	}{
+		"Sessions in a project of bots":        {sessions: []string{"bot"}},
+		"Bots in a project of sessions":        {sessions: []string{"plain"}, bots: true},
+		"Sessions with all of them in layouts": {sessions: []string{"plain", "bot"}, layout: []string{"plain", "mate"}},
+		"Bots with all of them in layouts":     {sessions: []string{"bot", "plain"}, layout: []string{"bot", "mate"}, bots: true},
+	} {
+		if c.layout != nil {
+			c.sessions = append(c.sessions, c.layout[1])
+		}
+		m, _ := sidebarModel(t, ss(c.sessions...))
 		m.bots.set("", oneBot("bot"))
-		m.projects[0].ActiveSessionID = c.session
+		m.projects[0].ActiveSessionID = c.sessions[0]
+		if c.layout != nil {
+			// A row of the other list stays loose, for the window to jump to.
+			m.layouts.open("l", c.layout[0], c.layout[1], edgeRight)
+		}
 		m.botsListShown()
 		m.switchList(c.bots)
 		m.mu.Lock()
@@ -85,6 +99,59 @@ func TestAReloadKeepsAnEmptyList(t *testing.T) {
 		if m.active != "" || m.botsListShown() != c.bots {
 			t.Errorf("%s: after a reload %q is on the stage, Bots %v", name, m.active, m.botsListShown())
 		}
+	}
+}
+
+// The stage says every session is in a layout only when the rows of the list on
+// screen are all panes.
+func TestAllInALayoutIsSaidOfTheListShown(t *testing.T) {
+	for name, c := range map[string]struct {
+		sessions []string
+		bots     bool
+		want     bool
+	}{
+		"Sessions all in layouts, a bot loose": {sessions: []string{"s1", "s2", "bot"}, want: true},
+		"Bots all in layouts, a session loose": {sessions: []string{"bot", "s1", "s2"}, bots: true, want: true},
+		"no Sessions at all":                   {sessions: []string{"bot", "bot2"}},
+		"a Sessions row loose":                 {sessions: []string{"s1", "s2", "s3"}},
+	} {
+		m, _ := sidebarModel(t, ss(c.sessions...))
+		m.bots.set("", []api.Bot{{SessionID: "bot", Role: "r", ProjectID: "p"}, {SessionID: "bot2", Role: "r", ProjectID: "p"}})
+		m.layouts.open("l", c.sessions[0], c.sessions[1], edgeRight)
+		m.active, m.list = "", sidebarList{project: "p", bots: c.bots}
+		if got := m.everySessionInALayout(); got != c.want {
+			t.Errorf("%s: all in a layout %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+// A folder's rename field left open as a layout takes the sidebar goes with
+// its folder, or it would hold the keyboard the pane should have.
+func TestAFoldersRenameClosesUnderALayout(t *testing.T) {
+	m, _ := newLayoutsModel(t)
+	m.projects[0].Sessions = append(m.projects[0].Sessions, backend.Session{ID: "plain", Label: "plain"})
+	m.projects[0].Sessions[1].Folder = "F"
+	m.splitBeside(t.Context(), "orch", "plain", edgeRight, false)
+	m.setActive(t.Context(), "notes")
+	root := new(ui.Root)
+	s := newSidebar(root)
+	s.open, s.widthRem = true, 20
+	r := newFrameRig(image.Pt(400, 400), func(gtx C, th *ui.Theme) {
+		root.Layout(gtx, func(gtx C) D {
+			s.layout(gtx, th, m, m.active)
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
+	r.settle(t)
+	s.blocks[foldKey("lich", folderKey("F"))].rename.Start("F")
+	r.frames(4)
+	if !s.holdsKeys() {
+		t.Fatal("no field to start with")
+	}
+	m.setActive(t.Context(), "orch")
+	r.frames(4)
+	if s.holdsKeys() {
+		t.Error("a field nobody sees keeps the keyboard")
 	}
 }
 
