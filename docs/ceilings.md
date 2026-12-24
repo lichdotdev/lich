@@ -3367,7 +3367,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   sampled every 10s, so up to 10s old). The window `lich native` starts from a terminal is not the backend's
   child: the command exits right after, nobody waits on that window, and its death leaves no line in `lich.log`.
   Every window started either way prints into `lich-native.log` beside `lich.log`, where an event loop stuck on
-  one event for 3s or more is reported with every goroutine's stack (`native/cmd/lich-native/stall.go`); a
+  one event for 3s or more is reported with every goroutine's stack (`native/cmd/lich-native/stall.go`), and on
+  macOS alone with the machine's memory pressure and what lich's processes, WebKit's (Safari's too) and the rest
+  take of it (`machine_load*.go`), read just after the stall is noticed; a
   stall inside `w.Event()` itself, in Gio's own dispatch, looks like an idle window and is not reported.
 - **The native window draws its own title bar, and a few desktops keep theirs**
   (`native/cmd/lich-native/caption*.go`, the Gio fork's `app/caption_unix.go` and `app/os_x11_caption.go`):
