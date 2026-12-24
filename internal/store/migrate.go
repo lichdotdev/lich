@@ -56,6 +56,17 @@ var migrations = []func(*sql.Tx) error{
 	addRoutineOff,
 	ownNoClockRuns,
 	addSidebarActivity,
+	addBotEnvID,
+}
+
+// addBotEnvID is version 40: the name a bot's environment variables are kept
+// under outside the database (internal/botenv), ” for a bot that never had one.
+func addBotEnvID(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE bots ADD COLUMN env_id TEXT NOT NULL DEFAULT ''`)
+	if err != nil && migrationApplied(err) {
+		return nil
+	}
+	return err
 }
 
 // addSidebarActivity is version 39: when a bot was last active and when a

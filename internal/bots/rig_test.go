@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/botenv"
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/spawn"
 	"github.com/lichdotdev/lich/internal/store"
@@ -37,9 +38,11 @@ type fakes struct {
 	events    []string
 	// botsMoved is every bot announced in another session.
 	botsMoved []api.BotMoved
-	notified  []string
-	attached  bool
-	failSend  bool
+	// botEnvs is every BotEnvEvent.
+	botEnvs  []api.BotEnv
+	notified []string
+	attached bool
+	failSend bool
 	// failFiles refuses a delivery that carries files, as a chat refuses a
 	// file it cannot read.
 	failFiles bool
@@ -61,7 +64,9 @@ type fakes struct {
 	tokens map[string]int
 	// releases is the lich-plugin release each session's hooks named.
 	releases map[string]string
-	db       *store.Service
+	// given is what of its bot's variables each running session has.
+	given map[string]terminal.EnvSum
+	db    *store.Service
 }
 
 func (f *fakes) Deliver(id, text string, files []api.DropAttachment) error {
@@ -129,6 +134,9 @@ func (f *fakes) Emit(name string, data any) {
 	if moved, ok := data.(api.BotMoved); ok {
 		f.botsMoved = append(f.botsMoved, moved)
 	}
+	if env, ok := data.(api.BotEnv); ok {
+		f.botEnvs = append(f.botEnvs, env)
+	}
 	f.events = append(f.events, name)
 }
 
@@ -165,6 +173,13 @@ func (f *fakes) PluginRelease(id string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.releases[id]
+}
+
+func (f *fakes) BotEnvGiven(id string) (terminal.EnvSum, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	sum, ok := f.given[id]
+	return sum, ok
 }
 
 func (f *fakes) CloseBy(id, _ string) error {
@@ -233,9 +248,12 @@ func (sp *seats) OpenSeat(ctx context.Context, member, label string) (api.Opened
 }
 
 // add inserts a seat the way spawn opens one: from its member, sharing the
-// member's files key (spawn.OpenSeatOn, handoff and sharesFiles).
+// member's files key (spawn.OpenSeatOn, handoff and sharesFiles). It is left
+// being opened: what a test reads of a seat of its own making is what its first
+// start would get. OpenSeatOn ends that, as spawn does.
 func (sp *seats) add(ctx context.Context, member, id, label, kind string, seq int) error {
 	_, err := sp.db.AddSessionFrom(ctx, api.AddSessionFromOptions{ProjectID: "p1", SessionID: id, Label: label, Kind: kind, NextSeq: seq, OriginID: member})
+	sp.db.OpenSeatFor(id, member)
 	return errors.Join(err, sp.db.SetSessionFilesKey(id, sp.db.SessionFilesKey(member)))
 }
 
@@ -254,6 +272,7 @@ func (sp *seats) OpenSeatOn(ctx context.Context, o spawn.SeatOptions) (api.Opene
 	if err := sp.add(ctx, o.Member, id, o.Label, kind, 100+n); err != nil {
 		return api.OpenedSession{}, err
 	}
+	defer sp.db.OpenSeatFor(id, o.Member)()
 	return api.OpenedSession{ID: id, Label: o.Label, Kind: kind}, errors.Join(sp.db.SetSessionModel(id, model), sp.db.SetSessionEffort(id, effort), sp.db.SetSessionProfile(id, o.Profile))
 }
 
@@ -351,13 +370,13 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, early: map[string]terminal.TurnFault{}, faults: map[string]terminal.TurnFault{}, unsettled: map[string]int{}, tokens: map[string]int{}, owes: map[string]bool{}, awaits: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, attached: true, db: db}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, early: map[string]terminal.TurnFault{}, faults: map[string]terminal.TurnFault{}, unsettled: map[string]int{}, tokens: map[string]int{}, owes: map[string]bool{}, awaits: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, given: map[string]terminal.EnvSum{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()
 		f.notified = append(f.notified, summary+": "+detail)
 		f.mu.Unlock()
-	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) })
+	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) }, botenv.New(root))
 	r.Service.now = func() time.Time { return r.now }
 	// Every fresh wake still goes through the debounce, with no wait.
 	r.Service.after = func(time.Duration) <-chan time.Time {

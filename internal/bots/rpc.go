@@ -145,6 +145,7 @@ func (s *Service) setRole(sessionID, role string) error {
 		return err
 	}
 	if role == "" && was {
+		s.sweepEnv()
 		s.emitChannels()
 	}
 	if role != "" && !was {
@@ -174,7 +175,7 @@ func (s *Service) becameBot(sessionID, role string) {
 		return
 	}
 	lang := s.relay.Lang()
-	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+conductNote(lang)+" "+skillsNote(dir, lang))
+	text := relay.Notice(relay.TopicBot, fmt.Sprintf(prompt.For(lang).BotNotice, role, ToolSaveRoutine, instructions, memory)+" "+conductNote(lang)+" "+s.envNote(sessionID, lang)+skillsNote(dir, lang))
 	go func() {
 		if err := s.relay.Deliver(sessionID, text, nil); err != nil {
 			slog.Warn("bots: tell a new bot", "session", sessionID, "err", err)

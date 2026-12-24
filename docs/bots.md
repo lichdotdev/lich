@@ -83,6 +83,42 @@ Antigravity, oh-my-pi and Cursor CLI take a bot's servers only in the chat view:
 their own config alone, and the tab says so. Crush takes them in its terminal except on Windows,
 where the tab says so too ([ceilings.md](ceilings.md)).
 
+## Environment variables
+
+You can give a bot environment variables, a bearer token for an API it calls say, each with a name, an optional
+one-line description and a value. Its agent finds them in its environment and uses one by name in a command
+(`curl -H "Authorization: Bearer $API_TOKEN" ...`), so the key is never typed in a chat.
+
+- **Who gets them**: the bot's own session, its channel seats and its routines' own sessions, in a terminal and in
+  a chat, on every provider. Not a session any of them opens (`open_session`, a subagent card, a handoff), not a
+  fork, not the chat the bot leaves when it changes agent, and no session that is not a bot. A subagent the agent
+  runs inside its own process shares its environment, and so do the commands, hooks and MCP servers it starts. A
+  routine's check command runs with lich's environment and does not get them.
+- **When**: at the next start of each session, like the MCP switches. A running one keeps what it was born with, a
+  deleted variable included, until it ends.
+- **What the bot is told**: the names and descriptions, never a value, wherever it is told its skills: becoming a
+  bot, each routine and the first wake of each channel conversation. A variable whose name your shell also exports
+  has the bot's value.
+- **What you see afterwards**: the names and descriptions. lich never gives a value back, not even a part of it; a
+  description can be edited without typing the value again.
+- **Names**: letters, digits and `_`, not starting with a digit, up to 64 characters, and none that lich, the system
+  or an agent sets (`LICH_*`, `PATH`, `HOME`, `XDG_*`, `GH_TOKEN`, `CLAUDE_*`, `OPENAI_API_KEY` and the like). A bot
+  holds up to 20, a description takes 160 characters and a value 8 KiB. `NODE_OPTIONS`, `ANTHROPIC_BASE_URL` and the
+  proxy variables are allowed, and can change how the agent itself runs and where it sends its data.
+
+The values are in `bot-env.json`, in lich's config directory (`~/.config/lich` on Linux), readable by your account
+alone and not encrypted: a key kept beside them would protect nothing. They are not in `lich.db`, so a copy of the
+database carries none, and the sandbox hides the file. On a remote server they are on that server.
+
+They belong to the bot. They follow it through a resume and to another agent or login, and stay while its session is
+closed. Removing its role erases them, whether you or its agent removed it, and a role given back starts with none;
+deleting its session, worktree or project erases them within half a minute, or when lich next starts.
+
+**The bot reads the value, so it can reveal it.** It is told not to print it, and that is an instruction, not a
+barrier: what a command prints is in the conversation, the agent's transcript and its provider's servers. Give a
+bot a key made for it, with the least access and an expiry, and revoke it if it shows up where it should not. What
+else can read one is in [ceilings.md](ceilings.md).
+
 ## Git access
 
 Three switches say what a bot may do on its forge: push branches, push tags (which covers creating a release,

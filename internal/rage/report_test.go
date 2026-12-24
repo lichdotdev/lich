@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/agentplugin"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/singleton"
@@ -80,6 +81,20 @@ func TestEnvMasksBySecretNameAndReportsWhatIsUnset(t *testing.T) {
 		if strings.Contains(env, never) {
 			t.Errorf("env.txt carries %q, which is outside the allowlist or is a value:\n%s", never, env)
 		}
+	}
+}
+
+// The CLI run by a bot's agent inherits the bot's variables: none may be a name
+// env.txt prints the value of.
+func TestEnvPrintsNoVariableABotCanHold(t *testing.T) {
+	for _, name := range reported {
+		if !secretish.MatchString(name) && !api.BotEnvReserved(name) {
+			t.Errorf("%s can be a bot's variable and env.txt prints its value", name)
+		}
+	}
+	const value = "fake-value-3f9a"
+	if env := renderEnv([]string{"API_URL=" + value, "API_TOKEN=" + value, "GITHUB_TOKEN=" + value}, liveToken); strings.Contains(env, value) {
+		t.Errorf("env.txt carries a bot's value:\n%s", env)
 	}
 }
 

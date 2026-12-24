@@ -1940,6 +1940,37 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   routine and each channel wake, and the agent reads the file because the notice says to, the same on all eight
   providers; one past the cap is only counted. A bot's home is named once, from its label, and stays where it was
   through a rename, and removing the role leaves it on disk.
+- **A bot's environment variables are kept from other sessions, not from the bot nor from your account**
+  (`internal/botenv`, `internal/bots/env.go`, `internal/terminal/botenv.go`). The values are plain text in
+  `bot-env.json`, mode 0600, in lich's config directory (`bot-env-dev.json` under `LICH_DEV`, beside its database: a
+  lich sweeping the other's file would erase it). On Windows the mode means nothing and the profile's own
+  permissions are what keep it. What holds a value, and what does not:
+  - The agent can print it, write it to a file or send it anywhere, sandbox or not: the network is never cut. The
+    notice telling it not to is only an instruction.
+  - Once the agent prints one (`env`, `echo $X`), lich cannot take it back, and it stays wherever the conversation
+    does: the provider's transcript and servers, the card's screen and scrollback, a file the agent wrote (its
+    notes included, with the copy `bots-seen/` keeps), and `lich.db`, whose search index takes a session's
+    transcript as it closes and which holds a routine run's final message and what a bot posts in a channel.
+    Nothing lich writes or hands an agent carries a value (`TestABotsValueIsNowhereElse`, not run on Windows).
+  - Only the person edits them: no MCP tool nor `lich` command does. What lich can tell apart is a confined session,
+    whose token is refused `bots.Env`, `bots.SetEnv` and `bots.DeleteEnv` (`internal/scope`, deny by default). An
+    agent outside the sandbox holds the window's own `LICH_TOKEN`: it can call the three, though no answer carries a
+    value, and as your account it can read the file, or `/proc/<pid>/environ` of a bot's process. Only the sandbox
+    keeps one bot's values from another agent.
+  - The variables are added to the agent's process alone, last, in `prepareSpawnLocked`: a title, Codex's hook check
+    and a print call run without them, and so does whatever a chat runs its CLI for, so an MCP server of `.mcp.json`
+    that expands one can be listed there as failing. What the agent itself starts inherits them.
+  - Codex writes its environment, values included, to `shell_snapshots/` in its home while a session runs and
+    deletes it at the end (measured on 0.179.0, mode 0644); a Codex killed leaves it. lich does not turn that off.
+  - The agent's shell has to hand them on, names holding TOKEN or KEY included, which some agents filter: measured
+    to arrive on Claude Code 2.1.358, Codex 0.179.0, opencode 1.19.4, Crush 0.100.0 and oh-my-pi 19.1.1.
+    Antigravity, Cursor CLI and Kiro CLI were not measured: there the variable is in the agent's process, and
+    whether its shell tool shows it is the agent's.
+  - They are erased by a sweep of what no bot's row names (`Store.Sweep`), at a role's removal and on the routine
+    clock. A `lich.db` put back from before a bot had its variables therefore loses them. An agent that removes
+    its own role with `set_bot_role` erases them too. Erasing is unlinking: a snapshot of the disk keeps them.
+  - A session that runs keeps its values until it ends, after a delete, after the role goes, and in the chat a bot
+    left for another agent. A name saved since is told to it before it has the value; the notice says so.
 - **An event routine looks at the forge on a clock and reads only the newest 30** (`internal/bots/events.go`,
   `internal/project/events.go`). Each look is a `gh` or `glab` call against the account's API limit (GitHub:
   5,000 requests an hour), so the floor is one minute and two minutes is the suggestion; more than 30 new items

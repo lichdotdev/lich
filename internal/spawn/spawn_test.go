@@ -33,6 +33,8 @@ type fakeSessions struct {
 	projects []store.Project
 	// gitBots is every SetSessionGitBot, as "session<from".
 	gitBots []string
+	// opening is every OpenSeatFor and its end, in order.
+	opening []string
 	// filesKeys is each session's files key, written by SetSessionFilesKey.
 	filesKeys map[string]string
 	// lean is each session SetSessionLean marked.
@@ -132,6 +134,11 @@ func (f *fakeSessions) SetSessionFilesKey(id, key string) error {
 	}
 	f.filesKeys[id] = key
 	return nil
+}
+
+func (f *fakeSessions) OpenSeatFor(id, bot string) func() {
+	f.opening = append(f.opening, id+" for "+bot)
+	return func() { f.opening = append(f.opening, id+" opened") }
 }
 
 func (f *fakeSessions) MarkForked(_ context.Context, opts api.SessionIDOptions) (api.None, error) {
@@ -484,6 +491,8 @@ type fakeTerminal struct {
 	closed   []string
 	closers  []string
 	closeErr error
+	// starting runs as a session starts.
+	starting func()
 	// names is what each session's agent has on record, standing in for the
 	// transcript the terminal service reads. Empty for a session nobody renamed.
 	names map[string]string
@@ -514,6 +523,9 @@ func (f *fakeTerminal) CloseBy(id, closerID string) error {
 
 func (f *fakeTerminal) Start(_ context.Context, opts api.StartOptions) (api.None, error) {
 	f.spawns = append(f.spawns, started{opts.ID, opts.ProjectID, opts.Cwd, opts.Kind, opts.Cols, opts.Rows, opts.Resume, opts.Fork})
+	if f.starting != nil {
+		f.starting()
+	}
 	return api.None{}, f.err
 }
 

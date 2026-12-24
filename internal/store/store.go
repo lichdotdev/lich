@@ -246,6 +246,9 @@ type Service struct {
 	// sessionRenamed, when set, is told every label the user or an agent chose,
 	// once the row holds it. See SetSessionRenamed.
 	sessionRenamed func(sessionID, label string)
+	// births is the bot each seat being opened right now serves, by the seat's
+	// session (OpenSeatFor).
+	births sync.Map
 	// botMoved, when set, is told every bot whose rows moved to another
 	// session, once they did. See SetBotMoved.
 	botMoved func(from, to string)

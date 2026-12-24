@@ -429,6 +429,7 @@ func (*spawnStore) SessionFilesKey(id string) string { return id }
 
 func (*spawnStore) SetSessionFilesKey(string, string) error { return nil }
 func (*spawnStore) SetSessionLean(string) error             { return nil }
+func (*spawnStore) OpenSeatFor(string, string) func()       { return func() {} }
 
 func (*spawnStore) MarkForked(context.Context, api.SessionIDOptions) (api.None, error) {
 	return api.None{}, nil

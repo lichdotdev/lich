@@ -409,11 +409,11 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 }
 
 // seatBrief is what a seat's conversation is told once: who it is, its
-// files, who is in the channel, the conduct and its skills.
+// files, who is in the channel, the conduct, its variables and its skills.
 func (s *Service) seatBrief(c api.Channel, member string) string {
 	lang, dir := s.relay.Lang(), s.notesDir(member)
 	return fmt.Sprintf(prompt.For(lang).ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
-		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + s.membersNow(c) + " " + conductNote(lang) + " " + skillsNote(s.homeOf(member), lang)
+		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + s.membersNow(c) + " " + conductNote(lang) + " " + s.envNote(member, lang) + skillsNote(s.homeOf(member), lang)
 }
 
 // notesOver is overCeiling for member's memory and its notes on c.

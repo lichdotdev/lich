@@ -374,6 +374,12 @@ var (
 	// the person last opened in another way than before.
 	BotMemoryEvent = defineEvent[BotMemoryChanged]("bot.memory")
 
+	// BotEnvEvent carries a bot's variables, never their values, once one is
+	// written or deleted, and as a session's start ends a change being pending.
+	// Those of a bot whose role ended go with no event of
+	// their own: BotsEvent no longer lists it.
+	BotEnvEvent = defineEvent[BotEnv]("bot.env")
+
 	// BotMovedEvent carries a bot that now runs in another session, moved to
 	// another agent or login or resumed from the closed ones, once its rows, the
 	// author of its channel messages among them, name that session.

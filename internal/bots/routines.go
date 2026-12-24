@@ -86,8 +86,10 @@ func (h *heldTime) worked(started, now time.Time) time.Duration {
 	return now.Sub(started) - h.total
 }
 
-// tick looks at every routine once.
+// tick looks at every routine once, after erasing the variables of the bots gone
+// since the last.
 func (s *Service) tick() {
+	s.sweepEnv()
 	routines, err := s.store.Routines()
 	if err != nil {
 		slog.Warn("bots: read routines", "err", err)
@@ -336,7 +338,7 @@ func (s *Service) routineSummary(r store.StoredRoutine, due, now time.Time) stri
 	dir := s.homeOf(r.SessionID)
 	lang := s.relay.Lang()
 	summary := fmt.Sprintf(prompt.For(lang).RoutineNotice, r.Name, bot.Role,
-		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker) + " " + conductNote(lang) + " " + skillsNote(dir, lang) +
+		filepath.Join(dir, instructionsFile), filepath.Join(dir, memoryFile), ToolQuiet, api.QuietMarker) + " " + conductNote(lang) + " " + s.envNote(r.SessionID, lang) + skillsNote(dir, lang) +
 		overCeiling(lang, filepath.Join(dir, memoryFile))
 	if late := relay.LateNotice(lang, due.Unix(), now.Unix()); late != "" {
 		summary += " " + late

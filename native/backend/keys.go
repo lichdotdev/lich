@@ -71,7 +71,7 @@ var serverEvents = map[string]keyNames{
 	api.BrowserStateEvent.Name: ownerKeys, api.BrowserAgentEvent.Name: ownerKeys,
 	api.BrowserDownloadEvent.Name: ownerKeys,
 	api.BotsEvent.Name:            sessionIDKeys, api.BotRunEvent.Name: sessionIDKeys,
-	api.BotMemoryEvent.Name: sessionIDKeys, api.BotMovedEvent.Name: {"from", "to"},
+	api.BotMemoryEvent.Name: sessionIDKeys, api.BotEnvEvent.Name: sessionIDKeys, api.BotMovedEvent.Name: {"from", "to"},
 	api.ChannelsEvent.Name: channelKeys, api.ChannelMessageEvent.Name: messageKeys,
 }
 
@@ -115,6 +115,7 @@ var serverResults = map[string]keyNames{
 	api.BrowserPress.Name: ownerKeys, api.BrowserTabAction.Name: ownerKeys,
 	api.BrowserAnswerDialog.Name: ownerKeys,
 	api.BotsList.Name:            sessionIDKeys, api.BotsRuns.Name: sessionIDKeys, api.BotsSaveRoutine.Name: sessionIDKeys,
+	api.BotsEnv.Name:      sessionIDKeys,
 	api.ChannelsList.Name: channelKeys, api.ChannelsSave.Name: channelKeys, api.ChannelsEditMembers.Name: channelKeys, api.ChannelsMessages.Name: messageKeys,
 }
 

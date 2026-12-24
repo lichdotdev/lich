@@ -18,6 +18,7 @@ func TestDeniesTheEscapes(t *testing.T) {
 		"system.Quit", "appupdate.Apply", "agentplugin.Install", "browser.Show",
 		"browser.Logins", "browser.KeepLogins", "browser.ForgetLogins", "browser.DeleteLogins",
 		"relay.SetShown", "relay.SetSchedule", "relay.AnnounceMerge",
+		"bots.Env", "bots.SetEnv", "bots.DeleteEnv",
 		"artifact.List", "artifact.Attach", "artifact.Open",
 	} {
 		if Allows(method) {

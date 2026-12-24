@@ -51,6 +51,16 @@ func TestHandleReadsAnEmptyEnvelopeAsZeroOptions(t *testing.T) {
 	}
 }
 
+// A refused body is logged with why, which must not quote what it carried: a
+// bot's variable is among what goes through here (api.SetBotEnvOptions).
+func TestARefusedBodyIsNotQuoted(t *testing.T) {
+	for _, body := range []string{`[{"a":31415926}]`, `[{"a":["fake-31415926"]}]`, `[{"a":"31415926"`, `[{"a":"x","b":"31415926"}]`} {
+		if rec := call(t, newTypedHandler(), "typed.Echo", body); rec.Code != http.StatusBadRequest || strings.Contains(rec.Body.String(), "31415926") {
+			t.Errorf("body %s: got %d %q", body, rec.Code, rec.Body.String())
+		}
+	}
+}
+
 func TestHandleAnswersNoneAsNull(t *testing.T) {
 	rec := call(t, newTypedHandler(), "typed.Silent", `[{"a":"x"}]`)
 	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != "null" {

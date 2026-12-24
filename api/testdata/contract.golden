@@ -13,8 +13,10 @@ artifact.Folder(SessionIDOptions) ArtifactDir
 artifact.List(None) []SessionArtifacts
 artifact.Open(AttachArtifactOptions) None
 bots.CreateOwn(CreateBotOptions) CreatedBot
+bots.DeleteEnv(BotEnvNameOptions) None
 bots.DeleteOwnRoutine(OwnRoutineIDOptions) None
 bots.DeleteRoutine(RoutineIDOptions) None
+bots.Env(SessionIDOptions) BotEnv
 bots.Files(SessionIDOptions) BotFiles
 bots.HandOver(SessionIDOptions) None
 bots.List(None) []Bot
@@ -27,6 +29,7 @@ bots.RunNow(RoutineIDOptions) None
 bots.Runs(BotRunsOptions) []RoutineRun
 bots.SaveOwnRoutine(SaveOwnRoutineOptions) Routine
 bots.SaveRoutine(SaveRoutineOptions) Routine
+bots.SetEnv(SetBotEnvOptions) None
 bots.SetGit(SetBotGitOptions) None
 bots.SetLimit(SetBotLimitOptions) None
 bots.SetLook(SetBotLookOptions) None
@@ -447,6 +450,7 @@ tray.SetLabels(TrayLabels) None
 
 event appupdate-progress AppUpdateProgress
 event artifacts SessionArtifacts
+event bot.env BotEnv
 event bot.memory BotMemoryChanged
 event bot.moved BotMoved
 event bot.run RoutineRun
@@ -640,6 +644,11 @@ CreatedBot {
 	label string
 }
 
+BotEnvNameOptions {
+	sessionId string
+	name string
+}
+
 OwnRoutineIDOptions {
 	from string
 	id string
@@ -647,6 +656,12 @@ OwnRoutineIDOptions {
 
 RoutineIDOptions {
 	id string
+}
+
+BotEnv {
+	sessionId string
+	vars []BotEnvVar
+	pending bool
 }
 
 BotFiles {
@@ -739,6 +754,13 @@ SaveOwnRoutineOptions {
 
 SaveRoutineOptions {
 	routine Routine
+}
+
+SetBotEnvOptions {
+	sessionId string
+	name string
+	description string
+	value string
 }
 
 SetBotGitOptions {
@@ -3395,6 +3417,11 @@ Artifact {
 	name string
 	path string
 	modified int64
+}
+
+BotEnvVar {
+	name string
+	description string
 }
 
 BotSkill {
