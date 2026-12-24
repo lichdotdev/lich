@@ -161,10 +161,22 @@ type window struct {
 	root          ui.Root
 	toaster       ui.Toaster
 	// toastFloor is how high off the window's bottom the toasts stand a
-	// gutter over this frame: the stage's foot, or the balloons' top;
-	// toastRight is the right balloon's right edge they end at, 0 for the
-	// window's.
+	// gutter over this frame: the stage's foot, or the top of a composer or of
+	// the balloons; toastRight is the right edge of the column they end in, 0
+	// for the window's.
 	toastFloor, toastRight int
+	// toastLeft is the stage's left edge on a composer's screen, which they
+	// stay right of; 0 on the others.
+	toastLeft int
+	// toastCovered holds the stack back, unseen, while the composer under it
+	// has a list or a picker open.
+	toastCovered bool
+	// composerX and composerUnder are where the area being drawn starts and
+	// how far it ends above the window's bottom; composerAside is one the
+	// toasts do not stand over: a pane away from the stage's bottom-right
+	// corner, or a session under a dock in full screen.
+	composerX, composerUnder int
+	composerAside            bool
 	// caption is where the topbar draws the window's buttons, swapped whole
 	// when the desktop's layout changes; chrome what the window manager last
 	// said about the window.
@@ -951,12 +963,14 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	defer op.Offset(image.Pt(0, bar)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, max(gtx.Constraints.Max.Y-bar, 0)))
 	var err error
-	u.toastFloor, u.toastRight = gtx.Dp(gutter), 0
+	u.toastFloor, u.toastRight, u.toastLeft = gtx.Dp(gutter), 0, 0
+	u.composerAside, u.toastCovered = false, false
 	u.footer.frame(gtx, v.in)
 	// Before the sidebar: Changes opening takes a full screen down.
 	u.actGit(gtx, v)
 	edge, act := u.sidebarColumn(gtx, v)
 	u.islandAt = image.Pt(edge, bar)
+	u.composerX, u.composerUnder = edge, gtx.Dp(gutter)
 	u.stage(gtx, edge, func(gtx C) D {
 		return layout.Inset{Right: gutter, Bottom: gutter}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -999,6 +1013,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 				layout.Rigid(func(gtx C) D {
 					d := u.extPanelRow(gtx, v)
 					u.applyExtension(u.extPanel.takeAction())
+					u.composerUnder += d.Size.Y
 					return d
 				}),
 			)
@@ -1264,6 +1279,7 @@ func (u *window) stageRow(gtx C, v stageView) error {
 		d.shown = d.tab
 	}
 	open := d.docked(v.home)
+	u.composerAside = open && d.fullscreen
 	if d.fullscreen {
 		d.slide.snap(open)
 	}
