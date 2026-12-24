@@ -283,7 +283,7 @@ func serviceAddress(gtx C, th *ui.Theme, url string, link *ui.Clickable) D {
 // servicesOnScreen is whether the Services screen is what the stage shows,
 // no other screen covering it.
 func (u *window) servicesOnScreen(v stageView) bool {
-	return v.hasConsole && !u.pulls.open && !u.settings.open && !u.extension.open && !u.usageView.open
+	return v.hasConsole && !u.stageCovered()
 }
 
 // toggleServices is the rail's Services button: it closes the screen while
@@ -293,7 +293,7 @@ func (u *window) toggleServices() {
 	if !ok {
 		return
 	}
-	if u.model.servicesShown() && !u.pulls.open && !u.settings.open && !u.extension.open && !u.usageView.open && !u.git.open {
+	if u.model.servicesShown() && !u.stageCovered() {
 		u.model.closeServices()
 	} else {
 		u.uncoverStage()

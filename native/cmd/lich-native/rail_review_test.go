@@ -104,6 +104,15 @@ func TestOnlyUsageIsLitOverServices(t *testing.T) {
 	}
 }
 
+// Changes is drawn over Services, so its button goes dark there too: lit, it
+// would promise a click that closes it, and the click brings it up.
+func TestServicesGoesDarkUnderChanges(t *testing.T) {
+	u := &window{pulls: new(pullsScreen), usageView: new(usageScreen), extension: new(extensionScreen), settings: &settingsScreen{}, git: &gitPanel{open: true}}
+	if u.servicesOnScreen(stageView{hasConsole: true}) {
+		t.Error("Services still counts as on screen under Changes")
+	}
+}
+
 // focus hands the keyboard to tag, laid out in the frames around it.
 func (r *frameRig) focus(tag event.Tag) {
 	draw := r.draw

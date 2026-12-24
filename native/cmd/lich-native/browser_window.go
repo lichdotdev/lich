@@ -112,8 +112,7 @@ func (u *window) toastBrowser(st api.BrowserState) {
 // onScreenPage is whether session's page is on the stage or open in the dock,
 // with no screen over the stage.
 func (u *window) onScreenPage(session string) bool {
-	covered := u.settings.open || u.git.open || u.pulls.open || u.usageView.open || u.extension.open ||
-		u.model.projectScreenShown()
+	covered := u.stageCovered() || u.model.projectScreenShown()
 	return !covered && (u.model.pageShown(session) || u.dock.visible() && u.dock.showsPage(session))
 }
 

@@ -92,7 +92,7 @@ func (u *window) deleteChannel(id string) {
 // channelOnStage is whether a channel holds the stage: its rail takes the
 // dock's place then.
 func (u *window) channelOnStage(v stageView) bool {
-	return v.hasConsole && u.model.channelsShown() && !u.pulls.open && !u.settings.open && !u.extension.open
+	return v.hasConsole && u.model.channelsShown() && !u.stageCovered()
 }
 
 // channelsIsland is the channel on the stage: its head, its thread and the
