@@ -295,11 +295,15 @@ func TestGitLabListMapsEachState(t *testing.T) {
 func TestGitLabListSaysWhatHoldsAMerge(t *testing.T) {
 	t.Parallel()
 	byState := map[string][]string{
-		"":                   {"mergeable", "draft_status", "not_approved", "requested_changes", ""},
-		api.MergeConflicting: {"conflict"},
-		api.MergeBlocked: {"need_rebase", "discussions_not_resolved", "commits_status", "ci_must_pass",
-			"jira_association_missing", "title_regex", "security_policy_violations"},
-		api.MergeWaiting: {"ci_still_running", "status_checks_must_pass", "security_policy_pipeline_check",
+		"":                       {"mergeable", "draft_status", "not_approved", "requested_changes", ""},
+		api.MergeConflicting:     {"conflict"},
+		api.MergeBehind:          {"need_rebase"},
+		api.MergeDiscussions:     {"discussions_not_resolved"},
+		api.MergeNeedsPipeline:   {"ci_must_pass"},
+		api.MergePipelineRunning: {"ci_still_running"},
+		api.MergeBlocked: {"commits_status", "jira_association_missing", "title_regex",
+			"security_policy_violations"},
+		api.MergeWaiting: {"status_checks_must_pass", "security_policy_pipeline_check",
 			"merge_request_blocked", "merge_time", "locked_paths", "locked_lfs_files"},
 		api.MergeUnknown: {"checking", "unchecked", "preparing", "approvals_syncing", "a_status_from_the_future"},
 	}

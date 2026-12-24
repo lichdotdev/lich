@@ -525,12 +525,21 @@ const (
 	FileConflict  = "conflict"
 )
 
-// PRSummary.MergeState. Draft and review travel in their own fields.
+// PRSummary.MergeState. Draft and review travel in their own fields. GitHub's
+// list tells only a conflict and an unknown apart.
 const (
-	MergeConflicting = "CONFLICTING" // conflicts with the base
-	MergeBlocked     = "BLOCKED"     // its author has something to do first
-	MergeWaiting     = "WAITING"     // held by something other than its author
-	MergeUnknown     = "UNKNOWN"     // still being worked out, or a status lich does not know
+	// Its author has something to do first.
+	MergeConflicting   = "CONFLICTING" // conflicts with the base
+	MergeBehind        = "BEHIND"      // needs a rebase
+	MergeDiscussions   = "OPEN_DISCUSSIONS"
+	MergeNeedsPipeline = "PIPELINE_REQUIRED"
+	MergeBlocked       = "BLOCKED" // any other blocker
+
+	// Held by something other than its author.
+	MergePipelineRunning = "PIPELINE_RUNNING"
+	MergeWaiting         = "WAITING"
+
+	MergeUnknown = "UNKNOWN" // still being worked out, or a status lich does not know
 )
 
 // PRDetail is the full view of a branch's open pull request — richer than the
