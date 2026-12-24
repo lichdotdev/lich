@@ -83,9 +83,9 @@ func TestChannelWorkHoldsThisChannelsSessions(t *testing.T) {
 	}
 }
 
-// Only the first member's card says it answers first, and one thing is open
-// at a time.
-func TestTheRailOpensOneThingAtATime(t *testing.T) {
+// Only the first member's card says it answers first, and one floating thing is
+// open at a time.
+func TestTheRailOpensOneFloatingThingAtATime(t *testing.T) {
 	u, r, _ := railFrames(t, image.Pt(1200, 700))
 	s := &u.channels
 	first, rest := i18n.T("bots.channels.answersFirst"), i18n.T("bots.channels.dragOrder")
@@ -109,12 +109,48 @@ func TestTheRailOpensOneThingAtATime(t *testing.T) {
 	r.press(key.NameEscape)
 	r.frames(2)
 
-	s.rail.work.OpenAt(image.Point{})
+}
+
+// A docked Work panel stays under a card and Add member, so the thread keeps its
+// width, and Escape shuts what floats. A floating one gives way to them.
+func TestOnlyAFloatingWorkGivesWayToACardOrAddMember(t *testing.T) {
+	for width, floats := range map[int]bool{1200: false, 600: true} {
+		for name, i := range map[string]int{"card": 0, "add": 3} {
+			u, r, _ := railFrames(t, image.Pt(width, 700))
+			s := &u.channels
+			opened := func() bool { return s.rail.card.Opened() || s.addMember.Opened() }
+			s.rail.work.OpenAt(image.Point{})
+			r.frames(2)
+			r.queueClick(faceAt(width, i))
+			r.frames(3)
+			if floats {
+				// the first click outside a floating panel only shuts it
+				r.queueClick(faceAt(width, i))
+				r.frames(3)
+			}
+			if !opened() || s.rail.work.Opened() == floats {
+				t.Fatalf("%s at %d: opened %v, work %v", name, width, opened(), s.rail.work.Opened())
+			}
+			r.press(key.NameEscape)
+			r.frames(3)
+			if opened() || s.rail.work.Opened() == floats {
+				t.Errorf("%s at %d after Escape: opened %v, work %v", name, width, opened(), s.rail.work.Opened())
+			}
+		}
+	}
+}
+
+// A window narrowed with a card over a docked Work panel keeps the card alone.
+func TestANarrowedWindowKeepsOneFloatingThing(t *testing.T) {
+	u, r, _ := railFrames(t, image.Pt(1200, 700))
+	u.channels.rail.work.OpenAt(image.Point{})
 	r.frames(2)
 	r.queueClick(faceAt(1200, 0))
 	r.frames(3)
-	if s.rail.work.Opened() || !s.rail.card.Opened() {
-		t.Fatalf("work %v, card %v; want the card alone", s.rail.work.Opened(), s.rail.card.Opened())
+	r.size = image.Pt(600, 700)
+	r.frames(3)
+	if u.channels.rail.work.Opened() || !u.channels.rail.card.Opened() {
+		t.Errorf("work %v, card %v; want the card alone", u.channels.rail.work.Opened(), u.channels.rail.card.Opened())
 	}
 }
 
@@ -228,7 +264,7 @@ func TestWorkRowGlyphIsTheChecksOfAnOpenPullRequest(t *testing.T) {
 		want *icons.Icon
 		tone color.NRGBA
 	}{
-		"running":     {backend.PullRequest{State: "OPEN", Checks: backend.ChecksRollup{Pending: 1, Total: 1}}, icPullRunning, th.ToneWait},
+		"running":     {backend.PullRequest{State: "OPEN", Checks: backend.ChecksRollup{Pending: 1, Total: 1}}, icChecksRunning, th.ToneWait},
 		"failed":      {backend.PullRequest{State: "OPEN", Checks: backend.ChecksRollup{Failed: 1, Pending: 1, Total: 2}}, icPullX, th.Destructive},
 		"passed":      {backend.PullRequest{State: "OPEN", Checks: passed}, icPullCheck, th.TonePass},
 		"no checks":   {backend.PullRequest{State: "OPEN"}, icPROpen, th.TonePass},

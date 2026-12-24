@@ -678,7 +678,8 @@ func (m menuCore) scrolled(lv *menuLevel, rows []menuRow, pad, view, height int)
 // drawSurface is a floating surface of corner radius: the popover, a 1px
 // ring over the middle elevation. The ring is a 2px stroke on the edge whose
 // inner half the fill covers, leaving 1px outside the box as a box-shadow ring
-// does, over the surface under the menu.
+// does. It is composed over the popover, as a toast's is: composed over the
+// ground the opener's theme stands on, it can come out the popover's own color.
 func (m menuCore) drawSurface(gtx C, size image.Point, radius unit.Dp) {
 	m.th.floatSurface(gtx, size, radius)
 }
@@ -688,7 +689,7 @@ func (th *Theme) floatSurface(gtx C, size image.Point, radius unit.Dp) {
 	ElevationMid.Paint(gtx, th, size, gtx.Dp(radius))
 	rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(radius))
 	ring := clip.Stroke{Path: rr.Path(gtx.Ops), Width: float32(2 * gtx.Dp(1))}.Op()
-	paint.FillShape(gtx.Ops, th.FloatEdge(), ring)
+	paint.FillShape(gtx.Ops, th.On(th.Popover).FloatEdge(), ring)
 	paint.FillShape(gtx.Ops, th.Popover, rr.Op(gtx.Ops))
 }
 

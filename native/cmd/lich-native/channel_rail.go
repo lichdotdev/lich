@@ -22,6 +22,8 @@ import (
 var (
 	icChannelWork = icons.Lucide("list-checks")
 	icChannelOpen = icons.Lucide("arrow-up-right")
+	// A spinning ring reads as work and a clock as waiting on the person.
+	icChecksRunning = icons.Lucide("circle-dot")
 )
 
 // The rail and the Work panel, from the mockup's "Channel" screens.
@@ -31,7 +33,7 @@ var (
 	channelRailGap     = ui.Space(1.5)
 	channelRailDot     = ui.Space(1.5)
 	channelRailDotRing = ui.Space(0.5)
-	channelRailDotIn   = ui.Space(1)
+	channelRailDotOut  = ui.Space(0.25)
 	channelWorkWidth   = ui.Space(75)
 	channelCardWidth   = ui.Space(70)
 	channelCardFace    = ui.Space(8)
@@ -42,8 +44,8 @@ var (
 // under it the panel floats over the thread instead.
 const channelThreadMin unit.Dp = 480
 
-// channelRail is the rail beside a channel's thread and what it opens, one at
-// a time: the Work panel, a member's card or Add member.
+// channelRail is the rail beside a channel's thread and what it opens: the
+// Work panel, a member's card and Add member.
 type channelRail struct {
 	channel   string
 	work      ui.DropdownPanelState
@@ -73,6 +75,12 @@ func (r *channelRail) tip(key string) *ui.Tooltip {
 
 func (s *channelsScreen) shutRail() {
 	s.rail.work.Close()
+	s.shutPopovers()
+}
+
+// shutPopovers shuts the member's card and Add member, which leaves a docked
+// Work panel where it is, so the thread keeps its width.
+func (s *channelsScreen) shutPopovers() {
 	s.rail.card.Close()
 	s.addMember.Close()
 }
@@ -99,8 +107,7 @@ func (u *window) channelStage(gtx C, v stageView) error {
 	r := &u.channels.rail
 	if r.channel != c.ID {
 		r.channel = c.ID
-		r.card.Close()
-		u.channels.addMember.Close()
+		u.channels.shutPopovers()
 	}
 	u.railActs(gtx, c)
 	railX := size.X - gtx.Dp(channelRailWidth)
@@ -166,16 +173,21 @@ func (u *window) railActs(gtx C, c api.Channel) {
 	}
 	if s.addButton.Clicked(gtx) {
 		s.syncPicks(c)
-		s.shutRail()
+		s.shutPopovers()
 		s.addMember.OpenAt(r.addAt)
 	}
 	for _, m := range c.Members {
 		// A drag let go over its own face is no click.
 		if clickable(s.members, m.SessionID).Clicked(gtx) && !s.order.Moved() {
-			s.shutRail()
+			s.shutPopovers()
 			r.cardOf = m.SessionID
 			r.card.OpenAt(r.cardAt)
 		}
+	}
+	// One floating thing at a time: a Work panel that floats, as when the
+	// window narrows, gives way.
+	if (r.card.Opened() || s.addMember.Opened()) && workFloats(gtx, gtx.Constraints.Max.X) {
+		r.work.Close()
 	}
 }
 
@@ -295,7 +307,9 @@ func (u *window) railFaceOf(gtx C, th *ui.Theme, m api.ChannelMember) D {
 		if sv.status == statusWaiting {
 			ring := gtx.Dp(channelRailDotRing)
 			plate := gtx.Dp(channelRailDot) + 2*ring
-			corner := d.Size.Add(image.Pt(1, 1).Mul(gtx.Dp(channelRailDotIn) - plate))
+			// the plate ends on the face box's bottom and a step past its
+			// right, where a look's body ends
+			corner := d.Size.Sub(image.Pt(plate-gtx.Dp(channelRailDotOut), plate))
 			defer op.Offset(corner).Push(gtx.Ops).Pop()
 			ui.Dot(gtx, th.Surface, gtx.Metric.PxToDp(plate))
 			defer op.Offset(image.Pt(ring, ring)).Push(gtx.Ops).Pop()

@@ -308,7 +308,7 @@ leftover goes through `ui.CenteredIcon`, at a fractional offset, or it lands hal
 ### Elevation
 
 A surface that floats over the window stands on a shadow, `ui.Elevation` (`ui/shadow.go`), by how high it stands,
-and wears a 1px edge over it (`th.FloatEdge`: `Border` on a light theme, Foreground at 7% on a dark one): a shadow is lost on a light theme, the edge is not. A floating panel
+and wears a 1px edge over it (`th.FloatEdge`, composed over the popover: `Border` on a light theme, Foreground at 7% on a dark one): a shadow is lost on a light theme, the edge is not. A floating panel
 is the raised fill at `RadiusXL`; a list inside it stands `Space(1)` from its edge. Islands are not floating
 surfaces: they stay flat, with no edge at all.
 
@@ -2380,24 +2380,25 @@ A 48dp island on `Sidebar` at the channel's right (`channel_rail.go`), its contr
 from its edges, filled `Accent` while what they open is open. From the top: Work (`list-checks`), 16 of room,
 the members' faces in the order they answer, 6 apart, and `+` (Add member). A face is the member's look at 24dp
 playing its seat's state (a bot no more, its provider's mark), with one dot, `ToneWait` on a ring of the
-island, while it waits on the person. Faces that do not fit scroll between Work and `+`, which stay put. Hints
+island, over its bottom right corner while it waits on the person. Faces that do not fit scroll between Work and `+`, which stay put. Hints
 open to the left: "Work", "Add member", a face's "*name* · *role*".
 
 A face drags to another place in the order, with no handle: it lifts onto `Popover` with `ElevationMid` and the
 `Border` hairline, the others step aside, and dropped the new order shows at once and is sent whole
 (`channels.Reorder`). Letting a drag go is no click.
 
-One thing is open at a time: Work, a member's card or Add member. What floats hangs with its right edge 14 from
-the rail and closes on Esc or a click outside, as every popover does.
+One thing floats at a time: a member's card, Add member or a floating Work. A docked Work stays under the first
+two, so the thread keeps its width. What floats hangs with its right edge 14 from the rail and closes on Esc or a
+click outside, as every popover does; Esc leaves a docked Work alone, whose button stays lit.
 
 - **Work** is a 300dp island between the thread and the rail, shut until asked for. Where docking it would leave
   the thread under 480dp (`channelThreadMin`) it floats over the thread instead. A screen header's line ("Work"
   and the count), then Waiting on you, Working and Done, each a `SectionHeading` with its count, 12 apart, an
   empty one left out. A row is a 28dp `NavRow`: the opener's look, still, in an 18dp box, the session's title in
-  `Soft`, and at the end its pull request (number mono muted and one glyph: an open one's checks as the Pulls list draws
-  them, running as its ring, else the state's glyph, which drafts and GitLab keep), with
-  the clock in `ToneWait` while it waits, or else its corner while it works and a faint check once done. No
-  session is one `Dim` line where the first row would start.
+  `Soft`, and at the end its pull request (number mono muted and one glyph: an open one's checks in the Pulls list's glyphs
+  and tones, running a `circle-dot` in `ToneWait` instead of its ring, else the state's glyph, which drafts and
+  GitLab keep), with the clock in `ToneWait` while it waits, or else its corner while it works and a faint check
+  once done. No session is one `Dim` line where the first row would start.
 - **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it
   does and for how long, a Work row per session it opened from this channel, the order line ("Answers first.
   Drag to change the order." on the first alone) and Open conversation (`VariantSecondary`), its seat or, before
