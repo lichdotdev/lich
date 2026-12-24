@@ -98,7 +98,7 @@ func TestDecodePreviewSaysWhyItCannotDecode(t *testing.T) {
 }
 
 func TestFormatBlobSize(t *testing.T) {
-	for n, want := range map[int]string{512: "0.5 KB", 1024 * 1024: "1.0 MB", 1536 * 1024: "1.5 MB"} {
+	for n, want := range map[int]string{0: "0 B", 312: "312 B", 1023: "1023 B", 1024: "1.0 KB", 1024 * 1024: "1.0 MB", 1536 * 1024: "1.5 MB"} {
 		if got := formatBlobSize(n); got != want {
 			t.Errorf("formatBlobSize(%d) = %q, want %q", n, got, want)
 		}

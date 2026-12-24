@@ -139,8 +139,12 @@ const (
 	blobBytesPerMB = 1024 * 1024
 )
 
-// formatBlobSize formats a size: KB below a megabyte, one decimal either way.
+// formatBlobSize formats a size: bytes below a kilobyte, KB below a megabyte,
+// the last two with one decimal.
 func formatBlobSize(n int) string {
+	if n < blobBytesPerKB {
+		return fmt.Sprintf("%d B", n)
+	}
 	if n < blobBytesPerMB {
 		return fmt.Sprintf("%.1f KB", float64(n)/blobBytesPerKB)
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 var shotFolder = filepath.FromSlash("/cfg/lich/artifacts/k1")
@@ -36,9 +37,22 @@ func pictureRig(t *testing.T, blobs map[string][]byte, items ...backend.ChatItem
 	f.blobs = blobs
 	f.mu.Unlock()
 	u.model.chat.history("s1", items)
-	r.reading = func() bool { return reading(u) }
+	r.reading = readsPending(u)
 	r.settle(t)
 	return u, r, f
+}
+
+// readsPending is settle's wait on u's reads. One can start in a frame and
+// land before it is asked about, so a new one counts as on its way and the
+// frame that draws it runs.
+func readsPending(u *window) func() bool {
+	var seen [3]any
+	return func() bool {
+		now := [3]any{len(u.chats.thumbs), u.chats.pane("s1").artifacts.key, u.viewer.full}
+		fresh := now != seen
+		seen = now
+		return fresh || reading(u)
+	}
 }
 
 // reading is whether a picture, or the folder one is read from, is still on
@@ -350,7 +364,7 @@ func TestAServersPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	u.model.chat.history("s1", []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "look", Files: []string{backend.Key("box", "/srv/drop/far.png")}}})
-	r.reading = func() bool { return reading(u) }
+	r.reading = readsPending(u)
 	r.settle(t)
 	open(t, u, r, "far.png")
 	writeShot(t, r, "server.png")
@@ -407,7 +421,7 @@ func TestAChannelsPicturesOpenAndComeBack(t *testing.T) {
 	})
 	u.channels.loaded["c1"] = "1"
 	u.model.openChannel("c1")
-	r.reading = func() bool { return reading(u) }
+	r.reading = readsPending(u)
 	r.settle(t)
 	writeShot(t, r, "channel.png")
 	for label, want := range map[string][]string{
@@ -484,7 +498,7 @@ func TestBackFromAPictureTheChannelHasNotMoved(t *testing.T) {
 	u.model.channels.setThread("c1", msgs)
 	u.channels.loaded["c1"] = "1"
 	u.model.openChannel("c1")
-	r.reading = func() bool { return reading(u) }
+	r.reading = readsPending(u)
 	r.settle(t)
 	p := u.channels.pane("c1")
 	scrollTo(t, r, "wide.png")
@@ -516,4 +530,78 @@ func scrollTo(t *testing.T, r *frameRig, label string) {
 		r.settle(t)
 	}
 	t.Fatalf("%q never came into view:\n%s", label, r.drawn())
+}
+
+// wellRect is where the picture's well is in the window: the island under the
+// header, over the small pictures when there are others.
+func wellRect(many bool) image.Rectangle {
+	side := int(ui.Space(2))
+	foot := side
+	if many {
+		foot = int(2*ui.Space(2) + pictureSmallH + 2*ui.Space(1))
+	}
+	return image.Rect(bareEdge+side, int(topbarHeight+pictureHeaderHeight), 1440-int(gutter)-side, 900-int(gutter)-foot)
+}
+
+// At 100% a picture that does not fit reaches the well's edges, on the axis it
+// does not fit on alone, and pans to its four corners.
+func TestActualSizeFillsTheWell(t *testing.T) {
+	well := wellRect(false)
+	for name, c := range map[string]struct{ w, h int }{
+		"both axes": {3000, 2400},
+		"too wide":  {3000, 300},
+		"too tall":  {300, 2400},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u, r, _ := pictureRig(t, map[string][]byte{"big.png": gradientPNG(t, c.w, c.h)}, answered("`big.png`")...)
+			open(t, u, r, "big.png")
+			fitted := boundsOf(t, r, "big.png")
+			if !fitted.In(well.Inset(1)) {
+				t.Errorf("fitted it is %v, want inside the well %v", fitted, well)
+			}
+			u.viewer.view.zoom.Click()
+			r.settle(t)
+			want := well
+			if c.w < well.Dx() {
+				want.Min.X = well.Min.X + (well.Dx()-c.w)/2
+				want.Max.X = want.Min.X + c.w
+			}
+			if c.h < well.Dy() {
+				want.Min.Y = well.Min.Y + (well.Dy()-c.h)/2
+				want.Max.Y = want.Min.Y + c.h
+			}
+			if got := boundsOf(t, r, "big.png"); got != want {
+				t.Fatalf("at 100%% it is %v, want %v", got, want)
+			}
+			most := image.Pt(c.w-want.Dx(), c.h-want.Dy())
+			for _, pan := range []image.Point{{}, {X: most.X}, {Y: most.Y}, most} {
+				u.viewer.view.pan = pan
+				r.settle(t)
+				if u.viewer.view.pan != pan {
+					t.Errorf("pan %v was held to %v", pan, u.viewer.view.pan)
+				}
+			}
+			u.viewer.view.pan = image.Pt(1<<20, 1<<20)
+			r.settle(t)
+			if u.viewer.view.pan != most {
+				t.Errorf("the furthest pan is %v, want %v", u.viewer.view.pan, most)
+			}
+		})
+	}
+}
+
+// The arrows stand over a picture that reaches them, and take their own click.
+func TestTheArrowsStandOverAPictureAtActualSize(t *testing.T) {
+	u, r, _ := pictureRig(t, map[string][]byte{"big.png": gradientPNG(t, 3000, 2400), "wide.png": gradientPNG(t, 320, 180)}, answered("`big.png` and `wide.png`")...)
+	open(t, u, r, "big.png")
+	u.viewer.view.zoom.Click()
+	r.settle(t)
+	if got := boundsOf(t, r, "big.png"); got != wellRect(true) {
+		t.Fatalf("at 100%% it is %v, want %v", got, wellRect(true))
+	}
+	r.click(t, r.at(t, i18n.T("chat.picture.next")))
+	r.settle(t)
+	if u.viewer.at != 1 {
+		t.Errorf("the arrow over the picture did not move on: at %d", u.viewer.at)
+	}
 }

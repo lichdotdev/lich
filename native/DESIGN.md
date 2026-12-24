@@ -527,8 +527,10 @@ goes away).
   so a transparent one reads.
 - **Size:** fitted to that room, never past its own size, but for one whose longest side is under `Space(48)`,
   scaled up by the smallest whole factor that reaches it, nearest pixel. The percentage and a click on the picture
-  go between fitted and 100%; a picture with no other size has the number as plain text. At 100% one that does not
-  fit is dragged, under the grab cursor, and the wheel scrolls it. 100% reads the whole file.
+  go between fitted and 100%; a picture with no other size has the number as plain text. At 100% the picture has the
+  whole well, to its four edges and clipped to its radius, with the arrows over it: centred on an axis it fits, and
+  on one it does not, dragged under the grab cursor or scrolled by the wheel to its far edges. 100% reads the whole
+  file.
 - **Arrows, small pictures and the count** go through the pictures of the same message, one per file, in reading
   order, and are not there for one alone. Left and Right do it too, round from the ends. A picture still loading
   keeps its place, blank; one that cannot be read leaves all three. The arrows are secondary `SizeIcon` buttons

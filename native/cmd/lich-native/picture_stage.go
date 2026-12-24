@@ -180,7 +180,7 @@ func (u *window) pictureWell(gtx C, th *ui.Theme, st pictureState) D {
 	room := image.Rect(side, pad, max(side, size.X-side), max(pad, size.Y-pad))
 	switch {
 	case st.img != nil:
-		u.pictureDrawn(gtx, on, st, room)
+		u.pictureDrawn(gtx, on, st, image.Rectangle{Max: size}, room)
 	case st.err != nil:
 		centred(gtx, room, func(gtx C) D {
 			l := on.Text(ui.TextXS, backend.ErrorText(st.err)).Muted()
@@ -242,8 +242,9 @@ func (u *window) pictureNone(gtx C, th *ui.Theme) D {
 	)
 }
 
-// pictureDrawn is the picture in room, centred, or a window into it at 100%.
-func (u *window) pictureDrawn(gtx C, th *ui.Theme, st pictureState, room image.Rectangle) {
+// pictureDrawn is the picture fitted in room, or at 100% on the whole well,
+// under the arrows: centred on an axis it fits, panned on one it does not.
+func (u *window) pictureDrawn(gtx C, th *ui.Theme, st pictureState, well, room image.Rectangle) {
 	v := &u.viewer.view
 	dp := st.img.dpSize(gtx)
 	fit := viewerScale(dp, room.Size(), gtx.Dp(viewerMinEdge))
@@ -253,18 +254,27 @@ func (u *window) pictureDrawn(gtx C, th *ui.Theme, st pictureState, room image.R
 		v.toggle()
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	size, maxPan := v.size(dp, room.Size(), fit)
+	place := func() (view image.Rectangle, size, maxPan image.Point) {
+		view = room
+		if v.actual {
+			view = well
+		}
+		size, maxPan = v.size(dp, view.Size(), fit)
+		return view, size, maxPan
+	}
+	view, size, maxPan := place()
 	if v.events(gtx, maxPan) && v.zoomable {
 		v.toggle()
-		size, maxPan = v.size(dp, room.Size(), fit)
+		view, size, maxPan = place()
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	if v.recentre {
 		v.recentre, v.pan = false, image.Pt(maxPan.X/2, 0)
 	}
 	v.pan = clampPan(v.pan, maxPan)
-	shown := image.Pt(min(size.X, room.Dx()), min(size.Y, room.Dy()))
-	at := room.Min.Add(room.Size().Sub(shown).Div(2))
+	shown := image.Pt(min(size.X, view.Dx()), min(size.Y, view.Dy()))
+	at := view.Min.Add(view.Size().Sub(shown).Div(2))
+	defer clip.UniformRRect(well, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
 	offsetBy(gtx, at, func(gtx C) D {
 		defer clip.Rect{Max: shown}.Push(gtx.Ops).Pop()
 		switch {
