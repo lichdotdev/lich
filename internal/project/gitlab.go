@@ -100,7 +100,8 @@ var glabMergeStates = map[string]string{
 // glabListMerges maps detailed_merge_status onto PRSummary.MergeState
 // (https://docs.gitlab.com/api/merge_requests/#merge-status); "" for what
 // blocks nothing or has a field of its own. glabRecomputing covers the
-// transient ones, and a status left out waits rather than reading as ready.
+// transient ones, and a status left out is unknown: no reason to give, and no
+// reason to read as ready.
 var glabListMerges = map[string]string{
 	"": "", glabMergeableStatus: "", "draft_status": "", "not_approved": "", "requested_changes": "", "not_open": "",
 	"conflict":                       api.MergeConflicting,
@@ -131,7 +132,7 @@ func glabListMerge(mr glabMR) string {
 	}
 	state, known := glabListMerges[mr.DetailedMergeStatus]
 	if !known {
-		return api.MergeWaiting
+		return api.MergeUnknown
 	}
 	return state
 }

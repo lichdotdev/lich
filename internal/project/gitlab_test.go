@@ -299,8 +299,8 @@ func TestGitLabListSaysWhatHoldsAMerge(t *testing.T) {
 		api.MergeBlocked: {"need_rebase", "discussions_not_resolved", "commits_status", "ci_must_pass",
 			"jira_association_missing", "title_regex", "security_policy_violations"},
 		api.MergeWaiting: {"ci_still_running", "status_checks_must_pass", "security_policy_pipeline_check",
-			"merge_request_blocked", "merge_time", "locked_paths", "locked_lfs_files", "a_status_from_the_future"},
-		api.MergeUnknown: {"checking", "unchecked", "preparing", "approvals_syncing"},
+			"merge_request_blocked", "merge_time", "locked_paths", "locked_lfs_files"},
+		api.MergeUnknown: {"checking", "unchecked", "preparing", "approvals_syncing", "a_status_from_the_future"},
 	}
 	listed := func(state, status string, conflicts bool) PRSummary {
 		out := fmt.Sprintf(`[{"iid":7,"state":%q,"detailed_merge_status":%q,"has_conflicts":%t}]`,

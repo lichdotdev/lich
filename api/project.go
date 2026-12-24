@@ -530,7 +530,7 @@ const (
 	MergeConflicting = "CONFLICTING" // conflicts with the base
 	MergeBlocked     = "BLOCKED"     // its author has something to do first
 	MergeWaiting     = "WAITING"     // held by something other than its author
-	MergeUnknown     = "UNKNOWN"     // the forge is still working it out
+	MergeUnknown     = "UNKNOWN"     // still being worked out, or a status lich does not know
 )
 
 // PRDetail is the full view of a branch's open pull request — richer than the
