@@ -325,7 +325,7 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 	view := m.sidebarBlocks(s.header.filter())
 	live, _ := m.storedSessions()
 	s.selection.keep(live)
-	s.launchProviders = m.launchProviders()
+	s.launchProviders, s.defaultKind = m.launchProviders(), m.newSessionKind()
 	splitID, splitName, groups, split := m.splitSidebar(gtx.Now)
 	if !split {
 		s.splitShown = ""

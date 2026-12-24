@@ -168,7 +168,11 @@ func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, act *sidebarAction) D
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Flexed(1, func(gtx C) D {
-			return s.tour.Anchor(gtx, tourNew, func(gtx C) D { return th.DropdownMenu(s.root, &h.newMenu, entries).Layout(gtx, trigger) })
+			return s.tour.Anchor(gtx, tourNew, func(gtx C) D {
+				menu := th.DropdownMenu(s.root, &h.newMenu, entries)
+				menu.MinWidth = newMenuMinWidth
+				return menu.Layout(gtx, trigger)
+			})
 		}),
 		ui.Gap(1),
 		square("filter", i18n.T("sidebar.sessionSidebar.filter"), sideButton{click: &h.search, icon: icSearch, on: h.open}),
@@ -176,6 +180,9 @@ func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, act *sidebarAction) D
 		square("collapse", toggleLabel, sideButton{click: &h.collapse, icon: toggle, morph: &s.morph, glyph: glyphToggle}),
 	)
 }
+
+// newMenuMinWidth is New's menu in the drawing.
+var newMenuMinWidth = ui.Space(44)
 
 // newEntries is New's menu: a session, a terminal, then the kinds that ask
 // first: a worktree, a channel, a bot.
