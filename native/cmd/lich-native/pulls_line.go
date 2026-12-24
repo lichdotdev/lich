@@ -138,6 +138,26 @@ func skeletonLine(gtx C, th *ui.Theme, title float32) D {
 	})
 }
 
+// skeletonIndexLine is a line of the list while it loads: the glyph, a title
+// title wide of the room and the number at the end.
+func skeletonIndexLine(gtx C, th *ui.Theme, title float32) D {
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	bar := func(width unit.Dp) layout.Widget {
+		return th.SkeletonBar(width, pullsLineHeight, ui.Space(3)).Layout
+	}
+	return layout.Inset{Left: pullsPadX, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
+		full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(inNodeColumn(th.SkeletonBar(ui.Space(3.5), pullsLineHeight, ui.Space(3.5)).Layout)),
+			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
+			// The titles' fractions were made for a line as wide as the island.
+			layout.Rigid(bar(full*unit.Dp(title+0.3))),
+			layout.Flexed(1, layout.Spacer{}.Layout),
+			layout.Rigid(bar(ui.Space(9))),
+		)
+	})
+}
+
 // skeletonHeadingLine is a group's heading while its list loads.
 func skeletonHeadingLine(gtx C, th *ui.Theme, top unit.Dp) D {
 	return layout.Inset{Left: pullsPadX, Top: top, Bottom: ui.Space(1)}.Layout(gtx,

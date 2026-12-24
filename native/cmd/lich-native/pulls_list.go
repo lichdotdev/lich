@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"image/color"
 	"path/filepath"
 	"slices"
@@ -11,7 +10,6 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -51,8 +49,8 @@ func (s pullsState) noneMergeRequests() string {
 	return i18n.T("pulls.pullsList.noneGitLab.open")
 }
 
-// indexLayout is the index: the field, the state it lists and New on one
-// line, then a line per pull request, grouped by what each one needs.
+// indexLayout is the list: the field, the state it lists and New on one line,
+// then a line per pull request, grouped by what each one needs.
 func (p *pullsScreen) indexLayout(gtx C, th *ui.Theme, list pullsRead[[]backend.PRSummary], act *pullsAction) D {
 	if p.create.Clicked(gtx) {
 		act.create = true
@@ -66,27 +64,21 @@ func (p *pullsScreen) indexLayout(gtx C, th *ui.Theme, list pullsRead[[]backend.
 }
 
 func (p *pullsScreen) indexHeader(gtx C, th *ui.Theme) D {
+	create := i18n.T(forgeKey(p.forge(), "pulls.pullsNav.create", "pulls.pullsNav.createGitLab"))
 	return th.ScreenHeader(gtx, "",
 		layout.Flexed(1, func(gtx C) D {
-			full := gtx.Constraints.Max.X
-			gtx.Constraints.Max.X = min(full, gtx.Dp(pullsFilterWidth))
-			d := p.tour.Anchor(gtx, tourPullsFilter, func(gtx C) D { return p.searchField(gtx, th) })
-			d.Size.X = full
-			return d
+			return p.tour.Anchor(gtx, tourPullsFilter, func(gtx C) D { return p.searchField(gtx, th) })
 		}),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return p.stateButton(gtx, th) }),
-		ui.Gap(2),
+		ui.Gap(1),
 		layout.Rigid(func(gtx C) D {
-			b := th.Button(&p.create, i18n.T(forgeKey(p.forge(), "pulls.pullsNav.create", "pulls.pullsNav.createGitLab")))
-			b.Icon, b.Variant, b.Size = icServerAdd, ui.VariantSecondary, ui.SizeSM
-			return b.Layout(gtx)
+			b := th.Button(&p.create, "")
+			b.Icon, b.Variant, b.Size = icServerAdd, ui.VariantGhost, ui.SizeIconSM
+			return p.view.withTip(gtx, th, p, "create", create, func(gtx C) D { return labeledGlyph(gtx, create, b.Layout) })
 		}),
 	)
 }
-
-// pullsFilterWidth is the filter field's, narrower where the header has less.
-var pullsFilterWidth = unit.Dp(320)
 
 // searchField is the filter: a raised field with its magnifier, and the ×
 // that empties it while it has text.
@@ -144,61 +136,55 @@ func (p *pullsScreen) cursorAt(rows []backend.PRSummary) int {
 	return position(rows, p.cursor)
 }
 
-// row is one pull request's line, filled while the cursor the keyboard moved
-// is on it.
+// row is one pull request's line, filled while it is the one in view, or the
+// one the keyboard moved the cursor to. What the line has no room for stands
+// in its tooltip, beside the list where there is a beside.
 func (p *pullsScreen) row(gtx C, th *ui.Theme, pr backend.PRSummary, now time.Time) D {
 	click := p.rowClicks[pr.Number]
 	if click == nil {
 		click = new(ui.Clickable)
 		p.rowClicks[pr.Number] = click
 	}
-	checkout, _ := p.checkedOut(pr.HeadRefName)
-	text := func(gtx C, w layout.Widget) D {
-		tip := th.TooltipCard(p.root, p.view.tip("row:"+strconv.Itoa(pr.Number)), func(gtx C) D { return rowTip(gtx, th, pr, checkoutName(checkout)) })
-		tip.Side = ui.SideBottom
-		return tip.Layout(gtx, w)
+	on := pr.Number == p.selected
+	if p.keyed {
+		on = pr.Number == p.cursor
 	}
-	return pullsLine(gtx, th, click, pr.Number == p.cursor && p.keyed, func(gtx C, th *ui.Theme) D {
-		return rowContent(gtx, th, pr, p.forge(), now, text)
+	checkout, _ := p.checkedOut(pr.HeadRefName)
+	tip := th.TooltipCard(p.root, p.view.tip("row:"+strconv.Itoa(pr.Number)), func(gtx C) D { return rowTip(gtx, th, pr, checkoutName(checkout), now) })
+	tip.Side = ui.SideRight
+	if p.single {
+		tip.Side = ui.SideBottom
+	}
+	return tip.Layout(gtx, func(gtx C) D {
+		return pullsLine(gtx, th, click, on, func(gtx C, th *ui.Theme) D {
+			return rowContent(gtx, th, pr, p.forge(), on)
+		})
 	})
 }
 
-// rowContent is the line: what the pull request needs as a glyph, its title,
-// number and branch, then the one fact about it, who and when. text wraps the
-// title's part.
-func rowContent(gtx C, th *ui.Theme, pr backend.PRSummary, forge string, now time.Time, text func(gtx C, w layout.Widget) D) D {
-	ic, fg, fact := rowNeed(th, pr)
-	narrow := gtx.Constraints.Max.X < gtx.Dp(lineWhoMin)
-	facts := []layout.Widget{th.Text(ui.TextXS, changeRef(forge, pr.Number)).Mono().In(th.Dim()).Layout}
-	if pr.HeadRefName != "" {
-		facts = append(facts, th.Text(ui.TextXS, pr.HeadRefName).Mono().In(th.Dim()).Layout)
-	}
-	word := fact
+// rowContent is the line: what the pull request needs as a glyph, its title
+// and number.
+func rowContent(gtx C, th *ui.Theme, pr backend.PRSummary, forge string, on bool) D {
+	ic, fg, word := rowNeed(th, pr)
 	if word == "" {
 		word = needOf(pr).group().label()
 	}
-	children := []layout.FlexChild{
+	ink := th.Soft()
+	if on {
+		ink = th.Foreground
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(lineGlyph(th, ic, word, fg)),
 		layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
-		layout.Flexed(1, func(gtx C) D {
-			full := gtx.Constraints.Max.X
-			d := text(gtx, func(gtx C) D {
-				title := th.Text(ui.TextSM, pr.Title).Weight(font.Medium).Layout
-				return lineText(gtx, naturalWidth(gtx, title), title, facts...)
-			})
-			d.Size.X = full
-			return d
-		}),
+		layout.Flexed(1, ui.Spanning(th.Text(ui.TextSM, pr.Title).Weight(font.Medium).In(ink).Truncated().Layout)),
 		ui.Gap(2),
-		layout.Rigid(th.Text(ui.TextXS, fact).Muted().Layout),
-	}
-	children = append(children, lineWho(th, narrow, shownLogin(pr.Author), shortAge(pr.UpdatedAt, now))...)
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+		layout.Rigid(th.Text(ui.TextXS, changeRef(forge, pr.Number)).Mono().In(th.Dim()).Layout),
+	)
 }
 
-// rowNeed is what a pull request needs as its line draws it: the glyph, and
-// the fact that explains it when the glyph is not enough.
-func rowNeed(th *ui.Theme, pr backend.PRSummary) (ic *icons.Icon, fg color.NRGBA, fact string) {
+// rowNeed is what a pull request needs: the glyph its line draws, and the
+// reason in words, "" for nothing to say.
+func rowNeed(th *ui.Theme, pr backend.PRSummary) (ic *icons.Icon, fg color.NRGBA, reason string) {
 	switch pr.State {
 	case "MERGED":
 		return icPullMerged, th.MutedForeground, ""
@@ -211,7 +197,8 @@ func rowNeed(th *ui.Theme, pr backend.PRSummary) (ic *icons.Icon, fg color.NRGBA
 	case needChanges:
 		return icPullX, th.Destructive, i18n.T("pulls.pullsStats.changesRequested")
 	case needChecks:
-		return icPullRunning, th.ToneWait, fmt.Sprintf("%d/%d", pr.Checks.Total-pr.Checks.Pending, pr.Checks.Total)
+		_, text, _, _ := checksStat(th, pr.Checks)
+		return icPullRunning, th.ToneWait, text
 	case needReviewer:
 		return icPullCheck2, th.ToneWait, i18n.T("pulls.pullsList.threadsResolved")
 	case needReview:
@@ -222,10 +209,27 @@ func rowNeed(th *ui.Theme, pr backend.PRSummary) (ic *icons.Icon, fg color.NRGBA
 	return icPullCheck, th.TonePass, ""
 }
 
-// rowTip is what a line has no room for: the whole title, then where the
-// branch is checked out, whether it is a fork's, the checks and the approval.
-func rowTip(gtx C, th *ui.Theme, pr backend.PRSummary, checkout string) D {
+// rowTip is what a line has no room for: the whole title, the reason in its
+// tone, branch, author and age, then where the branch is checked out, whether
+// it is a fork's, the checks the reason leaves out and the approval.
+func rowTip(gtx C, th *ui.Theme, pr backend.PRSummary, checkout string, now time.Time) D {
 	on := th.On(th.Popover)
+	lines := []layout.FlexChild{layout.Rigid(on.Text(ui.TextXS, pr.Title).Weight(font.Medium).Wrapped().Layout)}
+	add := func(t ui.LabelStyle) {
+		lines = append(lines, ui.VGap(1), layout.Rigid(t.Wrapped().Layout))
+	}
+	if _, fg, reason := rowNeed(on, pr); reason != "" {
+		add(on.Text(ui.TextXS, reason).In(fg))
+	}
+	var meta []string
+	for _, s := range []string{pr.HeadRefName, shownLogin(pr.Author), shortAge(pr.UpdatedAt, now)} {
+		if s != "" {
+			meta = append(meta, s)
+		}
+	}
+	if len(meta) > 0 {
+		add(on.Text(ui.TextXS, strings.Join(meta, " · ")).Muted())
+	}
 	var facts []string
 	if checkout != "" {
 		facts = append(facts, i18n.T("pulls.pullsList.checkedOutIn", i18n.Args{"name": checkout}))
@@ -233,15 +237,16 @@ func rowTip(gtx C, th *ui.Theme, pr backend.PRSummary, checkout string) D {
 	if pr.IsCrossRepository {
 		facts = append(facts, i18n.T("pulls.pullsList.fork"))
 	}
-	if _, text, _, ok := checksStat(th, pr.Checks); ok {
-		facts = append(facts, text)
+	if need := needOf(pr); need != needFix && need != needChecks {
+		if _, text, _, ok := checksStat(th, pr.Checks); ok {
+			facts = append(facts, text)
+		}
 	}
 	if pr.ReviewDecision == "APPROVED" {
 		facts = append(facts, i18n.T("pulls.pullsStats.approved"))
 	}
-	lines := []layout.FlexChild{layout.Rigid(on.Text(ui.TextXS, pr.Title).Weight(font.Medium).Wrapped().Layout)}
 	if len(facts) > 0 {
-		lines = append(lines, ui.VGap(1), layout.Rigid(on.Text(ui.TextXS, strings.Join(facts, " · ")).Muted().Wrapped().Layout))
+		add(on.Text(ui.TextXS, strings.Join(facts, " · ")).Muted())
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, lines...)
 }
@@ -282,6 +287,6 @@ func listSkeleton(gtx C, th *ui.Theme) D {
 			}
 			return skeletonHeadingLine(gtx, th, top)
 		}
-		return skeletonLine(gtx, th, skeletonTitles[i%len(skeletonTitles)])
+		return skeletonIndexLine(gtx, th, skeletonTitles[i%len(skeletonTitles)])
 	})
 }

@@ -68,11 +68,14 @@ func newSwitchRig(t *testing.T, forge string) switchRig {
 	return s
 }
 
+// aPull is a pull request b does not list.
+const aPull = 5
+
 // typed fills everything a project can leave behind on the screen.
 func (s switchRig) typed() {
 	p := s.u.pulls
 	p.query.SetText("flaky")
-	p.state, p.selected, p.cursor, p.keyed = pullsClosed, 7, 9, true
+	p.state, p.selected, p.cursor, p.keyed = pullsClosed, aPull, 9, true
 	p.rows.Position.First = 3
 	p.view.tabs.Selected = int(tabFiles)
 	p.view.talk.comment.SetText("half a comment")
@@ -89,7 +92,7 @@ func (s switchRig) clean(t *testing.T) {
 	if !p.open || p.project.ID != "b" {
 		t.Fatalf("open=%v on %q, want Pulls open on b", p.open, p.project.ID)
 	}
-	if p.query.Text() != "" || p.state != pullsOpen || p.selected != 0 || p.cursor == 9 || p.keyed || p.rows.Position.First != 0 {
+	if p.query.Text() != "" || p.state != pullsOpen || p.selected == aPull || p.cursor == 9 || p.keyed || p.rows.Position.First != 0 {
 		t.Errorf("index carried over: query %q state %q selected %d cursor %d keyed %v first %d",
 			p.query.Text(), p.state, p.selected, p.cursor, p.keyed, p.rows.Position.First)
 	}
@@ -151,7 +154,7 @@ func TestPullsReopenedOnTheSameProjectKeepsItsPlace(t *testing.T) {
 	s.u.togglePulls()
 	s.u.togglePulls()
 	p := s.u.pulls
-	if p.query.Text() != "flaky" || p.state != pullsClosed || p.selected != 7 {
+	if p.query.Text() != "flaky" || p.state != pullsClosed || p.selected != aPull {
 		t.Fatalf("reopened with query %q state %q selected %d", p.query.Text(), p.state, p.selected)
 	}
 }

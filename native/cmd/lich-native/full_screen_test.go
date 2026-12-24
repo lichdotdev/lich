@@ -75,6 +75,10 @@ func TestAScreenOfTheRailTakesTheWindowAndGivesItBack(t *testing.T) {
 			u.extension.show(extensionKey{"board", "main"})
 		},
 		"services": func(u *window) { u.model.openServices("p") },
+		"pulls": func(u *window) {
+			u.pulls = newPullsScreen(newPullsStore(u.ctx, u.client, newForgeStore(u.client, u.model.invalidate), u.model.invalidate), &u.root)
+			u.showPulls(0)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			u, r, edge := bodyRig(t)
@@ -128,6 +132,12 @@ var fullScreens = map[string]func(*window){
 	"settings": func(u *window) { u.settings.open = true },
 	"usage":    func(u *window) { u.usageView.open = true },
 	"services": func(u *window) { u.model.openServices("p") },
+	"pulls": func(u *window) {
+		if u.pulls == nil {
+			u.pulls = new(pullsScreen)
+		}
+		u.pulls.open = true
+	},
 }
 
 func TestShortcutsOnTheSessionAreGoneUnderAFullScreen(t *testing.T) {
@@ -148,9 +158,7 @@ func TestShortcutsOnTheSessionAreGoneUnderAFullScreen(t *testing.T) {
 		check(name, false)
 		u.showAgents()
 	}
-	u.pulls.open = true
-	check("pulls", true)
-	u.pulls.open, u.git.open = false, true
+	u.git.open = true
 	check("changes", true)
 }
 
@@ -311,17 +319,22 @@ func TestACollapsedSidebarStaysInUnderAFullScreen(t *testing.T) {
 	}
 }
 
-func TestChangesAndPullsKeepTheSidebar(t *testing.T) {
-	for name, open := range map[string]func(*window){
-		"changes": func(u *window) { u.git.open = true },
-		"pulls":   func(u *window) { u.pulls.open = true },
-	} {
-		u, _, _ := bodyRig(t)
-		u.model.openServices("p")
-		open(u)
-		if u.fullScreen() {
-			t.Errorf("%s took the sidebar down", name)
-		}
+// Home has a project of its own, so Pulls opens over it too.
+func TestPullsOverHomeTakesTheWindow(t *testing.T) {
+	u, _, _ := bodyRig(t)
+	u.model.homeID, u.model.home = "p", true
+	u.pulls.open = true
+	if !u.fullScreen() {
+		t.Error("Pulls over Home kept the sidebar")
+	}
+}
+
+func TestChangesKeepsTheSidebar(t *testing.T) {
+	u, _, _ := bodyRig(t)
+	u.model.openServices("p")
+	u.git.open = true
+	if u.fullScreen() {
+		t.Error("Changes took the sidebar down")
 	}
 }
 

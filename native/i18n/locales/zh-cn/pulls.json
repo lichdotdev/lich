@@ -328,11 +328,6 @@
   "pullsNav": {
     "back": "返回拉取请求列表",
     "backGitLab": "返回合并请求列表",
-    "previous": "上一个拉取请求",
-    "previousGitLab": "上一个合并请求",
-    "next": "下一个拉取请求",
-    "nextGitLab": "下一个合并请求",
-    "position": "{index} / {total}",
     "more": "更多操作",
     "create": "新建拉取请求",
     "createGitLab": "新建合并请求"

@@ -78,7 +78,7 @@ func requested(author string, threads backend.ThreadTally) backend.PRSummary {
 func drawnRow(th *ui.Theme, pr backend.PRSummary) layout.Widget {
 	return func(gtx C) D {
 		return pullsLine(gtx, th, new(ui.Clickable), false, func(gtx C, th *ui.Theme) D {
-			return rowContent(gtx, th, pr, api.ForgeGitHub, rowMetaNow, func(gtx C, w layout.Widget) D { return w(gtx) })
+			return rowContent(gtx, th, pr, api.ForgeGitHub, false)
 		})
 	}
 }
