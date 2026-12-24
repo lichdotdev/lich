@@ -138,13 +138,13 @@ func TestSubagentPagesWithNothingToChoose(t *testing.T) {
 	}
 }
 
-// A project's scope leaves the page to Global.
+// A project has no Subagents page: the scope goes to Providers.
 func TestSubagentsInAProjectsScope(t *testing.T) {
 	s, r, _ := subagentFrames(t)
 	s.scope = "pg"
 	r.settle(t)
-	if !r.shows(i18n.T("settings.settingsRow.allGlobal")) || r.shows("Claude Code") {
-		t.Fatalf("drawn: %s", r.drawn())
+	if s.section != defaultSection || r.shows(i18n.T("settings.subagentsSettings.subtitle")) {
+		t.Fatalf("on %q: %s", s.section, r.drawn())
 	}
 }
 

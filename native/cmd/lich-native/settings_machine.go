@@ -46,9 +46,28 @@ var windowSections = []string{
 	sectionServices, sectionExtensions, sectionServers, sectionUpdates, sectionHelp,
 }
 
-// shownIn reports whether section id has a page in scope.
+// shownIn reports whether section id has a page in scope: a project has the
+// ones it can change.
 func shownIn(id, scope string) bool {
-	return backend.ServerOf(scope) == "" || !globalScope(scope) || !slices.Contains(windowSections, id)
+	if !globalScope(scope) {
+		return sectionByID(id).projectScoped()
+	}
+	return backend.ServerOf(scope) == "" || !slices.Contains(windowSections, id)
+}
+
+// globalFor is the Global that has section's page: the scope's own machine's,
+// else this computer's.
+func (s *settingsScreen) globalFor(section string) string {
+	if global := serverScope(backend.ServerOf(s.scope)); s.shows(section, global) {
+		return global
+	}
+	return ""
+}
+
+// reachable reports whether server's lich can be edited now: this computer's
+// always, a server's only while the scope selector lists it.
+func (s *settingsScreen) reachable(server string) bool {
+	return server == "" || slices.ContainsFunc(s.scopeServers(), func(srv settingsServer) bool { return srv.id == server })
 }
 
 // showMachine follows a scope that moved to another lich: its books in place

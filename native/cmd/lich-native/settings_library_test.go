@@ -125,6 +125,9 @@ func TestSkillsScreen(t *testing.T) {
 	if s.libraryBadge(sectionSkills) != 1 || s.libraryBadge(sectionMCP) != 0 {
 		t.Errorf("badges skills %d mcp %d, want the one new skill counted", s.libraryBadge(sectionSkills), s.libraryBadge(sectionMCP))
 	}
+	if !r.shows("1") {
+		t.Error("Global's nav lost the count of new skills")
+	}
 	if !r.showsAll(i18n.T("settings.settings.section.skills"), "codixel", "pdf", "deploy-preview", i18n.T("settings.librarySettings.moveInAll"), strings.ToUpper(i18n.T("settings.librarySettings.library"))) {
 		t.Fatalf("drawn: %s", r.drawn())
 	}

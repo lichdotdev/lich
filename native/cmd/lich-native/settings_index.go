@@ -49,6 +49,9 @@ type settingEntry struct {
 	// result opens that provider's screen.
 	perProvider bool
 	onlyFor     []string
+	// inProject is a provider's block a project's screen draws although the
+	// entry names no key a project sets: its keys are one per provider.
+	inProject bool
 }
 
 func (e settingEntry) titleText() string { return keyText(e.titleKey) }
@@ -145,7 +148,7 @@ var settingsSections = []settingsSection{
 	}},
 	{id: sectionProviders, labelKey: "settings.settings.section.providers", icon: icons.Lucide("blocks"), navGroupKey: navGroupAgents,
 		rows: providerEntries(), unported: append(providerBinEntries(), providerChatPrefEntries()...)},
-	{id: sectionSubagents, labelKey: "settings.settings.section.subagents", icon: icons.Lucide("bot"), navGroupKey: navGroupAgents, rows: []settingEntry{
+	{id: sectionSubagents, labelKey: "settings.settings.section.subagents", icon: icons.Lucide("workflow"), navGroupKey: navGroupAgents, rows: []settingEntry{
 		{titleKey: "settings.subagentsSettings.cardsSwitch", alsoKey: "settings.subagentsSettings.searchWords", key: subagentsKey},
 	}},
 	{id: sectionSkills, labelKey: "settings.settings.section.skills", icon: icons.Lucide("sparkles"), navGroupKey: navGroupAgents, rows: []settingEntry{
@@ -182,7 +185,7 @@ var settingsSections = []settingsSection{
 		{titleKey: "settings.extensionsSettings.installRow", alsoKey: "settings.extensionsSettings.installSearchWords", key: extensionsInstallKey},
 		{titleKey: "settings.extensionsSettings.listRow", alsoKey: "settings.extensionsSettings.listSearchWords", key: extensionsListKey},
 	}},
-	{id: sectionServers, labelKey: "settings.settings.section.servers", icon: icServer, navGroupKey: navGroupWorkspace, rows: []settingEntry{
+	{id: sectionServers, labelKey: "settings.settings.section.servers", icon: icons.Lucide("hard-drive"), navGroupKey: navGroupWorkspace, rows: []settingEntry{
 		{titleKey: "settings.settings.section.servers", alsoKey: "settings.serversSettings.searchWords", key: serversKey},
 	}},
 	{id: sectionUpdates, labelKey: "settings.settings.section.updates", icon: icons.Lucide("download"), footer: true, rows: []settingEntry{
@@ -223,7 +226,7 @@ func parseSettingsSection(raw string) string {
 func (s settingsSection) entries() []settingEntry { return append(slices.Clone(s.rows), s.unported...) }
 
 // projectScoped reports whether a project can change anything in the
-// section, which is what keeps it lit in a project's scope.
+// section, which is what puts it in a project's nav.
 func (s settingsSection) projectScoped() bool {
 	return slices.ContainsFunc(s.entries(), func(e settingEntry) bool { return e.scope != scopeGlobalOnly })
 }
@@ -237,19 +240,34 @@ type settingHit struct {
 	// providerID is the provider whose screen holds the row, "" for a row
 	// that is not on one.
 	providerID string
+	// isSection is the section as its own result, not a row titled like it.
+	isSection bool
+	// globalOnly is a row a project's page leaves out. It travels with the
+	// result: two rows may share a title in some language.
+	globalOnly bool
 }
 
-// path is the line a result shows above its title: the section, then the
-// group; "" when it would repeat the title.
+// path is the line a result shows under its title: the nav group, then the
+// page. A provider's screen is a page under Providers, the footer's sections
+// have no group, and a section's own result already is the page.
 func (h settingHit) path() string {
-	label := sectionByID(h.section).label()
+	section := sectionByID(h.section)
 	switch {
-	case h.group != "":
-		return label + " › " + h.group
-	case label == h.title:
+	case h.isSection:
+		return ""
+	case h.providerID != "":
+		return section.label() + " › " + h.group
+	case section.navGroupKey == "":
+		if label := section.label(); label != h.title {
+			return label
+		}
 		return ""
 	}
-	return label
+	page := section.label()
+	if len(section.pages) > 0 {
+		page = h.group
+	}
+	return i18n.T(section.navGroupKey) + " › " + page
 }
 
 // searchSettings searches the rows and the sections: a title that is the
@@ -282,19 +300,20 @@ func searchSettings(query string, providers ...launchProvider) []settingHit {
 	}
 	for _, s := range settingsSections {
 		for _, e := range s.rows {
+			globalOnly := e.scope == scopeGlobalOnly && !e.inProject
 			if !e.perProvider {
-				consider(settingHit{section: s.id, group: e.groupText(), title: e.titleText()}, e.alsoText()+" "+e.groupText())
+				consider(settingHit{section: s.id, group: e.groupText(), title: e.titleText(), globalOnly: globalOnly}, e.alsoText()+" "+e.groupText())
 				continue
 			}
 			for _, p := range providers {
 				if len(e.onlyFor) == 0 || slices.Contains(e.onlyFor, p.id) {
-					consider(settingHit{section: s.id, group: p.name, title: e.titleText(), providerID: p.id}, e.alsoText()+" "+p.name)
+					consider(settingHit{section: s.id, group: p.name, title: e.titleText(), providerID: p.id, globalOnly: globalOnly}, e.alsoText()+" "+p.name)
 				}
 			}
 		}
 	}
 	for _, s := range settingsSections {
-		consider(settingHit{section: s.id, title: s.label()}, "")
+		consider(settingHit{section: s.id, title: s.label(), isSection: true}, "")
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].rank < found[j].rank })
 	hits := make([]settingHit, len(found))

@@ -1,39 +1,52 @@
 package main
 
 import (
-	"image"
-	"strconv"
+	"cmp"
+	"image/color"
+	"slices"
 
 	"gioui.org/font"
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The scope rows' measures: a provider's mark at the sidebar's 1dp a cell,
-// at most scopeMaxMarks of them, so the path keeps the room.
-var (
-	scopeMarkBox  = ui.Space(4)
-	scopeMarkGap  = ui.Space(0.5)
-	scopeMaxMarks = 4
-)
+// A menu row's height, the drawing's.
+var scopeRowHeight = ui.Space(6.5)
 
-// scopeSelector is the button at the top of the nav, the scope being edited,
-// and the menu it opens: Global, each server the window holds, then each
-// open project with its path, the agents open in it and how many settings it
-// changed.
+// scopeLine is the top of the nav: the scope being edited, which opens the menu
+// of Global, each server the window holds and each open project, and the search
+// beside it.
+func (s *settingsScreen) scopeLine(gtx C, th *ui.Theme, values scopedValues) D {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D { return s.scopeSelector(gtx, th, values) }),
+		ui.Gap(1),
+		layout.Rigid(func(gtx C) D { return s.searchButton(gtx, th) }),
+	)
+}
+
 func (s *settingsScreen) scopeSelector(gtx C, th *ui.Theme, values scopedValues) D {
 	n := &s.nav
 	for _, p := range s.scopeEntries() {
 		if clickableOf(n.scopeRows, p.id).Clicked(gtx) {
 			s.scope = p.id
 			n.scopeMenu.Close()
+			s.leaveHiddenPage()
 		}
+	}
+	// A shut menu is held at the current scope, so it opens with it in view.
+	if !n.scopeMenu.Opened() {
+		n.scopeList.ScrollTo(slices.IndexFunc(s.scopeRowsOf(), func(p *settingsProject) bool { return p != nil && p.id == s.scope }))
 	}
 	pop := th.DropdownPanel(s.root, &n.scopeMenu, navScopeMenuW, func(gtx C, th *ui.Theme) D {
 		return s.scopeMenu(gtx, th, values)
-	})
+	}).Rounded(ui.RadiusMenu)
+	// The room under the line. Without it the panel measures the menu twice,
+	// at two heights over one scroll position, and the last rows are never
+	// reached.
+	pop.MaxHeight = gtx.Metric.PxToDp(gtx.Constraints.Max.Y) - navRowHeight - ui.Space(1)
 	return pop.Layout(gtx, func(gtx C) D { return s.scopeButton(gtx, th) })
 }
 
@@ -65,32 +78,37 @@ func projectIDs(projects []settingsProject) []string {
 	return ids
 }
 
-// scopeButton is the trigger, as tall as two lines: the scope's name over its
-// path, the agents open in it and the chevrons, on the raised fill.
-// "Scope" is its tooltip; the menu it opens says the rest.
+// scopeIcon is a scope's kind: Global, a server or a project.
+func scopeIcon(p settingsProject) *icons.Icon {
+	switch {
+	case p.id == "":
+		return icScopeGlobal
+	case globalScope(p.id):
+		return icScopeServer
+	}
+	return icScopeProject
+}
+
+// scopeButton is the trigger: the scope's kind, its name and the chevrons.
+// Its tooltip says where the scope is, or "Scope" for this computer's Global.
 func (s *settingsScreen) scopeButton(gtx C, th *ui.Theme) D {
 	n := &s.nav
-	tip := th.Tooltip(s.root, &n.scopeTip, i18n.T("settings.settingsNav.scopeLabel"))
+	tip := th.Tooltip(s.root, &n.scopeTip, cmp.Or(scopeDetail(s.scopeOf()), i18n.T("settings.settingsNav.scopeLabel")))
 	tip.Side = ui.SideBottom
 	return tip.Layout(gtx, func(gtx C) D {
-		return n.scopeHover.Layout(gtx, func(gtx C) D {
-			size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(navScopeHeight))
-			gtx.Constraints = layout.Exact(size)
-			bg := th.Raised()
-			if n.scopeHover.Hovered() || n.scopeMenu.Opened() {
-				bg = th.Over(ui.Alpha(th.Accent, ghostHoverFill))
-			}
-			ui.Fill(gtx, bg, ui.RadiusLG)
-			on := th.On(bg)
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return navControl(gtx, th, &n.scopeHover, n.scopeMenu.Opened(), func(gtx C, th *ui.Theme) D {
 			p := s.scopeOf()
+			gtx.Constraints.Min.Y = gtx.Dp(navRowHeight)
 			return layout.Inset{Left: navRowPadX, Right: navRowPadX}.Layout(gtx, func(gtx C) D {
 				return layout.W.Layout(gtx, func(gtx C) D {
-					gtx.Constraints.Min.X = gtx.Constraints.Max.X
+					gtx.Constraints.Min.Y = 0
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, s.scopeLabel(on, p, font.Medium)),
-						layout.Rigid(scopeLive(on, p)),
+						layout.Rigid(inNodeColumn(func(gtx C) D { return scopeIcon(p).Layout(gtx, navIconSize, th.MutedForeground) })),
 						ui.Gap(2),
-						layout.Rigid(func(gtx C) D { return icScopeChevron.Layout(gtx, ui.Space(3.5), on.MutedForeground) }),
+						layout.Flexed(1, th.Text(ui.TextSM, scopeTitle(p)).Weight(font.Medium).Layout),
+						ui.Gap(2),
+						layout.Rigid(func(gtx C) D { return icScopeChevron.Layout(gtx, navIconSize, th.Dim()) }),
 					)
 				})
 			})
@@ -106,125 +124,119 @@ func scopeTitle(p settingsProject) string {
 	return p.name
 }
 
-// scopeLine is the line under a scope's name: what Global covers, a server's
-// ssh destination, a project's path.
-func (s *settingsScreen) scopeLine(p settingsProject) string {
+// scopeNote is what a menu row says to help choose: which machine Global is
+// once a server is listed, the server a project lives on, or how many settings
+// one of this computer's changed.
+func (s *settingsScreen) scopeNote(p settingsProject, values scopedValues) string {
 	switch {
-	case p.id == "" && len(s.scopeServers()) > 0:
-		return i18n.T("settings.settingsNav.thisComputer")
 	case p.id == "":
-		return i18n.T("settings.settingsNav.everyProject")
-	case globalScope(p.id):
-		return p.path
+		if len(s.scopeServers()) > 0 {
+			return i18n.T("settings.settingsNav.thisComputer")
+		}
+	case p.server != "":
+		return p.server
+	case !globalScope(p.id):
+		if n := projectChanges(p.id, values); n > 0 {
+			return i18n.T("settings.settingsNav.changed", i18n.Args{"count": n})
+		}
 	}
-	return shortPath(p.path)
+	return ""
 }
 
-// scopeLabel is the name over the muted line under it, a path in mono, both cut
-// with an ellipsis when the row is short; a remote project's server leads its name in
-// mono.
-func (s *settingsScreen) scopeLabel(th *ui.Theme, p settingsProject, weight font.Weight) layout.Widget {
-	return func(gtx C) D {
-		name := th.Text(ui.TextSM, scopeTitle(p)).Weight(weight).Layout
-		if p.server != "" {
-			host := th.Text(ui.TextXS, p.server).Muted().Mono().Layout
-			name = func(gtx C) D {
-				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Rigid(host), ui.Gap(2), layout.Flexed(1, th.Text(ui.TextSM, scopeTitle(p)).Weight(weight).Layout))
-			}
-		}
-		line := th.Text(ui.Text2XS, s.scopeLine(p)).Muted()
-		if p.id != "" {
-			line = line.Mono()
-		}
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(name),
-			layout.Rigid(line.Layout),
-		)
-	}
-}
-
-// scopeLive is what runs in a project: the spinner while one of its agents
-// works, then each provider open there by its pixel mark.
-func scopeLive(th *ui.Theme, p settingsProject) layout.Widget {
-	return func(gtx C) D {
-		var children []layout.FlexChild
-		if p.working {
-			children = append(children, layout.Rigid(func(gtx C) D {
-				side := gtx.Dp(spriteSize)
-				gtx.Constraints = layout.Exact(image.Pt(side, side))
-				return pixelSpinner(gtx, th)
-			}))
-		}
-		for i, kind := range p.agents {
-			if i == scopeMaxMarks {
-				break
-			}
-			children = append(children, layout.Rigid(layout.Spacer{Width: scopeMarkGap}.Layout), layout.Rigid(func(gtx C) D {
-				return providerGlyph(gtx, th, kind, scopeMarkBox, markPixel)
-			}))
-		}
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-	}
-}
-
-func (s *settingsScreen) scopeMenu(gtx C, th *ui.Theme, values scopedValues) D {
-	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return s.scopeRow(gtx, th, settingsProject{}, 0) }),
-	}
-	servers := s.scopeServers()
-	for _, srv := range servers {
-		p := settingsProject{id: serverScope(srv.id), name: srv.name, path: srv.destination}
-		children = append(children, layout.Rigid(func(gtx C) D { return s.scopeRow(gtx, th, p, 0) }))
-	}
-	children = append(children, ui.VGap(2))
-	if len(servers) > 0 && len(s.projects) > 0 {
-		children = append(children, layout.Rigid(navHeading(th, i18n.T("settings.settingsNav.scopeProjects"), true)))
-	}
-	for _, p := range s.projects {
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return s.scopeRow(gtx, th, p, projectChanges(p.id, values))
-		}))
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-}
-
-// scopeMenuIcon is the menu's icons.
-var scopeMenuIcon = ui.Space(3.5)
-
-// changesCount is how many settings a project changed, in mono after its
-// agents, a dot between them; "" for none.
-func changesCount(n int, agents bool) string {
+// scopeDetail is where a scope is, for a tooltip: a project's path, under its
+// server's name for a remote one, or a server's ssh destination.
+func scopeDetail(p settingsProject) string {
 	switch {
-	case n == 0:
-		return ""
-	case agents:
-		return "· " + strconv.Itoa(n)
+	case p.id == "" || globalScope(p.id):
+		return p.path
+	case p.server != "":
+		return p.server + "\n" + displayPath(p.path)
 	}
-	return strconv.Itoa(n)
+	return displayPath(p.path)
 }
 
-// scopeRow is one menu row: the name over the path, the agents open in the
-// project, how many settings it changed, muted, and the check on the scope
-// being edited.
-func (s *settingsScreen) scopeRow(gtx C, th *ui.Theme, p settingsProject, changed int) D {
-	click := clickableOf(s.nav.scopeRows, p.id)
-	changes := changesCount(changed, p.working || len(p.agents) > 0)
-	return th.PopoverRow(click, func(gtx C, th *ui.Theme) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, s.scopeLabel(th, p, font.Normal)),
-			layout.Rigid(scopeLive(th, p)),
-			layout.Rigid(func(gtx C) D {
-				if changes == "" {
-					return D{}
-				}
-				return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, changes).Muted().Mono().Layout)
-			}),
-			layout.Rigid(func(gtx C) D {
-				if p.id != s.scope {
-					return D{}
-				}
-				return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D { return icScopeCheck.Layout(gtx, scopeMenuIcon, th.Foreground) })
-			}),
-		)
-	}).Layout(gtx)
+// scopeRowsOf are the menu's lines in order: scopeEntries, with nil where the
+// rule before the projects stands.
+func (s *settingsScreen) scopeRowsOf() []*settingsProject {
+	entries := s.scopeEntries()
+	var rows []*settingsProject
+	for i, p := range entries {
+		if i > 0 && i == len(entries)-len(s.projects) {
+			rows = append(rows, nil)
+		}
+		rows = append(rows, &p)
+	}
+	return rows
+}
+
+// scopeMenu is Global and the servers, a line, then the projects, scrolled
+// where the window is too short for them.
+func (s *settingsScreen) scopeMenu(gtx C, th *ui.Theme, values scopedValues) D {
+	rows := s.scopeRowsOf()
+	return th.ThinScrollArea(&s.nav.scopeList).Layout(gtx, len(rows), func(gtx C, i int) D {
+		if rows[i] == nil {
+			return th.MenuLine(gtx)
+		}
+		return s.scopeRow(gtx, th, *rows[i], values)
+	})
+}
+
+// scopeRow is one menu row: the scope's kind and name, its note at the right
+// end and the check on the scope being edited.
+func (s *settingsScreen) scopeRow(gtx C, th *ui.Theme, p settingsProject, values scopedValues) D {
+	n := &s.nav
+	click := clickableOf(n.scopeRows, p.id)
+	state, ok := n.scopeTips[p.id]
+	if !ok {
+		state = new(ui.Tooltip)
+		n.scopeTips[p.id] = state
+	}
+	tip := th.Tooltip(s.root, state, scopeDetail(p))
+	tip.Side = ui.SideRight
+	current, note := p.id == s.scope, s.scopeNote(p, values)
+	return tip.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return click.Layout(gtx, func(gtx C) D {
+			bg, fg := th.Surface, th.Soft()
+			if current || click.Hovered() {
+				bg, fg = th.Accent, th.Foreground
+			}
+			on := th.On(bg)
+			return layout.Background{}.Layout(gtx,
+				func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
+				func(gtx C) D {
+					// Bounded too: the list hands its rows no height, and a
+					// label's area would reach down it.
+					gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = gtx.Dp(scopeRowHeight), gtx.Dp(scopeRowHeight)
+					return scopeRowLine(gtx, on, p, note, fg, current)
+				},
+			)
+		})
+	})
+}
+
+// scopeRowLine is what a menu row says, centered in its height.
+func scopeRowLine(gtx C, th *ui.Theme, p settingsProject, note string, fg color.NRGBA, current bool) D {
+	return layout.Inset{Left: ui.Space(1), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.W.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = 0
+			half := gtx.Constraints.Max.X / 2
+			children := []layout.FlexChild{
+				layout.Rigid(inNodeColumn(func(gtx C) D { return scopeIcon(p).Layout(gtx, navIconSize, th.MutedForeground) })),
+				ui.Gap(2),
+				layout.Flexed(1, th.Text(ui.TextSM, scopeTitle(p)).In(fg).Layout),
+			}
+			if note != "" {
+				children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
+					// A long server name is cut before the scope's own is.
+					gtx.Constraints.Max.X = half
+					return th.Text(ui.TextXS, note).Muted().Layout(gtx)
+				}))
+			}
+			if current {
+				children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return icScopeCheck.Layout(gtx, navIconSize, th.Foreground) }))
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+		})
+	})
 }

@@ -319,6 +319,8 @@ func TestEscapeClosesSettingsAfterWhatTakesItFirst(t *testing.T) {
 	if !s.open {
 		t.Fatal("the Escape that shut the import dialog also closed Settings")
 	}
+	// The dialog counts as an overlay until its fade ends.
+	r.settle(t)
 	r.router.Queue(key.Event{Name: "F", Modifiers: key.ModShortcut, State: key.Press})
 	r.frame()
 	r.frame()

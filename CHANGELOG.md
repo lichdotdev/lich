@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Settings' sidebar is shorter, and a project's lists only what that project can change.** The scope is one line with the search beside it, and picking a project or server no longer shows who is working there. A search result a project cannot change opens in Global.
 - **The button on an empty screen is easier to see.** It stands on a stronger fill in both themes, so Restart, New session and the others no longer fade into the panel behind them.
 - **lich has a new look, dark and light.** Darker islands, tighter rows and one spacing scale run through every screen, and the light theme has a new palette. A theme can now name its own `canvas` color.
 - **A rail at the window's left opens lich's screens and your extensions', in the order you arrange.** Sessions, Bots, Pull requests, Services, Usage, Notifications, Extensions, Guides and Settings left the top bar and its menu, and Sessions or Bots leaves any screen. Drag one to move it or right-click to hide it; in a short window the rest are under ⋯.
@@ -116,6 +117,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A disconnected server's project can no longer change this computer's settings.** While the server is out of reach, Settings leaves out Open Global and the search results that live in that server's Global.
 - **A name being edited in the sidebar closes when its row is hidden.** The field used to stay open out of sight and keep your typing.
 - **On macOS, browser pages you are not looking at stop using the machine at full speed.** A page minimized, or opened by an agent and never shown, slows down after a minute without use, as a background tab does; it wakes when you or the agent goes back to it.
 - **Notices no longer cover the message box of a chat or a channel.** They stand above it, rising as it grows, and step aside, timer paused, while a list opened from it is up.

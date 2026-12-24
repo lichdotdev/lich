@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 	"math"
@@ -121,10 +122,13 @@ type InputStyle struct {
 	// Leading is an icon inside the left edge, like common/SearchInput.
 	Leading     *icons.Icon
 	LeadingSize unit.Dp // 0 is size-4
-	Height      unit.Dp // 0 is h-8; the dense fields are Space(7) and Space(8)
-	Width       unit.Dp // 0 is w-full
-	TextSize    unit.Sp // 0 is text-sm; the dense fields use TextXS
-	Mono        bool
+	// TextLeft is where the text starts beside Leading, 0 for pl-8: for a
+	// field that lines up with the labels of the rows under it.
+	TextLeft unit.Dp
+	Height   unit.Dp // 0 is h-8; the dense fields are Space(7) and Space(8)
+	Width    unit.Dp // 0 is w-full
+	TextSize unit.Sp // 0 is text-sm; the dense fields use TextXS
+	Mono     bool
 	// Borderless is border-0 focus-visible:ring-0, for a field that sits in a
 	// panel that is already a box.
 	Borderless bool
@@ -164,7 +168,7 @@ func (s InputStyle) Layout(gtx C) D {
 	h := gtx.Dp(height)
 	left := inputPadX
 	if s.Leading != nil {
-		left = inputLeadingPadX
+		left = cmp.Or(s.TextLeft, inputLeadingPadX)
 	}
 	if s.Clear != nil && s.Clear.Clicked(gtx) {
 		clearEditor(gtx, s.Editor)

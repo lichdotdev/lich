@@ -8,12 +8,9 @@ import (
 )
 
 // settingsProject is an open project as the scope selector lists it: its
-// path, the server it lives on by name ("" for this computer), the providers
-// its sessions run and whether one of them works.
+// path and the server it lives on by name ("" for this computer).
 type settingsProject struct {
 	id, name, path, server string
-	agents                 []string
-	working                bool
 }
 
 // scopedValues is what the open projects set: key, then project id, to a
@@ -107,13 +104,12 @@ func overriders(e settingEntry, scope string, projects []settingsProject, values
 	return names
 }
 
-// sectionBadge is the count on a nav row: from Global, the section's rows
-// some open project overrides; from a project, the rows it changed.
-func sectionBadge(s settingsSection, scope string, projects []settingsProject, values scopedValues) int {
+// sectionBadge is how many of the section's rows a project changed. A Global
+// has none: its page names who overrides each row.
+func sectionBadge(s settingsSection, scope string, values scopedValues) int {
 	n := 0
 	for _, e := range s.entries() {
-		k := rowKindOf(e, scope, projects, values)
-		if k == rowOverridden || k == rowChanged {
+		if rowKindOf(e, scope, nil, values) == rowChanged {
 			n++
 		}
 	}
@@ -125,7 +121,7 @@ func sectionBadge(s settingsSection, scope string, projects []settingsProject, v
 func projectChanges(projectID string, values scopedValues) int {
 	n := 0
 	for _, s := range settingsSections {
-		n += sectionBadge(s, projectID, nil, values)
+		n += sectionBadge(s, projectID, values)
 	}
 	return n
 }
