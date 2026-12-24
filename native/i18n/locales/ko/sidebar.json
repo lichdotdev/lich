@@ -219,12 +219,10 @@
     "stopping": "중지하는 중…",
     "exitCode": "종료 코드 {code}",
     "failed": "실패",
-    "stopped": "중지됨",
     "start": "시작",
     "stop": "중지",
     "restart": "다시 시작",
     "forceStop": "강제 중지",
-    "showOutput": "출력 보기",
     "edit": "서비스 편집…",
     "editShort": "편집",
     "delete": "서비스 삭제",
@@ -236,15 +234,10 @@
       "running": "실행 중 · {age}",
       "failedCode": "실패 · 종료 코드 {code}",
       "never": "아직 시작하지 않음",
-      "stoppedAt": "중지됨 · {time}"
+      "stoppedAt": "중지됨 · {time}",
+      "waiting": "시작하면 여기에 출력이 표시됩니다."
     },
     "screen": {
-      "running": {
-        "other": "{count}개 실행 중"
-      },
-      "failed": {
-        "other": "{count}개 실패"
-      },
       "emptyTitle": "아직 서비스가 없습니다",
       "emptyBody": "서비스는 개발 서버처럼 lich가 이 프로젝트를 위해 계속 실행하는 명령입니다."
     }

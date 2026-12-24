@@ -39,33 +39,105 @@ func TestTheRailsServicesButtonOpensTheScreen(t *testing.T) {
 	}
 }
 
-// A service's row reads its name, command and address; a click on it shows
-// its console and a click on the address opens it.
-func TestAServicesRowShowsItsCommandAndOpensItsAddress(t *testing.T) {
+// A row reads its glyph, name and end; a click on it shows its console. The
+// command and the address left the row for the pane beside it (contract
+// changed: the row showed both, and the address opened from there).
+func TestAServicesRowIsItsNameAndItsEnd(t *testing.T) {
 	s := newServicesScreen()
 	web := svc("web", "p", api.ServiceRunning)
 	web.Command, web.URL = "pnpm dev", "http://localhost:5173/"
 	worker := svc("worker", "p", api.ServiceStopped)
 	worker.Command = "go run ./cmd/worker"
 	var act sidebarAction
-	var opened string
-	r := newFrameRig(image.Pt(320, 200), func(gtx C, th *ui.Theme) {
-		s.rowList(gtx, th, &ui.Root{}, []backend.Service{web, worker}, "web", func(u string) { opened = u }, &act)
+	r := newFrameRig(image.Pt(240, 200), func(gtx C, th *ui.Theme) {
+		s.rowList(gtx, th, &ui.Root{}, []backend.Service{web, worker}, "web", &act)
 	})
 	r.frame()
 	writeShot(t, r, "services-rows.png")
-	for _, want := range []string{"web", "pnpm dev", "localhost:5173", "worker", "go run ./cmd/worker"} {
+	for _, want := range []string{"web", ":5173", "worker"} {
 		if !r.shows(want) {
 			t.Errorf("the list does not show %q: %s", want, r.drawn())
 		}
 	}
-	r.click(t, r.at(t, "localhost:5173"))
-	if opened != web.URL || act.service.op != serviceNone {
-		t.Errorf("the address opened %q and asked %+v", opened, act.service)
+	for _, gone := range []string{"pnpm dev", "localhost:5173", "go run ./cmd/worker"} {
+		if r.shows(gone) {
+			t.Errorf("the list still shows %q", gone)
+		}
+	}
+	if d := r.glyph(t, "worker").Y - r.glyph(t, "web").Y; d != int(ui.RowHeight+ui.Space(0.5)) {
+		t.Errorf("the rows are %d apart, want a list row and its gap", d)
 	}
 	r.click(t, r.at(t, "worker"))
 	if act.service != (serviceRequest{op: serviceShow, id: "worker"}) {
 		t.Errorf("a click on worker asked %+v", act.service)
+	}
+}
+
+// The end of a row is the port of a service that is up, its host where the
+// address has none, or how it failed. One that is down claims no port.
+func TestAServicesRowEndsOnItsPortOrItsFailure(t *testing.T) {
+	code := 1
+	for _, c := range []struct {
+		state, url string
+		code       *int
+		want       string
+	}{
+		{api.ServiceRunning, "http://localhost:5173/app", nil, ":5173"},
+		{api.ServiceRunning, "https://api.example.test/", nil, "api.example.test"},
+		{api.ServiceRunning, "", nil, ""},
+		{api.ServiceFailed, "http://localhost:5173/", &code, "exit 1"},
+		{api.ServiceFailed, "", nil, "failed"},
+		{api.ServiceStopped, "http://localhost:5173/", nil, ""},
+	} {
+		v := svc("web", "p", c.state)
+		v.URL, v.ExitCode = c.url, c.code
+		if got := serviceEndText(v); got != c.want {
+			t.Errorf("%s %q: ends on %q, want %q", c.state, c.url, got, c.want)
+		}
+	}
+}
+
+// The screen opens on the first failed service when one has failed, whatever
+// it showed last; a failure while it is up moves nothing, and a click wins.
+func TestTheServicesScreenOpensOnTheFirstFailedService(t *testing.T) {
+	list := func(failed ...string) []backend.Service {
+		var out []backend.Service
+		for _, id := range []string{"web", "api", "worker"} {
+			state := api.ServiceRunning
+			if slices.Contains(failed, id) {
+				state = api.ServiceFailed
+			}
+			out = append(out, svc(id, "p", state))
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		failed []string
+		want   string
+	}{
+		"none failed": {nil, "api"},
+		"one failed":  {[]string{"worker"}, "worker"},
+		"two failed":  {[]string{"web", "worker"}, "web"},
+	} {
+		m := newTestModel(nil)
+		m.services.set("", list(c.failed...))
+		m.openConsole("api")
+		m.closeServices()
+		m.openServices("p")
+		if got := m.consoleShown(); got != c.want {
+			t.Errorf("%s: opened on %q, want %q", name, got, c.want)
+		}
+	}
+	m := newTestModel(nil)
+	m.services.set("", list())
+	m.openServices("p")
+	m.services.set("", list("worker"))
+	if got := m.consoleShown(); got != "web" {
+		t.Errorf("a failure while the screen is up moved the console to %q", got)
+	}
+	m.openConsole("api")
+	if got := m.consoleShown(); got != "api" {
+		t.Errorf("a click shows %q, want api", got)
 	}
 }
 
@@ -131,15 +203,16 @@ func TestTheServicesHeaderLeavesNewServiceToTheEmptyScreen(t *testing.T) {
 	}
 }
 
-// Under the pointer the … takes the readout's place, and leaves the address.
-func TestAHoveredServicesRowSwapsItsReadoutForItsMenu(t *testing.T) {
+// Under the pointer the … takes the end's place, and its menu no longer
+// repeats what a click on the row does.
+func TestAHoveredServicesRowSwapsItsEndForItsMenu(t *testing.T) {
 	s := newServicesScreen()
 	web := svc("web", "p", api.ServiceFailed)
 	code := 1
-	web.ExitCode, web.URL = &code, "http://localhost:5173/"
+	web.ExitCode = &code
 	var act sidebarAction
-	r := newFrameRig(image.Pt(320, 100), func(gtx C, th *ui.Theme) {
-		s.rowList(gtx, th, new(ui.Root), []backend.Service{web}, "", func(string) {}, &act)
+	r := newFrameRig(image.Pt(240, 100), func(gtx C, th *ui.Theme) {
+		s.rowList(gtx, th, new(ui.Root), []backend.Service{web}, "", &act)
 	})
 	r.frame()
 	if !r.shows("exit 1") {
@@ -148,30 +221,159 @@ func TestAHoveredServicesRowSwapsItsReadoutForItsMenu(t *testing.T) {
 	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: r.at(t, "web")})
 	r.frame()
 	r.frame()
-	if r.shows("exit 1") || !r.shows("localhost:5173") {
+	if r.shows("exit 1") {
 		t.Errorf("a hovered row draws %s", r.drawn())
 	}
 }
 
-// In every language the Ctrl+C hint is whole or absent, and the buttons keep
-// their width on the narrow window's console, whatever the name and state ask.
-func TestTheConsoleBarCutsNeitherItsHintNorItsButtons(t *testing.T) {
+// consoleRig draws the head of v's console and runs its clicks.
+func consoleRig(width int, v backend.Service) (*window, *frameRig) {
+	u := &window{model: newTestModel(nil), console: newServiceConsole()}
+	u.model.services.set("", []backend.Service{v})
+	return u, headRig(u, width, v)
+}
+
+func headRig(u *window, width int, v backend.Service) *frameRig {
+	return newFrameRig(image.Pt(width, 200), func(gtx C, th *ui.Theme) {
+		u.root.Layout(gtx, func(gtx C) D {
+			u.consoleClicks(gtx, v)
+			return u.consoleBar(gtx, th, v)
+		})
+	})
+}
+
+// Each state offers its own buttons, the address only while the service runs
+// and has printed one.
+func TestTheConsoleOffersWhatItsStateAllows(t *testing.T) {
+	const url, host = "http://localhost:5173/", "localhost:5173"
+	address, edit := host, i18n.T("sidebar.services.editShort")
+	start, stop := i18n.T("sidebar.services.start"), i18n.T("sidebar.services.stop")
+	restart, force := i18n.T("sidebar.services.restart"), i18n.T("sidebar.services.forceStop")
+	for _, c := range []struct {
+		state, url string
+		want       []string
+	}{
+		{api.ServiceRunning, url, []string{address, edit, restart, stop}},
+		{api.ServiceRunning, "", []string{edit, restart, stop}},
+		{api.ServiceStopping, url, []string{edit, force}},
+		{api.ServiceFailed, url, []string{edit, start}},
+		{api.ServiceStopped, "", []string{edit, start}},
+	} {
+		v := svc("web", "p", c.state)
+		v.URL = c.url
+		_, r := consoleRig(900, v)
+		r.frame()
+		for _, label := range []string{address, edit, start, stop, restart, force} {
+			if got, want := r.shows(label), slices.Contains(c.want, label); got != want {
+				t.Errorf("%s %q: %q shown %v: %s", c.state, c.url, label, got, r.drawn())
+			}
+		}
+	}
+}
+
+// The address opens whole from its button, and Edit reaches a running service.
+func TestTheRunningConsoleOpensItsAddressAndEdits(t *testing.T) {
+	v := svc("web", "p", api.ServiceRunning)
+	v.URL = "http://localhost:5173/app"
+	u, b := newGateWindow(t)
+	u.console = newServiceConsole()
+	u.model.services.set("", []backend.Service{v})
+	r := headRig(u, 900, v)
+	r.frame()
+	r.click(t, r.at(t, "localhost:5173"))
+	if args := b.await(t, "system.OpenExternal"); args != `[{"url":"`+v.URL+`"}]` {
+		t.Errorf("the button opened %s, want %s", args, v.URL)
+	}
+	r.click(t, r.at(t, i18n.T("sidebar.services.editShort")))
+	if !u.settings.services.open {
+		t.Error("Edit on a running service opened no dialog")
+	}
+}
+
+// How to stop it from the keyboard is Stop's tooltip (contract changed: it
+// stood on the bar).
+func TestStopsTooltipSaysCtrlCStopsIt(t *testing.T) {
+	hint := i18n.T("sidebar.services.console.ctrlC")
+	_, r := consoleRig(900, svc("web", "p", api.ServiceRunning))
+	r.frame()
+	if r.shows(hint) {
+		t.Fatalf("the bar still says it: %s", r.drawn())
+	}
+	r.hover(r.at(t, i18n.T("sidebar.services.stop")))
+	r.frames(3)
+	if !r.shows(hint) {
+		t.Errorf("Stop's tooltip is missing: %s", r.drawn())
+	}
+}
+
+// The command is one line, cut at the end, whole in its tooltip.
+func TestTheConsolesCommandIsWholeInItsTooltip(t *testing.T) {
+	v := svc("web", "p", api.ServiceRunning)
+	v.Command = "go run ./cmd/api --port 8080 --reload --verbose --config ./configs/development.yaml"
+	_, r := consoleRig(400, v)
+	r.frame()
+	commands := func() (n int) {
+		for _, node := range r.nodes() {
+			if node.Desc.Label == v.Command {
+				n++
+			}
+		}
+		return n
+	}
+	at := r.at(t, v.Command)
+	r.hover(at)
+	r.frames(3)
+	if commands() != 2 {
+		t.Errorf("a cut command's tooltip is missing: %s", r.drawn())
+	}
+}
+
+// A service that never ran says where its output will show; one that did
+// shows the output alone.
+func TestANeverRunServiceSaysWhereItsOutputShows(t *testing.T) {
+	line := i18n.T("sidebar.services.console.waiting")
+	for stoppedAt, want := range map[int64]bool{0: true, 1: false} {
+		u, r := stageFrames(t, dockArtifacts)
+		v := svc("web", "p", api.ServiceStopped)
+		v.StoppedAt = stoppedAt
+		u.console = newServiceConsole()
+		// Read and still out: the frame asks for no second read.
+		u.console.tails[v.ID] = consoleTail{stoppedAt: stoppedAt}
+		r.draw = func(gtx C, th *ui.Theme) {
+			u.theme = th
+			u.root.Layout(gtx, func(gtx C) D {
+				if err := u.consolePanel(gtx, v); err != nil {
+					t.Fatal(err)
+				}
+				return D{Size: gtx.Constraints.Max}
+			})
+		}
+		r.frame()
+		if r.shows(line) != want {
+			t.Errorf("stopped at %d: %s", stoppedAt, r.drawn())
+		}
+	}
+}
+
+// narrowPane is what the drawing's 900-wide window leaves beside the rail and
+// the list.
+const narrowPane = 600
+
+// In every language the buttons keep their width on a narrow console,
+// whatever the name and state ask (contract changed: the bar's Ctrl+C hint is
+// Stop's tooltip now).
+func TestTheConsoleBarCutsNoneOfItsButtons(t *testing.T) {
 	defer i18n.SetCurrent(i18n.Current())
-	const wide, narrow = 900, 300
+	const wide, narrow = 900, narrowPane
 	for _, l := range i18n.Locales {
 		i18n.SetCurrent(l)
-		hint := i18n.T("sidebar.services.console.ctrlC")
-		for _, state := range []string{api.ServiceRunning, api.ServiceStopped} {
+		for _, state := range []string{api.ServiceRunning, api.ServiceStopping, api.ServiceStopped} {
 			buttons := map[int][]int{}
 			for _, width := range []int{wide, narrow} {
-				u := &window{model: newTestModel(nil), console: newServiceConsole()}
-				r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
-					u.consoleBar(gtx, th, svc("a-storybook-with-a-long-name", "p", state))
-				})
+				v := svc("a-storybook-with-a-long-name", "p", state)
+				v.URL = "http://localhost:6006/"
+				_, r := consoleRig(width, v)
 				r.frame()
-				if running := state == api.ServiceRunning; r.shows(hint) != (running && width == wide) {
-					t.Errorf("%s %s at %d: the bar draws %s", l, state, width, r.drawn())
-				}
 				for _, n := range r.nodes() {
 					if n.Desc.Class == semantic.Button {
 						buttons[width] = append(buttons[width], n.Desc.Bounds.Dx())
@@ -206,7 +408,7 @@ func TestTheConsoleBarsDotIsNeverUnderItsButtons(t *testing.T) {
 		i18n.SetCurrent(l)
 		for _, state := range []string{api.ServiceRunning, api.ServiceStopped, api.ServiceFailed} {
 			for _, name := range []string{"web", "a-storybook-with-a-long-name"} {
-				for _, width := range []int{260, 300, 420, 900} {
+				for _, width := range []int{360, 420, narrowPane, 900} {
 					u := &window{model: newTestModel(nil), console: newServiceConsole()}
 					r := newFrameRig(image.Pt(width, 60), func(gtx C, th *ui.Theme) {
 						u.consoleBar(gtx, th, svc(name, "p", state))
@@ -231,9 +433,10 @@ func TestTheConsoleBarsDotIsNeverUnderItsButtons(t *testing.T) {
 	}
 }
 
-// A service's console takes its terminal's ground, so its bar reads there under
-// an interface of the other palette.
-func TestTheConsoleBarReadsOnItsTerminalsGround(t *testing.T) {
+// A service's well takes its terminal's ground, so what lich writes there reads
+// under an interface of the other palette (contract changed: the name moved
+// off the well onto the island).
+func TestTheWellsLineReadsOnItsTerminalsGround(t *testing.T) {
 	for name, c := range map[string]struct {
 		palette ui.Palette
 		ground  color.NRGBA
@@ -244,6 +447,7 @@ func TestTheConsoleBarReadsOnItsTerminalsGround(t *testing.T) {
 		u, r := stageFrames(t, dockArtifacts)
 		v := svc("web", "p", api.ServiceStopped)
 		u.terms.byID[v.Terminal] = &termView{id: v.Terminal, background: c.ground}
+		u.console = newServiceConsole()
 		r.draw = func(gtx C, th *ui.Theme) {
 			on := *th
 			on.Palette, on.Surface = c.palette, c.palette.Sidebar
@@ -254,16 +458,16 @@ func TestTheConsoleBarReadsOnItsTerminalsGround(t *testing.T) {
 		}
 		r.frame()
 		img := renderRig(t, r)
-		at := r.glyph(t, "web")
+		at := r.glyph(t, i18n.T("sidebar.services.console.waiting"))
 		best := 1.0
 		for y := at.Y - 8; y < at.Y+8; y++ {
-			for x := at.X - 4; x < at.X+24; x++ {
+			for x := at.X - 4; x < at.X+80; x++ {
 				p := img.RGBAAt(x, y)
 				best = max(best, ui.Contrast(color.NRGBA{R: p.R, G: p.G, B: p.B, A: 0xff}, c.ground))
 			}
 		}
 		if best < 4.5 {
-			t.Errorf("%s: the service's name reads at %.2f:1, want 4.5", name, best)
+			t.Errorf("%s: the well's line reads at %.2f:1, want 4.5", name, best)
 		}
 	}
 }

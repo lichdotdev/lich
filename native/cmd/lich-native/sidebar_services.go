@@ -4,11 +4,10 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"net/url"
 	"strconv"
-	"time"
 
 	"gioui.org/layout"
-	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -24,6 +23,7 @@ var (
 	icServiceRestart = icons.Lucide("rotate-cw")
 	icServiceOutput  = icons.Lucide("square-terminal")
 	icServiceDelete  = icons.Lucide("trash-2")
+	icServiceOpen    = icons.Lucide("external-link")
 )
 
 // serviceOp is what a click asked of a service.
@@ -80,13 +80,16 @@ func servicesHint(t servicesTally) string {
 	return i18n.T("sidebar.services.railHint", i18n.Args{"up": strconv.Itoa(t.up), "total": strconv.Itoa(t.total)})
 }
 
-// serviceGlyphInk is a row's glyph in its state's tone: TonePass while it is
-// up, Destructive once it failed, dim while it is down.
+// serviceGlyphInk is a row's glyph in its state's tone: TonePass while it
+// runs, ToneWait while it stops, Destructive once it failed, dim while it is
+// down.
 func serviceGlyphInk(th *ui.Theme, v backend.Service) color.NRGBA {
-	switch {
-	case serviceUp(v):
+	switch v.State {
+	case api.ServiceRunning:
 		return th.TonePass
-	case v.State == api.ServiceFailed:
+	case api.ServiceStopping:
+		return th.ToneWait
+	case api.ServiceFailed:
 		return th.Destructive
 	}
 	return th.Dim()
@@ -110,18 +113,16 @@ func serviceCorner(gtx C, th *ui.Theme, root *ui.Root, v backend.Service, more *
 	return D{Size: gtx.Constraints.Min}
 }
 
-// serviceReadout is a row's end: how long it has run, or how it failed; a
-// stopped service says nothing, its muted name already does.
+// serviceReadout is a row's end, in mono: the port, or in Destructive how the
+// service failed.
 func serviceReadout(gtx C, th *ui.Theme, v backend.Service) D {
-	l := th.Text(ui.TextXS, serviceStateText(v, gtx.Now)).Mono().In(th.Dim())
-	switch v.State {
-	case api.ServiceRunning:
-		elapsed := gtx.Now.Sub(time.UnixMilli(v.StartedAt))
-		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(nextAgeChange(elapsed))})
-	case api.ServiceFailed:
-		l.Color = th.Destructive
-	case api.ServiceStopped:
+	text := serviceEndText(v)
+	if text == "" {
 		return D{}
+	}
+	l := th.Text(ui.TextXS, text).Mono().Muted()
+	if v.State == api.ServiceFailed {
+		l = l.In(th.Destructive)
 	}
 	return l.Layout(gtx)
 }
@@ -149,25 +150,38 @@ func stateDot(gtx C, th *ui.Theme, state string) D {
 	case api.ServiceFailed:
 		return ui.StatusDot(gtx, th.Destructive)
 	}
-	return ui.HollowDot(gtx, th.MutedForeground)
+	return ui.StatusDot(gtx, th.MutedForeground)
 }
 
-// serviceStateText is a service's state in a few words: its uptime while it
-// runs, its exit code once it failed.
-func serviceStateText(v backend.Service, now time.Time) string {
-	switch v.State {
-	case api.ServiceRunning:
-		return formatAge(now.Sub(time.UnixMilli(v.StartedAt)))
-	case api.ServiceStopping:
-		// the spinner says it is stopping
-		return ""
-	case api.ServiceFailed:
-		if v.ExitCode != nil {
-			return i18n.T("sidebar.services.exitCode", i18n.Args{"code": fmt.Sprint(*v.ExitCode)})
-		}
+// serviceEndText is what a row ends on: the port of the address a service
+// that is up printed, its host where there is none, or how it failed. A
+// service that is down shows no address, which would read as one that is up.
+func serviceEndText(v backend.Service) string {
+	switch {
+	case v.State == api.ServiceFailed && v.ExitCode != nil:
+		return i18n.T("sidebar.services.exitCode", i18n.Args{"code": fmt.Sprint(*v.ExitCode)})
+	case v.State == api.ServiceFailed:
 		return i18n.T("sidebar.services.failed")
+	case !serviceUp(v) || v.URL == "":
+		return ""
 	}
-	return i18n.T("sidebar.services.stopped")
+	u, err := url.Parse(v.URL)
+	if err != nil {
+		return ""
+	}
+	if port := u.Port(); port != "" {
+		return ":" + port
+	}
+	return u.Hostname()
+}
+
+// serviceAddress is the host and port of the address a service listens on.
+func serviceAddress(address string) string {
+	u, err := url.Parse(address)
+	if err != nil || u.Host == "" {
+		return address
+	}
+	return u.Host
 }
 
 // serviceMenu is a service's right-click menu.
@@ -186,7 +200,6 @@ func serviceMenu(v backend.Service, act *sidebarAction) []ui.MenuEntry {
 		entries = append(entries, ui.MenuEntry{Label: i18n.T("sidebar.services.start"), Icon: icServiceStart, OnClick: do(serviceStart)})
 	}
 	entries = append(entries,
-		ui.MenuEntry{Label: i18n.T("sidebar.services.showOutput"), Icon: icServiceOutput, OnClick: do(serviceShow)},
 		ui.MenuEntry{Kind: ui.MenuSeparator},
 		ui.MenuEntry{Label: i18n.T("sidebar.services.edit"), Icon: icMenuRename, OnClick: do(serviceEdit)},
 		ui.MenuEntry{Label: i18n.T("sidebar.services.delete"), Icon: icServiceDelete, Variant: ui.VariantDestructive, Disabled: serviceUp(v), OnClick: do(serviceDelete)},

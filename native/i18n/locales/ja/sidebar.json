@@ -223,12 +223,10 @@
     "stopping": "停止中…",
     "exitCode": "終了コード {code}",
     "failed": "失敗",
-    "stopped": "停止",
     "start": "開始",
     "stop": "停止",
     "restart": "再起動",
     "forceStop": "強制停止",
-    "showOutput": "出力を表示",
     "edit": "サービスを編集…",
     "editShort": "編集",
     "delete": "サービスを削除",
@@ -240,15 +238,10 @@
       "running": "実行中 · {age}",
       "failedCode": "失敗 · 終了コード {code}",
       "never": "まだ開始していません",
-      "stoppedAt": "停止 · {time}"
+      "stoppedAt": "停止 · {time}",
+      "waiting": "起動すると、ここに出力が表示されます。"
     },
     "screen": {
-      "running": {
-        "other": "{count} 件実行中"
-      },
-      "failed": {
-        "other": "{count} 件失敗"
-      },
       "emptyTitle": "サービスはまだありません",
       "emptyBody": "サービスとは、開発サーバーのように lich がこのプロジェクトのために動かし続けるコマンドです。"
     }

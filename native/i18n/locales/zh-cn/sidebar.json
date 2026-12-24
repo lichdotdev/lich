@@ -223,12 +223,10 @@
     "stopping": "正在停止…",
     "exitCode": "退出码 {code}",
     "failed": "失败",
-    "stopped": "已停止",
     "start": "启动",
     "stop": "停止",
     "restart": "重启",
     "forceStop": "强制停止",
-    "showOutput": "显示输出",
     "edit": "编辑服务…",
     "editShort": "编辑",
     "delete": "删除服务",
@@ -240,15 +238,10 @@
       "running": "运行中 · {age}",
       "failedCode": "失败 · 退出码 {code}",
       "never": "尚未启动",
-      "stoppedAt": "已停止 · {time}"
+      "stoppedAt": "已停止 · {time}",
+      "waiting": "启动后，输出会显示在这里。"
     },
     "screen": {
-      "running": {
-        "other": "{count} 个运行中"
-      },
-      "failed": {
-        "other": "{count} 个失败"
-      },
       "emptyTitle": "还没有服务",
       "emptyBody": "服务是 lich 为这个项目持续运行的命令，例如开发服务器。"
     }

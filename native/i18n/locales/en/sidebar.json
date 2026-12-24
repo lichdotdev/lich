@@ -223,12 +223,10 @@
     "stopping": "stopping…",
     "exitCode": "exit {code}",
     "failed": "failed",
-    "stopped": "stopped",
     "start": "Start",
     "stop": "Stop",
     "restart": "Restart",
     "forceStop": "Force stop",
-    "showOutput": "Show output",
     "edit": "Edit service…",
     "editShort": "Edit",
     "delete": "Delete service",
@@ -240,17 +238,10 @@
       "running": "Running · {age}",
       "failedCode": "Failed · exit {code}",
       "never": "Not started yet",
-      "stoppedAt": "Stopped · {time}"
+      "stoppedAt": "Stopped · {time}",
+      "waiting": "Output shows here once it starts."
     },
     "screen": {
-      "running": {
-        "one": "{count} running",
-        "other": "{count} running"
-      },
-      "failed": {
-        "one": "{count} failed",
-        "other": "{count} failed"
-      },
       "emptyTitle": "No services yet",
       "emptyBody": "A service is a command lich keeps running for this project, like a dev server."
     }
