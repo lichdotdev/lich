@@ -262,12 +262,22 @@ func (t *botTab) inset(gtx C, w layout.Widget) D {
 	return layout.Inset{Left: ui.Space(2), Right: botMargin, Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, w)
 }
 
-// scrolled is rows in a list that scrolls, its bar over them.
+// scrolled is a page's rows in a list that scrolls. The list reaches over the
+// tab's margin, so the bar stands there instead of on what ends the rows.
 func scrolled(gtx C, th *ui.Theme, state *widget.List, rows []layout.Widget) D {
+	margin := gtx.Dp(botMargin)
+	gtx.Constraints.Min.X += margin
+	gtx.Constraints.Max.X += margin
 	state.Axis = layout.Vertical
 	list := th.ScrollArea(state)
 	list.AnchorStrategy = material.Overlay
-	return list.Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
+	// Thumb and padding fill the margin, a dp clear on each side.
+	list.Track.MinorPadding = (botMargin - list.Indicator.MinorWidth) / 2
+	d := list.Layout(gtx, len(rows), func(gtx C, i int) D {
+		return layout.Inset{Right: botMargin}.Layout(gtx, rows[i])
+	})
+	d.Size.X -= margin
+	return d
 }
 
 // rowsOf is the page under the header: today's runs, the routines and, while

@@ -16,6 +16,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -506,24 +507,38 @@ func TestBotSecretsTallFormShowsItsStart(t *testing.T) {
 	}
 }
 
-// The settings' scrollbar stands in the tab's margin, right of the rows, never
-// over them.
-func TestBotSettingsBarStandsInTheMargin(t *testing.T) {
-	tab, rig := secretsRigAt(t, &envBackend{env: api.BotEnv{Vars: manySecrets}}, dockAt1440x900)
-	rig.waitFor(t, "J")
-	margin := 8 // the tab's inset, ui.Space(2)
-	// The thumb is dragged: a click on it moves nothing.
-	drag := func(x int) bool {
-		tab.settings.list.Position.First, tab.settings.list.Position.Offset = 0, 0
-		rig.settle(t)
-		rig.dragAcross(f32.Pt(float32(x), 100), f32.Pt(float32(x), 500))
-		rig.frame()
-		return tab.settings.list.Position.First != 0 || tab.settings.list.Position.Offset != 0
+// Every page of the tab that scrolls has its bar in the tab's margin, right of
+// the rows, never over them.
+func TestBotTabBarStandsInTheMargin(t *testing.T) {
+	routines := make([]api.Routine, 12)
+	for i := range routines {
+		routines[i] = api.Routine{ID: "r" + strconv.Itoa(i), SessionID: "s1", Name: "Heartbeat", Every: 30, Prompt: "look"}
 	}
-	if !drag(rig.size.X - margin/2) {
-		t.Error("a drag in the margin moved nothing: the bar is not there")
-	}
-	if drag(rig.size.X - margin - margin/2) {
-		t.Error("a drag on the rows' right edge scrolled: the bar lies over them")
+	for name, page := range map[string]func(*botTab) *widget.List{
+		"main": func(tab *botTab) *widget.List { tab.settings.open = false; return &tab.list },
+		"routine": func(tab *botTab) *widget.List {
+			tab.settings.open = false
+			tab.openForm(routines[0])
+			return &tab.form.list
+		},
+		"settings": func(tab *botTab) *widget.List { return &tab.settings.list },
+	} {
+		tab, rig := secretsRigAt(t, &envBackend{env: api.BotEnv{Vars: manySecrets}}, image.Pt(448, 380)) // short enough for every page to scroll
+		tab.bots.set("", []api.Bot{{SessionID: "s1", Role: "Team lead", DailyLimit: 48, Routines: routines}})
+		list := page(tab)
+		margin := 8 // the tab's inset, ui.Space(2)
+		drag := func(x int) bool {
+			list.Position.First, list.Position.Offset = 0, 0
+			rig.settle(t)
+			rig.dragAcross(f32.Pt(float32(x), 190), f32.Pt(float32(x), 300))
+			rig.frame()
+			return list.Position.First != 0 || list.Position.Offset != 0
+		}
+		if !drag(rig.size.X - margin/2) {
+			t.Errorf("%s: a drag in the margin moved nothing: the bar is not there", name)
+		}
+		if drag(rig.size.X - margin - margin/2) {
+			t.Errorf("%s: a drag on the rows' right edge scrolled: the bar lies over them", name)
+		}
 	}
 }

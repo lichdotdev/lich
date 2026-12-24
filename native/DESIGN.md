@@ -2319,6 +2319,8 @@ card's menu (Make it a bot…, or Bot) opens the session with the dock on it. Th
 for setting it: one page, no sub-tabs, and a page of its own in the tab's place for the settings or a routine, behind
 a ghost ‹ and its title in `SemiBold` (`botPageHead`). Every line of the tab starts at `botRowPad` (8dp past the body's 8dp, the line the artifacts' rows stand on), rows are `TextXS`, and a
 section is its label in the artifacts' group look with a muted count at the right (`botSection`), apart by space alone.
+The scrollbar of every page stands in the tab's 8dp margin, the list reaching over it (`scrolled`), never on what the
+rows hold.
 
 A session that is no bot shows, centred in 300dp, the look a bot made now would take at 64dp, Make *name* a bot, one
 line, the role's field, Make it a bot as wide as the field, and New bot ghost. A terminal gets a `dockEmpty` line under
@@ -2352,9 +2354,7 @@ rings its field in `Destructive` with the reason under it and Save off. The foot
 for a secret there is, Cancel and Save (`VariantDefault`) at the right; Remove turns it into its question. The line
 about the next start shows under the section only while the backend says a change is pending. Enter saves, Escape
 closes the form, and a draft does not outlive the page. A card that opens or grows (a refused name,
-a failed save, Remove's question) scrolls the list once, as little as shows it whole, or its start when it is taller. The settings' scrollbar stands in the tab's 8dp
-margin, the list reaching over it, never on the rows.
-
+a failed save, Remove's question) scrolls the list once, as little as shows it whole, or its start when it is taller. 
 A routine's page (`bot_routine_page.go`) is its name with Run now `VariantSecondary` `xs` at the title's right, disabled
 while the routine runs or the form holds changes it would not run; the routine's small `Switch` with "On" and, muted,
 "next run in *12m*", or "Off", which acts at once and has no part in Save; the form; then **LAST RUNS**, the routine's
