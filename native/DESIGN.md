@@ -2131,8 +2131,7 @@ the stage, and the rail button of a list puts its last item back there.
 
 A session's row is one line, 28 (`ui.RowHeight`), as a group header's is; a row under an item (a browser, an
 editor) is 24 (`childRow`); a bot's and a channel's is 48 (`botRow`), two lines beside a 36 picture
-(`botTile`). In a layout's sidebar a bot's row is still one line of 32 (`layoutBotRow`), its 24 face over the
-node's column and the role after the name. Rows stand flush, 8 from their edges, a session's mark in an 18px column 16 from the island's edge
+(`botTile`). Rows stand flush, 8 from their edges, a session's mark in an 18px column 16 from the island's edge
 and its name at 42. Only the active row is filled; a name is `th.Soft` at regular weight, `Foreground` on the
 active one.
 
@@ -2185,7 +2184,8 @@ active one.
 - **A layout's sidebar**: the layout's name where New stands, then its sessions under each
   project's name in `TextXS` `MutedForeground`, in the same list of session, browser and editor rows, with their motion. The
   focused pane's session wears the active fill, which follows the focus, and its header names it in
-  `Foreground`, the others' in `MutedForeground`. A pane wears no frame for focus, only its 1px hairline.
+  `Foreground`, the others' in `MutedForeground`. A session is its 28 row and a bot its 48 one,
+  both under the project, and the rail lights Sessions or Bots as the focused pane's kind. A pane wears no frame for focus, only its 1px hairline.
 - **A pane's motion**: a pane new to the stage grows out of the edge it was split on in 200ms ease-out, and
   one that leaves shrinks back into it in 180ms ease-in, the neighbours giving and taking the room over the
   same time. A zoom, a divider and a change of tab move at once.

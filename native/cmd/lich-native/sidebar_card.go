@@ -191,7 +191,7 @@ func (s *sidebar) renaming(id string) bool {
 func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	sv.place.hot = hovered && sv.place.kids > 0
-	if sv.isBot() && !sv.guest {
+	if sv.isBot() {
 		return s.botBody(gtx, th, sv, more, hovered)
 	}
 	row := append(treeLead(sv.place), s.titleRow(th, sv, hovered)...)
@@ -231,13 +231,9 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 	if sv.split != "" && !sv.guest {
 		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icSplit.Layout(gtx, 12, th.MutedForeground) }))
 	}
-	gap, height := float32(2), itemNode
-	if sv.isBot() {
-		gap, height = botRoleGap, layoutBotRow
-	}
-	row = append(row, ui.Gap(gap), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
+	row = append(row, ui.Gap(2), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
 	return treeRowInset.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = gtx.Dp(height)
+		gtx.Constraints.Min.Y = gtx.Dp(itemNode)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }
@@ -296,8 +292,8 @@ func (s *sidebar) cardMarks(th *ui.Theme, sv *sessionView) []layout.FlexChild {
 	return row
 }
 
-// titleRow is the start of a card's one line: the status ring around the
-// provider mark, or a bot's look, its marks and its label.
+// titleRow is the start of a session's line: the status ring around the
+// provider mark, its marks and its label.
 func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout.FlexChild {
 	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
@@ -320,22 +316,7 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 	if th.Surface == th.Accent {
 		ink = th.Foreground
 	}
-	name := th.Text(ui.TextSM, sv.Label).In(ink)
-	if sv.role == "" {
-		return append(row, layout.Flexed(1, name.Layout))
-	}
-	// The role follows the name in muted text, no pill: the name keeps the
-	// row's width and the role gives way first.
-	return append(row, layout.Flexed(1, func(gtx C) D {
-		// The line's height is the row's (itemNode); held here it would lift
-		// the words to the top of it.
-		gtx.Constraints.Min.Y = 0
-		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-			layout.Rigid(name.Truncated().Layout),
-			ui.Gap(1.5),
-			layout.Flexed(1, th.Text(ui.TextXS, sv.role).In(th.Dim()).Truncated().Layout),
-		)
-	}))
+	return append(row, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).In(ink).Layout))
 }
 
 // sessionKind is the provider sv runs, the agent it reported over its kind.
@@ -450,20 +431,14 @@ func (s *sidebar) cardLead(gtx C, th *ui.Theme, sv *sessionView, hovered bool) D
 	// Tracked under the chevron too, so the eyes leave the pointer on their way
 	// out when the look comes back.
 	pose := s.rowPose(sv, hovered, gtx.Now)
-	size, side := image.Pt(gtx.Dp(botTile), gtx.Dp(botTile)), botFaceSize
-	if sv.guest {
-		// The face is taller than the node's column, which keeps the name on
-		// the rows' line, so it is drawn centred over it.
-		side = layoutBotFace
-		size = image.Pt(gtx.Dp(2*sessionTreeRingR), gtx.Dp(side))
-	}
+	size := image.Pt(gtx.Dp(botTile), gtx.Dp(botTile))
 	gtx.Constraints = layout.Exact(size)
 	if lead == leadFold {
 		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
 	}
-	face := gtx.Dp(side)
+	face := gtx.Dp(botFaceSize)
 	defer op.Offset(image.Pt((size.X-face)/2, (size.Y-face)/2)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(face, face))
-	drawLook(gtx, sv.look, pose, side)
+	drawLook(gtx, sv.look, pose, botFaceSize)
 	return D{Size: size}
 }
