@@ -439,7 +439,7 @@ func (s *settingsScreen) hitRow(gtx C, th *ui.Theme, i int, h settingHit) D {
 					}
 					children := []layout.FlexChild{layout.Rigid(on.Text(ui.TextSM, h.title).In(fg).Layout)}
 					if p := h.path(); p != "" {
-						children = append(children, ui.VGap(0.5), layout.Rigid(on.Text(ui.TextXS, p).In(on.Dim()).Layout))
+						children = append(children, ui.VGap(0.5), layout.Rigid(on.Text(ui.TextXS, p).Muted().Layout))
 					}
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 				})

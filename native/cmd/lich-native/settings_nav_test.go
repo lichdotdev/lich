@@ -336,16 +336,93 @@ func TestTheScopeMenusNotesReadOnEveryRow(t *testing.T) {
 		if box.Empty() {
 			t.Fatalf("no %q:\n%s", note, r.drawn())
 		}
-		// The label's node reaches past its glyphs: sample the line's own box.
-		ground := color.NRGBAModel.Convert(img.At(box.Min.X-3, box.Min.Y+2)).(color.NRGBA)
-		best := 1.0
-		for y := box.Min.Y; y < box.Min.Y+14; y++ {
-			for x := box.Min.X; x < box.Min.X+40; x++ {
-				best = max(best, ui.Contrast(color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA), ground))
-			}
-		}
+		best := labelContrast(img, box)
 		if best < 4.5 {
 			t.Errorf("%q reads at %.2f:1", note, best)
+		}
+	}
+}
+
+// labelContrast is the best contrast a text label's first glyphs reach against
+// its ground. The label's node reaches past them, so only the line's own box is
+// sampled.
+func labelContrast(img image.Image, box image.Rectangle) float64 {
+	ground := color.NRGBAModel.Convert(img.At(box.Min.X-3, box.Min.Y+2)).(color.NRGBA)
+	best := 1.0
+	for y := box.Min.Y; y < box.Min.Y+14; y++ {
+		for x := box.Min.X; x < box.Min.X+40; x++ {
+			best = max(best, ui.Contrast(color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA), ground))
+		}
+	}
+	return best
+}
+
+func TestSelectedResultPathReadsAsTheMenuNotesDo(t *testing.T) {
+	s, r := settingsFrames(t, sectionProviders)
+	light := ui.Light
+	r.theme.Palette, r.theme.Surface = light, light.Background
+	s.nav.query.SetText("editor font")
+	r.settle(t)
+	img := renderGrounded(t, r)
+	var box image.Rectangle
+	for _, n := range r.nodes() {
+		if n.Desc.Label == "Appearance › Editor" {
+			box = n.Desc.Bounds
+		}
+	}
+	if box.Empty() {
+		t.Fatalf("no path:\n%s", r.drawn())
+	}
+	if got := labelContrast(img, box); got < 4.5 {
+		t.Errorf("the selected result's path reads at %.2f:1", got)
+	}
+}
+
+func TestEveryResultPathIsItsNavGroupAndPage(t *testing.T) {
+	var providers []launchProvider
+	for _, kind := range kindsWhere(func(string) bool { return true }) {
+		providers = append(providers, launchProvider{id: kind, name: kind})
+	}
+	paged := map[string]string{sectionGeneral: "General", sectionAppearance: "Appearance"}
+	paths := map[string]string{
+		sectionHotkeys: "General › Hotkeys", sectionEditor: "Appearance › Editor",
+		sectionProviders: "Agents › Providers", sectionSubagents: "Agents › Subagents",
+		sectionSkills: "Agents › Skills", sectionMCP: "Agents › MCP servers",
+		sectionPlugins: "Agents › Plugins", sectionSandbox: "Agents › Sandbox",
+		sectionChat: "Agents › Chat", sectionBrowser: "Agents › Browser",
+		sectionVersionControl: "Workspace › Version Control", sectionServices: "Workspace › Services",
+		sectionExtensions: "Workspace › Extensions", sectionServers: "Workspace › Servers",
+		sectionUpdates: "Updates", sectionHelp: "Help",
+	}
+	for _, section := range settingsSections {
+		for _, e := range section.rows {
+			title, found := e.titleText(), false
+			for _, h := range searchSettings(title, providers...) {
+				if h.section != section.id || h.title != title || h.isSection {
+					continue
+				}
+				found = true
+				want := paths[section.id]
+				switch {
+				case h.providerID != "":
+					want = "Providers › " + h.group
+				case paged[section.id] != "":
+					want = paged[section.id] + " › " + h.group
+				case want == title:
+					want = ""
+				}
+				if got := h.path(); got != want {
+					t.Errorf("%s / %s: path %q, want %q", section.id, title, got, want)
+				}
+			}
+			if !found {
+				t.Errorf("%s / %s is not found by its own title", section.id, title)
+			}
+		}
+		for _, h := range searchSettings(section.label()) {
+			if h.isSection && h.path() != "" {
+				t.Errorf("%s: the section as a result has the path %q", section.id, h.path())
+			}
 		}
 	}
 }

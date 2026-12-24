@@ -24,8 +24,8 @@ func TestTheHotkeysSectionIsSearchableByEveryActionLabel(t *testing.T) {
 		}
 	}
 	hits := searchSettings("Command palette")
-	if len(hits) == 0 || hits[0].path() != "Hotkeys › App" {
-		t.Errorf("command palette: %+v; a row's path names its group", hits)
+	if len(hits) == 0 || hits[0].path() != "General › Hotkeys" {
+		t.Errorf("command palette: %+v; a row's path is its nav group and page", hits)
 	}
 }
 

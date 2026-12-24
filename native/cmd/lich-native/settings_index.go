@@ -247,19 +247,31 @@ type settingHit struct {
 	// providerID is the provider whose screen holds the row, "" for a row
 	// that is not on one.
 	providerID string
+	// isSection is the section as its own result, not a row titled like it.
+	isSection bool
 }
 
-// path is the line a result shows above its title: the section, then the
-// group; "" when it would repeat the title.
+// path is the line a result shows under its title: the nav group, then the
+// page. A provider's screen is a page under Providers, the footer's sections
+// have no group, and a section's own result already is the page.
 func (h settingHit) path() string {
-	label := sectionByID(h.section).label()
+	section := sectionByID(h.section)
 	switch {
-	case h.group != "":
-		return label + " › " + h.group
-	case label == h.title:
+	case h.isSection:
+		return ""
+	case h.providerID != "":
+		return section.label() + " › " + h.group
+	case section.navGroupKey == "":
+		if label := section.label(); label != h.title {
+			return label
+		}
 		return ""
 	}
-	return label
+	page := section.label()
+	if len(section.pages) > 0 {
+		page = h.group
+	}
+	return i18n.T(section.navGroupKey) + " › " + page
 }
 
 // searchSettings searches the rows and the sections: a title that is the
@@ -304,7 +316,7 @@ func searchSettings(query string, providers ...launchProvider) []settingHit {
 		}
 	}
 	for _, s := range settingsSections {
-		consider(settingHit{section: s.id, title: s.label()}, "")
+		consider(settingHit{section: s.id, title: s.label(), isSection: true}, "")
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].rank < found[j].rank })
 	hits := make([]settingHit, len(found))

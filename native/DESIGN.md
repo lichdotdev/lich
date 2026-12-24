@@ -1835,7 +1835,8 @@ A section whose rows fall into groups gives each group an entry and a page of it
 General is Language, Window and Notifications; Appearance is Interface, Themes, Terminal (its font, its size
 and Copy on select) and Footer. The entry is named after the group, the page's title is that name, and the page draws no
 group heading under it. A section with a structure of its own (Providers, Sandbox, Extensions, Services, Version
-Control, Hotkeys, Updates, Help) stays one entry. A search result's path names the section and the group.
+Control, Hotkeys, Updates, Help) stays one entry. A search result's path is its nav group and its page
+("Appearance › Editor"); a provider's block names Providers and the provider, Updates and Help stand alone.
 
 The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
 they start on the title's line; the
