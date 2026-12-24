@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
@@ -124,7 +126,52 @@ func seatLabel(member, channel string) string {
 // channelFile is what member keeps about one channel, beside its
 // instructions and memory.
 func (s *Service) channelFile(member, channel string) string {
-	return filepath.Join(s.notesDir(member), "CHANNEL-"+channel+".md")
+	dir := s.notesDir(member)
+	// A channel named before names were made safe keeps the notes it has. A
+	// name with a separator is never looked up: it could leave dir.
+	if !strings.ContainsAny(channel, `/\`) {
+		kept := filepath.Join(dir, "CHANNEL-"+channel+".md")
+		if _, err := os.Stat(kept); err == nil {
+			return kept
+		}
+	}
+	return filepath.Join(dir, api.ChannelFileName(channel))
+}
+
+// channelRenamed carries a channel's new name to what was named after the old
+// one: each member's notes and seat label. Every seat is briefed again on its
+// next wake, which is where its notes' path is said.
+func (s *Service) channelRenamed(before api.Channel, name string) {
+	if before.Name == "" || before.Name == name {
+		return
+	}
+	for _, m := range before.Members {
+		s.moveChannelNotes(m.SessionID, before.Name, name)
+		if m.Seat == "" {
+			continue
+		}
+		s.mu.Lock()
+		delete(s.briefed, m.Seat)
+		s.mu.Unlock()
+		s.renameSeat(context.Background(), m.Seat, seatLabel(s.store.SessionLabel(m.SessionID), name))
+	}
+}
+
+// moveChannelNotes renames member's notes on a channel, never over notes the
+// new name already has: those and the old ones both stay.
+func (s *Service) moveChannelNotes(member, from, to string) {
+	src, dst := s.channelFile(member, from), s.channelFile(member, to)
+	had, err := os.Stat(src)
+	if err != nil || !filepath.IsAbs(src) {
+		return
+	}
+	if held, err := os.Stat(dst); err == nil && !os.SameFile(had, held) {
+		slog.Warn("bots: a channel's notes stay under its old name, the new one has its own", "old", src, "new", dst)
+		return
+	}
+	if err := os.Rename(src, dst); err != nil {
+		slog.Warn("bots: move a channel's notes", "old", src, "new", dst, "err", err)
+	}
 }
 
 // closeSeat parks a seat for good: its channel or its member is gone. The

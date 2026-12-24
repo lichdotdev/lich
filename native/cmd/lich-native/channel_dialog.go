@@ -57,14 +57,9 @@ func (d *channelDialog) members() []string {
 	return ids
 }
 
-// channelName is a typed name as a channel keeps it: no #, no spaces around.
-func channelName(raw string) string {
-	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "#"))
-}
-
 // nameTaken is whether projectID already has a channel called name.
 func nameTaken(list []api.Channel, name string) bool {
-	return slices.ContainsFunc(list, func(c api.Channel) bool { return strings.EqualFold(c.Name, name) })
+	return slices.ContainsFunc(list, func(c api.Channel) bool { return api.SameChannel(c.Name, name) })
 }
 
 // layoutChannelDialog draws New channel over everything.
@@ -87,7 +82,7 @@ func (u *window) layoutChannelDialog(gtx C, th *ui.Theme) {
 			d.first = members[0]
 		}
 	}
-	name := channelName(d.name.Text())
+	name := api.ChannelName(d.name.Text())
 	taken := nameTaken(u.model.channels.of(d.projectID), name)
 	ok := name != "" && !taken && len(members) > 0
 	if d.save.Clicked(gtx) && ok && d.open {
@@ -133,7 +128,7 @@ func (u *window) channelDialogBody(gtx C, th *ui.Theme, taken bool) D {
 		layout.Rigid(name.Layout),
 	}
 	if taken {
-		text := i18n.T("bots.channels.nameTaken", i18n.Args{"name": channelName(d.name.Text())})
+		text := i18n.T("bots.channels.nameTaken", i18n.Args{"name": api.ChannelName(d.name.Text())})
 		children = append(children, ui.VGap(1.5), layout.Rigid(th.Text(ui.TextXS, text).In(th.Destructive).Layout))
 	}
 	members := d.members()

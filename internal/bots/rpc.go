@@ -508,16 +508,20 @@ func (s *Service) ChannelList(_ context.Context, _ api.None) ([]api.Channel, err
 
 // SaveChannel writes a channel: a new one when its id is "".
 func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.Channel, error) {
-	o.Name = strings.TrimPrefix(strings.TrimSpace(o.Name), "#")
+	o.Name = api.ChannelName(o.Name)
 	if err := s.validChannel(o); err != nil {
 		return api.Channel{}, err
 	}
+	var before api.Channel
 	if o.ID == "" {
 		id, err := newID()
 		if err != nil {
 			return api.Channel{}, err
 		}
 		o.ID = id
+	} else {
+		// An id no channel has yet has no name to move from.
+		before, _ = s.channel(o.ID)
 	}
 	o.Members = s.answerOrder(o)
 	change, err := s.store.SaveChannel(o)
@@ -525,6 +529,7 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 		return api.Channel{}, err
 	}
 	s.membersChanged(change)
+	s.channelRenamed(before, o.Name)
 	s.emitChannels()
 	return s.channel(o.ID)
 }
@@ -562,12 +567,17 @@ func (s *Service) EditChannelMembers(_ context.Context, o api.EditChannelMembers
 
 // editChannel applies e to a channel of project.
 func (s *Service) editChannel(project string, e store.ChannelEdit) (api.Channel, error) {
+	var before api.Channel
 	if e.Name != nil {
-		name := strings.TrimPrefix(strings.TrimSpace(*e.Name), "#")
-		if err := validChannelName(name); err != nil {
+		name := api.ChannelName(*e.Name)
+		if err := s.checkName(project, e.ID, name); err != nil {
 			return api.Channel{}, err
 		}
 		e.Name = &name
+		var err error
+		if before, err = s.channel(e.ID); err != nil {
+			return api.Channel{}, err
+		}
 	}
 	if err := s.validMembers(project, e.Add); err != nil {
 		return api.Channel{}, err
@@ -577,6 +587,9 @@ func (s *Service) editChannel(project string, e store.ChannelEdit) (api.Channel,
 		return api.Channel{}, err
 	}
 	s.membersChanged(change)
+	if e.Name != nil {
+		s.channelRenamed(before, *e.Name)
+	}
 	s.emitChannels()
 	return s.channel(e.ID)
 }

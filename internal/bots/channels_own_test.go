@@ -78,7 +78,7 @@ func TestCreateOwnChannelRefuses(t *testing.T) {
 		{"a shell", api.CreateOwnChannelOptions{Name: "x", Members: []string{"term"}}},
 		{"an ambiguous label", api.CreateOwnChannelOptions{Name: "x", Members: []string{"twin"}}},
 		{"a name taken", api.CreateOwnChannelOptions{Name: "#LAUNCH", Members: []string{"linus"}}},
-		{"two words", api.CreateOwnChannelOptions{Name: "two words", Members: []string{"linus"}}},
+		{"two lines", api.CreateOwnChannelOptions{Name: "two\nlines", Members: []string{"linus"}}},
 		{"no member", api.CreateOwnChannelOptions{Name: "x", StayOut: true}},
 		{"first outside", api.CreateOwnChannelOptions{Name: "x", Members: []string{"linus"}, First: "grace"}},
 		{"no caller", api.CreateOwnChannelOptions{From: "-", Name: "x", Members: []string{"linus"}}},
