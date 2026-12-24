@@ -11,6 +11,14 @@ import (
 	"github.com/lichdotdev/lich/internal/store"
 )
 
+// memberNameLimit is how much of a member's name goes into lich's own words:
+// a session's label has no limit of its own.
+const memberNameLimit = 80
+
+// memberName is label as a line of lich's own words holds it, kept to its
+// place there as newsField keeps the forge's text.
+func memberName(label string) string { return plainField(label, memberNameLimit) }
+
 // membersChanged shows the windows who joined and left, and settles what
 // the leavers left pending. The lines wake nobody.
 func (s *Service) membersChanged(change store.MemberChange) {
@@ -29,11 +37,22 @@ func (s *Service) membershipText(m api.ChannelMessage) (string, bool) {
 	words := prompt.For(s.relay.Lang())
 	switch m.Kind {
 	case api.MessageJoined:
-		return fmt.Sprintf(words.ChannelJoined, m.AuthorLabel), true
+		return fmt.Sprintf(words.ChannelJoined, memberName(m.AuthorLabel)), true
 	case api.MessageLeft:
-		return fmt.Sprintf(words.ChannelLeft, m.AuthorLabel), true
+		return fmt.Sprintf(words.ChannelLeft, memberName(m.AuthorLabel)), true
 	}
 	return "", false
+}
+
+// inWords gives the lines of msgs that say who joined or left their text, so
+// what measures a message counts them as they are read.
+func (s *Service) inWords(msgs []api.ChannelMessage) []api.ChannelMessage {
+	for i := range msgs {
+		if text, ok := s.membershipText(msgs[i]); ok {
+			msgs[i].Text = text
+		}
+	}
+	return msgs
 }
 
 // nothingSaid is whether msgs holds no more than members joining and leaving,
@@ -51,9 +70,9 @@ func (s *Service) membersNow(c api.Channel) string {
 		if m.Label == "" { // its session was deleted
 			continue
 		}
-		name := m.Label
+		name := memberName(m.Label)
 		if bot, ok, err := s.store.Bot(m.SessionID); err == nil && ok && bot.Role != "" {
-			name += " (" + bot.Role + ")"
+			name += " (" + plainField(bot.Role, roleLimit) + ")"
 		}
 		names = append(names, name)
 	}

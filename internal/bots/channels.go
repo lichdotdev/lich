@@ -230,6 +230,7 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (poste
 // oldest first, and how many older unread ones it leaves out.
 func (s *Service) unread(channelID, member string) ([]api.ChannelMessage, int, error) {
 	msgs, err := s.store.Unread(channelID, member, readLimit)
+	msgs = s.inWords(msgs)
 	if err != nil || len(msgs) < readLimit {
 		return msgs, 0, err
 	}
@@ -468,7 +469,7 @@ func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.E
 		slog.Warn("bots: read a channel's earlier messages", "err", err)
 	}
 	msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
-	msgs = msgs[max(0, len(msgs)-seatHistory):]
+	msgs = s.inWords(msgs[max(0, len(msgs)-seatHistory):])
 	start := len(msgs)
 	for start > 0 && len(msgs[start-1].Text) <= budget {
 		budget -= len(msgs[start-1].Text)

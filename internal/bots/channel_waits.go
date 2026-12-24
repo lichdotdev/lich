@@ -174,10 +174,10 @@ func (s *Service) chaseWaits(now time.Time) {
 // waits on is no longer there.
 func (s *Service) chaseText(c api.Channel, w *wake) string {
 	words := prompt.For(s.relay.Lang())
-	on := cmp.Or(w.waitedLeft, s.waitedLabel(w.waitingOn))
+	on := memberName(cmp.Or(w.waitedLeft, s.waitedLabel(w.waitingOn)))
 	text := fmt.Sprintf(words.ChannelChase, c.Name, on, int(followUpAfter.Minutes()), ToolChannelPost)
-	back := slices.ContainsFunc(c.Members, func(m api.ChannelMember) bool { return m.SessionID == w.waitingOn })
-	if w.waitedLeft != "" && !back {
+	here := slices.ContainsFunc(c.Members, func(m api.ChannelMember) bool { return m.SessionID == w.waitingOn })
+	if w.waitingOn != "" && !here {
 		text += " " + fmt.Sprintf(words.ChannelLeft, on)
 	}
 	return text

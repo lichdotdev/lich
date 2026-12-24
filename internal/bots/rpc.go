@@ -702,10 +702,7 @@ func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.Chann
 // in words, and files pointed at copies of the caller's own, since the
 // channel's lie where a confined seat cannot read them.
 func (s *Service) asRead(from string, msgs []api.ChannelMessage) []api.ChannelMessage {
-	for i := range msgs {
-		if text, ok := s.membershipText(msgs[i]); ok {
-			msgs[i].Text = text
-		}
+	for i := range s.inWords(msgs) {
 		if len(msgs[i].Files) > 0 {
 			msgs[i].Files = filePaths(s.seatFiles(from, msgs[i:i+1]))
 		}
