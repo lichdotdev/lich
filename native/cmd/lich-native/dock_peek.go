@@ -112,7 +112,7 @@ func (u *window) dockPeek(gtx C, v stageView) error {
 	d := u.dock
 	p := &d.peek
 	p.box = image.Rectangle{}
-	if d.tab == dockClosed || v.home || !d.collapsed || d.fullscreen {
+	if d.tab == dockClosed || v.home || v.hasConsole || !d.collapsed || d.fullscreen {
 		p.panelPeek, p.edge, p.panel, p.stage, p.tab = panelPeek{}, windowEdge{}, hoverArea{}, hoverArea{}, d.tab
 		p.slide.snap(false)
 		return nil

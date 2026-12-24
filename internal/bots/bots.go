@@ -72,6 +72,7 @@ type Store interface {
 
 	Channels() ([]api.Channel, error)
 	SaveChannel(api.SaveChannelOptions) (store.MemberChange, error)
+	EditChannel(store.ChannelEdit) (store.MemberChange, error)
 	ReorderChannel(channelID string, members []string) error
 	LeaveChannels(member string) (store.MemberChange, error)
 	DeleteChannel(id string) error

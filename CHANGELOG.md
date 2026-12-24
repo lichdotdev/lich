@@ -59,8 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The button on an empty screen is easier to see.** It stands on a stronger fill in both themes, so Restart, New session and the others no longer fade into the panel behind them.
 - **lich has a new look, dark and light.** Darker islands, tighter rows and one spacing scale run through every screen, and the light theme has a new palette. A theme can now name its own `canvas` color.
 - **A rail at the window's left opens Agents, Pull requests, Services, Usage, Notifications, Extensions, Guides and Settings.** These buttons left the top bar and its menu, extensions' own screens open from it too, and Extensions is no longer inside Settings. To leave a screen, click Agents in the rail; Escape also closes Usage, Services, Extensions and Settings.
+- **Settings, Extensions, Services and Usage now take the whole window, without the sessions sidebar.** So do the screens your extensions add. Click Agents in the rail or press Esc to get the sidebar back as you left it.
 - **The chat and its message box are redrawn.** The box has no outline and lines up with your messages, and the files a turn changed sit together in one card.
 - **The terminal, layouts and channels are redrawn.** The terminal, its header and its footer share one background, each pane of a layout has a footer of its own, and channels line up with the chat.
 - **In the light theme, a split's pane out of focus stays easy to read.** It fades only a little beside the one that takes your keys, a chat next to its browser included.
@@ -109,6 +111,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Changing who is in a channel no longer undoes another change made at the same moment.** A member someone just took out stays out when you, or an agent, add somebody else or rename the channel.
 - **Closing a sandboxed session right after opening it no longer leaves its agent running.** On Linux, a terminal closed in its first moments could leave the agent alive with no card, and an empty folder in the project.
 - **Text in a chat message no longer disappears or shifts after an emoji.** The words after one are drawn, the spaces around it are the text's own, and a line with accents is no longer followed by an empty one.
 - **Selecting text in a chat table picks the column you drag down, not the ones beside it.** Drag across columns to take a block of cells; copied, it pastes into a spreadsheet as columns.
@@ -182,6 +185,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Kiro CLI 3 sessions keep their resume, context readout and search.** lich opens Kiro CLI 3.0 and later on its V2 engine, in the terminal and in the chat, even if you chose V3 in Kiro's settings, because it cannot read V3 conversations yet. A conversation started on the V3 engine does not resume in lich; open it in a shell with `kiro-cli chat --v3 --resume-id <id>`.
 - **The click after closing a menu or a popover works, and Escape closes whichever is on top.** That holds for a popover whose search you are typing in, for the notifications and guides over a session, and for a menu open in a dialog, which stays open with what you typed.
 - **The Agent menu in New bot and the First menu in New channel open under their field.** They opened off to the side.
+- **lich no longer closes when the item you are dragging disappears.** If a session, project or channel member goes away while you hold it, or another screen opens over its list, nothing moves unless you drop it yourself.
 - **The Pulls screen follows you to the project you switch to.** It used to stay on the previous project, with its search, until you closed it. What you had typed and not sent stays with its own project.
 
 ### Security

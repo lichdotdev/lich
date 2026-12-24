@@ -66,7 +66,9 @@ type sidebar struct {
 	rail     sidebarRail
 	morph    sidebarMorph
 	peek     sidebarPeek
-	profile  profileFooter
+	// away is how far a full screen has slid the sidebar out.
+	away    dockSlide
+	profile profileFooter
 	// launchProviders is this frame's m.launchProviders(), what every launch
 	// menu lists.
 	launchProviders []launchProvider

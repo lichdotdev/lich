@@ -115,7 +115,7 @@ var serverResults = map[string]keyNames{
 	api.BrowserPress.Name: ownerKeys, api.BrowserTabAction.Name: ownerKeys,
 	api.BrowserAnswerDialog.Name: ownerKeys,
 	api.BotsList.Name:            sessionIDKeys, api.BotsRuns.Name: sessionIDKeys, api.BotsSaveRoutine.Name: sessionIDKeys,
-	api.ChannelsList.Name: channelKeys, api.ChannelsSave.Name: channelKeys, api.ChannelsMessages.Name: messageKeys,
+	api.ChannelsList.Name: channelKeys, api.ChannelsSave.Name: channelKeys, api.ChannelsEditMembers.Name: channelKeys, api.ChannelsMessages.Name: messageKeys,
 }
 
 // keyEvent is ev as c delivers it: its name and payload keyed, false for a

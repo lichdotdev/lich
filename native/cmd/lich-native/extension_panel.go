@@ -205,7 +205,7 @@ func savePanelHeights(ctx context.Context, c *backend.Client, heights map[string
 // still exists, with room to draw.
 func (u *window) extPanelShown(v stageView, placed []placedSurface) (placedSurface, bool) {
 	p := u.extPanel
-	if !p.open || v.home || u.settings.open {
+	if !p.open || v.home || u.fullScreen() {
 		return placedSurface{}, false
 	}
 	surface, ok := findPlaced(placedIn(placed, extension.PlacePanel), p.key)
@@ -217,6 +217,11 @@ func (u *window) extPanelShown(v stageView, placed []placedSurface) (placedSurfa
 func (u *window) extPanelRow(gtx C, v stageView) D {
 	p := u.extPanel
 	if p == nil {
+		return D{}
+	}
+	// Gone at once under a full screen, and back as it was left.
+	if u.fullScreen() {
+		p.covers, p.pendingPx = false, 0
 		return D{}
 	}
 	surface, shown := u.extPanelShown(v, v.in.placed)

@@ -322,9 +322,26 @@ func (s *extensionScreen) layout(gtx C, th *ui.Theme, typing bool) extensionActi
 			s.send(ext.ID, extension.FireEvent.New(extension.EventData{Handler: h}))
 		}
 	}
-	act := s.draw(gtx, th, ext, s.shown, view, tree.Root)
+	var act extensionAction
+	draw := func(gtx C, th *ui.Theme) D {
+		act = s.draw(gtx, th, ext, s.shown, view, tree.Root)
+		return D{Size: gtx.Constraints.Max}
+	}
+	// lich's own states stand on its island; a tree, dimmed or not, draws the
+	// extension's.
+	if view == extensionStarting || view == extensionFailed {
+		pullsIsland(gtx, th, th.Sidebar, draw)
+	} else {
+		draw(gtx, th)
+	}
 	if view == extensionLive && !typing && !gtx.Source.Focused(nil) {
 		giveBackKeys(gtx)
+	}
+	// Esc leaves the screen, as it does lich's own, once no shortcut of the
+	// surface, field or menu took it.
+	if !typing && gtx.Source.Focused(nil) && !th.Overlays.Open() && escapePressed(gtx) {
+		s.hide()
+		gtx.Execute(op.InvalidateCmd{})
 	}
 	return act
 }
@@ -447,7 +464,7 @@ func (s *extensionScreen) failed(gtx C, th *ui.Theme, k extensionKey, name, reas
 	}
 	restart := th.Button(&b.restart, i18n.T("shell.extensionScreen.restart"))
 	folder := th.Button(&b.folder, i18n.T("shell.extensionScreen.openFolder"))
-	folder.Variant, restart.Variant = ui.VariantGhost, ui.VariantRaised
+	folder.Variant, restart.Variant = ui.VariantGhost, ui.VariantSecondary
 	actions := func(gtx C) D {
 		return layout.Flex{}.Layout(gtx, layout.Rigid(folder.Layout), ui.Gap(2), layout.Rigid(restart.Layout))
 	}

@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"fmt"
 	"image"
+	"slices"
 	"testing"
 
 	"gioui.org/f32"
@@ -276,5 +278,185 @@ func TestSortableCursorIsGrabbingForTheWholeDrag(t *testing.T) {
 	r.move(nowhere.Add(image.Pt(2, 0)))
 	if c := r.router.Cursor(); c != pointer.CursorDefault {
 		t.Errorf("after the drop: cursor %v, want default", c)
+	}
+}
+
+// goneRig drives a list one of whose items is taken out from under the
+// pointer: from is on that item and to is on another once it is back.
+type goneRig struct {
+	router   *input.Router
+	frame    func()
+	set      func(there bool)
+	sortable *Sortable
+	drops    *[]SortDrop
+	from, to image.Point
+	drop     SortDrop
+}
+
+func (g goneRig) step(evs ...pointer.Event) {
+	for _, e := range evs {
+		e.Source = pointer.Mouse
+		if e.Kind != pointer.Release {
+			e.Buttons = pointer.ButtonPrimary
+		}
+		g.router.Queue(e)
+	}
+	g.frame()
+}
+
+var goneRigs = map[string]func() goneRig{
+	"zones": func() goneRig {
+		r := newSortRig()
+		set := func(there bool) { r.left = without([]string{"a", "b"}, "a", there) }
+		return goneRig{&r.router, r.frame, set, &r.s, &r.drops, onA, onB, SortDrop{ID: "a", Over: "b"}}
+	},
+	"row": func() goneRig {
+		r := &rowRig{ids: []string{"t1", "t2"}}
+		r.frame()
+		set := func(there bool) { r.ids = without([]string{"t1", "t2"}, "t1", there) }
+		return goneRig{&r.router, r.frame, set, &r.s, &r.drops, image.Pt(20, 10), image.Pt(60, 10), SortDrop{ID: "t1", Over: "t2"}}
+	},
+	"only item": func() goneRig {
+		r := &rowRig{ids: []string{"t1"}}
+		r.frame()
+		set := func(there bool) { r.ids = without([]string{"t1"}, "t1", there) }
+		return goneRig{&r.router, r.frame, set, &r.s, &r.drops, image.Pt(20, 10), image.Pt(30, 10), SortDrop{ID: "t1", Over: "t1"}}
+	},
+	"block": func() goneRig {
+		r := newListRig()
+		set := func(there bool) { r.blocks = without([]string{"A", "B"}, "A", there) }
+		return goneRig{&r.router, r.frame, set, &r.outer, &r.drops, onHeadA, image.Pt(50, 90), SortDrop{ID: "A", Over: "B"}}
+	},
+	// As the window does, the carry is released once the pointer is let go.
+	"carried card": func() goneRig {
+		r := newListRig()
+		set := func(there bool) {
+			r.cards["A"] = without([]string{"a1", "a2", "a3"}, "a1", there)
+			if there {
+				r.carry.Release()
+			}
+		}
+		return goneRig{&r.router, r.frame, set, r.inner["A"], &r.drops, onA1, image.Pt(20, 52), SortDrop{ID: "a1", Over: "a2"}}
+	},
+}
+
+func without(ids []string, id string, there bool) []string {
+	return slices.DeleteFunc(ids, func(s string) bool { return s == id && !there })
+}
+
+// An item taken out of its list while the pointer holds it (a member leaving
+// a channel, a session an agent closed, a project closed from elsewhere)
+// drops nothing where the pointer lets go, and the next drag works.
+func TestSortableItemGoneMidDragDropsNothing(t *testing.T) {
+	at := func(k pointer.Kind, p image.Point) pointer.Event { return pointer.Event{Kind: k, Position: pt(p)} }
+	for name, build := range goneRigs {
+		for travel, by := range map[string]image.Point{"pressed": image.Pt(1, 0), "in the air": image.Pt(6, 6)} {
+			for _, atOnce := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/gone at once %v", name, travel, atOnce), func(t *testing.T) {
+					g := build()
+					moved := g.from.Add(by)
+					if atOnce {
+						g.set(false)
+						g.step(at(pointer.Press, g.from), at(pointer.Move, moved))
+					} else {
+						g.step(at(pointer.Press, g.from))
+						g.step(at(pointer.Move, moved))
+						g.set(false)
+						g.step()
+					}
+					g.step(at(pointer.Move, g.to))
+					g.step(at(pointer.Release, g.to))
+					g.set(true)
+					g.step()
+					if d := g.sortable.Dragging(); d != "" || len(*g.drops) != 0 {
+						t.Fatalf("dragging %q, drops %v after the item left, want neither", d, *g.drops)
+					}
+					g.step(at(pointer.Press, g.from))
+					g.step(at(pointer.Move, g.from.Add(image.Pt(6, 6))))
+					g.step(at(pointer.Move, g.to))
+					g.step(at(pointer.Move, g.to.Add(image.Pt(1, 0))))
+					g.step(at(pointer.Release, g.to.Add(image.Pt(1, 0))))
+					if !slices.Equal(*g.drops, []SortDrop{g.drop}) {
+						t.Errorf("the next drag dropped %v, want %v", *g.drops, g.drop)
+					}
+				})
+			}
+		}
+	}
+}
+
+// A card held in the air by the keyboard leaves with its focus, so nothing
+// is left to end the drag but the list noticing.
+func TestSortableItemGoneMidKeyboardDragEndsIt(t *testing.T) {
+	r := newListRig()
+	r.press(onA1)
+	r.release(onA1)
+	r.keys(key.NameSpace)
+	if got := r.inner["A"].Dragging(); got != "a1" {
+		t.Fatalf("dragging %q, want a1", got)
+	}
+	r.cards["A"] = []string{"a2", "a3"}
+	r.frame()
+	r.frame()
+	if got := r.inner["A"].Dragging(); got != "" {
+		t.Errorf("still dragging %q after it left the list", got)
+	}
+}
+
+// A carried card whose list shows other cards, as the sidebar does once the
+// drag switches the tab, is still in hand for the new tab's targets.
+func TestSortableCarriedItemOutlivesItsList(t *testing.T) {
+	r := newListRig()
+	r.press(onA1)
+	r.move(a1Lifted)
+	r.cards["A"] = []string{"a2", "a3"}
+	r.move(image.Pt(60, 70), image.Pt(60, 71))
+	if got := r.carry.Carrying(); got != "a1" {
+		t.Errorf("carrying %q, want a1", got)
+	}
+}
+
+// The whole list goes off screen under the pointer, as when a shortcut opens
+// a screen over it, and comes back with the pointer let go in between or
+// still down: the drag is over either way, and the next one works.
+func TestSortableListGoneMidDragDropsNothing(t *testing.T) {
+	at := func(k pointer.Kind, p image.Point) pointer.Event { return pointer.Event{Kind: k, Position: pt(p)} }
+	for name, build := range goneRigs {
+		for travel, by := range map[string]image.Point{"pressed": image.Pt(1, 0), "in the air": image.Pt(6, 6)} {
+			for _, releasedAway := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s/%s/released away %v", name, travel, releasedAway), func(t *testing.T) {
+					g := build()
+					away := g
+					away.frame = func() { g.router.Frame(new(op.Ops)) }
+					g.step(at(pointer.Press, g.from))
+					g.step(at(pointer.Move, g.from.Add(by)))
+					for range 3 {
+						away.step()
+					}
+					away.step(at(pointer.Move, g.to))
+					back := g
+					if releasedAway {
+						back = away
+					} else {
+						g.step()
+					}
+					back.step(at(pointer.Move, g.to.Add(image.Pt(1, 0))))
+					back.step(at(pointer.Release, g.to.Add(image.Pt(1, 0))))
+					g.set(true)
+					g.step()
+					if d := g.sortable.Dragging(); d != "" || len(*g.drops) != 0 {
+						t.Fatalf("dragging %q, drops %v after the list left, want neither", d, *g.drops)
+					}
+					g.step(at(pointer.Press, g.from))
+					g.step(at(pointer.Move, g.from.Add(image.Pt(6, 6))))
+					g.step(at(pointer.Move, g.to))
+					g.step(at(pointer.Move, g.to.Add(image.Pt(1, 0))))
+					g.step(at(pointer.Release, g.to.Add(image.Pt(1, 0))))
+					if !slices.Equal(*g.drops, []SortDrop{g.drop}) {
+						t.Errorf("the next drag dropped %v, want %v", *g.drops, g.drop)
+					}
+				})
+			}
+		}
 	}
 }
