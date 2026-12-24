@@ -173,7 +173,7 @@ func (v *pullView) editBox(gtx C, th *ui.Theme, t commentTarget, act *pullsActio
 func (u *window) editComment(path string, number int, e commentEdit) {
 	v := &u.pulls.view
 	key := e.target.key()
-	u.prWrite("edit:"+key, func(err error) string {
+	u.prWrite(path, "edit:"+key, func(err error) string {
 		return i18n.T("pulls.reviewThread.editFailed", i18n.Args{"error": backend.ErrorText(err)})
 	}, func() error {
 		var err error
@@ -196,7 +196,7 @@ func (u *window) editComment(path string, number int, e commentEdit) {
 // deleteComment removes a thread comment or a pull request comment; a review
 // has no delete.
 func (u *window) deleteComment(path string, number int, t commentTarget) {
-	u.prWrite("delete:"+t.key(), func(err error) string {
+	u.prWrite(path, "delete:"+t.key(), func(err error) string {
 		return i18n.T("pulls.reviewThread.deleteFailed", i18n.Args{"error": backend.ErrorText(err)})
 	}, func() error {
 		if t.kind == prComment {
