@@ -302,6 +302,9 @@ type Catalog struct {
 	BotSkills     string
 	BotNoSkills   string
 	BotMoreSkills string
+	// BotEnv opens the list of the environment variables the person gave a bot,
+	// a name and its description per line after it; said only when it has one.
+	BotEnv string
 	// BotGitDenied is the reason a bot's session reads when lich blocks a git
 	// action its bot is switched off for (docs/hooks/bot-access.md): %[1]s the
 	// actions, BotGitPush, BotGitTag and BotGitMerge joined by BotGitJoin.

@@ -16,8 +16,13 @@ var (
 	BotsSetLook       = define[SetBotLookOptions, None]("bots.SetLook")
 	BotsFiles         = define[SessionIDOptions, BotFiles]("bots.Files")
 	BotsSetMCP        = define[SetBotMCPOptions, None]("bots.SetMCP")
-	BotsSetRuntime    = define[SetBotRuntimeOptions, None]("bots.SetRuntime")
-	BotsHandOver      = define[SessionIDOptions, None]("bots.HandOver")
+	// The variables of a bot are the window's alone: no agent tool sets one, and
+	// no answer carries a value.
+	BotsEnv        = define[SessionIDOptions, BotEnv]("bots.Env")
+	BotsSetEnv     = define[SetBotEnvOptions, None]("bots.SetEnv")
+	BotsDeleteEnv  = define[BotEnvNameOptions, None]("bots.DeleteEnv")
+	BotsSetRuntime = define[SetBotRuntimeOptions, None]("bots.SetRuntime")
+	BotsHandOver   = define[SessionIDOptions, None]("bots.HandOver")
 	// BotsSetGit is the window's alone: no agent tool turns a bot's own
 	// switches back on.
 	BotsSetGit         = define[SetBotGitOptions, None]("bots.SetGit")
@@ -439,6 +444,48 @@ type SetBotMCPOptions struct {
 	SessionID string `json:"sessionId"`
 	Name      string `json:"name"`
 	On        bool   `json:"on"`
+}
+
+// What a bot's variables may measure. A notice names every one of them, so
+// their number, names and descriptions are kept to a few kilobytes a wake.
+const (
+	BotEnvMax            = 20
+	BotEnvNameMax        = 64
+	BotEnvDescriptionMax = 160
+	// BotEnvValueMax, in bytes, holds a PEM key or a long JWT. The systems'
+	// ceilings are above it: 32,767 characters a variable on Windows
+	// (SetEnvironmentVariable), 128 KiB on Linux (MAX_ARG_STRLEN), and 1 MiB for
+	// the whole environment with the arguments on macOS (ARG_MAX).
+	BotEnvValueMax = 8 << 10
+)
+
+// BotEnvVar is an environment variable of a bot as anybody but its agent sees
+// it: never its value, nor any part of it.
+type BotEnvVar struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// BotEnv is the variables of bot SessionID, in name order.
+type BotEnv struct {
+	SessionID string      `json:"sessionId"`
+	Vars      []BotEnvVar `json:"vars"`
+}
+
+// SetBotEnvOptions writes variable Name of bot SessionID, for its sessions born
+// from now on. Description is written as given; an empty Value keeps the one the
+// variable has, and is refused for a new one.
+type SetBotEnvOptions struct {
+	SessionID   string `json:"sessionId"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Value       string `json:"value"`
+}
+
+// BotEnvNameOptions names a variable of bot SessionID.
+type BotEnvNameOptions struct {
+	SessionID string `json:"sessionId"`
+	Name      string `json:"name"`
 }
 
 type SetBotLimitOptions struct {

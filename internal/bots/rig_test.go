@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/botenv"
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/spawn"
 	"github.com/lichdotdev/lich/internal/store"
@@ -37,9 +38,11 @@ type fakes struct {
 	events    []string
 	// botsMoved is every bot announced in another session.
 	botsMoved []api.BotMoved
-	notified  []string
-	attached  bool
-	failSend  bool
+	// botEnvs is every BotEnvEvent.
+	botEnvs  []api.BotEnv
+	notified []string
+	attached bool
+	failSend bool
 	// failFiles refuses a delivery that carries files, as a chat refuses a
 	// file it cannot read.
 	failFiles bool
@@ -128,6 +131,9 @@ func (f *fakes) Emit(name string, data any) {
 	defer f.mu.Unlock()
 	if moved, ok := data.(api.BotMoved); ok {
 		f.botsMoved = append(f.botsMoved, moved)
+	}
+	if env, ok := data.(api.BotEnv); ok {
+		f.botEnvs = append(f.botEnvs, env)
 	}
 	f.events = append(f.events, name)
 }
@@ -357,7 +363,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 		f.mu.Lock()
 		f.notified = append(f.notified, summary+": "+detail)
 		f.mu.Unlock()
-	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) })
+	}, filepath.Join(root, "bots"), func(id string) string { return filepath.Join(root, "files", id) }, botenv.New(root))
 	r.Service.now = func() time.Time { return r.now }
 	// Every fresh wake still goes through the debounce, with no wait.
 	r.Service.after = func(time.Duration) <-chan time.Time {

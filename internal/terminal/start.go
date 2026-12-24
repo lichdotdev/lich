@@ -210,8 +210,9 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 // symlinks.
 type spawnLaunch struct {
 	spec ptySpec
-	// cli is spec as it was before the sandbox wrapped it: the provider's own
-	// binary and environment, which a chat runs its CLI's subcommands on.
+	// cli is spec as it was before the sandbox wrapped it, without the bot's own
+	// variables: the provider's binary and environment, which a chat runs its
+	// CLI's subcommands on.
 	cli      ptySpec
 	confined bool
 	links    []string
@@ -357,6 +358,11 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	reads := []string{sessionDropDir(s.dropDir, filesKey, inSandbox), s.shellIntegrationDir}
 	writes := []string{artifacts, botHome}
 	cli := spec
+	// After cli: what lich runs on the session's side, a title or Codex's hook
+	// check, has no use for the bot's values.
+	if s.botEnv != nil {
+		spec.env = withBotEnv(spec.env, s.botEnv(opts.ID))
+	}
 	spec, skippedLinks, err := wrapSandbox(spec, opts.Kind, userHome(), reads, writes, profileDir, inSandbox, creds)
 	if err != nil {
 		return spawnLaunch{}, err

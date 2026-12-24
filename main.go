@@ -22,6 +22,7 @@ import (
 	"github.com/lichdotdev/lich/internal/appkit"
 	"github.com/lichdotdev/lich/internal/appupdate"
 	"github.com/lichdotdev/lich/internal/artifact"
+	"github.com/lichdotdev/lich/internal/botenv"
 	"github.com/lichdotdev/lich/internal/bots"
 	"github.com/lichdotdev/lich/internal/browser"
 	"github.com/lichdotdev/lich/internal/chat"
@@ -655,8 +656,10 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 		if _, err := sys.Notify(context.Background(), api.NotifyOptions{Summary: summary, Detail: detail}); err != nil {
 			slog.Warn("notify a bot", "err", err)
 		}
-	}, botsRoot, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) })
+	}, botsRoot, func(session string) string { return artifact.SessionDir(artifacts, db.SessionFilesKey(session)) },
+		botenv.New(filepath.Join(configDir, "lich")))
 	term.SetBot(botSvc.SpawnOf)
+	term.SetBotEnv(botSvc.EnvOf)
 	term.SetBotAccess(botSvc.Access)
 	db.SetSessionRenamed(func(id, label string) {
 		events.Send(hub.Emit, api.SessionTitleEvent, spawn.RenamedEvent{ID: id, Label: label})

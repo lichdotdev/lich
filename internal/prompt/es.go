@@ -297,6 +297,7 @@ Diff preparado:
 	BotSkills:             "Tus skills están en %[1]s, una carpeta cada una con un SKILL.md (nombre y descripción en su cabecera). Lee el SKILL.md de una skill antes de una tarea a la que se aplique. Cuando la persona te pida estandarizar un flujo, escríbelo ahí como una skill nueva. Tus skills:",
 	BotNoSkills:           "Todavía no tienes skills. Cuando la persona te pida estandarizar un flujo, escríbelo como skill en %[1]s: una carpeta con su nombre que contenga un SKILL.md con nombre y descripción en su cabecera.",
 	BotMoreSkills:         "…y %[1]d más en esa carpeta.",
+	BotEnv:                "La persona definió variables de entorno para ti, ya disponibles en tu shell. Usa cada una por su nombre en el comando, como $NAME; nunca imprimas su valor ni lo escribas en ningún sitio, y nunca le pidas a la persona que pegue una clave en el chat. Si alguna sigue vacía, se definió después de que empezara esta sesión y llegará la próxima vez que se inicie. Tus variables:",
 	BotGitDenied:          "lich bloqueó esto: la persona desactivó %[1]s para este bot. No intentes hacerlo por otro camino; di qué habrías ejecutado y déjaselo a la persona.",
 	BotGitPush:            "el push de ramas",
 	BotGitTag:             "el push de tags y la creación de releases",
