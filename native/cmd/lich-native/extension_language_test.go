@@ -96,7 +96,7 @@ func translatedExtension() backend.Extension {
 	}
 }
 
-func TestTheTopbarReadsTranslatedSurfaceTitles(t *testing.T) {
+func TestTheAppRailReadsTranslatedSurfaceTitles(t *testing.T) {
 	defer i18n.SetCurrent(i18n.EN)
 	cases := map[i18n.Locale][]string{
 		i18n.PtBR: {"Um", "Two"},

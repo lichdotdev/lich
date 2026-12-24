@@ -34,7 +34,7 @@ func (u *window) openTabSurface() {
 	}
 }
 
-// toggleExtension is a surface's strip button: it opens the surface over
+// toggleExtension is a surface's rail button: it opens the surface over
 // Settings and Pulls, and closes it while it is open.
 func (u *window) toggleExtension(k extensionKey) {
 	if u.extension.isShown(k) {

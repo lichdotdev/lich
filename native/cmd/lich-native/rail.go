@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -32,10 +34,12 @@ var (
 )
 
 // railEntry is one rail button: what it shows, whether its screen is open,
-// an ink that reports a state, and a dot, both zero for none.
+// an ink that reports a state, and a dot, both zero for none. key tells apart
+// the entries whose hint is not lich's own.
 type railEntry struct {
 	click    *ui.Clickable
-	icon     *icons.Icon
+	icon     icons.Glyph
+	key      string
 	hint     string
 	on       bool
 	ink, dot color.NRGBA
@@ -74,8 +78,8 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 	if f.extensionUpdates {
 		extensions.dot = on.Destructive
 	}
-	children := append(top,
-		layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
+	top = append(top, layout.Flexed(1, func(gtx C) D { return t.extensionList(gtx, on, f, act) }))
+	foot := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return t.bellButton(gtx, th, f.pending, act) }),
 		gap,
 		button(extensions),
@@ -83,9 +87,20 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 		layout.Rigid(func(gtx C) D { return t.guidesButton(gtx, th, f.guides, act) }),
 		gap,
 		button(railEntry{click: &t.settings, icon: icSettings, hint: i18n.T("tabs.projectTabs.settings"), on: f.settings}),
-	)
+	}
+	column := layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}
 	layout.Inset{Top: appRailPad, Bottom: appRailPad, Left: gutter}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx, children...)
+		// The foot takes its room first and the rest is cut at it, so a low
+		// window never covers it.
+		return column.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D {
+				defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
+				column.Layout(gtx, top...)
+				return D{Size: gtx.Constraints.Max}
+			}),
+			gap,
+			layout.Rigid(func(gtx C) D { return column.Layout(gtx, foot...) }),
+		)
 	})
 }
 
@@ -102,7 +117,7 @@ func (t *topbar) railClicks(gtx C, act *topbarAction) {
 }
 
 func (t *topbar) railButton(gtx C, th *ui.Theme, e railEntry) D {
-	tip := th.Tooltip(t.root, t.hint("rail:"+e.hint), e.hint)
+	tip := th.Tooltip(t.root, t.hint("rail:"+cmp.Or(e.key, e.hint)), e.hint)
 	tip.Side = ui.SideRight
 	return tip.Layout(gtx, func(gtx C) D { return e.click.Layout(gtx, func(gtx C) D { return railFace(gtx, th, e) }) })
 }

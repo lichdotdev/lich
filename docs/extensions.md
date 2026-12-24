@@ -58,11 +58,11 @@ release tag, or the folder, it came from. Do not ship a file by that name.
 - `description`, when set, is one line of at most 160 characters saying what the extension does for the person
   using it. lich runs an extension without one; the [catalog](#listing-in-the-catalog) does not list it.
 - Surface ids are non-empty and unique. A surface's `place` says where it lives: none for a full screen opened
-  from the window's top bar, `dock` for a tab of the dock beside the terminal, `panel` for a panel rising from the
+  from the app rail at the window's left, `dock` for a tab of the dock beside the terminal, `panel` for a panel rising from the
   stage's foot (see [Dock and panel surfaces](#dock-and-panel-surfaces)). A lich older than
   `place` shows every surface as a full screen.
 - A surface's `icon` names a glyph from the sets the window draws: a Lucide name, `lobe:name` or `devicon:name`.
-  `iconFile`, when set, is the extension's own picture, drawn in place of `icon` on the top bar and in Extensions:
+  `iconFile`, when set, is the extension's own picture, drawn in place of `icon` on the app rail and in Extensions:
   a PNG of at most 256 KB and 512 × 512 pixels, centered on a square, under the same path rules as
   `executable`. It keeps its own colors; one whose every visible pixel is black is a silhouette, drawn in the
   theme's colors as `icon` is, so export a black one to have it follow the theme. Keep `icon` set beside it: a
@@ -352,7 +352,7 @@ locales/pt-br/board.json
   catalog can be named `other` unless its object is a plural.
 - lich reads the name and each surface's title from the namespace `extension`: `manifest.name` and
   `manifest.surfaces.<surface id>.title`, so `locales/pt-br/extension.json` is
-  `{"manifest": {"name": "Quadro", "surfaces": {"main": {"title": "Quadro"}}}}`. The top bar and Extensions show
+  `{"manifest": {"name": "Quadro", "surfaces": {"main": {"title": "Quadro"}}}}`. The app rail and Extensions show
   the one for the interface's language, then English's, then the manifest's own text. A plural there is ignored.
 - Discovery and install read `locales/` and list the extension as invalid, with the reason, when a catalog is
   not valid JSON or holds something other than strings and objects, when anything inside `locales/` is a link,
