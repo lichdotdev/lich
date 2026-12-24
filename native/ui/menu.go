@@ -114,6 +114,9 @@ type menuLevel struct {
 // Opened reports whether the menu is showing.
 func (s *MenuState) Opened() bool { return s.open }
 
+// Close hides the menu.
+func (s *MenuState) Close() { s.open, s.levels = false, nil }
+
 // OpenAt opens the menu as if the pointer had come to origin and walked path,
 // a row per level with each submenu on it open: a still frame of a menu for
 // -shot, which has no pointer to walk it.

@@ -482,6 +482,33 @@ func TestAComposersPanelLeavesTheToastUp(t *testing.T) {
 	}
 }
 
+// A turn that starts over an open picker or menu shuts it: the busy chip draws
+// neither, so the toast shows, and nothing reopens as the turn ends.
+func TestATurnShutsTheComposersPickers(t *testing.T) {
+	for _, tc := range heldLists() {
+		if tc.name != "model picker" && tc.name != "mode menu" {
+			continue
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			u, r, p := tc.frames(t)
+			windowFrames(t, u, r)
+			u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
+			r.frames(3)
+			tc.open(t, r, p)
+			u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true})
+			r.frames(5)
+			if len(u.toaster.Covers()) != 1 {
+				t.Error("the toast stays hidden during the turn")
+			}
+			u.model.chat.turn(api.ChatTurn{SessionID: "s1"})
+			r.frames(4)
+			if p.picker.panel.Opened() || p.optionMenu(chipMode).Opened() {
+				t.Error("it reopened as the turn ended")
+			}
+		})
+	}
+}
+
 // The window out of focus and an open list each hold the timers: neither
 // releases the other's hold.
 func TestTheWindowsFocusAndAListHoldTheToastApart(t *testing.T) {
