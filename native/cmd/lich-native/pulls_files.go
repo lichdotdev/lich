@@ -26,14 +26,19 @@ import (
 	"github.com/lichdotdev/lich/native/ui/filetree"
 )
 
-// The file tree's width in rem, PullsFiles' TREE_DEFAULT_REM and the bounds
-// its handle drags between, kept under treeWidthKey.
+// The file tree's width in rem, its default and the bounds its handle drags
+// between, kept under treeWidthKey. The default is the drawing's 240: wider,
+// and a 1440 window's diff falls short of reviewSplitMinWidth.
 const (
-	treeDefaultRem = 16
+	treeDefaultRem = 15
 	treeMinRem     = 12
 	treeMaxRem     = 40
 	treeWidthKey   = "lich.pulls.tree.width"
 )
+
+// diffMinWidth is the least the diff keeps beside the tree before the tree
+// starts hidden.
+var diffMinWidth = unit.Dp(480)
 
 // parseTreeWidth is the stored width, the default for garbage or nothing.
 func parseTreeWidth(raw string) float64 {
@@ -55,6 +60,9 @@ type filesTree struct {
 	rows   filetree.Rows
 	closed map[string]bool
 	hidden bool
+	// chosen is whether the person set hidden on the pull request in view; until
+	// then the room decides.
+	chosen bool
 	toggle ui.IconActionState
 	// widthRem is the tree's width, dragged by resize.
 	widthRem float64
@@ -66,6 +74,21 @@ type filesTree struct {
 	// clicked is the file picked in the tree, marked while the diff cannot
 	// bring it to its top.
 	clicked string
+}
+
+// width is the tree's, in rem.
+func (t *filesTree) width() float64 {
+	if t.widthRem == 0 {
+		return treeDefaultRem
+	}
+	return t.widthRem
+}
+
+// fit hides the tree where it would leave the diff under diffMinWidth.
+func (t *filesTree) fit(gtx C) {
+	if !t.chosen {
+		t.hidden = gtx.Constraints.Max.X-gtx.Dp(unit.Dp(t.width()*remDp))-gtx.Dp(1) < gtx.Dp(diffMinWidth)
+	}
 }
 
 // filesInput is what the Files tab needs from the window this frame: the
@@ -124,6 +147,7 @@ func (v *pullView) filesTab(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	if files == nil {
 		return D{}
 	}
+	v.tree.fit(gtx)
 	viewed, ok := v.viewed[d.URL]
 	if !ok {
 		viewed = &viewedTicks{}
@@ -253,9 +277,7 @@ func (v *pullView) treeHandle(gtx C, th *ui.Theme) {
 // that ends stores the width.
 func (v *pullView) resizableTree(gtx C, th *ui.Theme) D {
 	t := &v.tree
-	if t.widthRem == 0 {
-		t.widthRem = treeDefaultRem
-	}
+	t.widthRem = t.width()
 	w, released := t.resize.Update(gtx, unit.Dp(t.widthRem*remDp), treeMinRem*remDp, treeMaxRem*remDp)
 	t.widthRem = float64(w) / remDp
 	if released {
@@ -332,7 +354,7 @@ func (v *pullView) markFile(gtx C) {
 func (v *pullView) filesToolbar(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail) D {
 	files := v.files
 	if v.tree.toggle.Click.Clicked(gtx) {
-		v.tree.hidden = !v.tree.hidden
+		v.tree.hidden, v.tree.chosen = !v.tree.hidden, true
 	}
 	treeIcon, treeLabel := icPullHide, i18n.T("pulls.pullsFiles.hideTree")
 	if v.tree.hidden {

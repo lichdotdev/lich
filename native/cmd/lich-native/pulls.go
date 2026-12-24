@@ -320,6 +320,9 @@ func (p *pullsScreen) visible(rows []backend.PRSummary) []backend.PRSummary {
 // openPR shows pull request n, the index's cursor following it. Both it and
 // backToIndex ask for a frame: a menu's choice lands after the frame drew.
 func (p *pullsScreen) openPR(n int) {
+	if n != p.selected {
+		p.view.tree.chosen = false
+	}
 	p.selected, p.cursor = n, n
 	p.view.log.close()
 	p.store.invalidate()

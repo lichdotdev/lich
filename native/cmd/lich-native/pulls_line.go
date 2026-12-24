@@ -146,13 +146,18 @@ func skeletonIndexLine(gtx C, th *ui.Theme, title float32) D {
 		return th.SkeletonBar(width, pullsLineHeight, ui.Space(3)).Layout
 	}
 	return layout.Inset{Left: pullsPadX, Right: pullsPadX}.Layout(gtx, func(gtx C) D {
-		full := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(inNodeColumn(th.SkeletonBar(ui.Space(3.5), pullsLineHeight, ui.Space(3.5)).Layout)),
 			layout.Rigid(layout.Spacer{Width: pullsLineGap}.Layout),
-			// The titles' fractions were made for a line as wide as the island.
-			layout.Rigid(bar(full*unit.Dp(title+0.3))),
-			layout.Flexed(1, layout.Spacer{}.Layout),
+			// The titles' fractions were made for a line as wide as the island: of
+			// the room before the number, not of the whole row.
+			layout.Flexed(1, func(gtx C) D {
+				room := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
+				d := bar(room * unit.Dp(title+0.4))(gtx)
+				d.Size.X = gtx.Constraints.Max.X
+				return d
+			}),
+			ui.Gap(2),
 			layout.Rigid(bar(ui.Space(9))),
 		)
 	})

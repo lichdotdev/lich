@@ -1543,7 +1543,9 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   in it, `Textarea.Bare`, and is filled with what it does not stand on: `Card` on the screen, `Sidebar` in a
   card.
 - **Files** gives each file a header on the island and its code in a well (`codeWell`) under it, ending 8 from
-  the island's edge (the scrollbar lies over that gutter). The tree at its left (240) is rows of a list
+  the island's edge (the scrollbar lies over that gutter). Where the tree would leave the diff under 480 it starts
+  hidden; the toggle shows it, and that choice holds while the pull request is in view. The tree at its left (240)
+  is rows of a list
   (`filetree.Rows.LayoutList`): 28, the interface face, the file the diff stands in marked (the one clicked while
   the diff cannot scroll it to the top). Its threads, pending comments and the box writing one are the
   conversation's cards between the lines, without the file in their head; on light, a card inside a well is the

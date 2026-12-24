@@ -413,3 +413,53 @@ func TestPullsHeldEscapeClosesOneThing(t *testing.T) {
 		t.Errorf("held Escape left the screen open=%v, log %q", u.pulls.open, u.pulls.view.log.url)
 	}
 }
+
+// pullsFilesShown is the Files tab of pull request 7 in a window width wide.
+func pullsFilesShown(t *testing.T, width int) (*window, *frameRig) {
+	t.Helper()
+	u, r := pullsFrames(t)
+	r.size.X = width
+	r.waitFor(t, "fix → main")
+	openPullsTab(t, r, tabFiles.label(), i18n.T("diff.fileDiff.viewed"))
+	return u, r
+}
+
+// The list takes its width off the diff: the drawing's window still offers the
+// split, and the tree at its drawn width leaves room for it.
+func TestPullsFilesStillOfferTheSplitBesideTheList(t *testing.T) {
+	const drawingIsland = 1390
+	u, _ := pullsFilesShown(t, drawingIsland)
+	if !u.pulls.view.files.splitOK {
+		t.Error("no split beside the list in a 1440 window")
+	}
+}
+
+// The tree starts hidden where it would leave the diff under 480, until the
+// person says otherwise about the pull request in view.
+func TestPullsFilesTreeStartsHiddenOnACrampedDiff(t *testing.T) {
+	// list 320 + rule 1 + tree 240 + rule 1 + diff 480
+	const fits = 1042
+	for width, hidden := range map[int]bool{fits: false, fits - 1: true} {
+		u, _ := pullsFilesShown(t, width)
+		if got := u.pulls.view.tree.hidden; got != hidden {
+			t.Errorf("%d wide: tree hidden=%v, want %v", width, got, hidden)
+		}
+	}
+	u, r := pullsFilesShown(t, fits-1)
+	u.pulls.view.tree.toggle.Click.Click()
+	r.settle(t)
+	if u.pulls.view.tree.hidden {
+		t.Fatal("the toggle did not show the tree")
+	}
+	r.size.X = fits - 100
+	r.settle(t)
+	if u.pulls.view.tree.hidden {
+		t.Error("a narrower window undid the person's choice")
+	}
+	u.pulls.openPR(8)
+	u.pulls.openPR(7)
+	r.settle(t)
+	if !u.pulls.view.tree.hidden {
+		t.Error("the choice outlived the pull request it was made on")
+	}
+}
