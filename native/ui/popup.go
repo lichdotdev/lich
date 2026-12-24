@@ -29,6 +29,9 @@ type Root struct {
 	// popups are where this frame's menus, dropdown panels and tooltips
 	// landed, in window coordinates.
 	popups []Cover
+	// menus is how many menus and dropdown panels this frame has laid out open,
+	// lastMenus how many the frame before did.
+	menus, lastMenus int
 }
 
 // Popups are where this frame's menus, dropdown panels and tooltips landed,
@@ -36,9 +39,15 @@ type Root struct {
 // to leave uncovered for them to show.
 func (r *Root) Popups() []Cover { return r.popups }
 
+// MenuOpen is whether a menu or a dropdown panel is open, laid out in this
+// frame so far or in the last: it holds the keyboard, and what was laid out
+// under it, before or after it in the frame, must not take it back.
+func (r *Root) MenuOpen() bool { return r.menus+r.lastMenus > 0 }
+
 func (r *Root) Layout(gtx C, w layout.Widget) D {
 	r.window = gtx.Constraints.Max
 	r.popups = r.popups[:0]
+	r.menus, r.lastMenus = 0, r.menus
 	const kinds = pointer.Drag | pointer.Press | pointer.Release | pointer.Enter | pointer.Leave
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: r, Kinds: kinds}, pointer.Filter{Target: &r.overlay, Kinds: kinds})
@@ -51,7 +60,12 @@ func (r *Root) Layout(gtx C, w layout.Widget) D {
 	}
 	defer clip.Rect{Max: r.window}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, r)
-	return w(gtx)
+	dims := w(gtx)
+	if r.menus < r.lastMenus {
+		// What was laid out before the menu closed drew itself as under it.
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	return dims
 }
 
 // watchOverlay lays the overlay area over the window, letting every event
@@ -228,14 +242,19 @@ type popupBackdrop struct{ _ byte }
 
 // pressed reports whether a press landed on the backdrop, outside the popup,
 // since the last frame.
+//
+// It asks for the release too: when a widget runs a command, Gio replays the
+// frame's events but not those nobody asked for (Router.changeState), and a
+// release lost there leaves the pointer held on the backdrop, which then gets
+// the next click.
 func (b *popupBackdrop) pressed(gtx C) bool {
 	pressed := false
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: b, Kinds: pointer.Press})
+		ev, ok := gtx.Event(pointer.Filter{Target: b, Kinds: pointer.Press | pointer.Release})
 		if !ok {
 			return pressed
 		}
-		if _, ok := ev.(pointer.Event); ok {
+		if e, ok := ev.(pointer.Event); ok && e.Kind == pointer.Press {
 			pressed = true
 		}
 	}

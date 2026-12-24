@@ -860,6 +860,7 @@ func (u *window) layout(gtx C) error {
 		return D{Size: gtx.Constraints.Max}
 	}
 	u.root.Layout(gtx, func(gtx C) D { return u.tour.Layout(gtx, content) })
+	u.theme.Overlays.Settle(gtx)
 	u.settings.worktrees.store.follow(u.settings.worktreeProjects())
 	u.extension.settle()
 	pointerArea.Pop()
@@ -1394,11 +1395,11 @@ func (u *window) reconnectingNotice(gtx C) D {
 }
 
 // terminalTakesKeys is whether the terminal on screen takes the keyboard back
-// this frame: not while a field or a dialog over it is typing.
+// this frame: not while a menu, a field or a dialog over it is typing.
 func (u *window) terminalTakesKeys(gtx C) bool {
 	typing := u.sidebar.holdsKeys() || u.footer.holdsKeys() || u.dock.holdsKeys(gtx) || u.git.holdsKeys(gtx) || u.extPanel.holdsKeys(gtx) || u.topbar.holdsKeys()
 	dialog := u.palette.open || u.worktree.open || u.channels.newChannel.open || u.newBot.open
-	return !typing && !dialog && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing() && !u.servers.holdsKeys()
+	return !typing && !dialog && !u.root.MenuOpen() && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing() && !u.servers.holdsKeys()
 }
 
 // takeUncover carries out what was asked through uncover.

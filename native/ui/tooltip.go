@@ -51,7 +51,7 @@ type Tooltip struct {
 
 func (t *Tooltip) update(gtx C) {
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: t, Kinds: pointer.Enter | pointer.Leave | pointer.Press | pointer.Cancel})
+		ev, ok := gtx.Event(pointer.Filter{Target: t, Kinds: pointer.Enter | pointer.Leave | pointer.Press | pointer.Release | pointer.Cancel})
 		if !ok {
 			break
 		}

@@ -104,6 +104,7 @@ func (u *window) layoutChannelDialog(gtx C, th *ui.Theme) {
 	}
 	on := th.On(th.Popover)
 	dialog := th.Dialog(&d.dialog, d.open, i18n.T("bots.channels.newTitle"), i18n.T("bots.channels.newDescription"))
+	dialog.Root = &u.root
 	cancel := on.Button(&d.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant, cancel.Size = ui.VariantGhost, ui.SizeSM
 	if len(d.bots) == 0 {

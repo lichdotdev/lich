@@ -184,6 +184,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Removing a worktree no longer deletes another worktree inside it, or new files your git settings hide.** With one inside it, lich refuses and names it; with new files hidden by `status.showUntrackedFiles`, it asks as it does for any uncommitted change.
 - **A worktree that could not be removed keeps its sessions in the history.** A locked worktree, or any other git refused to remove, used to stay on disk while its conversations were already gone.
 - **Kiro CLI 3 sessions keep their resume, context readout and search.** lich opens Kiro CLI 3.0 and later on its V2 engine, in the terminal and in the chat, even if you chose V3 in Kiro's settings, because it cannot read V3 conversations yet. A conversation started on the V3 engine does not resume in lich; open it in a shell with `kiro-cli chat --v3 --resume-id <id>`.
+- **The click after closing a menu or a popover works, and Escape closes whichever is on top.** That holds for a popover whose search you are typing in, for the notifications and guides over a session, and for a menu open in a dialog, which stays open with what you typed.
+- **The Agent menu in New bot and the First menu in New channel open under their field.** They opened off to the side.
 - **lich no longer closes when the item you are dragging disappears.** If a session, project or channel member goes away while you hold it, or another screen opens over its list, nothing moves unless you drop it yourself.
 - **The Pulls screen follows you to the project you switch to.** It used to stay on the previous project, with its search, until you closed it. What you had typed and not sent stays with its own project.
 
