@@ -119,3 +119,37 @@ func TestTheWindowsMemberEditKeepsWhatHappenedMeanwhile(t *testing.T) {
 		}
 	}
 }
+
+// An edit keeps the order the members answer in, which is neither their names'
+// nor the order they joined in: those left stay put, new ones go last and First
+// moves ahead.
+func TestAnEditKeepsTheAnswerOrder(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r := newChannelRigOf(t, kind, "ada", "grace", "linus", "turing", "hopper")
+			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"ada", "grace", "linus", "turing"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := r.ReorderChannel(t.Context(), api.ReorderChannelOptions{ID: c.ID, Members: []string{"turing", "linus", "grace", "ada"}}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := r.EditOwnChannel(t.Context(), api.EditOwnChannelOptions{From: "ada", Channel: "launch", Add: []string{"hopper"}, Remove: []string{"grace"}, First: new("ada")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []string{"ada", "turing", "linus", "hopper"}; !slices.Equal(answerIDs(got), want) {
+				t.Fatalf("answer order %v, want %v", answerIDs(got), want)
+			}
+		})
+	}
+}
+
+// answerIDs is c's members as they answer: memberIDs sorts them.
+func answerIDs(c api.Channel) []string {
+	ids := make([]string, 0, len(c.Members))
+	for _, m := range c.Members {
+		ids = append(ids, m.SessionID)
+	}
+	return ids
+}
