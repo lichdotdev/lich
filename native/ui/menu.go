@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"slices"
 	"time"
 
 	"gioui.org/f32"
@@ -34,7 +35,8 @@ const (
 )
 
 // MenuEntry is one row of a DropdownMenu or ContextMenu. Variant is
-// VariantDefault or VariantDestructive.
+// VariantDefault, VariantDestructive, or VariantSecondary for the raised row
+// of a menu's main action.
 type MenuEntry struct {
 	Kind     MenuEntryKind
 	Label    string
@@ -45,7 +47,11 @@ type MenuEntry struct {
 	ShortcutDestructive bool
 	// Lead is a mark of the caller's own, an avatar, drawn in the Icon's
 	// place at the icon's size.
-	Lead     func(gtx C, size unit.Dp) D
+	Lead func(gtx C, size unit.Dp) D
+	// Mark is a mark of the caller's own that takes the row's ink where it has
+	// no color of its own: in the Icon's place, or, on a row that has an Icon,
+	// at its end.
+	Mark     func(gtx C, size unit.Dp, ink color.NRGBA) D
 	Variant  Variant
 	Inset    bool
 	Disabled bool
@@ -175,13 +181,30 @@ const (
 	menuDestructiveFill         = 0.2 // dark:focus:bg-destructive/20
 )
 
+// The shares of Foreground a dark popover takes for the line between groups
+// and for the raised row, the drawing's #333333, #242424 and, lit, #3d3d3d
+// round #2e2e2e. Derived, so a theme file needs no token for them.
+const (
+	menuLineFill        = 0.108
+	menuRaisedFill      = 0.04
+	menuRaisedLitFill   = 0.085
+	menuRaisedLitEdge   = 0.15
+	menuRaisedLightEdge = 0.2
+)
+
 var (
 	menuPanelPad = Space(1)
 	// menuRowPadY round the 20px line makes the 26px row.
-	menuRowPadY        = Space(0.75)
-	menuGap            = Space(2)
-	menuIconSize       = Space(4)
-	menuInsetPL        = Space(8)
+	menuRowPadY    = Space(0.75)
+	menuRaisedPadY = Space(1.5) // 32 round the line
+	menuRaisedGap  = Space(1)
+	menuLinePadX   = Space(2)
+	menuLinePadY   = Space(1)
+	menuGap        = Space(2)
+	menuIconSize   = Space(4)
+	menuInsetPL    = Space(8)
+	// menuRaisedMinWidth is a row of the drawing's 224 panel.
+	menuRaisedMinWidth = unit.Dp(214)
 	menuIndicatorRight = Space(2)
 	menuChevron        = icons.Lucide("chevron-right")
 	menuCheck          = icons.Lucide("check")
@@ -199,6 +222,9 @@ func (g *menuGeometry) box(e MenuEntry) (padL, padR, padY unit.Dp) {
 	}
 	if e.Inset {
 		padL = menuInsetPL
+	}
+	if e.Variant == VariantSecondary {
+		padY = menuRaisedPadY
 	}
 	return padL, padR, padY
 }
@@ -593,8 +619,18 @@ func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidt
 	width, height := gtx.Dp(minWidth)-2*pad, 2*pad
 	rows := make([]menuRow, len(entries))
 	for i, e := range entries {
-		rows[i] = m.measureRow(gtx, e, i == lv.highlight)
-		width, height = max(width, rows[i].natural), height+rows[i].height
+		if e.Kind != MenuSeparator || partsGroups(entries, i) {
+			rows[i] = m.measureRow(gtx, e, i == lv.highlight)
+		}
+		if e.Variant == VariantSecondary {
+			if i > 0 {
+				rows[i].above = gtx.Dp(menuRaisedGap)
+			}
+			if i < len(entries)-1 {
+				rows[i].below = gtx.Dp(menuRaisedGap)
+			}
+		}
+		width, height = max(width, rows[i].natural), height+rows[i].outer()
 	}
 	view := height
 	if maxH > 0 && height > maxH {
@@ -619,12 +655,17 @@ func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidt
 	lv.rows = lv.rows[:0]
 	y := pad - scroll
 	for i, r := range rows {
-		rect := image.Rect(pad, y, pad+width, y+r.height)
+		rect := image.Rect(pad, y+r.above, pad+width, y+r.above+r.height)
 		// A row scrolled out of view cannot be pointed at.
 		if seen := rect.Intersect(inner); seen.Empty() {
 			lv.rows = append(lv.rows, image.Rectangle{})
 		} else {
 			lv.rows = append(lv.rows, seen)
+		}
+		if r.separator && r.height > 0 {
+			at := op.Offset(rect.Min).Push(gtx.Ops)
+			m.panel.paintMenuLine(gtx, width)
+			at.Pop()
 		}
 		r.draw(gtx, rect)
 		menuHand(gtx, entries[i], rect)
@@ -633,7 +674,7 @@ func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidt
 			spot(gtx, func(C) D { return D{Size: rect.Size()} })
 			at.Pop()
 		}
-		y += r.height
+		y += r.outer()
 	}
 	return size
 }
@@ -661,9 +702,9 @@ func (m menuCore) scrolled(lv *menuLevel, rows []menuRow, pad, view, height int)
 	if h := lv.highlight; h >= 0 && h < len(rows) && h != lv.revealed {
 		top := pad
 		for _, r := range rows[:h] {
-			top += r.height
+			top += r.outer()
 		}
-		bottom := top + rows[h].height
+		bottom := top + rows[h].outer()
 		switch {
 		case top-scroll < pad:
 			scroll = top - pad
@@ -701,22 +742,55 @@ type menuRow struct {
 	leftW, rightW          int
 	padL, padY, rightInset int
 	height, natural        int
-	bg                     color.NRGBA
+	bg, edge               color.NRGBA
 	separator              bool
+	// above and below are the room a raised row keeps from its neighbours,
+	// outside what the pointer lights.
+	above, below int
 }
 
-type menuColors struct{ bg, fg, icon, shortcut color.NRGBA }
+func (r menuRow) outer() int { return r.above + r.height + r.below }
+
+// partsGroups reports whether the separator at i stands between two groups:
+// one that leads, ends or repeats takes no room, so an empty group goes with
+// its line.
+func partsGroups(entries []MenuEntry, i int) bool {
+	return i > 0 && entries[i-1].Kind != MenuSeparator &&
+		slices.ContainsFunc(entries[i+1:], func(e MenuEntry) bool { return e.Kind != MenuSeparator })
+}
+
+// menuLine is the rule between a menu's groups.
+func (th *Theme) menuLine() color.NRGBA {
+	if isLight(th) {
+		return th.FloatEdge()
+	}
+	return th.Over(Alpha(th.Foreground, menuLineFill))
+}
+
+// paintMenuLine draws the rule across width and returns the height it takes,
+// its own pixel and the room over and under it.
+func (th *Theme) paintMenuLine(gtx C, width int) int {
+	x, y := gtx.Dp(menuLinePadX), gtx.Dp(menuLinePadY)
+	line := gtx.Dp(1)
+	paint.FillShape(gtx.Ops, th.menuLine(), clip.Rect(image.Rect(x, y, width-x, y+line)).Op())
+	return 2*y + line
+}
+
+type menuColors struct{ bg, edge, fg, icon, shortcut, chevron color.NRGBA }
 
 // rowColors are the dark-mode classes of a row, at rest or focused, with
 // the translucent ones composited onto the popover.
 func (m menuCore) rowColors(e MenuEntry, highlighted bool) menuColors {
 	p := m.panel.Palette
-	c := menuColors{fg: p.PopoverForeground, icon: p.PopoverForeground, shortcut: p.MutedForeground}
+	c := menuColors{fg: m.panel.Soft(), icon: p.MutedForeground, shortcut: p.MutedForeground, chevron: m.panel.Dim()}
 	if e.Kind == MenuLabel {
 		c.fg = p.MutedForeground
 	}
 	if highlighted {
-		c = menuColors{bg: p.Accent, fg: p.AccentForeground, icon: p.AccentForeground, shortcut: p.AccentForeground}
+		c = menuColors{bg: p.Accent, fg: p.AccentForeground, icon: p.AccentForeground, shortcut: p.AccentForeground, chevron: p.AccentForeground}
+	}
+	if e.Variant == VariantSecondary {
+		c = m.raisedColors(highlighted)
 	}
 	if e.ShortcutDestructive {
 		c.shortcut = p.Destructive
@@ -729,15 +803,29 @@ func (m menuCore) rowColors(e MenuEntry, highlighted bool) menuColors {
 	}
 	if e.Disabled {
 		faded := func(c color.NRGBA) color.NRGBA { return m.panel.Over(Alpha(c, disabledOpacity)) }
-		c = menuColors{fg: faded(c.fg), icon: faded(c.icon), shortcut: faded(c.shortcut)}
+		c = menuColors{fg: faded(c.fg), icon: faded(c.icon), shortcut: faded(c.shortcut), chevron: faded(c.chevron)}
+	}
+	return c
+}
+
+func (m menuCore) raisedColors(highlighted bool) menuColors {
+	th := m.panel
+	over := func(share float32) color.NRGBA { return th.Over(Alpha(th.Foreground, share)) }
+	c := menuColors{bg: over(menuRaisedFill), edge: th.menuLine(), fg: th.Foreground, icon: th.Foreground, shortcut: th.MutedForeground, chevron: th.MutedForeground}
+	if !highlighted {
+		return c
+	}
+	if isLight(th) {
+		c.bg, c.edge = th.Over(th.Accent), over(menuRaisedLightEdge)
+	} else {
+		c.bg, c.edge = over(menuRaisedLitFill), over(menuRaisedLitEdge)
 	}
 	return c
 }
 
 func (m menuCore) measureRow(gtx C, e MenuEntry, highlighted bool) menuRow {
 	if e.Kind == MenuSeparator {
-		// groups are set apart by space, not a rule
-		return menuRow{height: gtx.Dp(menuGap), separator: true}
+		return menuRow{height: 2*gtx.Dp(menuLinePadY) + gtx.Dp(1), separator: true}
 	}
 	padL, padR, padY := m.geo.box(e)
 	col := m.rowColors(e, highlighted)
@@ -747,13 +835,16 @@ func (m menuCore) measureRow(gtx C, e MenuEntry, highlighted bool) menuRow {
 	}
 	lineGtx := gtx
 	lineGtx.Constraints = layout.Constraints{Min: image.Pt(0, gtx.Dp(line)), Max: image.Pt(gtx.Constraints.Max.X, gtx.Dp(line))}
-	row := menuRow{bg: col.bg, padL: gtx.Dp(padL), padY: gtx.Dp(padY)}
+	row := menuRow{bg: col.bg, edge: col.edge, padL: gtx.Dp(padL), padY: gtx.Dp(padY)}
 	row.left, row.leftW = menuRecord(lineGtx, func(gtx C) D { return m.leading(gtx, e, col) })
 	row.right, row.rightW = menuRecord(lineGtx, func(gtx C) D { return m.trailing(gtx, e, col) })
 	row.height = 2*row.padY + gtx.Dp(line)
 	var trail int
 	row.rightInset, trail = m.trailRoom(gtx, e, row.rightW, padR)
 	row.natural = row.padL + row.leftW + trail
+	if e.Variant == VariantSecondary {
+		row.natural = max(row.natural, gtx.Dp(menuRaisedMinWidth))
+	}
 	return row
 }
 
@@ -795,8 +886,15 @@ func (m menuCore) leading(gtx C, e MenuEntry, col menuColors) D {
 		children = append(children,
 			layout.Rigid(func(gtx C) D { return e.Icon.Layout(gtx, menuIconSize, col.icon) }),
 			layout.Rigid(layout.Spacer{Width: menuGap}.Layout))
+	case e.Mark != nil:
+		children = append(children,
+			layout.Rigid(func(gtx C) D { return e.Mark(gtx, menuIconSize, col.icon) }),
+			layout.Rigid(layout.Spacer{Width: menuGap}.Layout))
 	}
 	label := m.panel.Text(TextSM, e.Label).In(col.fg)
+	if e.Variant == VariantSecondary {
+		label = label.Weight(font.Medium)
+	}
 	if e.Rainbow {
 		label = label.Rainbow()
 	}
@@ -804,23 +902,39 @@ func (m menuCore) leading(gtx C, e MenuEntry, col menuColors) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
-// trailing is the ml-auto group: a shortcut, a submenu's chevron, or a
-// checked item's indicator.
+// trailing is the ml-auto group: a shortcut, a checked item's indicator, or a
+// sub trigger's note, mark and chevron.
 // ponytail: the shortcut has no tracking-widest; LabelStyle has no letter
 // spacing yet.
 func (m menuCore) trailing(gtx C, e MenuEntry, col menuColors) D {
-	var w layout.Widget
+	var parts []layout.Widget
 	switch {
 	case e.Kind == MenuItem && e.Shortcut != "":
-		w = m.panel.Text(TextXS, e.Shortcut).In(col.shortcut).Layout
+		parts = []layout.Widget{m.panel.Text(TextXS, e.Shortcut).In(col.shortcut).Layout}
 	case e.Kind == MenuSubTrigger:
-		w = func(gtx C) D { return menuChevron.Layout(gtx, menuIconSize, col.icon) }
+		if e.Shortcut != "" {
+			parts = append(parts, m.panel.Text(TextXS, e.Shortcut).In(col.shortcut).Layout)
+		}
+		if e.Mark != nil && e.Icon != nil {
+			parts = append(parts, func(gtx C) D { return e.Mark(gtx, menuIconSize, col.icon) })
+		}
+		parts = append(parts, func(gtx C) D { return menuChevron.Layout(gtx, menuIconSize, col.chevron) })
 	case (e.Kind == MenuCheckboxItem || e.Kind == MenuRadioItem) && e.Checked:
-		w = func(gtx C) D { return menuCheck.Layout(gtx, menuIconSize, col.fg) }
+		parts = []layout.Widget{func(gtx C) D { return menuCheck.Layout(gtx, menuIconSize, col.fg) }}
 	default:
 		return D{}
 	}
-	return layout.W.Layout(gtx, w)
+	children := make([]layout.FlexChild, 0, 2*len(parts))
+	for i, w := range parts {
+		if i > 0 {
+			children = append(children, layout.Rigid(layout.Spacer{Width: menuGap}.Layout))
+		}
+		children = append(children, layout.Rigid(w))
+	}
+	return layout.W.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min = image.Point{}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+	})
 }
 
 func (r menuRow) draw(gtx C, rect image.Rectangle) {
@@ -829,8 +943,12 @@ func (r menuRow) draw(gtx C, rect image.Rectangle) {
 	if r.separator {
 		return
 	}
+	radius := gtx.Dp(InnerRadius(RadiusMenu, menuPanelPad))
 	if r.bg.A > 0 {
-		paint.FillShape(gtx.Ops, r.bg, clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(InnerRadius(RadiusMenu, menuPanelPad))).Op(gtx.Ops))
+		paint.FillShape(gtx.Ops, r.bg, clip.UniformRRect(image.Rectangle{Max: size}, radius).Op(gtx.Ops))
+	}
+	if r.edge.A > 0 {
+		IslandBorder(gtx, size, radius, r.edge)
 	}
 	left := op.Offset(image.Pt(r.padL, r.padY)).Push(gtx.Ops)
 	r.left.Add(gtx.Ops)

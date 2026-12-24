@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -31,7 +32,7 @@ func TestCardMenu(t *testing.T) {
 	sv := &sessionView{ID: "s1", Kind: "claude", Color: "teal", shown: "/repo"}
 	menu := cardMenu(sv, nil, &act, func() { renamed = true }, func() {})
 
-	if want := []string{"Rename", "Pin", "Color", "Move to folder", "", "Browser", "Open in", "Pull request", "Link pull request…", "Schedule prompt…", "Make it a bot…", "", "Close session"}; !slices.Equal(labels(menu), want) {
+	if want := []string{"Browser", "Open in", "Link pull request…", "", "Schedule prompt…", "Make it a bot…", "", "Rename", "Pin", "Color", "Move to folder", "", "Close session"}; !slices.Equal(labels(menu), want) {
 		t.Fatalf("menu %v, want %v", labels(menu), want)
 	}
 	entry(t, menu, "Rename").OnClick()
@@ -46,9 +47,6 @@ func TestCardMenu(t *testing.T) {
 	if !entry(t, entry(t, menu, "Color").Sub, "Teal").Checked {
 		t.Error("the card's own color is not checked")
 	}
-	if !entry(t, menu, "Pull request").Disabled {
-		t.Error("Pull request enabled on a branch without one")
-	}
 	sv.role = "Scout"
 	entry(t, cardMenu(sv, nil, &act, func() {}, func() {}), "Bot")
 
@@ -59,6 +57,83 @@ func TestCardMenu(t *testing.T) {
 	}
 	if slices.Contains(labels(entry(t, menu, "Open in").Sub), "Terminal") {
 		t.Error("a shell session offers a terminal at its own directory")
+	}
+}
+
+// Every entry a session can grow, in its group: open, conversation, organize,
+// close. A shell's conversation group is empty, and its two lines meet, which
+// the menu draws as one.
+func TestCardMenuGroupsItsEntries(t *testing.T) {
+	var act sidebarAction
+	everything := &sessionView{ID: "s1", Kind: "claude", ProviderSessionID: "p", split: "l", Pinned: true,
+		pr: &backend.PullRequest{Number: 7}, relay: sessionRelay{Direction: relayIn, Ticket: "t"}}
+	everything.place.descendants = []string{"kid"}
+	cases := []struct {
+		name string
+		sv   *sessionView
+		want []string
+	}{
+		{"everything on", everything, []string{"Browser", "Open in", "Pull request", "",
+			"Fork", "Continue in", "Schedule prompt…", "Make it a bot…", "Copy reply command", "",
+			"Rename", "Unpin", "Color", "Move to folder", "Take out of the layout", "", "Close child sessions"}},
+		{"a shell", &sessionView{ID: "s2", Kind: "shell"}, []string{"Browser", "Open in", "Link pull request…", "",
+			"", "Rename", "Pin", "Color", "Move to folder", "", "Close session"}},
+	}
+	for _, c := range cases {
+		var extra []ui.MenuEntry
+		if c.sv == everything {
+			extra = []ui.MenuEntry{{Label: "Continue in"}}
+		}
+		if got := labels(cardMenu(c.sv, nil, &act, func() {}, func() {}, extra...)); !slices.Equal(got, c.want) {
+			t.Errorf("%s: menu %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// One row for the pull request: Link while there is none, else its number, a
+// click opening it and the submenu linking and unlinking.
+func TestCardMenuHasOnePullRequestRow(t *testing.T) {
+	var act sidebarAction
+	sv := &sessionView{ID: "s1", path: "/wt", shown: "/wt"}
+	none := pullRequestItem(sv, &act)
+	if none.Label != "Link pull request…" || none.Kind != ui.MenuItem || none.Disabled {
+		t.Fatalf("with no PR the row is %+v", none)
+	}
+	for _, c := range []struct {
+		forge, label, number string
+		sub                  []string
+	}{
+		{"", "Pull request", "#7", []string{"Link pull request…", "Unlink pull request"}},
+		{api.ForgeGitLab, "Merge request", "!7", []string{"Link merge request…", "Unlink merge request"}},
+	} {
+		sv.forge, sv.pr = c.forge, &backend.PullRequest{Number: 7}
+		row := pullRequestItem(sv, &act)
+		if row.Label != c.label || row.Shortcut != c.number || row.Kind != ui.MenuSubTrigger || row.OnClick == nil || !slices.Equal(labels(row.Sub), c.sub) {
+			t.Errorf("forge %q: row %q %q over %q", c.forge, row.Label, row.Shortcut, labels(row.Sub))
+		}
+	}
+}
+
+// New session here is the raised row, wearing the mark of the agent a click
+// opens; with nothing a click opens it wears none.
+func TestNewSessionHereWearsTheMarkOfWhatItsClickOpens(t *testing.T) {
+	var act sidebarAction
+	two := blockView{kind: blockFolder, folder: "Apps", checkouts: []launchCheckout{{path: "/a"}, {path: "/b"}}}
+	cases := []struct {
+		name   string
+		b      blockView
+		kind   string
+		marked bool
+	}{
+		{"checkout", blockView{kind: blockLoose, path: "/a"}, "codex", true},
+		{"no default agent", blockView{kind: blockLoose, path: "/a"}, "", false},
+		{"folder over two checkouts", two, "codex", false},
+	}
+	for _, c := range cases {
+		e := headerEntries(c.b, blockFrame{act: &act}, twoProviders, c.kind, blockMenuHooks{})[0]
+		if e.Variant != ui.VariantSecondary || (e.Mark != nil) != c.marked || (e.OnClick != nil) != c.marked || len(e.Sub) == 0 {
+			t.Errorf("%s: variant %v, mark %v, click %v, %d in its submenu", c.name, e.Variant, e.Mark != nil, e.OnClick != nil, len(e.Sub))
+		}
 	}
 }
 

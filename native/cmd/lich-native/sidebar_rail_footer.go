@@ -34,7 +34,9 @@ func (r *sidebarRail) header(gtx C, th *ui.Theme, s *sidebar, m *model, act *sid
 		return D{}
 	}
 	s.launchProviders, s.defaultKind = m.launchProviders(), m.newSessionKind()
-	return th.DropdownMenu(s.root, &r.foot.newMenu, s.newEntries(act)).Layout(gtx, func(gtx C) D {
+	menu := th.DropdownMenu(s.root, &r.foot.newMenu, s.newEntries(act))
+	menu.MinWidth = newMenuMinWidth
+	return menu.Layout(gtx, func(gtx C) D {
 		tip := th.Tooltip(s.root, s.hint("rail:new"), i18n.T("sidebar.sessionSidebar.newSession"))
 		tip.Side = ui.SideRight
 		return tip.Layout(gtx, sideButton{click: &r.foot.add, icon: icPlus, fill: th.Primary, ink: th.PrimaryForeground, morph: &s.morph, glyph: glyphNew}.layout(th))

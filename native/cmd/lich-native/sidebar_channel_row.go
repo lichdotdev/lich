@@ -65,7 +65,7 @@ func (s *sidebar) channelRows(th *ui.Theme, channels []channelView, act *sidebar
 
 func channelMenu(id string, act *sidebarAction) []ui.MenuEntry {
 	return []ui.MenuEntry{
-		{Label: i18n.T("bots.channels.open"), OnClick: func() { act.channel = id }},
+		{Label: i18n.T("bots.channels.open"), Icon: icLaunchSession, OnClick: func() { act.channel = id }},
 		{Kind: ui.MenuSeparator},
 		{Label: i18n.T("bots.channels.delete"), Icon: icRoutineDel, Variant: ui.VariantDestructive, OnClick: func() { act.channelDelete = id }},
 	}
