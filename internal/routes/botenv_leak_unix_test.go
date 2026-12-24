@@ -119,12 +119,14 @@ func (r *leakRig) must(t *testing.T, method string, options any) {
 }
 
 // agent writes the provider's stand-in: its argv, its variable and whatever
-// is typed at it go to seen.
+// is typed at it go to seen. Raw as an agent's terminal is: the line discipline
+// of macOS drops what goes past 1024 bytes of a line.
 func (r *leakRig) agent(t *testing.T) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "agent")
 	script := `#!/bin/sh
 [ -n "$API_TOKEN" ] || exit 0
+stty raw -echo 2>/dev/null
 d=$(mktemp -d "` + r.seen + `/XXXXXX")
 echo "$0 $*" > "$d/argv"
 echo "$API_TOKEN" > "$d/env"
