@@ -54,6 +54,9 @@ type DialogState struct {
 	scrim popupBackdrop
 	panel bool // the panel's event tag
 	shown transition
+	// popup is whether the last frame laid a menu or a dropdown panel out open
+	// in the dialog: Escape is that one's first.
+	popup bool
 }
 
 // DialogStyle draws shadcn's Dialog: a scrim over the whole window and a
@@ -89,7 +92,8 @@ type DialogStyle struct {
 	Radius unit.Dp
 	// Root is the window's, for a dropdown or tooltip in the dialog: drawn
 	// deferred, the dialog is no descendant of the Root's pointer area, so it
-	// reports its presses to the Root itself.
+	// reports its presses to the Root itself. Escape closes such a popup before
+	// the dialog.
 	Root  *Root
 	theme *Theme
 }
@@ -170,7 +174,7 @@ func (s *DialogState) dismissed(gtx C) bool {
 	dismissed := s.close.Clicked(gtx)
 	// The press only: the release of an Escape that closed a popup inside
 	// the dialog arrives a frame later, with the popup already gone.
-	for {
+	for !s.popup {
 		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
 		if !ok {
 			break
@@ -203,7 +207,12 @@ func (d DialogStyle) overlay(gtx C, amount float32) {
 	width := min(gtx.Dp(d.MaxWidth), window.X-gtx.Dp(Space(8)))
 	panelGtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, window.Y)}
 	macro := op.Record(gtx.Ops)
+	before := 0
+	if d.Root != nil {
+		before = d.Root.menus
+	}
 	size := d.panel(panelGtx).Size
+	d.State.popup = d.Root != nil && d.Root.menus > before
 	panel := macro.Stop()
 
 	origin := window.Sub(size).Div(2)

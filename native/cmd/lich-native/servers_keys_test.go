@@ -8,6 +8,7 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -103,5 +104,46 @@ func TestEscapeClosesThePanelOverATerminal(t *testing.T) {
 	rig.frame()
 	if !rig.router.Source().Focused(terminalTag) {
 		t.Error("the terminal did not take the keyboard back")
+	}
+}
+
+// Escape with a menu open in New bot or New channel closes the menu and keeps
+// what was typed in the dialog.
+func TestEscapeInADialogsMenuKeepsTheDialog(t *testing.T) {
+	for name, tc := range map[string]struct {
+		show   func(u *window)
+		layout func(u *window, gtx C, th *ui.Theme)
+		menu   func(u *window) *ui.MenuState
+		open   func(u *window) bool
+	}{
+		"new bot": {func(u *window) { u.newBot.open, u.newBot.tiles = true, map[string]*ui.Clickable{} }, (*window).layoutBotDialog,
+			func(u *window) *ui.MenuState { return &u.newBot.kindMenu }, func(u *window) bool { return u.newBot.open }},
+		"new channel": {func(u *window) {
+			u.channels.newChannel.show("p", []backend.Session{{ID: "a", Label: "Atlas"}, {ID: "b", Label: "Forge"}})
+			for _, picked := range u.channels.newChannel.member {
+				picked.Value = true
+			}
+		}, (*window).layoutChannelDialog,
+			func(u *window) *ui.MenuState { return &u.channels.newChannel.firstMenu }, func(u *window) bool { return u.channels.newChannel.open }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := keysWindow()
+			u.ctx, u.model = t.Context(), newModel(nil, func() {})
+			tc.show(u)
+			rig := newFrameRig(image.Pt(1000, 800), func(gtx C, th *ui.Theme) {
+				u.root.Layout(gtx, func(gtx C) D { tc.layout(u, gtx, th); return D{Size: gtx.Constraints.Max} })
+			})
+			step := func() { rig.frame(); rig.now = rig.now.Add(time.Second) }
+			step()
+			step()
+			tc.menu(u).OpenAt(image.Point{})
+			step()
+			step()
+			rig.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+			step()
+			if tc.menu(u).Opened() || !tc.open(u) {
+				t.Fatalf("menu open %v, dialog open %v; want only the dialog", tc.menu(u).Opened(), tc.open(u))
+			}
+		})
 	}
 }

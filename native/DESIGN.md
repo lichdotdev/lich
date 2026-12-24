@@ -438,6 +438,8 @@ the current tool reads as a button that can switch tools.
   trigger; `Beside()` opens it off the trigger's right, their bottoms level, for a trigger on the rail.
 - **An open menu or dropdown panel holds the keyboard.** What is under it, a terminal or a composer, leaves the
   focus alone while `Root.MenuOpen` says so, so Escape closes the popup wherever its trigger stands.
+- **Escape closes only what is on top.** A widget in a panel that answers Escape takes it first, then the panel,
+  then the dialog the panel is in (which needs its `Root` for that).
 
 ### Pickers, steppers and add rows
 
