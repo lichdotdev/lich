@@ -125,7 +125,7 @@ import; this table is what each one does.
 
 | method | params | result | does |
 |---|---|---|---|
-| `hello` | | `version`, `frames` | first request; a version the backend does not know ends the process. `frames`: pages draw off screen and the window draws their frames (Wayland without XWayland) |
+| `hello` | | `version`, `frames`, `rests` | first request; a version the backend does not know ends the process. `frames`: pages draw off screen and the window draws their frames (Wayland without XWayland). `rests`: `rest` is answered |
 | `window` | `xid` | | the window's X window, 0 once it closed |
 | `open` | `page`, `url`, `scale`, `w`, `h`, `downloads`, `store` | `kept` | a page with one tab on `url`, laid out at `w`×`h` CSS pixels drawn at `scale` while no window shows it. Its cookies and storage are its own and end with it, unless `store` names a directory to keep them in (Linux only), shared by every page opened on it; `kept` says whether it is on it, false when another lich-browser holds that directory. Downloads land in the `downloads` directory under the name the server suggests, made unique there the way browsers do (`name (1).ext`) |
 | `close` | `page` | | ends the page and its tabs |
@@ -151,6 +151,7 @@ import; this table is what each one does.
 | `popOut` | `page` | | the page in a window of its own, as Open in a window: same page, nothing reloads; its tabs' `xid` go 0 while it is out |
 | `popIn` | `page` | | the page back out of its own window, for the pane to embed again |
 | `raise` | `page` | | brings a popped-out page's window to the front |
+| `rest` | `page` | | where `hello` answered `rests` (macOS): the page runs as one out of sight, hidden to its own scripts, its timers slowed and nothing drawn, until the next request on it, which wakes it first |
 | `clock` | | `ns` | the monotonic clock every event's `at` reads |
 | `screencast` | `page`, `w`, `h`, `scale` | | where `hello` answered `frames`: lays the page out as `size` and `zoom` do, sends a `frame` of its shown tab now and each time it draws again |
 | `stopScreencast` | `page` | | no more frames |
