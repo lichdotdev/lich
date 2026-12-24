@@ -545,8 +545,10 @@ A screen body follows its rows: the Pulls body sits at 14px (`pullsPadX`), where
 Rows of a text list stand `Space(0.5)` to `Space(1.5)` apart, groups of rows `Space(2)`; tree rows stand
 flush (see the sidebar).
 
-A scrolling list lays its bar over the rows (`material.Overlay`), never beside them: a bar that takes its
-own width pushes the rows' right edge in, and their hover lands farther from the right edge than the left.
+In the dock the bar stands in the 8px margin between the content and the island's edge: it never covers anything and
+never pushes the content in. Outside the dock, a scrolling list lays its bar over the rows (`material.Overlay`), never
+beside them: a bar that takes its own width pushes the rows' right edge in, and their hover lands farther from the
+right edge than the left.
 Three exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
 own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
 a count, a channel's thread (`channelsIsland`), whose messages end in their time at the right, and the rail's
