@@ -484,3 +484,25 @@ func TestBotSecretsTallFormShowsItsStart(t *testing.T) {
 		t.Errorf("the start of the form is out of view:\n%s", rig.drawn())
 	}
 }
+
+// The settings' scrollbar stands in the tab's margin, right of the rows, never
+// over them.
+func TestBotSettingsBarStandsInTheMargin(t *testing.T) {
+	tab, rig := secretsRigAt(t, &envBackend{env: api.BotEnv{Vars: manySecrets}}, dockAt1440x900)
+	rig.waitFor(t, "J")
+	margin := 8 // the tab's inset, ui.Space(2)
+	// The thumb is dragged: a click on it moves nothing.
+	drag := func(x int) bool {
+		tab.settings.list.Position.First, tab.settings.list.Position.Offset = 0, 0
+		rig.settle(t)
+		rig.dragAcross(f32.Pt(float32(x), 100), f32.Pt(float32(x), 500))
+		rig.frame()
+		return tab.settings.list.Position.First != 0 || tab.settings.list.Position.Offset != 0
+	}
+	if !drag(rig.size.X - margin/2) {
+		t.Error("a drag in the margin moved nothing: the bar is not there")
+	}
+	if drag(rig.size.X - margin - margin/2) {
+		t.Error("a drag on the rows' right edge scrolled: the bar lies over them")
+	}
+}

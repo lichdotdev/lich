@@ -29,6 +29,8 @@ var (
 	// section's label and a field's.
 	botRowPad    = ui.Space(2)
 	botMakeWidth = ui.Space(75)
+	// botMargin is between the tab's lines and the island's edge.
+	botMargin = ui.Space(2)
 	// botDotSize is the dot of the bot's state and of a run.
 	botDotSize = ui.Space(1.5)
 )
@@ -257,7 +259,7 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 }
 
 func (t *botTab) inset(gtx C, w layout.Widget) D {
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, w)
+	return layout.Inset{Left: ui.Space(2), Right: botMargin, Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, w)
 }
 
 // scrolled is rows in a list that scrolls, its bar over them.

@@ -217,7 +217,7 @@ func secretActions(gtx C, th *ui.Theme, env api.BotEnv, f *secretForm) D {
 func (t *botTab) settingsRows(gtx C, th *ui.Theme, rows []layout.Widget, card int) D {
 	f := t.secrets.form
 	if f == nil || !f.reveal || card < 0 {
-		return scrolled(gtx, th, &t.settings.list, rows)
+		return t.settingsScroll(gtx, th, rows)
 	}
 	view := gtx.Constraints.Max.Y
 	heights := map[int]int{}
@@ -229,7 +229,7 @@ func (t *botTab) settingsRows(gtx C, th *ui.Theme, rows []layout.Widget, card in
 			return d
 		}
 	}
-	d := scrolled(gtx, th, &t.settings.list, measured)
+	d := t.settingsScroll(gtx, th, measured)
 	before := t.settings.list.Position
 	f.reveal = !revealRow(&t.settings.list, heights, card, f.height, view)
 	if f.reveal || t.settings.list.Position != before {

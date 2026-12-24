@@ -9,6 +9,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -239,4 +240,22 @@ func switchRow(th *ui.Theme, name string, detail ui.LabelStyle, sw *ui.SwitchSta
 			)
 		})
 	}
+}
+
+// settingsScroll is scrolled with the list reaching over the tab's margin, so
+// the bar stands there instead of on the fields and switches at the rows' end.
+func (t *botTab) settingsScroll(gtx C, th *ui.Theme, rows []layout.Widget) D {
+	margin := gtx.Dp(botMargin)
+	gtx.Constraints.Min.X += margin
+	gtx.Constraints.Max.X += margin
+	t.settings.list.Axis = layout.Vertical
+	list := th.ScrollArea(&t.settings.list)
+	list.AnchorStrategy = material.Overlay
+	// Thumb and padding fill the margin, a dp clear on each side.
+	list.Track.MinorPadding = (botMargin - list.Indicator.MinorWidth) / 2
+	d := list.Layout(gtx, len(rows), func(gtx C, i int) D {
+		return layout.Inset{Right: botMargin}.Layout(gtx, rows[i])
+	})
+	d.Size.X -= margin
+	return d
 }
