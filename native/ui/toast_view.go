@@ -44,6 +44,9 @@ var (
 	toastOffsetBottom = Space(12)
 )
 
+// ToastSide is how far a stack stands from the side edge of what it is given.
+func ToastSide() unit.Dp { return toastOffsetSide }
+
 // ToastPosition is sonner's position prop: the corner a Toaster stacks in.
 // The zero value is top-right, sonner's own default.
 type ToastPosition int

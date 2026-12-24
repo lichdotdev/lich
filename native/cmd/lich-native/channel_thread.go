@@ -192,11 +192,15 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	d := drawComposerBox(gtx, th, p, ta, false)
 	gtx.Constraints.Max.X = d.Size.X
 	checkout := u.model.projectPath(c.ProjectID)
-	files, _, _ := p.files.get()
-	p.mention.refresh(gtx, &p.editor, files, u.mentionMembers(c))
-	p.mention.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
-	p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(checkout); return refs })
-	p.refPick.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+	room := p.slashRoom - d.Size.Y - gtx.Dp(2*chatComposerGap)
+	u.overToasts(gtx, func(gtx C) D {
+		files, _, _ := p.files.get()
+		p.mention.refresh(gtx, &p.editor, files, u.mentionMembers(c))
+		p.mention.layout(gtx, th, room)
+		p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(checkout); return refs })
+		p.refPick.layout(gtx, th, room)
+		return D{}
+	})
 	return d
 }
 

@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	"gioui.org/layout"
+	"gioui.org/op"
+
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -34,13 +37,32 @@ func (u *window) layoutToasts(gtx C) {
 }
 
 // liftToasts stands the toasts over a composer h tall at the foot of gtx's
-// area, in that area's column.
+// area, ending on the right edge of its column.
 func (u *window) liftToasts(gtx C, h int) {
 	if u.composerAside {
 		return
 	}
+	full := gtx.Constraints.Max.X
+	side := (full - chatColumnWidth(gtx, full, u.chatWidth)) / 2
 	u.toastFloor = u.composerUnder + h
-	u.toastRight = u.composerX + gtx.Constraints.Max.X - gtx.Dp(balloonInset)
+	// the stack keeps its side offset from the edge it is given
+	u.toastRight = u.composerX + full - side + gtx.Dp(ui.ToastSide())
+}
+
+// overToasts draws what a composer opens over the toast stack while one is
+// up: deferred twice, it runs after the stack, itself deferred. A dialog
+// stays over both, so with one up the lists keep their place.
+func (u *window) overToasts(gtx C, draw layout.Widget) D {
+	if len(u.toaster.Covers()) == 0 || len(u.theme.Overlays.Boxes()) > 0 {
+		return draw(gtx)
+	}
+	m := op.Record(gtx.Ops)
+	d := draw(gtx)
+	list := m.Stop()
+	m = op.Record(gtx.Ops)
+	op.Defer(gtx.Ops, list)
+	op.Defer(gtx.Ops, m.Stop())
+	return d
 }
 
 // failure is an error toast with a formatted title.

@@ -131,9 +131,17 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 				b.Icon, b.Variant, b.Size = icPlus, ui.VariantGhost, ui.SizeIconXS
 				return th.Tooltip(&u.root, &p.attachTip, i18n.T("chat.attach.add")).Layout(gtx, b.Layout)
 			case chipModel:
-				return u.modelChip(gtx, th, p, sv, working)
+				chip := func(gtx C) D { return u.modelChip(gtx, th, p, sv, working) }
+				if p.picker.panel.Opened() {
+					return u.overToasts(gtx, chip)
+				}
+				return chip(gtx)
 			case chipMode:
-				return u.modeChip(gtx, th, p, sv, working)
+				chip := func(gtx C) D { return u.modeChip(gtx, th, p, sv, working) }
+				if p.optionMenu(chipMode).Opened() {
+					return u.overToasts(gtx, chip)
+				}
+				return chip(gtx)
 			}
 			return f.slot(gtx, th, s, in)
 		}

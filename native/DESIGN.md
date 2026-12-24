@@ -1753,9 +1753,12 @@ it is the one way out for the mouse. Escape leaves from any step too.
 The window has one toast stack, in the bottom-right corner: the `gutter` and `ElevationMid.Reach()` over the right
 footer's right side and ending at its right edge, or over the stage's foot at the window's edge where there is none
 (`layoutToasts`), so a toast's shadow ends before the footer. Over a composer, a channel's or a chat's, the stack
-stands the same reach above everything the composer holds, rising with it as it grows, and ends in the composer's
-column (`liftToasts`); in a layout only the bottom-right pane's composer lifts it, and a chat's start screen, its
-composer mid-pane, leaves it at the foot. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on `ui.ElevationMid`, `Space(2)` from the
+stands the same reach above everything the composer holds, rising with it as it grows, and ends on the right edge of
+the composer's column, centred or not (`liftToasts`). What the composer opens, the `@`, `#` and `/` lists, the panels
+and the model and mode pickers, stands over the stack and takes the clicks there; the toast keeps its time and shows
+whole once it shuts (`overToasts`). Menus elsewhere and dialogs keep their order. In a layout only the bottom-right
+pane's composer lifts it, and a chat's start screen, its composer mid-pane, leaves it at the foot. A toast is a
+floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on `ui.ElevationMid`, `Space(2)` from the
 next. Its content is a 14 glyph (info muted, success `TonePass`, warning `ToneWait`, error `Destructive`), the
 title `TextSM` medium, the description `TextXS` muted, and under the text, starting where it starts, the buttons at
 28: secondary ones lifted, the action strong. The stack grows upward, and a toast comes in and leaves by the bottom edge. A
