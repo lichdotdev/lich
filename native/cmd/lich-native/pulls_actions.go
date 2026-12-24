@@ -107,6 +107,10 @@ func (u *window) togglePulls() {
 // applyPulls carries out what the screen asked for, off the frame.
 func (u *window) applyPulls(act pullsAction) {
 	p := u.pulls
+	if act.close {
+		u.showAgents()
+		return
+	}
 	path := p.project.Path
 	if p.forge() == api.ForgeGitLab {
 		act = mergeRequestAction(act)

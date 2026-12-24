@@ -299,7 +299,7 @@ func (u *window) setCodeFont(family string, size unit.Sp) error {
 	if err := u.review.setFont(family, size); err != nil {
 		return err
 	}
-	return u.pulls.view.files.setFont(family, size)
+	return u.pulls.setCodeFont(family, size)
 }
 
 // onestFamily is the bundled interface face, offered beside the installed

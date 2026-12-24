@@ -16,7 +16,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The facts' column at the island's right edge; an island narrower than
+// The facts' column at the pane's right edge; a pane narrower than
 // factsSplitWidth puts the facts over the conversation.
 var (
 	factsWidth      = unit.Dp(260)
@@ -24,10 +24,10 @@ var (
 )
 
 // besideFacts lays the conversation's column beside the facts, which stand
-// still while it scrolls; on a narrow island over holds the facts for the
+// still while it scrolls; under split over holds the facts for the
 // column to put at its top.
-func besideFacts(gtx C, facts layout.Widget, column func(gtx C, over layout.Widget) D) D {
-	if gtx.Constraints.Max.X < gtx.Dp(factsSplitWidth) {
+func besideFacts(gtx C, split unit.Dp, facts layout.Widget, column func(gtx C, over layout.Widget) D) D {
+	if gtx.Constraints.Max.X < gtx.Dp(split) {
 		return column(gtx, func(gtx C) D {
 			return layout.Inset{Left: pullsPadX, Right: pullsPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, facts)
 		})
