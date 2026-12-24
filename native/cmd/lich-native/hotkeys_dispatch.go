@@ -35,7 +35,7 @@ var hotkeyHandlers = map[hotkeyID]hotkeyHandler{
 	hotkeyRotateSplit:        {(*window).hasLayout, func(u *window, _ C) { u.model.rotateFocused(); u.model.invalidate() }},
 	hotkeyNewSession:         {(*window).canNewSession, (*window).hotkeyNewSession},
 	hotkeyNewWorktree:        {(*window).hasProject, func(u *window, _ C) { u.showWorktreeDialog() }},
-	hotkeyRenameSession:      {(*window).hasActiveSession, (*window).hotkeyRename},
+	hotkeyRenameSession:      {(*window).canRename, (*window).hotkeyRename},
 	hotkeyCloseSession:       {(*window).canCloseActive, (*window).hotkeyClose},
 	hotkeyTogglePin:          {(*window).hasActiveSession, (*window).hotkeyPin},
 	hotkeyOpenTerminal:       {(*window).canOpenTerminal, (*window).hotkeyTerminal},
@@ -45,7 +45,7 @@ var hotkeyHandlers = map[hotkeyID]hotkeyHandler{
 	hotkeyFocusTerminal:      {(*window).hasActiveSession, (*window).hotkeyFocusTerminal},
 	hotkeyNextProject:        {func(u *window) bool { _, ok := u.neighborTab(1); return ok }, func(u *window, _ C) { u.hotkeyTab(1) }},
 	hotkeyPrevProject:        {func(u *window) bool { _, ok := u.neighborTab(-1); return ok }, func(u *window, _ C) { u.hotkeyTab(-1) }},
-	hotkeyToggleSidebar:      {nil, (*window).hotkeySidebar},
+	hotkeyToggleSidebar:      {(*window).hasSidebar, (*window).hotkeySidebar},
 	hotkeyToggleDock:         {nil, (*window).hotkeyDock},
 	hotkeyToggleFullscreen:   {nil, func(u *window, _ C) { u.toggleFullscreen() }},
 	hotkeySearchInFiles:      {(*window).hasProject, (*window).hotkeySearch},
@@ -183,6 +183,8 @@ func (u *window) hasActiveSession() bool {
 func (u *window) canNewSession() bool {
 	return u.hasProject() && u.model.newSessionKind() != ""
 }
+
+func (u *window) canRename() bool { return u.hasActiveSession() && u.hasSidebar() }
 
 // canCloseActive is no ×, which is what the pin withholds: the shortcut
 // withholds it too. Over the stage editor it closes the file instead.

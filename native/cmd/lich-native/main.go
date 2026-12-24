@@ -935,18 +935,12 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	bar := gtx.Dp(topbarHeight)
 	defer op.Offset(image.Pt(0, bar)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, max(gtx.Constraints.Max.Y-bar, 0)))
-	var act sidebarAction
-	column := gtx
-	column.Constraints.Min = image.Point{}
-	edge := layout.Inset{Left: appRailWidth + gutter, Right: gutter, Bottom: gutter}.Layout(column, func(gtx C) D {
-		d, a := u.sidebar.layout(gtx, u.theme, u.model, sidebarActive(v))
-		act = a
-		return d
-	}).Size.X
 	var err error
 	u.toastFloor, u.toastRight = gtx.Dp(gutter), 0
 	u.footer.frame(gtx, v.in)
+	// Before the sidebar: Changes opening takes a full screen down.
 	u.actGit(gtx, v)
+	edge, act := u.sidebarColumn(gtx, v)
 	u.islandAt = image.Pt(edge, bar)
 	u.stage(gtx, edge, func(gtx C) D {
 		return layout.Inset{Right: gutter, Bottom: gutter}.Layout(gtx, func(gtx C) D {
@@ -1215,6 +1209,13 @@ func (u *window) stageRow(gtx C, v stageView) error {
 	if u.channelOnStage(v) {
 		return u.channelStage(gtx, v)
 	}
+	// Services has no dock beside it: it is a full screen.
+	if u.servicesOnScreen(v) {
+		if err := u.island(gtx, v, 0, 0); err != nil {
+			return err
+		}
+		return u.dockPeek(gtx, v)
+	}
 	if d.tab != dockClosed && !v.home {
 		d.shown = d.tab
 	}
@@ -1329,9 +1330,13 @@ func (u *window) layoutGit(gtx C, v stageView) {
 const gutter = unit.Dp(6)
 
 // stage lays the main column out from x, the sidebar's edge, at the width the
-// sidebar leaves it (sidebar.stageReserve), clipped to the window.
+// sidebar leaves it (sidebar.stageReserve), clipped to the window. A full
+// screen takes its width at once and slides with that edge.
 func (u *window) stage(gtx C, x int, w layout.Widget) {
 	width := gtx.Constraints.Max.X - u.sidebar.stageReserve(gtx) - 2*gtx.Dp(gutter) - gtx.Dp(appRailWidth)
+	if u.sidebar.away.open {
+		width = gtx.Constraints.Max.X - gtx.Dp(appRailWidth+gutter)
+	}
 	defer clip.Rect{Min: image.Pt(x, 0), Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
 	defer op.Offset(image.Pt(x, 0)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(max(width, 0), gtx.Constraints.Max.Y))

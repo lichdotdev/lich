@@ -103,8 +103,9 @@ that is not the one on screen, or a surface that opens after the message was sen
 not told. An `inlineEdit` holds the keyboard on its own while it edits, so for one `focus` changes nothing.
 
 While a field holds the keyboard, only shortcuts with ctrl fire; a plain key is typed. Escape hands the keyboard
-back to the surface, and plain shortcuts fire again. So `/` to search is a shortcut whose handler answers with
-`focus`:
+back to the surface, and plain shortcuts fire again. On an extension's own screen, with no field holding the
+keyboard, an Escape that no shortcut takes closes the screen. So `/` to search is a shortcut whose handler
+answers with `focus`:
 
 ```go
 search := extension.Input.New(extension.InputProps{Placeholder: "Search", OnChange: "query"}).WithKey("search")

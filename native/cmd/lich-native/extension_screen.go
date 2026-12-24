@@ -326,6 +326,12 @@ func (s *extensionScreen) layout(gtx C, th *ui.Theme, typing bool) extensionActi
 	if view == extensionLive && !typing && !gtx.Source.Focused(nil) {
 		giveBackKeys(gtx)
 	}
+	// Esc leaves the screen, as it does lich's own, once no shortcut of the
+	// surface, field or menu took it.
+	if !typing && gtx.Source.Focused(nil) && !th.Overlays.Open() && escapePressed(gtx) {
+		s.hide()
+		gtx.Execute(op.InvalidateCmd{})
+	}
 	return act
 }
 

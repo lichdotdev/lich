@@ -1,0 +1,194 @@
+package main
+
+import (
+	"context"
+	"image"
+	"testing"
+	"time"
+
+	"gioui.org/f32"
+	"gioui.org/io/key"
+
+	"github.com/lichdotdev/lich/extension"
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
+
+	"github.com/lichdotdev/lich/api"
+)
+
+// bodyRig is the window under the strip, 1440 wide, on a session's chat.
+func bodyRig(t *testing.T) (*window, *frameRig, *int) {
+	t.Helper()
+	u, r, _ := chatFramesIn(t, api.ViewTerminal, image.Pt(1440, 900), busySession())
+	u.model.activeProject = "p"
+	u.model.setActive(context.Background(), "s1")
+	u.settings = newSettingsScreen(t.Context(), u.client, &u.root, r.invalidate)
+	u.usageView = newUsageScreen(&u.root, t.Context(), func(context.Context, api.UsageReportOptions) (api.UsageReport, error) {
+		return api.UsageReport{}, nil
+	}, r.invalidate)
+	u.extension = newExtensionScreen(&u.model.extensions, &u.root, func(string, extension.Message) {})
+	u.pulls, u.extPanel, u.topbar = new(pullsScreen), new(extensionPanel), newTopbar(&u.root)
+	u.dock = newDock(newCodeTab(u.client, r.invalidate, new(commentStore), func(ui.Toast) {}, func(string, string, int) {}), newArtifactsTab(new(artifactStore)), u.extension)
+	u.dock.artifacts.peers = func(string) []backend.Session { return []backend.Session{{ID: "s1"}} }
+	u.terms.client = u.client
+	u.palette, u.worktree = &commandPalette{}, &worktreeDialog{}
+	u.gate = &spawnGate{probe: &fakeProbe{live: true}, invalidate: r.invalidate, deciding: "another"}
+	u.git = newGitPanel(u.ctx, u.client, &u.root, r.invalidate, func(ui.Toast) {}, "monospace", 12)
+	u.footer.dock, u.footer.git = u.dock, u.git
+	edge := new(int)
+	r.draw = func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.root.Layout(gtx, func(gtx C) D {
+			var err error
+			*edge, _, err = u.body(gtx, u.stageView(gtx.Now))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return D{Size: gtx.Constraints.Max}
+		})
+	}
+	r.settle(t)
+	return u, r, edge
+}
+
+// slid runs the frames a slide takes, and past it.
+func slid(t *testing.T, r *frameRig) {
+	t.Helper()
+	r.frame()
+	r.now = r.now.Add(sidebarMorphDuration + time.Millisecond)
+	r.frames(3)
+}
+
+var bareEdge = int(appRailWidth) + int(gutter)
+
+func TestAScreenOfTheRailTakesTheWindowAndGivesItBack(t *testing.T) {
+	for name, open := range map[string]func(*window){
+		"settings":   func(u *window) { u.settings.open = true },
+		"extensions": func(u *window) { u.toggleExtensionsScreen() },
+		"usage":      func(u *window) { u.usageView.open = true },
+		"extension": func(u *window) {
+			u.model.extensions.list = []backend.Extension{{ID: "board", Status: api.ExtensionRunning, Surfaces: []backend.ExtensionSurface{{ID: "main"}}}}
+			u.extension.show(extensionKey{"board", "main"})
+		},
+		"services": func(u *window) { u.model.openServices("p") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			u, r, edge := bodyRig(t)
+			beside, width := *edge, u.sidebar.widthRem
+			drawnNew := i18n.T("sidebar.sessionSidebar.newSessionButton")
+			if beside <= bareEdge || !r.shows(drawnNew) {
+				t.Fatalf("no sidebar to take down: the stage starts at %d:\n%s", beside, r.drawn())
+			}
+			u.dock.tab = dockArtifacts
+			open(u)
+			r.frame()
+			r.now = r.now.Add(sidebarMorphDuration / 2)
+			r.frame()
+			if *edge <= bareEdge || *edge >= beside {
+				t.Errorf("halfway the stage starts at %d, want between %d and %d", *edge, bareEdge, beside)
+			}
+			slid(t, r)
+			if *edge != bareEdge || u.islandAt.X != bareEdge {
+				t.Errorf("the stage starts at %d, its island at %d, want %d", *edge, u.islandAt.X, bareEdge)
+			}
+			if r.shows(drawnNew) {
+				t.Errorf("the sidebar is still drawn:\n%s", r.drawn())
+			}
+			if r.shows(i18n.T("dock.artifacts.empty")) {
+				t.Error("the dock is drawn under the screen")
+			}
+			if u.hasSidebar() || u.canRename() {
+				t.Error("the sidebar's shortcuts still act")
+			}
+			u.showAgents()
+			slid(t, r)
+			if *edge != beside || !r.shows(drawnNew) || u.sidebar.widthRem != width || !u.sidebar.open {
+				t.Errorf("back on Agents the stage starts at %d, open %v, %v wide; want %d, open, %v",
+					*edge, u.sidebar.open, u.sidebar.widthRem, beside, width)
+			}
+		})
+	}
+}
+
+func TestEscapeLeavesAnExtensionsScreen(t *testing.T) {
+	u, r, edge := bodyRig(t)
+	beside := *edge
+	u.model.extensions.list = []backend.Extension{{ID: "board", Status: api.ExtensionRunning, Surfaces: []backend.ExtensionSurface{{ID: "main"}}}}
+	u.extension.show(extensionKey{"board", "main"})
+	slid(t, r)
+	r.chord(key.NameEscape, 0)
+	slid(t, r)
+	if u.extension.open || *edge != beside {
+		t.Errorf("after Escape open %v, the stage at %d; want closed, at %d", u.extension.open, *edge, beside)
+	}
+}
+
+// A collapsed sidebar comes out on hover, and must not under a full screen.
+func TestACollapsedSidebarStaysInUnderAFullScreen(t *testing.T) {
+	u, r, edge := bodyRig(t)
+	u.sidebar.open = false
+	r.settle(t)
+	rail := *edge
+	u.settings.open = true
+	slid(t, r)
+	r.hover(f32.Pt(float32(bareEdge+10), 400))
+	r.now = r.now.Add(peekOpenDelay)
+	r.settle(t)
+	if u.sidebar.peek.out {
+		t.Fatal("the collapsed sidebar came out over the screen")
+	}
+	u.showAgents()
+	slid(t, r)
+	if *edge != rail || u.sidebar.open {
+		t.Errorf("back at %d, open %v, want the rail's %d", *edge, u.sidebar.open, rail)
+	}
+}
+
+func TestChangesAndPullsKeepTheSidebar(t *testing.T) {
+	for name, open := range map[string]func(*window){
+		"changes": func(u *window) { u.git.open = true },
+		"pulls":   func(u *window) { u.pulls.open = true },
+	} {
+		u, _, _ := bodyRig(t)
+		u.model.openServices("p")
+		open(u)
+		if u.fullScreen() {
+			t.Errorf("%s took the sidebar down", name)
+		}
+	}
+}
+
+func TestTheTabsStartOnTheIslandsEdgeClearOfTheWindowsButtons(t *testing.T) {
+	for name, c := range map[string]struct {
+		caption captionLayout
+		want    int
+	}{
+		"linux": {captionLayout{}, bareEdge},
+		"macOS": {captionLayout{leftReserve: 78}, 78 + int(appRailWidth+barGap)},
+	} {
+		bar := newTopbar(&ui.Root{})
+		f := topbarFrame{stripX: bareEdge, caption: c.caption, tabs: []projectTab{{ID: "p", Name: "lich"}}}
+		newFrameRig(image.Pt(1440, int(topbarHeight)), func(gtx C, th *ui.Theme) { bar.layout(gtx, th, f) }).frame()
+		if got := bar.laid[0].rect.Min.X; got != c.want {
+			t.Errorf("%s: the first tab starts at %d, want %d", name, got, c.want)
+		}
+	}
+}
+
+// At 1440 wide the drawing's catalog has four columns, and a form its cap.
+func TestAFullScreensCardsAndFormAtTheDrawingsWidth(t *testing.T) {
+	u, r, _ := bodyRig(t)
+	pane := 1440 - bareEdge - int(gutter) - 2*int(ui.Space(4))
+	var cards, form int
+	r.draw = func(gtx C, th *ui.Theme) {
+		gtx.Constraints.Max.X = pane
+		cards = catalogColumns(gtx, pane)
+		u.settings.section = sectionProviders
+		u.settings.readingColumn(gtx, func(gtx C) D { form = gtx.Constraints.Max.X; return D{} })
+	}
+	r.frame()
+	if cards != 4 || form != int(settingsColumn) {
+		t.Errorf("%d columns, a form %d wide; want 4 and %d", cards, form, int(settingsColumn))
+	}
+}
