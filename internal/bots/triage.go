@@ -139,7 +139,7 @@ func (s *Service) triagePrompt(c api.Channel, msg api.ChannelMessage, members []
 	}
 	thread = slices.DeleteFunc(thread, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
 	lines := make([]string, 0, len(thread))
-	for _, m := range newestUnder(thread[max(0, len(thread)-seatHistory):], wakeBudget) {
+	for _, m := range newestUnder(s.inWords(thread[max(0, len(thread)-seatHistory):]), wakeBudget) {
 		lines = append(lines, s.messageElement(m).Text)
 	}
 	return fmt.Sprintf(prompt.For(s.relay.Lang()).ChannelTriage, c.Name, strings.TrimRight(list.String(), "\n"),

@@ -148,6 +148,24 @@ func TestChannelWorkedLineShowsTheFace(t *testing.T) {
 	writeShot(t, r, "channel-worked-face.png")
 }
 
+// A member joining or leaving is a line under its face, by the name it had,
+// a bot deleted since included. Drawn for a look (LICH_SHOT_DIR).
+func TestChannelSaysWhoJoinedAndLeft(t *testing.T) {
+	now := time.Now().Unix()
+	u, r, _ := channelFrames(t,
+		api.ChannelMessage{ID: 1, Kind: api.MessagePost, Text: "Fix the launch banner.", At: now},
+		api.ChannelMessage{ID: 2, Kind: api.MessageJoined, Author: "forge", AuthorLabel: "Forge", At: now},
+		api.ChannelMessage{ID: 3, Kind: api.MessageLeft, Author: "deleted", AuthorLabel: "Cleber", At: now},
+	)
+	u.model.projects = []backend.Project{{ID: "p", Path: "/wt", Sessions: []backend.Session{{ID: "forge", Kind: "codex", Label: "Forge"}}}}
+	u.model.bots.set("", []api.Bot{{SessionID: "forge", Role: "Builder", Look: "smith"}})
+	r.settle(t)
+	if !r.showsAll("Forge joined", "Cleber left") {
+		t.Errorf("the thread lacks who joined or left:\n%s", r.drawn())
+	}
+	writeShot(t, r, "channel-joined-left.png")
+}
+
 // A long thread takes a column for its scrollbar instead of laying it over
 // the messages, whose time stamps end at the right. Drawn for a look
 // (LICH_SHOT_DIR).

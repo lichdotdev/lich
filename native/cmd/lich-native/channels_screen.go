@@ -215,7 +215,7 @@ func threadGap(prev, m api.ChannelMessage) unit.Dp {
 
 // channelLine is the last of msgs: the person's in a balloon at the right, a
 // member's under its mark, name, role and time, a handoff as its sender's
-// message, a stopped chain as a thread event. n is how long the whole thread is.
+// message, anything else as a thread event. n is how long the whole thread is.
 func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, msgs []api.ChannelMessage, n int) D {
 	m := msgs[len(msgs)-1]
 	switch m.Kind {
@@ -226,6 +226,10 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		mark := func(gtx C) D { return workedFace(gtx, th, sv) }
 		text := i18n.T("bots.channels.worked", i18n.Args{"name": m.AuthorLabel, "duration": formatAge(time.Duration(m.Seconds) * time.Second)})
 		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
+	case api.MessageJoined:
+		return u.memberEvent(gtx, th, m, i18n.T("bots.channels.joined", i18n.Args{"name": m.AuthorLabel}))
+	case api.MessageLeft:
+		return u.memberEvent(gtx, th, m, i18n.T("bots.channels.left", i18n.Args{"name": m.AuthorLabel}))
 	}
 	upTo := func() string { return channelMarkdown(msgs) }
 	if m.Author == "" {
@@ -338,7 +342,15 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 	return open.Layout(gtx, line)
 }
 
-// workedFace is the look of the member a worked line names, still, or its
+// memberEvent is text under the face of m's author, with no session to open:
+// one that left has none here.
+func (u *window) memberEvent(gtx C, th *ui.Theme, m api.ChannelMessage, text string) D {
+	sv, _ := u.model.sessionViewOf(m.Author)
+	mark := func(gtx C) D { return workedFace(gtx, th, sv) }
+	return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", mark, th.MutedForeground, text, "")
+}
+
+// workedFace is the look of the member a thread event names, still, or its
 // provider's mark when it is a bot no more. The face fills the event's lead and takes
 // only the glyph's height: the row stands as tall as the other events.
 func workedFace(gtx C, th *ui.Theme, sv sessionView) D {

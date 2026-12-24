@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -35,6 +36,8 @@ type channelWait struct {
 	since     time.Time
 	chased    int
 	root      int64
+	// left is the name on had when it left the channel, "" while it is there.
+	left string
 }
 
 // waitTarget is whom a post's waiting_on names in c: a member other than
@@ -115,6 +118,20 @@ func (s *Service) answerWaits(channelID, author string) []string {
 	return waiters
 }
 
+// leftWaits ends the wait member, out of channelID, had declared there, and
+// leaves the ones on it a single chase: nobody else would wake the waiter, whose
+// task needs another way. label is the name member had, which may be gone by then.
+func (s *Service) leftWaits(channelID, member, label string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.waits, wakeKey(channelID, member))
+	for _, w := range s.waits {
+		if w.channelID == channelID && w.on == member {
+			w.left, w.chased = label, max(w.chased, followUpLimit-1)
+		}
+	}
+}
+
 // wakeWaiters adds to a message's targets, addressed, the members of c that
 // waited on its author: what they waited for may be in it, named or not.
 func (s *Service) wakeWaiters(c api.Channel, author string, targets []string, addressed map[string]bool) []string {
@@ -145,12 +162,25 @@ func (s *Service) chaseWaits(now time.Time) {
 		}
 		w.chased++
 		w.since = now
-		due = append(due, &wake{channelID: w.channelID, member: w.member, root: w.root, addressed: true, chase: true, waitingOn: w.on})
+		due = append(due, &wake{channelID: w.channelID, member: w.member, root: w.root, addressed: true, chase: true, waitingOn: w.on, waitedLeft: w.left})
 	}
 	s.mu.Unlock()
 	for _, w := range due {
 		s.wakeMember(w)
 	}
+}
+
+// chaseText is what wakes w's member to chase its wait in c, and that whom it
+// waits on is no longer there.
+func (s *Service) chaseText(c api.Channel, w *wake) string {
+	words := prompt.For(s.relay.Lang())
+	on := memberName(cmp.Or(w.waitedLeft, s.waitedLabel(w.waitingOn)))
+	text := fmt.Sprintf(words.ChannelChase, c.Name, on, int(followUpAfter.Minutes()), ToolChannelPost)
+	here := slices.ContainsFunc(c.Members, func(m api.ChannelMember) bool { return m.SessionID == w.waitingOn })
+	if w.waitingOn != "" && !here {
+		text += " " + fmt.Sprintf(words.ChannelLeft, on)
+	}
+	return text
 }
 
 // waitedLabel names whom a wait is on, as the member reads it.

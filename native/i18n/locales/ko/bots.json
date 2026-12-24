@@ -157,6 +157,8 @@
     "members": "멤버",
     "first": "첫 번째",
     "worked": "{name}이(가) 자기 세션에서 {duration} 작업했습니다",
+    "joined": "{name}이(가) 들어왔습니다",
+    "left": "{name}이(가) 나갔습니다",
     "waitingOn": {
       "other": "세션 {count}개를 기다리는 중"
     },

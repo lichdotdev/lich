@@ -78,14 +78,16 @@ type wake struct {
 	// held one already waited its turn.
 	fresh bool
 	// chase is a wake for a wait its member declared and nobody answered
-	// (chaseWaits); waitingOn is whom it waits on, "" the person.
-	chase     bool
-	waitingOn string
-	busy      bool
-	posted    bool
-	woken     time.Time
-	started   time.Time
-	held      heldTime
+	// (chaseWaits); waitingOn is whom it waits on, "" the person, and waitedLeft
+	// the name it had when it left the channel, "" for one still there.
+	chase      bool
+	waitingOn  string
+	waitedLeft string
+	busy       bool
+	posted     bool
+	woken      time.Time
+	started    time.Time
+	held       heldTime
 }
 
 func wakeKey(channelID, member string) string { return channelID + "/" + member }
@@ -221,13 +223,14 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (poste
 	s.returned[key] = id
 	s.mu.Unlock()
 	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID <= since || u.ID >= id })
-	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, id, nil
+	return api.ChannelPosted{Missed: s.asRead(from, before), Older: older}, id, nil
 }
 
 // unread is the newest readLimit of what member has not read in channelID,
 // oldest first, and how many older unread ones it leaves out.
 func (s *Service) unread(channelID, member string) ([]api.ChannelMessage, int, error) {
 	msgs, err := s.store.Unread(channelID, member, readLimit)
+	msgs = s.inWords(msgs)
 	if err != nil || len(msgs) < readLimit {
 		return msgs, 0, err
 	}
@@ -369,15 +372,15 @@ func (s *Service) seatFiles(seat string, msgs []api.ChannelMessage) []api.DropAt
 // on the first wake of its conversation, the newest of its unread thread under
 // wakeBudget, and where its files are; kept is the messages it carries.
 // Nothing is marked read here: the wake may not go. "" when the member has
-// read it all meanwhile (a channel_post answers with what it missed), unless
-// it is a chase, which has its own news.
+// read all that was said meanwhile (a channel_post answers with what it missed),
+// unless it is a chase, which has its own news.
 func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage) {
 	words := prompt.For(s.relay.Lang())
 	unread, cut, err := s.unread(c.ID, w.member)
 	if err != nil {
 		slog.Warn("bots: read a member's unread", "err", err)
 	}
-	if len(unread) == 0 && !w.chase {
+	if cut == 0 && nothingSaid(unread) && !w.chase {
 		return "", nil
 	}
 	briefed := s.isBriefed(w.seat)
@@ -391,7 +394,7 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 		summary, topic = fmt.Sprintf(addressed, c.Name, ToolChannelPost), relay.TopicChannelTask
 	}
 	if w.chase {
-		summary = fmt.Sprintf(words.ChannelChase, c.Name, s.waitedLabel(w.waitingOn), int(followUpAfter.Minutes()), ToolChannelPost)
+		summary = s.chaseText(c, w)
 	}
 	if !briefed {
 		summary += " " + s.seatBrief(c, w.member)
@@ -405,11 +408,11 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 }
 
 // seatBrief is what a seat's conversation is told once: who it is, its
-// files, the conduct and its skills.
+// files, who is in the channel, the conduct and its skills.
 func (s *Service) seatBrief(c api.Channel, member string) string {
 	lang, dir := s.relay.Lang(), s.notesDir(member)
 	return fmt.Sprintf(prompt.For(lang).ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
-		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + conductNote(lang) + " " + skillsNote(s.homeOf(member), lang)
+		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + s.membersNow(c) + " " + conductNote(lang) + " " + skillsNote(s.homeOf(member), lang)
 }
 
 // notesOver is overCeiling for member's memory and its notes on c.
@@ -466,7 +469,7 @@ func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.E
 		slog.Warn("bots: read a channel's earlier messages", "err", err)
 	}
 	msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
-	msgs = msgs[max(0, len(msgs)-seatHistory):]
+	msgs = s.inWords(msgs[max(0, len(msgs)-seatHistory):])
 	start := len(msgs)
 	for start > 0 && len(msgs[start-1].Text) <= budget {
 		budget -= len(msgs[start-1].Text)
@@ -562,6 +565,9 @@ func newestUnder(msgs []api.ChannelMessage, budget int) []api.ChannelMessage {
 // messageElement is m as a member reads it: a task handed on is its author's
 // message to whom it went; the wake says whether it is addressed to the reader.
 func (s *Service) messageElement(m api.ChannelMessage) relay.Element {
+	if text, ok := s.membershipText(m); ok {
+		return relay.Element{Tag: "message", Text: text}
+	}
 	author := m.AuthorLabel
 	if m.Author == "" {
 		author = prompt.For(s.relay.Lang()).ChannelPerson
@@ -674,7 +680,7 @@ func (s *Service) deliverWake(w *wake) {
 	}
 	// A member that read everything meanwhile (a round's restart) is passed
 	// over before its seat is started for nothing.
-	if n, err := s.store.CountUnread(c.ID, w.member); err == nil && n == 0 && !w.chase {
+	if unread, cut, err := s.unread(c.ID, w.member); err == nil && cut == 0 && nothingSaid(unread) && !w.chase {
 		s.dropWake(w)
 		return
 	}

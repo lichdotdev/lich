@@ -259,7 +259,12 @@ channel left with no member, where nothing answers until you add one. A channel 
 everyone: yours wakes every member, one at a time, and each reads the new messages and decides whether to
 answer, while a member's (a post, the final message posted for it, a handoff) wakes only the members it
 addresses, at once. The rest read it with their next wake or notice, which carries what they have unread. The
-lines saying how long a member worked or that a chain stopped wake nobody.
+lines saying how long a member worked, that a chain stopped or that a member joined or left wake nobody.
+
+A member joining or leaving is a line of the thread, whoever did it: you, an agent with `edit_channel`, or a bot
+losing its role. The others read it with their next wake or notice, in `channel_read` and in what `channel_post`
+answers, where it says one that left no longer reads the channel, so an `@` reaches nobody. The line keeps the
+name the bot had then, is not unread for you, and the members a channel is made with get none.
 
 Your message goes round the members in the channel's order, its First first: the next member is woken only
 when the one before ended its turn, by posting, by staying quiet or on a deadline, and its wake carries what
@@ -293,9 +298,9 @@ and channel: the first wake there opens it beside the member's session, on the s
 account, and names it `Atlas #launch`. The member's own session stays your conversation with it alone, and its
 seats in other channels know nothing of this one. What ties them together is the files every one of them reads:
 `INSTRUCTIONS.md`, `MEMORY.md` and a `CHANNEL-<name>.md` per channel, all in the member's home,
-which the first wake of a seat's conversation names and tells the agent to read first and keep current, with the
-member's conduct and skills; later wakes in that conversation carry only a line and the messages. A seat stops 30
-minutes after its last turn, and its next wake starts a new conversation rather than re-reading the old one: what
+which the first wake of a seat's conversation names and tells the agent to read first and keep current, with who
+the channel's members are now, by name and role, and the member's conduct and skills; later wakes in that
+conversation carry only a line and the messages. A seat stops 30 minutes after its last turn, and its next wake starts a new conversation rather than re-reading the old one: what
 the member keeps from one to the next is what it wrote in those files. A busy channel never idles that long, so a
 seat whose conversation holds 120,000 tokens or more also starts a new one at its next wake, once no turn runs in
 it. The first wake of a new conversation hands it, besides the brief, up to 20 messages before the ones it
@@ -345,8 +350,9 @@ tools.
 A post that leaves its member waiting on someone says so with `channel_post`'s `waiting_on`: another member's
 label, or `person`. A member named there is woken as if named with @, and the next message of the one waited on
 wakes the waiter as addressed, named or not. When nothing comes from them for 15 minutes the waiter is woken to
-chase it, at most twice for one wait; its next post without `waiting_on` ends the wait. A wait on you raises a
-desktop notification when the window is not open. Separately, a seat that sent a worker an errand stays running
+chase it, at most twice for one wait; its next post without `waiting_on` ends the wait. When the one
+waited on leaves the channel, the waiter is chased once more at most, on time, and told it left; a leaver's own wait
+ends. A wait on you raises a desktop notification when the window is not open. Separately, a seat that sent a worker an errand stays running
 past its 30 idle minutes until the outcome is back, so the result always lands in a seat that can answer it.
 
 An agent opens a channel with `create_channel` and changes one it is a member of with `edit_channel`: members

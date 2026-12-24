@@ -161,6 +161,8 @@
     "members": "Membros",
     "first": "Primeiro",
     "worked": "{name} trabalhou {duration} na sessão dele",
+    "joined": "{name} entrou",
+    "left": "{name} saiu",
     "waitingOn": {
       "one": "Esperando {count} sessão",
       "other": "Esperando {count} sessões"
