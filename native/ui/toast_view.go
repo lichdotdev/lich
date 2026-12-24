@@ -44,6 +44,12 @@ var (
 	toastOffsetBottom = Space(12)
 )
 
+// ToastWidth is how wide a toast is where nothing narrows it.
+func ToastWidth() unit.Dp { return toastWidth }
+
+// ToastSide is how far a stack stands from the side edge of what it is given.
+func ToastSide() unit.Dp { return toastOffsetSide }
+
 // ToastPosition is sonner's position prop: the corner a Toaster stacks in.
 // The zero value is top-right, sonner's own default.
 type ToastPosition int
@@ -141,7 +147,36 @@ type ToasterStyle struct {
 	// in pixels: what the window keeps there and the gap over it. 0 is
 	// toastOffsetBottom.
 	Bottom int
-	theme  *Theme
+	// Width is each toast's width, in pixels; 0 is sonner's.
+	Width int
+	// Top is the line a bottom stack stays under: however high Bottom stands
+	// it, it comes down as far as its own height asks. 0 is none.
+	Top int
+	// Covered is something over the stack's place: nothing is drawn or takes
+	// a click, and the toasts keep the time they have left.
+	Covered bool
+	theme   *Theme
+}
+
+func (s ToasterStyle) width(gtx C) int {
+	if s.Width > 0 {
+		return s.Width
+	}
+	return gtx.Dp(toastWidth)
+}
+
+// comedown is how far a bottom stack placed at y goes down to stay under Top.
+func (s ToasterStyle) comedown(y int) int {
+	if s.Top == 0 || !s.Position.bottom() {
+		return 0
+	}
+	highest := 0
+	for _, e := range s.State.stack.entries {
+		if e.view.alpha > 0 {
+			highest = min(highest, boundsOf(e.view.place, e.view.boxSize).Min.Y)
+		}
+	}
+	return max(s.Top-(y+highest), 0)
 }
 
 // Toaster is sonner's Toaster over state.
@@ -166,11 +201,11 @@ func (s ToasterStyle) frame(gtx C) []func() {
 	t := s.State
 	t.readHover(gtx)
 	clicked := s.readEntries(gtx)
-	t.stack.pause(t.hovered || t.pressed || t.hidden, gtx.Now)
+	t.stack.pause(t.hovered || t.pressed || t.hidden || s.Covered, gtx.Now)
 	if wake := t.stack.advance(gtx.Now); !wake.IsZero() {
 		gtx.Execute(op.InvalidateCmd{At: wake})
 	}
-	if len(t.stack.entries) == 0 {
+	if len(t.stack.entries) == 0 || s.Covered {
 		t.hovered, t.pressed, t.covers = false, false, t.covers[:0]
 		return clicked
 	}
@@ -180,6 +215,10 @@ func (s ToasterStyle) frame(gtx C) []func() {
 	if s.Position.bottom() && s.Bottom > 0 {
 		at.Y = gtx.Constraints.Max.Y - s.Bottom
 	}
+	if !s.Position.left() {
+		at.X += gtx.Dp(toastWidth) - s.width(gtx)
+	}
+	at.Y += s.comedown(at.Y)
 	off := op.Offset(at).Push(gtx.Ops)
 	entries := t.stack.entries
 	t.covers = t.covers[:0]
