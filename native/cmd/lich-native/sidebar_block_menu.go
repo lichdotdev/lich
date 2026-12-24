@@ -18,14 +18,14 @@ var (
 // launchEntries is SessionLaunchMenuItems without its Worktree and Run items
 // and its sandbox step: every enabled provider, then a terminal. open gets the
 // kind, "shell" for the terminal.
-func launchEntries(providers []launchProvider, terminal string, open func(kind string)) []ui.MenuEntry {
+func launchEntries(providers []launchProvider, open func(kind string)) []ui.MenuEntry {
 	entries := make([]ui.MenuEntry, 0, len(providers)+2)
 	for _, p := range providers {
 		entries = append(entries, ui.MenuEntry{Label: p.name, Mark: menuMark(p.id), OnClick: func() { open(p.id) }})
 	}
 	return append(entries,
 		ui.MenuEntry{Kind: ui.MenuSeparator},
-		ui.MenuEntry{Label: terminal, Icon: icLaunchTerminal, OnClick: func() { open("shell") }},
+		ui.MenuEntry{Label: i18n.T("sidebar.sessionLaunchMenuItems.terminal"), Icon: icLaunchTerminal, OnClick: func() { open("shell") }},
 	)
 }
 
@@ -87,13 +87,13 @@ func folderLaunchEntries(folder string, checkouts []launchCheckout, providers []
 	heading := ui.MenuEntry{Kind: ui.MenuLabel, Label: folderLaunchHeading(folder, checkouts)}
 	if len(checkouts) == 1 {
 		only := checkouts[0]
-		return append([]ui.MenuEntry{heading}, launchEntries(providers, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) { open(kind, only.path) })...)
+		return append([]ui.MenuEntry{heading}, launchEntries(providers, func(kind string) { open(kind, only.path) })...)
 	}
 	entries := []ui.MenuEntry{heading}
 	for _, c := range checkouts {
 		entries = append(entries, ui.MenuEntry{
 			Kind: ui.MenuSubTrigger, Label: c.label, Icon: icCheckout,
-			Sub: launchEntries(providers, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) { open(kind, c.path) }),
+			Sub: launchEntries(providers, func(kind string) { open(kind, c.path) }),
 		})
 	}
 	return entries
@@ -110,7 +110,7 @@ func blockLaunch(b blockView, providers []launchProvider, act *sidebarAction) []
 			act.launch = launchRequest{kind: kind, dir: dir, folder: b.folder}
 		})
 	}
-	return launchEntries(providers, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) { act.launch = launchRequest{kind: kind, dir: b.path} })
+	return launchEntries(providers, func(kind string) { act.launch = launchRequest{kind: kind, dir: b.path} })
 }
 
 // blockMenuHooks are the header's ways to act on its own state rather than

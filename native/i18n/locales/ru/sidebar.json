@@ -104,7 +104,6 @@
   "sessionLaunchMenuItems": {
     "session": "Сессия",
     "terminal": "Терминал",
-    "newTerminal": "Новый терминал",
     "worktree": "Worktree"
   },
   "folderLaunchMenuItems": {
