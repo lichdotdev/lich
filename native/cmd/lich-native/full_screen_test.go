@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"image"
+	"image/color"
 	"testing"
 	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/extension"
 	"github.com/lichdotdev/lich/native/backend"
@@ -187,6 +189,64 @@ func TestOpenTerminalBringsTheSidebarBack(t *testing.T) {
 		if u.fullScreen() {
 			t.Errorf("%s stayed up over the new terminal", screen)
 		}
+	}
+}
+
+// lich draws an island under its own states alone: a live surface, and its
+// last tree dimmed through a restart, draw their own on the canvas.
+func TestOnlyLichsOwnStatesStandOnAnIsland(t *testing.T) {
+	for name, c := range map[string]struct {
+		status string
+		tree   bool
+		island bool
+	}{
+		"starting":               {api.ExtensionRunning, false, true},
+		"restarting, never drew": {api.ExtensionRestarting, false, true},
+		"stopped":                {api.ExtensionFailed, true, true},
+		"live":                   {api.ExtensionRunning, true, false},
+		"restarting":             {api.ExtensionRestarting, true, false},
+	} {
+		key := extensionKey{"board", "main"}
+		store := &extensionStore{list: []backend.Extension{{ID: "board", Status: c.status, Surfaces: []backend.ExtensionSurface{{ID: "main"}}}}}
+		if c.tree {
+			store.renders = map[extensionKey]extension.RenderData{key: {Surface: "main", Root: extension.Box.New(extension.BoxProps{})}}
+		}
+		s := newExtensionScreen(store, &ui.Root{}, func(string, extension.Message) {})
+		s.show(key)
+		var canvas, island color.NRGBA
+		r := newFrameRig(image.Pt(600, 400), func(gtx C, th *ui.Theme) {
+			canvas, island = th.Canvas, th.Sidebar
+			paint.Fill(gtx.Ops, canvas)
+			s.layout(gtx, th, false)
+		})
+		r.frame()
+		want := canvas
+		if c.island {
+			want = island
+		}
+		if got := renderRig(t, r).RGBAAt(20, 20); !inkNear(got, want) {
+			t.Errorf("%s: %v under the screen, want %v", name, got, want)
+		}
+	}
+}
+
+// An extension's screen keeps the project's tab lit, and a click on it goes
+// back to the sessions.
+func TestTheLitTabLeavesAnExtensionsScreen(t *testing.T) {
+	u, _, _ := bodyRig(t)
+	u.extension.show(extensionKey{"board", "main"})
+	u.caption.Store(&captionLayout{})
+	f := u.topbarFrame(C{}, u.stageView(time.Time{}), bareEdge)
+	if f.active != "p" {
+		t.Fatalf("the lit tab is %q, want p", f.active)
+	}
+	bar := newTopbar(&ui.Root{})
+	f.tabs = []projectTab{{ID: "p", Name: "lich"}}
+	r := newFrameRig(image.Pt(600, 60), func(gtx C, th *ui.Theme) { u.applyTopbar(bar.layout(gtx, th, f)) })
+	r.frame()
+	r.click(t, r.at(t, "lich"))
+	if u.extension.open {
+		t.Error("a click on the lit tab left the screen open")
 	}
 }
 

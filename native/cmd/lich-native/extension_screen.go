@@ -322,7 +322,18 @@ func (s *extensionScreen) layout(gtx C, th *ui.Theme, typing bool) extensionActi
 			s.send(ext.ID, extension.FireEvent.New(extension.EventData{Handler: h}))
 		}
 	}
-	act := s.draw(gtx, th, ext, s.shown, view, tree.Root)
+	var act extensionAction
+	draw := func(gtx C, th *ui.Theme) D {
+		act = s.draw(gtx, th, ext, s.shown, view, tree.Root)
+		return D{Size: gtx.Constraints.Max}
+	}
+	// lich's own states stand on its island; a tree, dimmed or not, draws the
+	// extension's.
+	if view == extensionStarting || view == extensionFailed {
+		pullsIsland(gtx, th, th.Sidebar, draw)
+	} else {
+		draw(gtx, th)
+	}
 	if view == extensionLive && !typing && !gtx.Source.Focused(nil) {
 		giveBackKeys(gtx)
 	}

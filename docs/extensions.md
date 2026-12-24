@@ -61,6 +61,8 @@ release tag, or the folder, it came from. Do not ship a file by that name.
   from the app rail at the window's left, `dock` for a tab of the dock beside the terminal, `panel` for a panel rising from the
   stage's foot (see [Dock and panel surfaces](#dock-and-panel-surfaces)). A lich older than
   `place` shows every surface as a full screen.
+- A full screen's ground is the window's canvas, with no island around it, so the tree draws its own: a `box` with
+  `background` (`sidebar`, or `background`) and `radius` 12, and a `gap` of 6 between two.
 - A surface's `icon` names a glyph from the sets the window draws: a Lucide name, `lobe:name` or `devicon:name`.
   `iconFile`, when set, is the extension's own picture, drawn in place of `icon` on the app rail and in Extensions:
   a PNG of at most 256 KB and 512 × 512 pixels, centered on a square, under the same path rules as

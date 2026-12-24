@@ -487,6 +487,9 @@ own layout takes the window.
   leads to a session (a card, pane or terminal shortcut, Search in files, a split, a notification, the palette, a
   guide) brings the sidebar back with it.
 - **No dock and no extension panel** under a full screen; both return as they were.
+- **An extension's screen has an island only where lich draws it:** starting and stopped. A live surface, and its
+  last tree dimmed through a restart, sit on the canvas and draw their own islands. The project's tab stays lit
+  over it, as over the others, and a click on it goes back to the sessions.
 - **Width goes to columns, not to stretched rows.** The extension and theme cards take as many columns as fit; a
   Settings form keeps its 760 cap.
 
