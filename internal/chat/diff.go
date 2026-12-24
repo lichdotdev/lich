@@ -2,8 +2,6 @@ package chat
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -22,7 +20,7 @@ type diffOp struct {
 }
 
 // unifiedDiff is old against next as git prints it: the lines that changed,
-// diffContext kept lines around them, numbered from where old sits in path.
+// diffContext kept lines around them, numbered from where old starts.
 func unifiedDiff(path, old, next string) string {
 	if old == next {
 		return ""
@@ -33,30 +31,8 @@ func unifiedDiff(path, old, next string) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "--- %s\n+++ %s\n", from, to)
-	writeHunks(&b, lineOps(diffLines(old), diffLines(next)), snippetLine(path, old, next))
+	writeHunks(&b, lineOps(diffLines(old), diffLines(next)), 1, 1, diffContext)
 	return b.String()
-}
-
-// snippetLine is the line old starts on in path as it is on disk, or next
-// once the edit is made; 1 when the file holds neither.
-//
-// shortcut: the first place the text is found; an edit of a stretch the file
-// repeats is numbered from its first copy.
-func snippetLine(path, old, next string) int {
-	if old == "" || !filepath.IsAbs(path) {
-		return 1
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return 1
-	}
-	text := string(data)
-	for _, s := range []string{old, next} {
-		if i := strings.Index(text, s); s != "" && i >= 0 {
-			return strings.Count(text[:i], "\n") + 1
-		}
-	}
-	return 1
 }
 
 // lineOps is a over b line by line: the lines both start and end on kept, the
@@ -122,9 +98,9 @@ func middleOps(a, b []string) []diffOp {
 	return ops
 }
 
-// writeHunks writes ops as hunks, the changes no more than twice diffContext
-// kept lines apart sharing one, numbered from line at on both sides.
-func writeHunks(b *strings.Builder, ops []diffOp, at int) {
+// writeHunks writes ops as hunks, the changes no more than twice context kept
+// lines apart sharing one, numbered from oldAt and newAt.
+func writeHunks(b *strings.Builder, ops []diffOp, oldAt, newAt, context int) {
 	oldBefore, newBefore := make([]int, len(ops)+1), make([]int, len(ops)+1)
 	for i, op := range ops {
 		oldBefore[i+1], newBefore[i+1] = oldBefore[i], newBefore[i]
@@ -140,10 +116,10 @@ func writeHunks(b *strings.Builder, ops []diffOp, at int) {
 			i++
 			continue
 		}
-		start, stop := max(0, i-diffContext), min(len(ops), hunkEnd(ops, i)+diffContext)
+		start, stop := max(0, i-context), min(len(ops), hunkEnd(ops, i, context)+context)
 		fmt.Fprintf(b, "@@ -%s +%s @@\n",
-			hunkSide(at+oldBefore[start], oldBefore[stop]-oldBefore[start]),
-			hunkSide(at+newBefore[start], newBefore[stop]-newBefore[start]))
+			hunkSide(oldAt+oldBefore[start], oldBefore[stop]-oldBefore[start]),
+			hunkSide(newAt+newBefore[start], newBefore[stop]-newBefore[start]))
 		for _, op := range ops[start:stop] {
 			b.WriteString(string(op.kind) + op.text + "\n")
 		}
@@ -153,7 +129,7 @@ func writeHunks(b *strings.Builder, ops []diffOp, at int) {
 
 // hunkEnd is where the hunk holding the change at i ends: past its last change
 // before a run of kept lines too long to bridge.
-func hunkEnd(ops []diffOp, i int) int {
+func hunkEnd(ops []diffOp, i, context int) int {
 	end := i
 	for end < len(ops) {
 		if ops[end].kind != ' ' {
@@ -164,7 +140,7 @@ func hunkEnd(ops []diffOp, i int) int {
 		for run < len(ops) && ops[run].kind == ' ' {
 			run++
 		}
-		if run == len(ops) || run-end > 2*diffContext {
+		if run == len(ops) || run-end > 2*context {
 			break
 		}
 		end = run

@@ -46,9 +46,17 @@ var acpStates = map[string]string{
 	"failed":      api.ToolFailed,
 }
 
+// acpRuns is what a call's state says of whether its edit ran.
+var acpRuns = map[string]editRun{
+	api.ToolPending: editWaiting,
+	api.ToolDone:    editRan,
+	api.ToolFailed:  editWaiting,
+}
+
 // call is prev with what this report adds: an update repeats only the fields
-// that changed.
-func (t acpToolCall) call(prev api.ChatToolCall) api.ChatToolCall {
+// that changed. A diff is placed by its file, relative to cwd, except on a
+// conversation read back, whose files have moved on.
+func (t acpToolCall) call(prev api.ChatToolCall, cwd string, replayed bool) api.ChatToolCall {
 	next := prev
 	for _, name := range []string{t.Meta.Kiro.Tool, t.Name, t.ToolKind} {
 		if name != "" {
@@ -74,6 +82,7 @@ func (t acpToolCall) call(prev api.ChatToolCall) api.ChatToolCall {
 	}
 	_ = json.Unmarshal(t.Body, &blocks)
 	var texts, diffs []string
+	unplaced := false
 	for _, b := range blocks {
 		switch b.Type {
 		case "content":
@@ -85,14 +94,18 @@ func (t acpToolCall) call(prev api.ChatToolCall) api.ChatToolCall {
 			if b.Old != nil {
 				old = *b.Old
 			}
-			diffs = append(diffs, unifiedDiff(b.Path, old, b.New))
+			diff, placed := unifiedDiff(b.Path, old, b.New), old == ""
+			if !replayed {
+				diff, placed = editDiff(cwd, b.Path, old, b.New, acpRuns[next.State])
+			}
+			diffs, unplaced = append(diffs, diff), unplaced || !placed
 		}
 	}
 	if len(texts) > 0 {
 		setOutput(&next, strings.Join(texts, "\n"))
 	}
 	if len(diffs) > 0 {
-		next.Diff = strings.Join(diffs, "")
+		next.Diff, next.Unplaced = strings.Join(diffs, ""), unplaced
 	}
 	return next
 }

@@ -164,6 +164,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   provider's chat cuts the same way; a call whose provider sends no output does not open. The 8 lines a failed call
   shows are lines of the text, so one long line wraps whole. No key leads from the composer into the conversation's
   rows.
+- **A chat edit is numbered only where something proves where it sits** (`internal/chat/place.go`,
+  `ChatToolCall.Unplaced`): Claude Code's result says it (`structuredPatch`, live and read back) and Codex's patch
+  carries it. Otherwise, a Claude Code edit waiting or running and every ACP edit (Antigravity, opencode,
+  oh-my-pi, Cursor CLI, Kiro CLI) are placed by reading the file, on the backend's machine, while the session
+  works: the text before or after the edit must stand in it exactly once. A text that repeats, a file that changed
+  since, one past 4 MiB, a conversation read back from an ACP server, or a Claude Code edit read back with no
+  patch draws with no line numbers. A new file's are its own.
 - **A chat draws a call to one of lich's own tools with its icon, verb and session link only on Claude Code and
   Codex** (`native/cmd/lich-native/chat_lich.go`, `internal/chat/claude.go` `claudeTool`, `codex_items.go`
   `argsTitle`): the window knows a lich tool by the name it is called under (`mcp__lich__…`, and the single

@@ -50,6 +50,19 @@ func chatAskBox(th *ui.Theme) layout.Widget {
 	}
 }
 
+// chatAskDotSize is the dot ui.StatusDot draws inside its box.
+const chatAskDotSize unit.Dp = 7
+
+// chatAskDot is a waiting box's dot, standing on the column of what is under
+// it rather than in the middle of its own box.
+func chatAskDot(gtx C, th *ui.Theme) D {
+	size := gtx.Dp(chatAskDotSize)
+	defer op.Offset(image.Pt(-(gtx.Dp(ui.StatusDotBox)-size)/2, 0)).Push(gtx.Ops).Pop()
+	d := ui.StatusDot(gtx, th.ToneWait)
+	d.Size.X = size
+	return d
+}
+
 // chatPermitting is the waiting permission's box, over the composer, a gap
 // under it; nothing while none waits or a question does.
 func (u *window) chatPermitting(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
@@ -82,8 +95,8 @@ func (u *window) chatPermission(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 					layout.Rigid(func(gtx C) D {
 						gtx.Constraints.Min.Y = gtx.Dp(chatAskHeadH)
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx C) D { return ui.StatusDot(gtx, box.ToneWait) }),
-							ui.Gap(1),
+							layout.Rigid(func(gtx C) D { return chatAskDot(gtx, box) }),
+							ui.Gap(2),
 							layout.Flexed(1, box.Text(ui.TextSM, permitAsks(u.providerName(sv), &it.Permission.Tool, len(files))).Weight(font.SemiBold).Wrapped().Layout),
 						)
 					}),
@@ -117,20 +130,29 @@ func (u *window) chatPermitBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 				}
 				return chatWell(gtx, th, lead, expandTabs(strings.TrimSpace(it.Permission.Tool.Title)))
 			}
-			return u.chatPermitFile(gtx, th, p, sv, p.fold("permit:"+it.ID+"#"+strconv.Itoa(i)), files[i])
+			fold := p.fold("permit:" + it.ID + "#" + strconv.Itoa(i))
+			return u.chatPermitFile(gtx, th, p, sv, fold, files[i], it.Permission.Tool.Unplaced)
 		})
 	})
 }
 
-// chatWell is a command on the dark well, after lead's glyph when it has one.
+// chatCardWell is w on a well inside a waiting box, th drawing on it.
+func chatCardWell(gtx C, th *ui.Theme, w func(C, *ui.Theme) D) D {
+	fill, edge := th.CardWell()
+	d := w(gtx, th.On(fill))
+	if edge.A != 0 {
+		ui.InsetBorder(gtx, d.Size, gtx.Dp(ui.RadiusLG), edge)
+	}
+	return d
+}
+
+// chatWell is a command on a well, after lead's glyph when it has one.
 func chatWell(gtx C, th *ui.Theme, lead *icons.Icon, command string) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Background, ui.RadiusLG) },
-		func(gtx C) D {
+	return chatCardWell(gtx, th, func(gtx C, well *ui.Theme) D {
+		return layout.Background{}.Layout(gtx, func(gtx C) D { return ui.Fill(gtx, well.Surface, ui.RadiusLG) }, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-				well := th.On(th.Background)
 				var row []layout.FlexChild
 				if lead != nil {
 					row = append(row, layout.Rigid(func(gtx C) D { return lead.Layout(gtx, ui.Space(3.5), well.MutedForeground) }), ui.Gap(2))
@@ -138,12 +160,12 @@ func chatWell(gtx C, th *ui.Theme, lead *icons.Icon, command string) D {
 				row = append(row, layout.Flexed(1, well.Text(ui.TextXS, command).Mono().Wrapped().Layout))
 				return layout.Flex{}.Layout(gtx, row...)
 			})
-		},
-	)
+		})
+	})
 }
 
 // chatPermitFile is one file of the ask, an edit's line over its whole diff.
-func (u *window) chatPermitFile(gtx C, th *ui.Theme, p *chatPane, sv sessionView, f *chatFold, diff string) D {
+func (u *window) chatPermitFile(gtx C, th *ui.Theme, p *chatPane, sv sessionView, f *chatFold, diff string, unplaced bool) D {
 	if f.diff == nil {
 		f.diff = &chatEditDiff{whole: true}
 	}
@@ -159,7 +181,9 @@ func (u *window) chatPermitFile(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 			if len(body) == 0 {
 				return D{}
 			}
-			return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body)
+			return chatCardWell(gtx, th, func(gtx C, well *ui.Theme) D {
+				return u.chatEditDiff(gtx, well, p, f, diff, body, unplaced)
+			})
 		}),
 	)
 }

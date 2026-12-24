@@ -2,7 +2,6 @@ package main
 
 import (
 	"image"
-	"slices"
 	"strings"
 	"time"
 
@@ -274,14 +273,23 @@ func (u *window) chatOutput(gtx C, th *ui.Theme, p *chatPane, id string, lines [
 		})
 }
 
-// chatOutputRows is shown a row a line, a failed call's in Destructive: all
-// of a whole output, and of a cut one its end, what came before having gone by.
+// redFrom is the first of shown drawn in Destructive: a failed call's last
+// lines, the ones it shows shut, so none changes color as it opens.
+func redFrom(shown []outputLine, failed bool) int {
+	if !failed {
+		return len(shown)
+	}
+	tail, _ := lastOutput(shown, chatFailedLines)
+	return len(shown) - len(tail)
+}
+
+// chatOutputRows is shown a row a line.
 func chatOutputRows(th *ui.Theme, shown []outputLine, failed bool) []layout.FlexChild {
-	cut := slices.ContainsFunc(shown, func(l outputLine) bool { return l.note || l.end })
+	red := redFrom(shown, failed)
 	rows := make([]layout.FlexChild, 0, len(shown)+1)
 	for i, l := range shown {
 		ink := th.Soft()
-		if failed && (l.end || !cut) {
+		if i >= red {
 			ink = th.Destructive
 		}
 		var top layout.Inset
@@ -299,7 +307,7 @@ func chatOutputRows(th *ui.Theme, shown []outputLine, failed bool) []layout.Flex
 // is gone, in the interface font, clear of the lines around it.
 func chatOutputLine(gtx C, th *ui.Theme, l outputLine, mono ui.LabelStyle) D {
 	if l.note {
-		return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, l.text).Muted().Wrapped().Layout)
+		return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, l.text).Muted().Wrapped().Layout)
 	}
 	if l.text == "" {
 		// an empty label takes no height

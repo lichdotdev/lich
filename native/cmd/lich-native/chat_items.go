@@ -264,8 +264,8 @@ func chatRunLine(gtx C, th *ui.Theme, f *chatFold, label func(gtx C, fg color.NR
 			fg = th.Foreground
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3), fg) }),
-			ui.Gap(1.5),
+			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), fg) }),
+			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return label(gtx, fg) }))
 	})
 }

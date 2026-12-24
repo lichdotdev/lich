@@ -535,6 +535,10 @@ func readClaudeAssistant(c *chatSession, d *claudeDriver, line claudeLine, histo
 			}
 			tool := claudeTool(b.Name, b.Input)
 			tool.State = api.ToolRunning
+			// Read back, the file is no longer what the edit found.
+			if !history {
+				placeClaude(&tool, b.Input, c.cwd, editUnknown)
+			}
 			c.conv.put(api.ChatItem{ID: b.ID, Kind: api.ItemTool, Tool: &tool, At: stamp(line.Timestamp), Model: model, Effort: effort}, true)
 			c.toolStarted(tool.Name, tool.Title)
 			if d != nil && d.tasks.use(b) {
@@ -616,6 +620,9 @@ func readClaudeUser(c *chatSession, line claudeLine, history bool) {
 					it.Tool.State = api.ToolFailed
 				}
 				setOutput(it.Tool, blockText(b.Content))
+				if diff := patchDiff(result); diff != "" && it.Tool.Name == claudeEditTool {
+					it.Tool.Diff, it.Tool.Unplaced = diff, false
+				}
 				it.Tool.Ended = stamp(line.Timestamp)
 			})
 		case b.Type == "text" && (claudeShellLine(c, b.Text, stamp(line.Timestamp), history) || claudeCompactLine(c, b.Text) || localCommand(c, b.Text)):
@@ -763,6 +770,7 @@ func (d *claudeDriver) request(id string, raw json.RawMessage) {
 	}
 	tool := claudeTool(ask.Tool, ask.Input)
 	tool.State = api.ToolPending
+	placeClaude(&tool, ask.Input, d.c.cwd, editWaiting)
 	d.c.ask("perm-"+id, tool, permission{
 		options:   options,
 		defaultNo: ask.DefaultNo,
@@ -792,10 +800,10 @@ func claudeTool(name string, raw json.RawMessage) api.ChatToolCall {
 	}
 	path, _ := in["file_path"].(string)
 	switch name {
-	case "Edit":
+	case claudeEditTool:
 		old, _ := in["old_string"].(string)
 		next, _ := in["new_string"].(string)
-		tool.Diff = unifiedDiff(path, old, next)
+		tool.Diff, tool.Unplaced = unifiedDiff(path, old, next), old != ""
 	case "Write":
 		content, _ := in["content"].(string)
 		tool.Diff = unifiedDiff(path, "", content)

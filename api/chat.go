@@ -248,8 +248,11 @@ type ChatToolCall struct {
 	// being its start; empty when Output is the whole of it.
 	OutputEnd string `json:"outputEnd,omitempty"`
 	Diff      string `json:"diff,omitempty"`
-	Ended     int64  `json:"ended,omitempty"`
-	Movable   bool   `json:"movable,omitempty"`
+	// Unplaced says Diff's line numbers are not the file's: nothing proved
+	// where the edit sits.
+	Unplaced bool  `json:"unplaced,omitempty"`
+	Ended    int64 `json:"ended,omitempty"`
+	Movable  bool  `json:"movable,omitempty"`
 	// Files are the files the checkout changed while a call with no Diff of
 	// its own ran, a shell command's edits among them, as lich read them
 	// from git once it ended; nil for none, and on a call read back from

@@ -202,3 +202,74 @@ func TestShowMoreKeepsTheRowInPlace(t *testing.T) {
 		})
 	}
 }
+
+// A failed output is red on its last lines alone, shut or open: no line changes
+// color as it opens.
+func TestOnlyTheEndOfAFailedOutputIsRed(t *testing.T) {
+	lines := outputLines(&backend.ChatToolCall{Output: numbered(20)})
+	shut, _ := lastOutput(lines, chatFailedLines)
+	for _, c := range []struct {
+		name   string
+		shown  []outputLine
+		failed bool
+		want   int
+	}{
+		{"shut", shut, true, 0},
+		{"open", lines, true, 12},
+		{"went well", lines, false, 20},
+		{"cut", outputLines(&backend.ChatToolCall{Output: numbered(9), OutputEnd: numbered(9)}), true, 11},
+	} {
+		if got := redFrom(c.shown, c.failed); got != c.want {
+			t.Errorf("%s: red from line %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+func TestACallThatTookAWhileShowsHowLong(t *testing.T) {
+	u, r, _ := chatFrames(t, api.ViewChat)
+	it := outputItem("k1", backend.ChatToolCall{Name: "Bash", Title: "make", State: api.ToolDone, Output: "ok"})
+	it.At = time.Now().Add(-time.Minute).UnixMilli()
+	it.Tool.Ended = it.At + 12_000
+	u.model.chat.history("s1", []backend.ChatItem{{ID: "u", Kind: api.ItemUser, Turn: 1, Text: "go"}, it})
+	p := u.chats.pane("s1")
+	p.fold("done:1").open, p.refold = true, true
+	r.settle(t)
+	if !r.shows("12s") {
+		t.Errorf("no duration on the row:\n%s", r.drawn())
+	}
+}
+
+// A diff whose place in the file nothing proved is drawn without the column of
+// line numbers, which the gutter's width is taken for.
+func TestAnUnplacedEditHidesItsLineNumbers(t *testing.T) {
+	u, r := callFrames(t, backend.ChatToolCall{Name: "Edit", State: api.ToolDone, Unplaced: true,
+		Diff: "--- a/a.go\n+++ b/a.go\n@@ -1,1 +1,1 @@\n-x\n+y\n"}, 0)
+	r.clickLabel(t, "a.go")
+	r.settle(t)
+	opened := 0
+	for _, f := range u.chats.pane("s1").folds {
+		if f.diff != nil && f.diff.unplaced {
+			opened++
+		}
+	}
+	if opened != 1 {
+		t.Errorf("the open edit shows numbers nothing proved:\n%s", r.drawn())
+	}
+}
+
+func TestTheNumberColumnIsAsWideAsItsWidestLabel(t *testing.T) {
+	for diff, want := range map[string]int{
+		"@@ -1,1 +1,1 @@\n-x\n+y\n":                        1,
+		"@@ -9,2 +9,2 @@\n a\n-x\n+y\n":                    2,
+		"@@ -9,3 +9,1 @@\n-a\n-b\n c\n":                    2,
+		"@@ -1,1 +1,1 @@\n a\n@@ -99,2 +99,2 @@\n a\n b\n": 3,
+	} {
+		files, err := parsePatchFiles(gitPatch("--- a/a.go\n+++ b/a.go\n" + diff))
+		if err != nil {
+			t.Fatalf("%q: %v", diff, err)
+		}
+		if got := labelDigits(files[0].hunks); got != want {
+			t.Errorf("%q: %d digits, want %d", diff, got, want)
+		}
+	}
+}

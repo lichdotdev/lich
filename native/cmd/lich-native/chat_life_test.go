@@ -188,8 +188,7 @@ func TestARunningGroupCountsItsCallsAndAFinishedOneSaysWhatTheyDid(t *testing.T)
 	}
 }
 
-// An open group lists its calls under its line, past its chevron, each with
-// its verb and target; a failed one says why, one that went well nothing more.
+// An open group lists its calls under its line, each with its verb and target; a failed one says why, one that went well nothing more.
 func TestAnOpenGroupListsItsCallsAndOnlyAFailureSpeaks(t *testing.T) {
 	u, r := lifeFrames(t, []backend.ChatItem{
 		{ID: "u1", Kind: api.ItemUser, Turn: 1, At: novDay(18, 17, 58), Text: "go"},
@@ -208,8 +207,9 @@ func TestAnOpenGroupListsItsCallsAndOnlyAFailureSpeaks(t *testing.T) {
 	if r.shows("84 lines") {
 		t.Errorf("a call that went well speaks:\n%s", r.drawn())
 	}
-	if line, verb := labelLeft(t, r, "Ran 1 command, read 1 file"), labelLeft(t, r, "Read"); verb <= line {
-		t.Errorf("a call's verb at x=%d, the group's line at x=%d: the calls do not hang under it", verb, line)
+	// the line's words and its calls' verbs are one column, as the drawing has them
+	if line, verb := labelLeft(t, r, "Ran 1 command, read 1 file"), labelLeft(t, r, "Read"); verb != line {
+		t.Errorf("a call's verb at x=%d and the group's line at x=%d: not one column", verb, line)
 	}
 	// a read file's icon stands on the column, its name after it
 	if read, ran := labelLeft(t, r, "a.go")-int(ui.Space(3.5)+ui.Space(1.5)), labelLeft(t, r, "go test"); read != ran {

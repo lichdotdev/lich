@@ -34,11 +34,12 @@ func TestUnifiedDiffIsNumberedWhereTheEditSitsInTheFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	want := "--- a/" + path + "\n+++ b/" + path + "\n@@ -5,2 +5,2 @@\n five\n-six\n+SIX\n"
-	if got := unifiedDiff(path, "five\nsix", "five\nSIX"); got != want {
+	// A line of the file stands after the edit, as the chat now draws it.
+	want := "--- a/" + path + "\n+++ b/" + path + "\n@@ -5,3 +5,3 @@\n five\n-six\n+SIX\n l7\n"
+	if got, _ := editDiff("", path, "five\nsix", "five\nSIX", editUnknown); got != want {
 		t.Errorf("before the edit: diff = %q, want %q", got, want)
 	}
-	if got := unifiedDiff(path, "five\nseis", "five\nsix"); !strings.Contains(got, "@@ -5,2 +5,2 @@") {
+	if got, _ := editDiff("", path, "five\nseis", "five\nsix", editUnknown); !strings.Contains(got, "@@ -5,3 +5,3 @@") {
 		t.Errorf("after the edit: diff = %q, want it numbered from line 5", got)
 	}
 }

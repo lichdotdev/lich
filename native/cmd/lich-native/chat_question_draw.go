@@ -162,7 +162,7 @@ func chatQuestionHead(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 		})
 	}
 	row := make([]layout.FlexChild, 0, 2*len(asks)+5)
-	row = append(row, line(func(gtx C) D { return ui.StatusDot(gtx, th.ToneWait) }), ui.Gap(1))
+	row = append(row, line(func(gtx C) D { return chatAskDot(gtx, th) }), ui.Gap(2))
 	if len(asks) == 1 {
 		row = append(row, layout.Flexed(1, func(gtx C) D {
 			return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, chatAskTitle(th, asks[0].Text))

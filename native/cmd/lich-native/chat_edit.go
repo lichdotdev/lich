@@ -40,9 +40,11 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 	f := p.fold("edit:" + r.item.ID)
 	file := editPath(t, sv.path)
 	diff, body, added, deleted := t.Diff, []string(nil), 0, 0
+	unplaced := t.Unplaced
 	if len(r.edits) > 0 {
 		diff = joinDiffs(r.edits)
 		for _, it := range r.edits {
+			unplaced = unplaced || it.Tool.Unplaced
 			_, a, d, lines := splitDiff(it.Tool.Diff)
 			added, deleted, body = added+a, deleted+d, append(body, lines...)
 		}
@@ -70,7 +72,7 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 			return f.body.Layout(gtx, f.open, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					ui.VGap(1),
-					layout.Rigid(func(gtx C) D { return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body) }),
+					layout.Rigid(func(gtx C) D { return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body, unplaced) }),
 				)
 			})
 		}),
@@ -236,15 +238,17 @@ func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, fil
 
 // chatEditDiff is the open edit's diff as the Review panel draws it, in the
 // editors' code font; a diff it cannot read is its lines as they came.
-func (u *window) chatEditDiff(gtx C, th *ui.Theme, p *chatPane, f *chatFold, diff string, body []string) D {
+func (u *window) chatEditDiff(gtx C, th *ui.Theme, p *chatPane, f *chatFold, diff string, body []string, unplaced bool) D {
 	if f.diff == nil {
 		f.diff = new(chatEditDiff)
 	}
-	f.diff.build(diff, u.editors.family, u.editors.size)
-	cell, err := p.diffCells.height(gtx, u.editors.family, u.editors.size)
+	f.diff.conversation, f.diff.unplaced = true, unplaced
+	f.diff.build(diff, u.editors.family, chatDiffText)
+	cell, err := p.diffCells.height(gtx, u.editors.family, chatDiffText)
 	if err != nil || f.diff.fail {
 		return chatDiffLines(gtx, th, body)
 	}
+	f.diff.cellW = p.diffCells.cells.CellW()
 	return f.diff.layout(gtx, th, th.Code, cell)
 }
 
