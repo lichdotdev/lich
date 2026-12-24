@@ -58,8 +58,7 @@ func (u *window) tellShowCode(s api.ShowCode) {
 // included, it only offers them: taking the screen would pull them off what
 // they are typing into.
 func (u *window) agentPointed(t codeTarget) {
-	covered := u.settings.open || u.git.open || u.pulls.open || u.usageView.open || u.extension.open ||
-		u.model.projectScreenShown()
+	covered := u.stageCovered() || u.model.projectScreenShown()
 	if !covered && u.model.sessionOnScreen(t.session) && u.model.editorShown() == "" {
 		u.openCode(t)
 		return

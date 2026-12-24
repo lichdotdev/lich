@@ -27,10 +27,13 @@ func TestAnAgentsBrowserIsOfferedUnlessItsPageIsOnScreen(t *testing.T) {
 		arrange func(u *window, tab *artifactsTab)
 		offered bool
 	}{
-		"its page in the dock":       {arrange: func(*window, *artifactsTab) {}},
-		"a viewer of a file":         {func(_ *window, tab *artifactsTab) { tab.view.editor = &fileEditor{} }, true},
-		"Settings over the stage":    {func(u *window, _ *artifactsTab) { u.settings.open = true }, true},
-		"Changes over the stage":     {func(u *window, _ *artifactsTab) { u.git.open = true }, true},
+		"its page in the dock":    {arrange: func(*window, *artifactsTab) {}},
+		"a viewer of a file":      {func(_ *window, tab *artifactsTab) { tab.view.editor = &fileEditor{} }, true},
+		"Settings over the stage": {func(u *window, _ *artifactsTab) { u.settings.open = true }, true},
+		"Changes over the stage":  {func(u *window, _ *artifactsTab) { u.git.open = true }, true},
+		"a grown extension panel": {func(u *window, _ *artifactsTab) {
+			u.extPanel = &extensionPanel{covers: true}
+		}, true},
 		"the dock on another tab":    {func(u *window, _ *artifactsTab) { u.dock.tab = dockCode }, true},
 		"the dock showing its list":  {func(_ *window, tab *artifactsTab) { tab.view = nil }, true},
 		"the dock on another's page": {func(_ *window, tab *artifactsTab) { tab.view.active, tab.view.owner = "o", "o" }, true},
