@@ -5,9 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"gioui.org/layout"
-	"gioui.org/op"
-
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -25,6 +22,7 @@ var (
 func (u *window) layoutToasts(gtx C) {
 	toasts := u.theme.Toaster(&u.toaster)
 	toasts.Position = ui.ToastBottomRight
+	toasts.Covered = u.toastCovered
 	// the toast stands high enough that its shadow ends where the footer's
 	// balloons begin, never darkening them
 	toasts.Bottom = u.toastFloor + gtx.Dp(ui.ElevationMid.Reach())
@@ -58,8 +56,9 @@ func (u *window) inStage(gtx C) (width, edge int) {
 }
 
 // liftToasts stands the toasts over a composer h tall at the foot of gtx's
-// area, ending on the right edge of its column.
-func (u *window) liftToasts(gtx C, h int) {
+// area, ending on the right edge of its column. While that composer, p, has a
+// list open, the stack steps aside instead of drawing around it.
+func (u *window) liftToasts(gtx C, h int, p *chatPane) {
 	// a composer's screen keeps the stack in the stage, lifted or not
 	u.toastLeft = u.islandAt.X
 	full := gtx.Constraints.Max.X
@@ -68,27 +67,17 @@ func (u *window) liftToasts(gtx C, h int) {
 	if u.composerAside || width == 0 {
 		return
 	}
+	u.toastCovered = p.listOpen()
 	side := (full - width) / 2
 	u.toastFloor = u.composerUnder + h
 	// the stack keeps its side offset from the edge it is given
 	u.toastRight = u.composerX + full - side + gtx.Dp(ui.ToastSide())
 }
 
-// overToasts draws what a composer opens over the toast stack while one is
-// up: deferred twice, it runs after the stack, itself deferred. A dialog
-// stays over both, so with one up the lists keep their place, as they do in a
-// composer the stack does not stand over.
-func (u *window) overToasts(gtx C, draw layout.Widget) D {
-	if u.composerAside || len(u.toaster.Covers()) == 0 || len(u.theme.Overlays.Boxes()) > 0 {
-		return draw(gtx)
-	}
-	m := op.Record(gtx.Ops)
-	d := draw(gtx)
-	list := m.Stop()
-	m = op.Record(gtx.Ops)
-	op.Defer(gtx.Ops, list)
-	op.Defer(gtx.Ops, m.Stop())
-	return d
+// listOpen is whether the composer has a list or a panel open over it.
+func (p *chatPane) listOpen() bool {
+	return len(p.slash.shown) > 0 || p.mention.size() > 0 || len(p.refPick.shown) > 0 ||
+		p.tools.opened() || p.picker.panel.Opened() || p.optionMenu(chipMode).Opened()
 }
 
 // failure is an error toast with a formatted title.

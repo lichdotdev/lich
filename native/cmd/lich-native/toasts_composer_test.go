@@ -6,10 +6,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
-	"gioui.org/f32"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
-	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/extension"
 
@@ -31,13 +32,16 @@ func windowFrames(t *testing.T, u *window, r *frameRig) {
 	u.palette, u.worktree = &commandPalette{}, &worktreeDialog{}
 	r.draw = func(gtx C, th *ui.Theme) {
 		u.theme = th
+		u.sidebar.morph.advance(gtx)
 		u.root.Layout(gtx, func(gtx C) D {
 			if _, _, err := u.body(gtx, u.stageView(gtx.Now)); err != nil {
 				t.Fatal(err)
 			}
+			u.sidebar.peekLayout(gtx, th, u.model, "s1", image.Pt(gtx.Dp(appRailWidth+gutter), gtx.Dp(topbarHeight)))
 			u.layoutToasts(gtx)
 			return D{Size: gtx.Constraints.Max}
 		})
+		u.sidebar.morph.capture(gtx.Ops)
 	}
 }
 
@@ -123,6 +127,7 @@ func TestToastsStandOverTheCornerPanesComposer(t *testing.T) {
 				m.splitBeside(t.Context(), "orch", "notes", edgeRight, false)
 			})
 			m.refs = newRefStore(u.client, r.invalidate)
+			m.chat.setCommands(tc.chat, []backend.ChatCommand{{Text: "/review", Description: "d"}})
 			// an empty chat shows the start screen, its composer mid-pane
 			m.chat.history(tc.chat, []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
 			panes := r.draw
@@ -137,6 +142,18 @@ func TestToastsStandOverTheCornerPanesComposer(t *testing.T) {
 			r.frames(3)
 			toast := u.toaster.Covers()[0].Box
 			// the balloons' line: the island's edge over the gutter the rig has none of
+			defer func() {
+				m.focusPane(t.Context(), tc.chat)
+				r.frames(2)
+				typeIn(r, u.chats.pane(tc.chat), "/")
+				r.frames(2)
+				if !r.shows("/review") {
+					t.Fatalf("no list in the pane:\n%s", r.drawn())
+				}
+				if drawn := len(u.toaster.Covers()) == 1; drawn == tc.lifted {
+					t.Errorf("with the pane's list open the toast drawn = %v, want %v", drawn, !tc.lifted)
+				}
+			}()
 			foot := size.Y - int(gutter) - int(balloonInset) - int(footItemHeight) - int(ui.ElevationMid.Reach())
 			if !tc.lifted {
 				if toast.Max.Y != foot {
@@ -187,101 +204,6 @@ func TestToastsEndOnACentredComposersRightEdge(t *testing.T) {
 				t.Errorf("the toast ends at x=%d, want the composer's right edge, %d", toast.Max.X, box)
 			}
 		})
-	}
-}
-
-// A list the composer opens stands over the toast and takes the clicks on it;
-// the toast is whole again, and its button works, once the list shuts.
-func TestAComposersListStandsOverTheToast(t *testing.T) {
-	u, r, _ := channelFrames(t)
-	windowFrames(t, u, r)
-	undone := 0
-	u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever, Action: &ui.ToastButton{Label: "Undo", OnClick: func() { undone++ }}})
-	r.frames(3)
-	undo := labelBox(t, r, "Undo")
-	p := u.channels.pane("c1")
-	p.editor.SetText("@")
-	p.editor.SetCaret(1, 1)
-	r.frames(3)
-	// a text's semantics runs past it: its corner is what holds
-	over := undo.Min.Add(image.Pt(8, 8))
-	if toast := u.toaster.Covers()[0].Box; !over.In(toast) {
-		t.Fatalf("Undo %v is outside the toast %v", undo, toast)
-	}
-	before := renderRig(t, r)
-	r.click(t, layout.FPt(over))
-	r.frames(3)
-	if undone != 0 {
-		t.Errorf("the click on the list reached the toast's Undo")
-	}
-	if got := p.editor.Text(); got == "@" {
-		t.Errorf("the click picked nothing from the list: the composer still reads %q, drawn:\n%s", got, r.drawn())
-	}
-	// the list shut with the pick: what was drawn over Undo gives way to it
-	if inkShift(before, renderRig(t, r), image.Rectangle{Min: over.Sub(image.Pt(12, 6)), Max: over.Add(image.Pt(12, 6))}) == 0 {
-		t.Errorf("the list was not drawn over Undo")
-	}
-	r.click(t, layout.FPt(over))
-	r.frames(3)
-	if undone != 1 {
-		t.Errorf("Undo ran %d times once the list shut, want 1", undone)
-	}
-}
-
-// A picker of the composer's is one of its lists: in a narrow window it opens
-// over the toast's corner and keeps the click.
-func TestAComposersPickerStandsOverTheToast(t *testing.T) {
-	u, r, f := chatFrames(t, api.ViewChat)
-	u.model.chat.history("s1", []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
-	u.model.chat.setOptions("s1", chatOptions())
-	u.model.active = "s1"
-	r.size = image.Pt(760, 700)
-	windowFrames(t, u, r)
-	undone := 0
-	u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever, Action: &ui.ToastButton{Label: "Undo", OnClick: func() { undone++ }}})
-	r.frames(3)
-	toast := u.toaster.Covers()[0].Box
-	r.click(t, r.at(t, modeLabel("claude", chatOptions()[2].Choices[0])))
-	r.frames(3)
-	entry := labelBox(t, r, modeLabel("claude", chatOptions()[2].Choices[0])).Min
-	// the chip reads the same: the menu's entry is the one above it
-	for _, n := range r.nodes() {
-		if n.Desc.Label == modeLabel("claude", chatOptions()[2].Choices[0]) && n.Desc.Bounds.Min.Y < entry.Y {
-			entry = n.Desc.Bounds.Min
-		}
-	}
-	over := entry.Add(image.Pt(8, 8))
-	if !over.In(toast) {
-		t.Fatalf("the menu's entry %v clears the toast %v", over, toast)
-	}
-	r.click(t, layout.FPt(over))
-	if body := f.waitCall(t, api.ChatSetOption.Name); !strings.Contains(body, `"default"`) {
-		t.Errorf("asked %s", body)
-	}
-	if undone != 0 {
-		t.Errorf("the click on the menu reached the toast")
-	}
-}
-
-// A click on a list's own ground, not on a row, stops there.
-func TestAListsGroundKeepsTheClickFromWhatIsUnderIt(t *testing.T) {
-	var under ui.Clickable
-	clicked := 0
-	m := &panelMotion{}
-	r := newFrameRig(image.Pt(400, 400), func(gtx C, th *ui.Theme) {
-		for under.Clicked(gtx) {
-			clicked++
-		}
-		under.Layout(gtx, func(gtx C) D { return D{Size: gtx.Constraints.Max} })
-		defer op.Offset(image.Pt(0, 300)).Push(gtx.Ops).Pop()
-		surfaceOverBox(gtx, th, m, 200, func(gtx C, _ *ui.Theme) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 100)} })
-	})
-	m.track(r.now, true, "")
-	r.settle(t)
-	r.click(t, f32.Pt(200, 250))
-	r.frame()
-	if clicked != 0 {
-		t.Errorf("the click went through the list")
 	}
 }
 
@@ -402,4 +324,260 @@ func TestADockOverTheChatLeavesTheToastsAtTheFoot(t *testing.T) {
 			}
 		})
 	}
+}
+
+// heldList is a composer with a list or a panel to open and shut.
+type heldList struct {
+	name   string
+	frames func(t *testing.T) (*window, *frameRig, *chatPane)
+	open   func(t *testing.T, r *frameRig, p *chatPane)
+	shut   func(r *frameRig, p *chatPane)
+}
+
+func heldLists() []heldList {
+	chat := func(t *testing.T) (*window, *frameRig, *chatPane) {
+		u, r, f, p := mentionFrames(t)
+		f.mu.Lock()
+		f.answers[api.ProjectReferences.Name] = []api.Ref{{Number: 812, State: api.RefOpen, Title: "Hover shows nothing"}}
+		f.mu.Unlock()
+		u.model.chat.setOptions("s1", chatOptions())
+		u.model.active = "s1"
+		return u, r, p
+	}
+	typed := func(text, row string) func(*testing.T, *frameRig, *chatPane) {
+		return func(t *testing.T, r *frameRig, p *chatPane) {
+			typeIn(r, p, "")
+			typeIn(r, p, text)
+			// the "#" list reads the repository off the frame
+			r.waitFor(t, row)
+		}
+	}
+	erase := func(r *frameRig, p *chatPane) { typeIn(r, p, "") }
+	escape := func(r *frameRig, _ *chatPane) { r.press(key.NameEscape) }
+	return []heldList{
+		{"slash", chat, typed("/", "/review"), erase},
+		{"paths", chat, typed("@", "app.go"), erase},
+		{"refs", chat, typed("#", "Hover shows nothing"), erase},
+		{"tools panel", chat,
+			func(_ *testing.T, r *frameRig, p *chatPane) { p.openPanel(chatSubagentsPanel); r.frames(2) },
+			func(_ *frameRig, p *chatPane) { p.tools.shut() }},
+		{"model picker", chat,
+			func(_ *testing.T, r *frameRig, p *chatPane) { p.picker.panel.OpenFromKeys(); r.frames(2) }, escape},
+		{"mode menu", chat, func(t *testing.T, r *frameRig, _ *chatPane) {
+			r.clickLabel(t, modeLabel("claude", chatOptions()[2].Choices[0]))
+			r.frames(2)
+		}, escape},
+		{"channel members", func(t *testing.T) (*window, *frameRig, *chatPane) {
+			u, r, _ := channelFrames(t)
+			return u, r, u.channels.pane("c1")
+		}, func(t *testing.T, r *frameRig, p *chatPane) {
+			r.router.Source().Execute(key.FocusCmd{Tag: &p.editor})
+			typed("@", "Atlas")(t, r, p)
+		}, erase},
+	}
+}
+
+// longToast outlives the frames a test draws, a second apart.
+const longToast = 10 * time.Minute
+
+// A composer's list leaves the toast undrawn and out of reach, its time held;
+// it comes back whole with what was left, and one raised meanwhile waits.
+func TestAComposersListHoldsTheToastAside(t *testing.T) {
+	for _, tc := range heldLists() {
+		t.Run(tc.name, func(t *testing.T) {
+			u, r, p := tc.frames(t)
+			// the toaster dates a timer by the clock, so the rig runs on it
+			r.now = time.Now()
+			windowFrames(t, u, r)
+			undone := 0
+			toast := ui.Toast{Title: "Saved", Duration: longToast, Action: &ui.ToastButton{Label: "Undo", OnClick: func() { undone++ }}}
+			id := u.toaster.Show(toast)
+			r.frames(3)
+			box := u.toaster.Covers()[0].Box
+			undo := labelBox(t, r, "Undo").Min.Add(image.Pt(8, 8))
+			r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(undo)})
+			r.frame()
+
+			tc.open(t, r, p)
+			if covers := u.toaster.Covers(); len(covers) != 0 {
+				t.Fatalf("the toast is drawn at %v with the list open", covers)
+			}
+			r.now = r.now.Add(time.Hour)
+			r.frames(2)
+			if !u.toaster.Live(id) {
+				t.Fatal("the toast's time ran with the list open")
+			}
+			tc.shut(r, p)
+			// a pointer resting on the toast would hold its time
+			r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(image.Pt(0, 0))})
+			r.frames(3)
+			if covers := u.toaster.Covers(); len(covers) != 1 || covers[0].Box.Size() != box.Size() {
+				t.Fatalf("the toast came back as %v, want it whole, %v", covers, box.Size())
+			}
+			r.now = r.now.Add(longToast / 2)
+			r.frames(2)
+			if !u.toaster.Live(id) {
+				t.Fatal("the toast lost the time it had left")
+			}
+			r.now = r.now.Add(longToast)
+			r.frames(3)
+			if u.toaster.Live(id) {
+				t.Fatal("the toast's time never resumed")
+			}
+
+			tc.open(t, r, p)
+			u.toaster.Show(toast)
+			r.frames(2)
+			if covers := u.toaster.Covers(); len(covers) != 0 {
+				t.Fatalf("a toast raised with the list open is drawn at %v", covers)
+			}
+			r.click(t, layout.FPt(undo))
+			if undone != 0 {
+				t.Errorf("a toast not drawn took a click")
+			}
+		})
+	}
+}
+
+// The window out of focus and an open list each hold the timers: neither
+// releases the other's hold.
+func TestTheWindowsFocusAndAListHoldTheToastApart(t *testing.T) {
+	tc := heldLists()[0]
+	u, r, p := tc.frames(t)
+	r.now = time.Now()
+	windowFrames(t, u, r)
+	ran := func() {
+		// a frame first, so what holds the timers is read before the time passes
+		r.frames(1)
+		r.now = r.now.Add(2 * longToast)
+		r.frames(3)
+	}
+	id := u.toaster.Show(ui.Toast{Title: "Saved", Duration: longToast})
+	held := func(by string) {
+		t.Helper()
+		ran()
+		if !u.toaster.Live(id) {
+			t.Fatalf("the time ran while %s held it", by)
+		}
+	}
+	r.frames(2)
+	u.toaster.SetHidden(true)
+	tc.open(t, r, p)
+	u.toaster.SetHidden(false)
+	held("the list")
+	u.toaster.SetHidden(true)
+	tc.shut(r, p)
+	held("the focus")
+	u.toaster.SetHidden(false)
+	ran()
+	if u.toaster.Live(id) {
+		t.Error("the time never resumed with both released")
+	}
+}
+
+// A list left open holds nothing once a dock covers its composer.
+func TestAComposerUnderTheDockHoldsNoToast(t *testing.T) {
+	u, r := dockFrames(t, rigWindow)
+	u.model.chat.setCommands("s1", []backend.ChatCommand{{Text: "/review", Description: "d"}})
+	u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
+	r.frames(3)
+	typeIn(r, u.chats.pane("s1"), "/")
+	r.frames(2)
+	u.dock.showExtension(extensionKey{"zz", "d"})
+	u.dock.fullscreen = true
+	r.frames(6)
+	if len(u.toaster.Covers()) != 1 {
+		t.Error("the toast stayed hidden under the dock")
+	}
+}
+
+// What opens over the stage stands over a composer's list, a toast up or not:
+// a card's menu, and the sidebar's and the dock's peeks.
+func TestMenusAndPeeksStandOverAComposersList(t *testing.T) {
+	chat := func(t *testing.T) (*window, *frameRig, *chatPane) {
+		u, r := dockFrames(t, rigWindow)
+		u.model.chat.setCommands("s1", []backend.ChatCommand{{Text: "/review", Description: "d"}})
+		u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
+		r.frames(3)
+		return u, r, u.chats.pane("s1")
+	}
+	// clickOver clicks on the list's row at x, and fails if the list took it.
+	clickOver := func(t *testing.T, r *frameRig, p *chatPane, x int) {
+		t.Helper()
+		row := labelBox(t, r, "/review").Min
+		r.queueClick(layout.FPt(image.Pt(max(x, row.X), row.Y+5)))
+		r.frame()
+		r.frame()
+		if got := p.editor.Text(); got != "/" {
+			t.Errorf("the click picked %q from the list under it", got)
+		}
+	}
+	t.Run("sidebar peek", func(t *testing.T) {
+		u, r, p := chat(t)
+		u.sidebar.open = false
+		r.frames(3)
+		typeIn(r, p, "/")
+		for range 6 {
+			u.sidebar.peek.held, u.sidebar.peek.shown = true, true
+			r.frames(1)
+		}
+		box, row := u.sidebar.peek.box, labelBox(t, r, "/review").Min
+		if row.X+5 >= box.Max.X {
+			t.Fatalf("the peek %v clears the list at %v", box, row)
+		}
+		clickOver(t, r, p, row.X+5)
+	})
+	t.Run("dock peek", func(t *testing.T) {
+		u, r, p := chat(t)
+		u.dock.showExtension(extensionKey{"zz", "d"})
+		u.dock.collapsed = true
+		typeIn(r, p, "/")
+		for range 6 {
+			u.dock.peek.held, u.dock.peek.shown = true, true
+			r.frames(1)
+		}
+		clickOver(t, r, p, u.dock.peek.box.Min.X+30)
+	})
+	t.Run("card menu", func(t *testing.T) {
+		u, r, _ := channelFrames(t)
+		// enough members for the list to climb as high as a card's menu
+		var members []api.ChannelMember
+		for i := range 20 {
+			members = append(members, api.ChannelMember{SessionID: "s1", Label: fmt.Sprintf("Bot%02d", i)})
+		}
+		u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: members}})
+		windowFrames(t, u, r)
+		r.size = image.Pt(1200, 560)
+		u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
+		r.frames(3)
+		p := u.channels.pane("c1")
+		r.router.Source().Execute(key.FocusCmd{Tag: &p.editor})
+		typeIn(r, p, "@")
+		r.frames(2)
+		row := labelBox(t, r, "Bot02").Min
+		// the last sidebar row, a session's card, which draws no label of its own
+		var card image.Point
+		for _, n := range r.nodes() {
+			if b := n.Desc.Bounds; b.Max.X < u.islandAt.X && b.Min.Y > int(topbarHeight)*2 && b.Dy() == int(ui.RowHeight) && b.Dx() > 150 {
+				card = b.Min
+			}
+		}
+		r.rightClick(layout.FPt(image.Pt(u.islandAt.X-20, card.Y+5)))
+		r.frames(2)
+		menus := u.root.Popups()
+		if len(menus) == 0 {
+			t.Fatalf("no menu:\n%s", r.drawn())
+		}
+		box := menus[0].Box
+		at := image.Pt(box.Max.X-20, max(row.Y+8, box.Min.Y+20))
+		if at.X <= u.islandAt.X || !at.In(box) {
+			t.Fatalf("the menu %v clears the list, from %v", box, row)
+		}
+		r.queueClick(layout.FPt(at))
+		r.frame()
+		r.frame()
+		if got := p.editor.Text(); got != "@" {
+			t.Errorf("the click on the menu picked %q from the list under it", got)
+		}
+	})
 }

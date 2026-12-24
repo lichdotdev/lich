@@ -151,8 +151,11 @@ type ToasterStyle struct {
 	Width int
 	// Top is the line a bottom stack stays under: however high Bottom stands
 	// it, it comes down as far as its own height asks. 0 is none.
-	Top   int
-	theme *Theme
+	Top int
+	// Covered is something over the stack's place: nothing is drawn or takes
+	// a click, and the toasts keep the time they have left.
+	Covered bool
+	theme   *Theme
 }
 
 func (s ToasterStyle) width(gtx C) int {
@@ -198,11 +201,11 @@ func (s ToasterStyle) frame(gtx C) []func() {
 	t := s.State
 	t.readHover(gtx)
 	clicked := s.readEntries(gtx)
-	t.stack.pause(t.hovered || t.pressed || t.hidden, gtx.Now)
+	t.stack.pause(t.hovered || t.pressed || t.hidden || s.Covered, gtx.Now)
 	if wake := t.stack.advance(gtx.Now); !wake.IsZero() {
 		gtx.Execute(op.InvalidateCmd{At: wake})
 	}
-	if len(t.stack.entries) == 0 {
+	if len(t.stack.entries) == 0 || s.Covered {
 		t.hovered, t.pressed, t.covers = false, false, t.covers[:0]
 		return clicked
 	}

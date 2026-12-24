@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"gioui.org/f32"
-	"gioui.org/io/event"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -126,14 +125,6 @@ func surfaceOverBox(gtx C, th *ui.Theme, m *panelMotion, maxH int, content func(
 	call := macro.Stop()
 	defer op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2)))).Push(gtx.Ops).Pop()
 	pop := m.push(gtx, d.Size, 0)
-	ground(gtx, d.Size, m)
 	call.Add(gtx.Ops)
 	pop()
-}
-
-// ground keeps a press on a list's own surface from what is drawn under it, a
-// toast among it.
-func ground(gtx C, size image.Point, tag event.Tag) {
-	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-	event.Op(gtx.Ops, tag)
 }

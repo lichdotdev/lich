@@ -515,7 +515,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Flexed(1, list), layout.Rigid(func(gtx C) D {
 		d := composer(gtx)
-		u.liftToasts(gtx, d.Size.Y-gtx.Dp(chatComposerGap))
+		u.liftToasts(gtx, d.Size.Y-gtx.Dp(chatComposerGap), p)
 		return d
 	}))
 }
@@ -830,19 +830,15 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			}
 			ta.Foot = u.chatChips(on, p, sv, working, ft)
 			d := drawComposerBox(gtx, th, p, ta, shell)
+			p.slash.refresh(gtx, &p.editor, slashCommands(u.model.chat.commandsOf(sv.ID), sv.Kind), u.theme.Overlays)
 			gtx.Constraints.Max.X = d.Size.X
-			room := p.slashRoom - d.Size.Y - gtx.Dp(2*chatComposerGap)
-			u.overToasts(gtx, func(gtx C) D {
-				p.slash.refresh(gtx, &p.editor, slashCommands(u.model.chat.commandsOf(sv.ID), sv.Kind), u.theme.Overlays)
-				p.slash.layout(gtx, th, room)
-				files, _, _ := p.files.get()
-				p.mention.refresh(gtx, &p.editor, files, nil, u.theme.Overlays)
-				p.mention.layout(gtx, th, room)
-				p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(sv.path); return refs }, u.theme.Overlays)
-				p.refPick.layout(gtx, th, room)
-				u.chatToolsPanel(gtx, th, p, sv, working, room)
-				return D{}
-			})
+			p.slash.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			files, _, _ := p.files.get()
+			p.mention.refresh(gtx, &p.editor, files, nil, u.theme.Overlays)
+			p.mention.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(sv.path); return refs }, u.theme.Overlays)
+			p.refPick.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			u.chatToolsPanel(gtx, th, p, sv, working, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {

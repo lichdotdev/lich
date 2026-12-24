@@ -193,6 +193,14 @@ func pathSteps(path string) []bool {
 	return steps
 }
 
+// composerPane points the composer's place at the pane in r; the returned
+// func puts it back.
+func (u *window) composerPane(r image.Rectangle) func() {
+	x, aside := u.composerX, u.composerAside
+	u.composerX, u.composerAside = x+r.Min.X, aside || r.Max != u.layoutStage.pointer.stage
+	return func() { u.composerX, u.composerAside = x, aside }
+}
+
 // paneAt draws session id's pane in r: its header, its terminal, and with
 // more than one pane the fade of the unfocused ones.
 func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, several bool) error {
@@ -203,9 +211,7 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	defer op.Offset(r.Min).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(r.Size())
 	size := r.Size()
-	x, aside := u.composerX, u.composerAside
-	u.composerX, u.composerAside = x+r.Min.X, aside || r.Max != u.layoutStage.pointer.stage
-	defer func() { u.composerX, u.composerAside = x, aside }()
+	defer u.composerPane(r)()
 	rr := gtx.Dp(paneRadius)
 	focused := id == v.layout.Focus
 	bg := u.terms.backgroundOf(id)

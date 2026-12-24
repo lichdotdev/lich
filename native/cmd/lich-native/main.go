@@ -168,6 +168,9 @@ type window struct {
 	// toastLeft is the stage's left edge on a composer's screen, which they
 	// stay right of; 0 on the others.
 	toastLeft int
+	// toastCovered holds the stack back, unseen, while the composer under it
+	// has a list open.
+	toastCovered bool
 	// composerX and composerUnder are where the area being drawn starts and
 	// how far it ends above the window's bottom; composerAside is one the
 	// toasts do not stand over: a pane away from the stage's bottom-right
@@ -956,7 +959,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, max(gtx.Constraints.Max.Y-bar, 0)))
 	var err error
 	u.toastFloor, u.toastRight, u.toastLeft = gtx.Dp(gutter), 0, 0
-	u.composerAside = false
+	u.composerAside, u.toastCovered = false, false
 	u.footer.frame(gtx, v.in)
 	// Before the sidebar: Changes opening takes a full screen down.
 	u.actGit(gtx, v)

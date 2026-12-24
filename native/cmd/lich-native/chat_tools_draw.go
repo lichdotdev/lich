@@ -74,7 +74,6 @@ func (u *window) chatToolsPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	call := macro.Stop()
 	defer op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2))-lift)).Push(gtx.Ops).Pop()
 	pop := t.motion.push(gtx, d.Size, d.Size.X)
-	ground(gtx, d.Size, &t.motion)
 	call.Add(gtx.Ops)
 	pop()
 	// Only the presses around it are deferred, to reach past the island's
