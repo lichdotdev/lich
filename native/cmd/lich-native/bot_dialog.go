@@ -152,6 +152,7 @@ func (u *window) layoutBotDialog(gtx C, th *ui.Theme) {
 	}
 	on := th.On(th.Popover)
 	dialog := th.Dialog(&d.dialog, d.open, i18n.T("bots.newBot.title"), i18n.T("bots.newBot.description"))
+	dialog.Root = &u.root
 	dialog.Body = func(gtx C) D { return u.botDialogBody(gtx, on) }
 	cancel := on.Button(&d.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant, cancel.Size = ui.VariantGhost, ui.SizeSM
