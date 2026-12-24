@@ -38,7 +38,7 @@ require (
 	modernc.org/sqlite v1.64.0 // indirect
 )
 
-replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261127143756-265ddb097d37
+replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261224012328-bfb2bd28fd42
 
 replace github.com/lichdotdev/lich/native => ../
 

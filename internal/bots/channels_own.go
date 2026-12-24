@@ -2,13 +2,13 @@ package bots
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/store"
 )
 
 // CreateOwnChannel is an agent opening a channel in its own project, checked
@@ -88,47 +88,42 @@ func (s *Service) EditOwnChannel(ctx context.Context, o api.EditOwnChannelOption
 	if err != nil {
 		return api.Channel{}, err
 	}
-	save := api.SaveChannelOptions{ID: c.ID, ProjectID: c.ProjectID, Name: c.Name, Topic: c.Topic}
-	for _, m := range c.Members {
-		save.Members = append(save.Members, m.SessionID)
-	}
-	for _, id := range add {
-		if !slices.Contains(save.Members, id) {
-			save.Members = append(save.Members, id)
-		}
-	}
-	save.Members = slices.DeleteFunc(save.Members, func(id string) bool { return slices.Contains(remove, id) })
-	if o.Name != nil {
-		save.Name = *o.Name
-	}
+	edit := store.ChannelEdit{ID: c.ID, Add: add, Remove: remove, Name: o.Name}
 	if o.Topic != nil {
-		save.Topic = strings.TrimSpace(*o.Topic)
+		topic := strings.TrimSpace(*o.Topic)
+		edit.Topic = &topic
 	}
 	if o.First != nil && *o.First != "" {
-		if save.First, err = resolve(candidates, *o.First); err != nil {
+		if edit.First, err = resolve(candidates, *o.First); err != nil {
 			return api.Channel{}, err
 		}
 	}
-	if err := s.checkOwn(save); err != nil {
-		return api.Channel{}, err
+	if o.Name != nil {
+		if err := s.checkName(c.ProjectID, c.ID, *o.Name); err != nil {
+			return api.Channel{}, err
+		}
 	}
-	return s.SaveChannel(ctx, save)
+	return s.editChannel(c.ProjectID, edit)
 }
 
-// checkOwn is what the window checks before it saves a channel and
-// SaveChannel leaves to it: a member at least, and a name no other channel of
-// the project has.
+// checkOwn is what the window checks before it saves a new channel and
+// SaveChannel leaves to it: a member at least, and a free name.
 func (s *Service) checkOwn(o api.SaveChannelOptions) error {
 	if len(o.Members) == 0 {
-		return errors.New("a channel needs at least one member")
+		return store.ErrNoMembers
 	}
-	name := strings.TrimPrefix(strings.TrimSpace(o.Name), "#")
+	return s.checkName(o.ProjectID, o.ID, o.Name)
+}
+
+// checkName refuses a name another channel of the project has.
+func (s *Service) checkName(project, id, raw string) error {
+	name := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	chans, err := s.store.Channels()
 	if err != nil {
 		return err
 	}
 	for _, c := range chans {
-		if c.ProjectID == o.ProjectID && c.ID != o.ID && strings.EqualFold(c.Name, name) {
+		if c.ProjectID == project && c.ID != id && strings.EqualFold(c.Name, name) {
 			return fmt.Errorf("the project already has a channel #%s", c.Name)
 		}
 	}

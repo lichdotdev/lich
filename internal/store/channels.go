@@ -78,6 +78,11 @@ type MemberChange struct {
 	Lines []api.ChannelMessage
 }
 
+var (
+	ErrNoMembers    = errors.New("a channel needs at least one member")
+	ErrFirstOutside = errors.New("the first to answer has to be a member of the channel")
+)
+
 // SaveChannel writes a channel and sets its members to exactly members, in
 // that order, keeping what a member that stays has read. First is not stored:
 // it is the first member. A new channel's first members are no news, so it
@@ -95,31 +100,101 @@ func (s *Service) SaveChannel(c api.SaveChannelOptions) (MemberChange, error) {
 			c.ID, c.ProjectID, c.Name, c.Topic); err != nil {
 			return fmt.Errorf("save channel %q: %w", c.Name, err)
 		}
-		members := jsonList(c.Members)
-		if err := change.drop(tx, `channel_id = ? AND session_id NOT IN (SELECT value FROM json_each(?))`, c.ID, members); err != nil {
-			return err
-		}
-		if existed {
-			if err := change.join(tx, c.ID, members); err != nil {
-				return err
-			}
-		}
-		for i, id := range c.Members {
-			// A new member starts at the end of the thread: what was said before
-			// it joined is there to read, not news to be woken for.
-			if _, err := tx.Exec(
-				`INSERT INTO channel_members (channel_id, session_id, read_id, position)
-				 VALUES (?, ?, COALESCE((SELECT MAX(id) FROM channel_messages WHERE channel_id = ?), 0), ?)
-				 ON CONFLICT DO UPDATE SET position = excluded.position`, c.ID, id, c.ID, i); err != nil {
-				return fmt.Errorf("add channel member: %w", err)
-			}
-		}
-		return nil
+		return change.setMembers(tx, c.ID, c.Members, existed)
 	})
 	if err != nil {
 		return MemberChange{}, err
 	}
 	return change, nil
+}
+
+// setMembers sets channelID's members to exactly members, in that order.
+// Joining is noted only in a channel that existed.
+func (c *MemberChange) setMembers(tx *sql.Tx, channelID string, members []string, existed bool) error {
+	list := jsonList(members)
+	if err := c.drop(tx, `channel_id = ? AND session_id NOT IN (SELECT value FROM json_each(?))`, channelID, list); err != nil {
+		return err
+	}
+	if existed {
+		if err := c.join(tx, channelID, list); err != nil {
+			return err
+		}
+	}
+	for i, id := range members {
+		// A new member starts at the end of the thread: what was said before
+		// it joined is there to read, not news to be woken for.
+		if _, err := tx.Exec(
+			`INSERT INTO channel_members (channel_id, session_id, read_id, position)
+			 VALUES (?, ?, COALESCE((SELECT MAX(id) FROM channel_messages WHERE channel_id = ?), 0), ?)
+			 ON CONFLICT DO UPDATE SET position = excluded.position`, channelID, id, channelID, i); err != nil {
+			return fmt.Errorf("add channel member: %w", err)
+		}
+	}
+	return nil
+}
+
+// ChannelEdit is what a change to channel ID names; the rest stays as it is
+// when the write happens. Remove wins over Add, and First, when set, goes to
+// the front.
+type ChannelEdit struct {
+	ID          string
+	Name, Topic *string
+	First       string
+	Add, Remove []string
+}
+
+// EditChannel applies e to the channel as the store holds it, in one
+// transaction, so two edits at once both hold.
+func (s *Service) EditChannel(e ChannelEdit) (MemberChange, error) {
+	var change MemberChange
+	err := s.tx(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`UPDATE channels SET name = COALESCE(?, name), topic = COALESCE(?, topic) WHERE id = ?`, e.Name, e.Topic, e.ID)
+		if err != nil {
+			return fmt.Errorf("edit channel: %w", err)
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return errors.Join(err, fmt.Errorf("no channel %q", e.ID))
+		}
+		members, err := editedMembers(tx, e)
+		if err != nil {
+			return err
+		}
+		return change.setMembers(tx, e.ID, members, true)
+	})
+	if err != nil {
+		return MemberChange{}, err
+	}
+	return change, nil
+}
+
+// editedMembers is the channel's members with e applied, in answer order.
+func editedMembers(tx *sql.Tx, e ChannelEdit) ([]string, error) {
+	var raw string
+	if err := tx.QueryRow(`SELECT json_group_array(session_id) FROM
+		(SELECT session_id FROM channel_members WHERE channel_id = ? ORDER BY position)`, e.ID).Scan(&raw); err != nil {
+		return nil, fmt.Errorf("read channel members: %w", err)
+	}
+	var members []string
+	if err := json.Unmarshal([]byte(raw), &members); err != nil {
+		return nil, fmt.Errorf("read channel members: %w", err)
+	}
+	for _, id := range e.Add {
+		if !slices.Contains(members, id) {
+			members = append(members, id)
+		}
+	}
+	members = slices.DeleteFunc(members, func(id string) bool { return slices.Contains(e.Remove, id) })
+	if len(members) == 0 {
+		return nil, ErrNoMembers
+	}
+	if e.First == "" {
+		return members, nil
+	}
+	i := slices.Index(members, e.First)
+	if i < 0 {
+		return nil, ErrFirstOutside
+	}
+	return slices.Insert(slices.Delete(members, i, i+1), 0, e.First), nil
 }
 
 // drop takes out the members where matches, each with a line in its channel.

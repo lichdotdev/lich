@@ -61,6 +61,8 @@ release tag, or the folder, it came from. Do not ship a file by that name.
   from the app rail at the window's left, `dock` for a tab of the dock beside the terminal, `panel` for a panel rising from the
   stage's foot (see [Dock and panel surfaces](#dock-and-panel-surfaces)). A lich older than
   `place` shows every surface as a full screen.
+- A full screen's ground is the window's canvas, with no island around it, so the tree draws its own: a `box` with
+  `background` (`sidebar`, or `background`) and `radius` 12, and a `gap` of 6 between two.
 - A surface's `icon` names a glyph from the sets the window draws: a Lucide name, `lobe:name` or `devicon:name`.
   `iconFile`, when set, is the extension's own picture, drawn in place of `icon` on the app rail and in Extensions:
   a PNG of at most 256 KB and 512 × 512 pixels, centered on a square, under the same path rules as
@@ -103,8 +105,9 @@ that is not the one on screen, or a surface that opens after the message was sen
 not told. An `inlineEdit` holds the keyboard on its own while it edits, so for one `focus` changes nothing.
 
 While a field holds the keyboard, only shortcuts with ctrl fire; a plain key is typed. Escape hands the keyboard
-back to the surface, and plain shortcuts fire again. So `/` to search is a shortcut whose handler answers with
-`focus`:
+back to the surface, and plain shortcuts fire again. On an extension's own screen, with no field holding the
+keyboard, an Escape that no shortcut takes closes the screen. So `/` to search is a shortcut whose handler
+answers with `focus`:
 
 ```go
 search := extension.Input.New(extension.InputProps{Placeholder: "Search", OnChange: "query"}).WithKey("search")

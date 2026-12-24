@@ -89,8 +89,10 @@ type pullView struct {
 	// busy is the action in flight ("session", "approve", "merge"), which its
 	// button says it is doing; set off the frame.
 	busyMu sync.Mutex
-	busy   string
-	after  []func()
+	busy   map[string]string // by project path
+	// at is the path of the project on screen.
+	at    string
+	after []func()
 
 	talk      talkState
 	tree      filesTree
@@ -128,21 +130,23 @@ func (v *pullView) runQueued() {
 	}
 }
 
-func (v *pullView) setBusy(what string) {
+// setBusy is the action in flight on the project at path, "" once it ended.
+func (v *pullView) setBusy(path, what string) {
 	v.busyMu.Lock()
-	v.busy = what
+	v.busy[path] = what
 	v.busyMu.Unlock()
 }
 
 func (v *pullView) busyNow() string {
 	v.busyMu.Lock()
 	defer v.busyMu.Unlock()
-	return v.busy
+	return v.busy[v.at]
 }
 
 func (v *pullView) init() {
 	v.panel.Axis = layout.Vertical
 	v.conflictsRows.Axis = layout.Vertical
+	v.busy = map[string]string{}
 	v.tips = map[string]*ui.Tooltip{}
 	v.commitOpen = map[string]*ui.Bool{}
 	v.commitClicks = map[string]*ui.Clickable{}

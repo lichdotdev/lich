@@ -318,7 +318,7 @@ func (r *Renderer) readPointer(gtx C) {
 // holdGroups keeps every group with an item in the air, and the drag's
 // source, alive through a frame whose tree no longer draws that list: Gio
 // forgets a handler nobody asked about in a frame, and a drag whose source
-// it forgot brings the window down.
+// it forgot reaches no target.
 func (r *Renderer) holdGroups(gtx C) {
 	for id, v := range r.state {
 		if g, ok := v.(*groupState); ok && g.carry.Carrying() != "" {

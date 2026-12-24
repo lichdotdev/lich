@@ -177,8 +177,8 @@ func (u *window) prChanged() {
 }
 
 func (u *window) approvePR(path string, number int) {
-	u.pulls.view.setBusy("approve")
-	defer u.pulls.view.setBusy("")
+	u.pulls.view.setBusy(path, "approve")
+	defer u.pulls.view.setBusy(path, "")
 	if err := u.client.For(path).SubmitReview(u.ctx, path, number, "approve", "", "", nil); err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pullRequestView.reviewFailed", i18n.Args{"error": backend.ErrorText(err)})})
 		return
@@ -193,9 +193,9 @@ func (u *window) approvePR(path string, number int) {
 // spawned off screen and an Open on the toast that says the request landed;
 // only a spawn waiting on the user brings the session up.
 func (u *window) openPRSession(project backend.Project, d backend.PRDetail, req *api.RequestOptions) {
-	u.pulls.view.setBusy("session")
+	u.pulls.view.setBusy(project.Path, "session")
 	id, err := u.prSession(project, d)
-	u.pulls.view.setBusy("")
+	u.pulls.view.setBusy(project.Path, "")
 	if err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.openSessionFailed", i18n.Args{"error": backend.ErrorText(err)})})
 		return
@@ -320,8 +320,8 @@ func (u *window) recordSessionAt(project backend.Project, path string) (string, 
 // offers to remove that checkout when it is a worktree. It reports whether
 // the merge went through.
 func (u *window) mergePR(project backend.Project, d backend.PRDetail, method string, admin bool, subject, body string) bool {
-	u.pulls.view.setBusy("merge")
-	defer u.pulls.view.setBusy("")
+	u.pulls.view.setBusy(project.Path, "merge")
+	defer u.pulls.view.setBusy(project.Path, "")
 	if err := u.client.For(project.Path).MergePullRequest(u.ctx, project.Path, d.Number, method, subject, body, admin); err != nil {
 		text := backend.ErrorText(err)
 		if note := mergeRuleNote(d, u.pulls.store.branchRules(project.Path, d.BaseRefName)); note != "" {

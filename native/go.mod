@@ -60,8 +60,10 @@ require (
 // cache), and a surface refresh the window system is not ready for retried
 // (the window stayed black after a resize under XWayland), and emoji
 // sequences drawn whole with the color emoji face (a text face covering the
-// first rune drew them monochrome) with the text's own space beside them. Every patch of ours lands on that branch.
-replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261223190307-0805e7220ed7
+// first rune drew them monochrome) with the text's own space beside them, and,
+// from upstream (gioui/gio@a0122173b0), a transfer that outlives its source (a
+// dragged item taken off screen crashed the window). Every patch of ours lands on that branch.
+replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261224012328-bfb2bd28fd42
 
 replace github.com/lichdotdev/lich => ../
 

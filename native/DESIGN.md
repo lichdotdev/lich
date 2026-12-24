@@ -21,8 +21,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   (6px, `cmd/lich-native/main.go`) instead of a rule between them, the stage and the dock running down to the
   window's foot as the sidebar does. The sidebar and the dock are resized from the gutter between them and the
   stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
-  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). A screen is one island: the rail's entry swaps the stage for it and the
-  sidebar stays whole beside it, and its nav and content are split by a hairline, not by a gutter. Only a layout's
+  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). A screen is one island: the rail's entry swaps the stage for it, and its
+  nav and content are split by a hairline, not by a gutter (see Full screens). Only a layout's
   panes, and a panel beside the stage (the browser, the dock, a channel's members), are islands of their own. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar and the app rail sit on the
   canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active (with a
@@ -375,8 +375,8 @@ Buttons side by side share one size. A row that mixes 24px and 28px buttons is a
 
 Variants: `VariantPrimary` is the white one, and only the four Color names wear it (New, Send, the Welcome's
 Continue, a permission's Allow). `VariantDefault`, a strong gray, is for the one action a view exists for,
-`VariantSecondary`, the lifted fill, for the next most likely, `VariantRaised`, a barely raised fill, for an
-empty screen's button and the Welcome's per-agent ones, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
+`VariantSecondary`, the lifted fill, for the next most likely and for an empty screen's button, `VariantRaised`,
+a barely raised fill, for the Welcome's per-agent ones, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
 the rest, `VariantDestructive` for what removes or cannot be undone, or `VariantDestructiveGhost`, red words
 filled only on hover and ringed with the keyboard on it, where it stands on a floating surface beside quieter ones
 (the page notes' Clear and Delete). A disabled button says why in a tooltip. A button
@@ -461,7 +461,7 @@ the current tool reads as a button that can switch tools.
   and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields
   `Space(3)` apart. Dismissing is `VariantGhost`, whatever the other button is.
 - **An empty screen** (`th.EmptyState`) is a 20 icon in the faintest gray, the title `TextSM` semibold, one muted
-  `TextXS` line and a `VariantRaised` button, centred, `Space(3)`, `Space(1.5)` and `Space(4)` apart.
+  `TextXS` line and a `VariantSecondary` button, centred, `Space(3)`, `Space(1.5)` and `Space(4)` apart.
 
 ### The command palette
 
@@ -481,6 +481,29 @@ is the card variant, `th.TooltipCard`, on the row's right side.
 
 ## Screens
 
+### Full screens
+
+Settings, Extensions, Services, Usage and an extension's own screen take the whole window under the top bar, from
+the app rail to its right edge, with no sessions sidebar (`full_screen.go`). Agents and Esc leave them, and the
+sidebar comes back as it was left: open or collapsed, its width, scroll, folds and selection. The project tabs
+start at the island's left edge, over the screen; where the window's own buttons sit on the left (macOS), they
+stay clear of those first. Changes keeps the sidebar, since it belongs to a session, and so does Pulls until its
+own layout takes the window.
+
+- **The sidebar slides out under the rail and back**, in its collapse's time and curve, and the tabs ride the
+  stage's edge with it. The stage takes its new width at once and slides, so a terminal is never resized to a
+  width in between. Nothing of a sliding or hidden sidebar takes the pointer or a key, its peek included.
+- **A shortcut on the session where it stands does nothing** there, and is not in the palette: rename, close,
+  pin, the pane's zoom, unsplit and rotate, the sidebar and dock toggles. It would act on what nobody sees. What
+  leads to a session (a card, pane or terminal shortcut, Search in files, a split, a notification, the palette, a
+  guide) brings the sidebar back with it.
+- **No dock and no extension panel** under a full screen; both return as they were.
+- **An extension's screen has an island only where lich draws it:** starting and stopped. A live surface, and its
+  last tree dimmed through a restart, sit on the canvas and draw their own islands. The project's tab stays lit
+  over it, as over the others, and a click on it goes back to the sessions.
+- **Width goes to columns, not to stretched rows.** The extension and theme cards take as many columns as fit; a
+  Settings form keeps its 760 cap.
+
 ### The screen header
 
 Settings, Usage, Services, Pull requests, Extensions and Changes open with one line, `th.ScreenHeader`:
@@ -488,8 +511,8 @@ Settings, Usage, Services, Pull requests, Extensions and Changes open with one l
 semibold, 16 from the island's edge, what belongs to it (a count) 8 after it, the actions at the right ending
 8 from the edge. Pull requests has no title, its filter field starts the line, and neither has Changes, whose way
 back to the session does. The title does not scroll with
-the body. No screen the rail opens has a close ×: Agents leaves each, and Esc leaves Usage, Services, Extensions and
-Settings once no field, dialog or menu takes it.
+the body. No screen the rail opens has a close ×: Agents leaves each, and Esc leaves Usage, Services, Extensions,
+Settings and an extension's screen once no field, dialog, menu or extension shortcut takes it.
 A detail page inside Settings (a provider, a skill, a provider's subagents) has no header, its way back and
 name lead it. The dock's, a pane's, the browser's and the sidebar's headers are not this one.
 
@@ -2128,8 +2151,8 @@ is filled; a name is `th.Soft` at regular weight, `Foreground` on the active one
 - **An editor row**: a file open in the stage editor for a session's checkout, one row a file in the order opened, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
   that checkout (the active one, else the first drawn), after its browser row. Its name is `MutedForeground`
   until it is the one on the stage.
-- **The lit session** stays lit under every screen of the app rail, Services included: it is where Agents goes
-  back to. A channel or a file on the stage is a row of its own and takes the fill.
+- **The lit session** stays lit under every screen of the app rail that keeps the sidebar: it is where Agents
+  goes back to. A channel or a file on the stage is a row of its own and takes the fill.
 - **A session in a layout** carries the columns glyph before its corner slot in its project's sidebar. The
   layout's own sidebar draws none: every card there is in it.
 - **A layout's sidebar**: the layout's name where New stands, then its sessions under each

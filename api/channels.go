@@ -1,13 +1,14 @@
 package api
 
 var (
-	ChannelsList     = define[None, []Channel]("channels.List")
-	ChannelsSave     = define[SaveChannelOptions, Channel]("channels.Save")
-	ChannelsDelete   = define[ChannelIDOptions, None]("channels.Delete")
-	ChannelsMessages = define[ChannelMessagesOptions, []ChannelMessage]("channels.Messages")
-	ChannelsPost     = define[ChannelPostOptions, None]("channels.Post")
-	ChannelsMarkRead = define[ChannelIDOptions, None]("channels.MarkRead")
-	ChannelsReorder  = define[ReorderChannelOptions, Channel]("channels.Reorder")
+	ChannelsList        = define[None, []Channel]("channels.List")
+	ChannelsSave        = define[SaveChannelOptions, Channel]("channels.Save")
+	ChannelsDelete      = define[ChannelIDOptions, None]("channels.Delete")
+	ChannelsMessages    = define[ChannelMessagesOptions, []ChannelMessage]("channels.Messages")
+	ChannelsPost        = define[ChannelPostOptions, None]("channels.Post")
+	ChannelsMarkRead    = define[ChannelIDOptions, None]("channels.MarkRead")
+	ChannelsReorder     = define[ReorderChannelOptions, Channel]("channels.Reorder")
+	ChannelsEditMembers = define[EditChannelMembersOptions, Channel]("channels.EditMembers")
 
 	// The agent's side: From is the calling agent's session, which must be a
 	// member of the channel it names. Send and Handoff answer with what the
@@ -90,7 +91,9 @@ type ChannelIDOptions struct {
 
 // SaveChannelOptions writes a channel: a new one when its ID is "". Members
 // are session ids; the ones already in the channel keep their order, new ones
-// go after them, and First, when set, goes to the front.
+// go after them, and First, when set, goes to the front. On an existing channel
+// Members replaces who is in it: change one already made with EditMembers, so
+// nothing done meanwhile is undone.
 type SaveChannelOptions struct {
 	ID        string   `json:"id"`
 	ProjectID string   `json:"projectId"`
@@ -98,6 +101,14 @@ type SaveChannelOptions struct {
 	Topic     string   `json:"topic"`
 	First     string   `json:"first"`
 	Members   []string `json:"members"`
+}
+
+// EditChannelMembersOptions brings Add in and takes Remove out of the members
+// channel ID has when the write happens. Remove wins, and one member stays.
+type EditChannelMembersOptions struct {
+	ID     string   `json:"id"`
+	Add    []string `json:"add"`
+	Remove []string `json:"remove"`
 }
 
 // ReorderChannelOptions sets the order a channel's members answer the person

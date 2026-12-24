@@ -38,7 +38,7 @@ func (u *window) pickBeside(edge paneEdge) {
 	if !ok {
 		return
 	}
-	u.settings.hide()
+	u.leaveFullScreen()
 	u.palette.showBeside(turnsAmong(u.model.paletteWorld().sessions), active.ID, edge)
 }
 

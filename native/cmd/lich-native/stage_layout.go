@@ -364,6 +364,8 @@ func (u *window) applyLayoutStage() {
 	st.focus, st.zoom, st.unsplit, st.drop = "", false, "", ui.SortDrop{}
 	if id := st.switchTab; id != "" {
 		st.switchTab = ""
+		// What is carried lands on the stage, which Pulls covers.
+		u.pulls.hide()
 		u.showStripTab(id)
 		if carried := u.sidebar.carry.Carrying(); carried != "" {
 			u.model.showOtherThan(u.ctx, carried)

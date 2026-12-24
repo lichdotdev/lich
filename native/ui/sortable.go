@@ -96,6 +96,12 @@ func (s *Sortable) Update(gtx C) (SortDrop, bool) {
 		}
 	}
 	s.order, s.laying = s.laying, s.order[:0]
+	// The item in the air left its list, and nothing will hear it let go. A
+	// carried one may only be off screen: its carry's owner ends that drag.
+	if s.active != "" && (s.Carry == nil || s.keyboard) && !slices.Contains(s.order, s.active) {
+		s.end()
+	}
+	s.endLost(gtx)
 	for id := range s.targets {
 		// The item in the air keeps its target while it is not laid out,
 		// for SortCarry.Hold to keep the drag's source alive.
@@ -116,6 +122,20 @@ func (s *Sortable) Update(gtx C) (SortDrop, bool) {
 	}
 	s.dropped = false
 	return s.drop, true
+}
+
+// endLost ends a drag Gio cancelled. It forgets a handler nobody asked about
+// in a frame, as when the whole list was off screen, and starts it over with a
+// Cancel: the pointer may have been let go unheard. Call it before hover,
+// whose filter loses that Cancel.
+func (s *Sortable) endLost(gtx C) {
+	t := s.targets[s.pressed]
+	if t == nil {
+		return
+	}
+	if _, ok := gtx.Event(pointer.Filter{Target: t, Kinds: pointer.Cancel}); ok {
+		s.end()
+	}
 }
 
 // Dragging is the item in the air, "" when none is.

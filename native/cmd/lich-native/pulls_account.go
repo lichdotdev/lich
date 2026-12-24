@@ -54,6 +54,8 @@ type accountPicker struct {
 	pick    string
 	saving  bool
 	saveErr string
+	// on is the project in view, whose save the gate waits on.
+	on string
 
 	panel   ui.DropdownPanelState
 	options map[string]*ui.Clickable
@@ -88,7 +90,7 @@ func (p *pullsScreen) accountGateLayout(gtx C, th *ui.Theme, st backend.GitHubAc
 	}
 	actions := func(gtx C) D {
 		b := th.Button(&a.confirm, button)
-		b.Variant, b.Disabled = ui.VariantRaised, saving
+		b.Variant, b.Disabled = ui.VariantSecondary, saving
 		children := []layout.FlexChild{layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return p.accountPicker(gtx, th, st, pick) }),
@@ -166,11 +168,15 @@ func (p *pullsScreen) saveAccount(account string) {
 	a.mu.Unlock()
 	go func() {
 		err := p.store.client.SetSetting(p.store.ctx, vcsAccountKey, project, account)
-		a.mu.Lock()
-		a.saving = false
 		if err != nil {
 			log.Printf("pulls: save %s: %v", vcsAccountKey, err)
-			a.saveErr = backend.ErrorText(err)
+		}
+		a.mu.Lock()
+		if a.on == project {
+			a.saving = false
+			if err != nil {
+				a.saveErr = backend.ErrorText(err)
+			}
 		}
 		a.mu.Unlock()
 		if err == nil && p.onAccount != nil {
