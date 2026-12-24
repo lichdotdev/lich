@@ -153,8 +153,8 @@ func keyFocus(ed *widget.Editor) key.FocusCmd { return key.FocusCmd{Tag: ed} }
 
 func (u *window) submitPR(path string, d backend.PRDetail, verdict, summary string, review *pendingReview) {
 	v := &u.pulls.view
-	v.setBusy("submit")
-	defer v.setBusy("")
+	v.setBusy(path, "submit")
+	defer v.setBusy(path, "")
 	head := ""
 	if conv := u.pulls.store.conversation(path, d.Number).val; conv != nil {
 		head = conv.HeadRefOID
@@ -166,8 +166,11 @@ func (u *window) submitPR(path string, d backend.PRDetail, verdict, summary stri
 	}
 	review.drop(sent)
 	v.onFrame(func() {
-		v.submit.verdict = ""
-		v.submit.summary.SetText("")
+		if u.pulls.project.Path == path {
+			v.submit.verdict = ""
+		}
+		_, box, _ := u.pulls.draftsOf(path)
+		box.SetText("")
 	})
 	u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("pulls.pullRequestView.reviewSent", i18n.Args{"number": d.Number})})
 	u.model.invalidate()
@@ -179,19 +182,22 @@ func (u *window) applyTalk(path string, number int, act pullsAction) {
 	v := &u.pulls.view
 	if act.comment != "" {
 		body := act.comment
-		go u.prWrite("comment", func(err error) string {
+		go u.prWrite(path, "comment", func(err error) string {
 			return i18n.T("pulls.pullsConversation.commentFailed", i18n.Args{"error": backend.ErrorText(err)})
 		}, func() error {
 			if err := u.client.For(path).CommentOnPullRequest(u.ctx, path, number, body); err != nil {
 				return err
 			}
-			v.onFrame(func() { v.talk.comment.SetText("") })
+			v.onFrame(func() {
+				box, _, _ := u.pulls.draftsOf(path)
+				box.SetText("")
+			})
 			return nil
 		})
 	}
 	if r := act.reply; r != nil {
 		reply := *r
-		go u.prWrite("reply:"+reply.thread, func(err error) string {
+		go u.prWrite(path, "reply:"+reply.thread, func(err error) string {
 			return i18n.T("pulls.reviewThread.replyFailed", i18n.Args{"error": backend.ErrorText(err)})
 		}, func() error {
 			if err := u.client.For(path).ReplyToReviewThread(u.ctx, path, number, reply.commentID, reply.body); err != nil {
@@ -209,7 +215,7 @@ func (u *window) applyTalk(path string, number int, act pullsAction) {
 	}
 	if r := act.resolve; r != nil {
 		resolve := *r
-		go u.prWrite("resolve:"+resolve.id, func(err error) string {
+		go u.prWrite(path, "resolve:"+resolve.id, func(err error) string {
 			args := i18n.Args{"error": backend.ErrorText(err)}
 			if resolve.resolved {
 				return i18n.T("pulls.reviewThread.resolveFailed", args)
@@ -222,9 +228,9 @@ func (u *window) applyTalk(path string, number int, act pullsAction) {
 }
 
 // prWrite runs one write with its button saying so, and toasts gh's refusal.
-func (u *window) prWrite(busy string, failed func(error) string, write func() error) {
-	u.pulls.view.setBusy(busy)
-	defer u.pulls.view.setBusy("")
+func (u *window) prWrite(path, busy string, failed func(error) string, write func() error) {
+	u.pulls.view.setBusy(path, busy)
+	defer u.pulls.view.setBusy(path, "")
 	if err := write(); err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: failed(err)})
 	}

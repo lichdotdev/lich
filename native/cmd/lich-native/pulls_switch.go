@@ -1,0 +1,100 @@
+package main
+
+import (
+	"gioui.org/layout"
+	"gioui.org/widget"
+
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
+)
+
+// followPulls keeps the Pulls screen on the active project however it was
+// switched, before anything of it is laid out, its dialogs included.
+func (u *window) followPulls() {
+	if !u.pulls.open || u.model.onHome() {
+		return
+	}
+	if p, ok := u.model.project(); ok && p.ID != u.pulls.project.ID {
+		branch, number := u.checkoutPR(p)
+		u.pulls.show(p, branch, number)
+	}
+}
+
+// pullDrafts is what was typed into a project's pull requests and not sent.
+type pullDrafts struct {
+	comment, summary, note widget.Editor
+	pending                pendingEdit
+	edit                   editState
+}
+
+// swapDrafts stows the boxes of the project at from and brings back to's.
+func (p *pullsScreen) swapDrafts(from, to string) {
+	v := &p.view
+	out := &pullDrafts{comment: v.talk.comment, summary: v.submit.summary, pending: v.talk.pendingEdit, edit: v.edit}
+	in := p.drafts[to]
+	if in == nil {
+		in = &pullDrafts{}
+	}
+	v.talk.comment, v.submit.summary, v.talk.pendingEdit, v.edit = in.comment, in.summary, in.pending, in.edit
+	if v.files != nil {
+		out.note, v.files.batch.note = v.files.batch.note, in.note
+	}
+	delete(p.drafts, to)
+	p.drafts[from] = out
+}
+
+// draftsOf is where path's boxes are now, on screen or stowed: what a write
+// that lands after a project switch has to empty.
+func (p *pullsScreen) draftsOf(path string) (comment, summary *widget.Editor, edit *editState) {
+	if d := p.drafts[path]; d != nil {
+		return &d.comment, &d.summary, &d.edit
+	}
+	return &p.view.talk.comment, &p.view.submit.summary, &p.view.edit
+}
+
+// startOn drops what the screen holds of the project it leaves, so none of it
+// shows or acts on project.
+func (p *pullsScreen) startOn(project backend.Project) {
+	p.swapDrafts(p.project.Path, project.Path)
+	p.selected, p.cursor, p.keyed, p.state = 0, 0, false, pullsOpen
+	p.query.SetText("")
+	p.stateMenu = ui.MenuState{}
+	p.rows.Position = layout.Position{}
+	p.rowClicks = map[int]*ui.Clickable{}
+	p.account.startOn(project.ID)
+	p.confirm.drop()
+	p.view.startOn(project.Path)
+}
+
+// startOn leaves the pull request view as a first visit finds it.
+func (v *pullView) startOn(path string) {
+	v.at = path
+	v.tabs = ui.TabsState{}
+	v.panel.Position, v.panelAt = layout.Position{}, panelAt{}
+	v.conflictsRows.Position = layout.Position{}
+	v.log.close()
+	v.pick = commitPick{}
+	v.moreMenu, v.mergeMenu, v.submit.menu = ui.MenuState{}, ui.MenuState{}, ui.MenuState{}
+	v.conflictsPanel = ui.DropdownPanelState{}
+	v.submit.verdict, v.submit.dialog = "", ui.DialogState{}
+	v.mergeEdit.open, v.mergeEdit.dialog = false, ui.DialogState{}
+	v.talk.deleting, v.talk.deleteDialog = nil, ui.DialogState{}
+	v.talk.showResolved.Value = false
+	v.talk.menus = map[string]*ui.MenuState{}
+	v.tree.closed = map[string]bool{}
+	v.tree.rows.List.Position = layout.Position{}
+	v.tree.active, v.tree.clicked = "", ""
+}
+
+func (a *accountPicker) startOn(projectID string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.on, a.pick, a.saving, a.saveErr = projectID, "", false, ""
+	a.panel = ui.DropdownPanelState{}
+}
+
+func (c *removeConfirm) drop() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.open, c.dialog = false, ui.DialogState{}
+}

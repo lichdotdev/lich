@@ -787,6 +787,7 @@ func (u *window) layout(gtx C) error {
 	if u.model.takeOpened() {
 		u.uncoverStage()
 	}
+	u.followPulls()
 	v := u.stageView(gtx.Now)
 	u.extension.follow(activeContext(v))
 	u.frameTour(gtx)
@@ -1392,8 +1393,14 @@ func (u *window) takeUncover() {
 // uncoverStage takes away the screens that cover the stage, Settings, Pulls
 // and an extension's, so the session put on it shows.
 func (u *window) uncoverStage() {
-	u.settings.hide()
 	u.pulls.hide()
+	u.uncoverForProject()
+}
+
+// uncoverForProject is uncoverStage for a switch of project alone, which Pulls
+// stays up across.
+func (u *window) uncoverForProject() {
+	u.settings.hide()
 	u.extension.hide()
 	u.usageView.hide()
 	if u.git != nil {

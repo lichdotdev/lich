@@ -126,7 +126,11 @@ func (u *window) layoutMergeDialog(gtx C, th *ui.Theme) {
 		project, detail, method, admin, body := p.project, *d, m.edit.method, m.admin, m.body.Text()
 		go func() {
 			if u.mergePR(project, detail, method, admin, subject, body) {
-				v.onFrame(func() { m.open = false })
+				v.onFrame(func() {
+					if p.project.ID == project.ID {
+						m.open = false
+					}
+				})
 			}
 		}()
 	}

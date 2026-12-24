@@ -1,0 +1,219 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
+)
+
+// switchRig is the window with Pulls open on project a of two, /a and /b,
+// framed as the window frames it. Each lists one pull request of its own, and
+// a's detail, comment and account wait on release.
+type switchRig struct {
+	u       *window
+	r       *frameRig
+	release chan struct{}
+}
+
+func newSwitchRig(t *testing.T, forge string) switchRig {
+	t.Helper()
+	s := switchRig{r: newFrameRig(rigWindow, nil), release: make(chan struct{})}
+	stub := &rpcStub{answer: func(method string, args []json.RawMessage) (any, int) {
+		var path string
+		if len(args) > 0 {
+			var opts struct {
+				Path string `json:"path"`
+			}
+			_ = json.Unmarshal(args[0], &opts)
+			path = opts.Path
+		}
+		switch method {
+		case "project.Forge":
+			return forge, http.StatusOK
+		case "project.ListPullRequests":
+			return []backend.PRSummary{{Number: 7, Title: "PR of " + path, State: "OPEN"}}, http.StatusOK
+		case "project.CommentOnPullRequest", "project.EditPullRequestTitle":
+			<-s.release
+		}
+		return nil, http.StatusOK
+	}}
+	client := stub.client(t)
+	u := &window{ctx: t.Context(), client: client, model: newModel(client, s.r.invalidate)}
+	u.model.projects = []backend.Project{{ID: "a", Name: "a", Path: "/a"}, {ID: "b", Name: "b", Path: "/b"}}
+	u.model.setActiveProject("a")
+	u.pulls = newPullsScreen(newPullsStore(t.Context(), client, newForgeStore(client, s.r.invalidate), s.r.invalidate), &u.root)
+	u.settings = newSettingsScreen(u.ctx, client, &u.root, s.r.invalidate)
+	u.git = new(gitPanel)
+	u.showPulls(0)
+	s.r.draw = func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.followPulls()
+		if u.pulls.open {
+			u.applyPulls(u.pulls.layout(gtx, th))
+		}
+	}
+	s.u = u
+	return s
+}
+
+// typed fills everything a project can leave behind on the screen.
+func (s switchRig) typed() {
+	p := s.u.pulls
+	p.query.SetText("flaky")
+	p.state, p.selected, p.cursor, p.keyed = pullsClosed, 7, 9, true
+	p.rows.Position.First = 3
+	p.view.tabs.Selected = int(tabFiles)
+	p.view.talk.comment.SetText("half a comment")
+	p.view.submit.summary.SetText("half a review")
+	p.view.submit.verdict = "approve"
+	p.view.mergeEdit.open = true
+	p.view.edit.url = "https://github.com/o/a/pull/7"
+	p.view.edit.title.SetText("half a title")
+}
+
+func (s switchRig) clean(t *testing.T) {
+	t.Helper()
+	p := s.u.pulls
+	if !p.open || p.project.ID != "b" {
+		t.Fatalf("open=%v on %q, want Pulls open on b", p.open, p.project.ID)
+	}
+	if p.query.Text() != "" || p.state != pullsOpen || p.selected != 0 || p.cursor == 9 || p.keyed || p.rows.Position.First != 0 {
+		t.Errorf("index carried over: query %q state %q selected %d cursor %d keyed %v first %d",
+			p.query.Text(), p.state, p.selected, p.cursor, p.keyed, p.rows.Position.First)
+	}
+	v := &p.view
+	if v.tabs.Selected != 0 || v.submit.verdict != "" || v.mergeEdit.open || v.edit.url != "" {
+		t.Errorf("pull request view carried over: tab %d verdict %q merge %v edit %q",
+			v.tabs.Selected, v.submit.verdict, v.mergeEdit.open, v.edit.url)
+	}
+	if c, sum, title := v.talk.comment.Text(), v.submit.summary.Text(), v.edit.title.Text(); c+sum+title != "" {
+		t.Errorf("drafts carried over: %q %q %q", c, sum, title)
+	}
+}
+
+func TestPullsFollowsTheProjectByEveryPathThatOnlySwitchesIt(t *testing.T) {
+	paths := map[string]func(*window){
+		"tab click":     func(u *window) { u.applyTopbar(topbarAction{show: "b"}) },
+		"tab chord":     func(u *window) { tabHandler(2).run(u, C{}) },
+		"next project":  func(u *window) { u.hotkeyTab(1) },
+		"project alone": func(u *window) { u.showProject("b") },
+	}
+	for _, forge := range []string{api.ForgeGitHub, api.ForgeGitLab} {
+		for name, switchProject := range paths {
+			t.Run(forge+"/"+name, func(t *testing.T) {
+				s := newSwitchRig(t, forge)
+				s.r.waitFor(t, "PR of /a")
+				s.typed()
+				switchProject(s.u)
+				s.r.waitFor(t, "PR of /b")
+				if s.r.shows("PR of /a") {
+					t.Errorf("a's list is still drawn:\n%s", s.r.drawn())
+				}
+				s.clean(t)
+			})
+		}
+	}
+}
+
+func TestPullsDraftsComeBackWithTheirProject(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	s.r.waitFor(t, "PR of /a")
+	s.typed()
+	s.u.showProject("b")
+	s.r.frame()
+	s.u.showProject("a")
+	s.r.frame()
+	v := &s.u.pulls.view
+	got := [3]string{v.talk.comment.Text(), v.submit.summary.Text(), v.edit.title.Text()}
+	if want := [3]string{"half a comment", "half a review", "half a title"}; got != want {
+		t.Fatalf("back on a the boxes hold %q, want %q", got, want)
+	}
+	if s.u.pulls.query.Text() != "" || v.submit.verdict != "" || v.mergeEdit.open {
+		t.Fatal("back on a, its search or a dialog came along with the drafts")
+	}
+}
+
+func TestPullsReopenedOnTheSameProjectKeepsItsPlace(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	s.typed()
+	s.u.togglePulls()
+	s.u.togglePulls()
+	p := s.u.pulls
+	if p.query.Text() != "flaky" || p.state != pullsClosed || p.selected != 7 {
+		t.Fatalf("reopened with query %q state %q selected %d", p.query.Text(), p.state, p.selected)
+	}
+}
+
+func TestPullsLateCommentLandsOnItsOwnProject(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	s.u.pulls.view.talk.comment.SetText("sent from a")
+	s.u.applyTalk("/a", 7, pullsAction{comment: "sent from a"})
+	waitFor(t, "the comment in flight", func() bool { return s.u.pulls.view.busyNow() == "comment" })
+	s.u.showProject("b")
+	s.r.frame()
+	if busy := s.u.pulls.view.busyNow(); busy != "" {
+		t.Errorf("b shows %q of a's as its own", busy)
+	}
+	s.u.pulls.view.talk.comment.SetText("typing on b")
+	close(s.release)
+	waitFor(t, "the comment to land", func() bool {
+		s.u.pulls.view.busyMu.Lock()
+		defer s.u.pulls.view.busyMu.Unlock()
+		return len(s.u.pulls.view.after) > 0
+	})
+	s.u.pulls.view.runQueued()
+	if got := s.u.pulls.view.talk.comment.Text(); got != "typing on b" {
+		t.Errorf("a's comment landing left b's box %q", got)
+	}
+	s.u.showProject("a")
+	s.r.frame()
+	if got := s.u.pulls.view.talk.comment.Text(); got != "" {
+		t.Errorf("the sent comment came back as a draft: %q", got)
+	}
+}
+
+func TestPullsLateTitleSaveLeavesTheOtherProjectsEdit(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	v := &s.u.pulls.view
+	v.edit.url = "https://github.com/o/a/pull/7"
+	s.u.applyEdit("/a", 7, pullsAction{title: "sent from a"})
+	s.u.showProject("b")
+	s.r.frame()
+	v.edit.url = "https://github.com/o/b/pull/7"
+	close(s.release)
+	waitFor(t, "the save to land", func() bool {
+		v.busyMu.Lock()
+		defer v.busyMu.Unlock()
+		return len(v.after) > 0
+	})
+	v.runQueued()
+	if v.edit.url != "https://github.com/o/b/pull/7" {
+		t.Errorf("a's save closed b's edit: %q", v.edit.url)
+	}
+	s.u.showProject("a")
+	s.r.frame()
+	if v.edit.url != "" {
+		t.Errorf("a's saved edit came back open: %q", v.edit.url)
+	}
+}
+
+func TestPullsCurrentProjectTabStillLeavesForTheSessions(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	s.u.applyTopbar(topbarAction{show: "a"})
+	if s.u.pulls.open {
+		t.Fatal("the tab of the project in view left Pulls up")
+	}
+}
+
+func TestPullsSessionOpenedStillLeavesForTheSession(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	s.u.openSession("b", "x")
+	s.u.takeUncover()
+	if s.u.pulls.open {
+		t.Fatal("opening a session left Pulls up")
+	}
+}
