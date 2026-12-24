@@ -14,6 +14,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/unit"
+	"gioui.org/widget"
 )
 
 func TestPopupPlace(t *testing.T) {
@@ -248,5 +249,42 @@ func TestAClosedPanelAsksForTheNextFrame(t *testing.T) {
 	frame()
 	if g.root.MenuOpen() {
 		t.Error("a closed panel is told as open")
+	}
+}
+
+// The same for a click on a field's edge in a panel, past where its text is.
+func TestTheClickAfterOneOnAFieldInAPanelIsNotLost(t *testing.T) {
+	g, th := newEscapeRig(), testTheme()
+	var s DropdownPanelState
+	var search widget.Editor
+	var row Clickable
+	clicks := 0
+	g.body = func(gtx C) {
+		gtx.Execute(op.InvalidateCmd{})
+		th.DropdownPanel(&g.root, &s, dropdownWidth, func(gtx C, th *Theme) D {
+			if row.Clicked(gtx) {
+				clicks++
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(th.Input(&search, "").Layout),
+				layout.Rigid(func(gtx C) D {
+					return row.Layout(gtx, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, dropdownRow)} })
+				}))
+		}).Layout(gtx, trigger)
+	}
+	g.frame()
+	s.OpenAt(triggerAt)
+	g.frame()
+	g.frame()
+	g.click(pointer.ButtonPrimary, s.Box().Min.Add(image.Pt(7, 7)))
+	g.frame()
+	g.frame()
+	if !g.router.Source().Focused(&search) {
+		t.Fatal("the click missed the field")
+	}
+	g.click(pointer.ButtonPrimary, image.Pt(s.Box().Min.X+20, s.Box().Max.Y-10))
+	g.frame()
+	if clicks != 1 {
+		t.Errorf("the row under the field heard %d clicks, want 1", clicks)
 	}
 }

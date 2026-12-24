@@ -724,3 +724,48 @@ func TestAShiftClickStartsOverWhenTheTextUnderItsAnchorChanged(t *testing.T) {
 		t.Errorf("a Shift+click in the new text selected %q", got)
 	}
 }
+
+// A cell hears every press in the window. One on a panel's ground, which
+// nothing else answers, does not cost the next click, with an animation asking
+// for frames.
+func TestTheClickAfterOneOnAPanelOverTheTextIsNotLost(t *testing.T) {
+	r := &selectRig{t: t, cache: Cache{}, src: "some text"}
+	var root ui.Root
+	var panel ui.DropdownPanelState
+	var row ui.Clickable
+	clicks := 0
+	frame := func() {
+		ops := new(op.Ops)
+		gtx := r.gtx(ops)
+		gtx.Constraints.Min = gtx.Constraints.Max
+		root.Layout(gtx, func(gtx C) D {
+			gtx.Execute(op.InvalidateCmd{})
+			if row.Clicked(gtx) {
+				clicks++
+			}
+			r.th().DropdownPanel(&root, &panel, 150, func(gtx C, _ *ui.Theme) D {
+				row.Layout(gtx, func(C) D { return D{Size: image.Pt(100, 20)} })
+				return D{Size: image.Pt(100, 80)}
+			}).Layout(gtx, func(C) D { return D{} })
+			return r.cache.LayoutLinks(gtx, r.th(), "k", r.src, Links{})
+		})
+		r.router.Frame(ops)
+	}
+	click := func(at image.Point) {
+		pos := f32.Pt(float32(at.X), float32(at.Y))
+		r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: pos},
+			pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: pos},
+			pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: pos})
+		frame()
+		frame()
+	}
+	frame()
+	panel.OpenAt(image.Pt(20, 60))
+	frame()
+	frame()
+	click(panel.Box().Max.Sub(image.Pt(20, 20)))
+	click(panel.Box().Min.Add(image.Pt(20, 12)))
+	if clicks != 1 {
+		t.Errorf("the panel's row heard %d clicks, want 1", clicks)
+	}
+}
