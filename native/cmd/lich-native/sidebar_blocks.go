@@ -198,6 +198,10 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 		sv.ofBot = b.kind == blockBots
 		v.sessions = append(v.sessions, sv)
 	}
+	// Once, here: the rows and the menu's descendants have to read the same tree.
+	if b.kind == blockBots {
+		v.sessions = hungUnder(v.sessions, strings.TrimPrefix(b.key, botBlockPrefix))
+	}
 	if collapsed {
 		v.mark = collapsedMark(pending, ids)
 	}
