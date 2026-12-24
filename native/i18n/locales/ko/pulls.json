@@ -320,11 +320,6 @@
   "pullsNav": {
     "back": "풀 리퀘스트 목록으로 돌아가기",
     "backGitLab": "병합 요청 목록으로 돌아가기",
-    "previous": "이전 풀 리퀘스트",
-    "previousGitLab": "이전 병합 요청",
-    "next": "다음 풀 리퀘스트",
-    "nextGitLab": "다음 병합 요청",
-    "position": "{index} / {total}",
     "more": "추가 작업",
     "create": "새 풀 리퀘스트",
     "createGitLab": "새 병합 요청"

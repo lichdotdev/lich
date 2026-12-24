@@ -166,14 +166,10 @@ func (u *window) submitPR(path string, d backend.PRDetail, verdict, summary stri
 	}
 	review.drop(sent)
 	v.onFrame(func() {
-		if u.pulls.project.Path == path {
-			if u.pulls.selected == d.Number {
-				v.submit.verdict = ""
-			} else if v.submit.verdict != "" {
-				return // another pull request's review is being written
-			}
+		if u.pulls.project.Path == path && u.pulls.selected == d.Number {
+			v.submit.verdict = ""
 		}
-		if _, box, _ := u.pulls.draftsOf(path); strings.TrimSpace(box.Text()) == summary {
+		if _, box := u.pulls.boxesOf(path, d.Number); strings.TrimSpace(box.Text()) == summary {
 			box.SetText("")
 		}
 	})
@@ -194,8 +190,8 @@ func (u *window) applyTalk(path string, number int, act pullsAction) {
 				return err
 			}
 			v.onFrame(func() {
-				// The box is every pull request's: only what was sent leaves it.
-				if box, _, _ := u.pulls.draftsOf(path); strings.TrimSpace(box.Text()) == body {
+				// Only what was sent leaves the box, not what was typed since.
+				if box, _ := u.pulls.boxesOf(path, number); strings.TrimSpace(box.Text()) == body {
 					box.SetText("")
 				}
 			})

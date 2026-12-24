@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -189,15 +190,20 @@ func TestPullsScreenOnGitLabWaitsForTheForgeAndNeverAsksGitHub(t *testing.T) {
 	hold := make(chan struct{})
 	var release sync.Once
 	t.Cleanup(func() { release.Do(func() { close(hold) }) })
-	stub := &rpcStub{answer: func(method string, _ []json.RawMessage) (any, int) {
+	stub := &rpcStub{answer: func(method string, args []json.RawMessage) (any, int) {
 		switch method {
 		case "project.Forge":
 			<-hold
 			return api.ForgeGitLab, http.StatusOK
 		case "project.ListPullRequests":
-			return []backend.PRSummary{{Number: 7, Title: "Fix the thing", State: "OPEN"}}, http.StatusOK
+			return []backend.PRSummary{{Number: 7, Title: "Fix the thing", State: "OPEN"}, {Number: 8, Title: "Another one", State: "OPEN"}}, http.StatusOK
 		case "project.PullRequestDetail":
-			return backend.PRDetail{Number: 7, URL: "https://gitlab.com/o/r/-/merge_requests/7", Title: "Fix the thing", State: "OPEN", HeadRefName: "fix", BaseRefName: "main"}, http.StatusOK
+			var opts struct {
+				Number int `json:"number"`
+			}
+			_ = json.Unmarshal(args[0], &opts)
+			head := map[int]string{7: "fix", 8: "feat"}[opts.Number]
+			return backend.PRDetail{Number: opts.Number, URL: "https://gitlab.com/o/r/-/merge_requests/" + strconv.Itoa(opts.Number), State: "OPEN", HeadRefName: head, BaseRefName: "main"}, http.StatusOK
 		}
 		return nil, http.StatusOK
 	}}
@@ -218,12 +224,17 @@ func TestPullsScreenOnGitLabWaitsForTheForgeAndNeverAsksGitHub(t *testing.T) {
 		t.Fatalf("asked gh for an account before the forge was known: %d", got)
 	}
 	release.Do(func() { close(hold) })
-	r.waitFor(t, "!7")
+	// !8 is only a row of the list: !7 is read beside it, so its head names it too.
+	r.waitFor(t, "!8")
+	if !r.shows("!7") {
+		t.Errorf("the index does not number !7 as a merge request:\n%s", r.drawn())
+	}
 	if !r.shows("Filter merge requests") || !r.shows("New merge request") {
 		t.Errorf("the index does not say merge requests:\n%s", r.drawn())
 	}
-	r.clickLabel(t, "Fix the thing")
 	r.waitFor(t, "fix → main")
+	r.clickLabel(t, "Another one")
+	r.waitFor(t, "feat → main")
 	if r.shows(i18n.T("pulls.pullsConversation.commentOn")) {
 		t.Error("a merge request offers a comment box")
 	}

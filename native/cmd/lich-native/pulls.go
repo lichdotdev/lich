@@ -6,10 +6,12 @@ import (
 	"slices"
 	"time"
 
+	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	driver "github.com/lichdotdev/gio-driver"
@@ -52,8 +54,15 @@ const (
 	tabChecks
 )
 
-// pullsScreen is the Pulls screen over the stage, like Settings: the index of
-// the project's pull requests, or one of them across the whole island. It reads through the window's pullsStore and
+// Under pullsSingleWidth the island shows the list or the pull request, not
+// both.
+var (
+	pullsSingleWidth = unit.Dp(860)
+	pullsListWidth   = unit.Dp(320)
+)
+
+// pullsScreen is the Pulls screen, the whole window under the tabs: the list of
+// the project's pull requests and the one being read. It reads through the window's pullsStore and
 // leaves what an action means for the window (pullsAction).
 type pullsScreen struct {
 	store *pullsStore
@@ -63,13 +72,25 @@ type pullsScreen struct {
 	// focused is whether the window has the user's focus.
 	focused  bool
 	project  backend.Project
-	selected int // the PR in view, 0 for the index
+	selected int // the PR in view, 0 for none
+	// lastRead is the pull request last in view, by project path.
+	lastRead map[string]int
+	// single is whether the island holds one of list and pull request only.
+	single bool
+	// picked is whether the person opened one from the list since the screen
+	// showed, which the guided tour waits on.
+	picked bool
+	// chose is whether they went to a pull request or back to the list since
+	// then, which the branch's arriving late must not undo.
+	chose bool
+	// arrived owes that late one its opening.
+	arrived bool
 	// branchPR is the PR of the checkout's branch, which the screen opens on.
 	branchPR int
 	branch   string // the checkout's branch, which the index's New names
 	state    pullsState
-	// cursor is the index row the keyboard is on, by number; it is drawn
-	// only once the keyboard moved it, so a mouse user sees no selection.
+	// cursor is the list row the keyboard is on, by number; it takes the fill
+	// from the pull request in view only once the keyboard moved it.
 	cursor int
 	keyed  bool
 
@@ -83,7 +104,9 @@ type pullsScreen struct {
 
 	view pullView
 	// drafts is the other projects' unsent boxes, by path.
-	drafts  map[string]*pullDrafts
+	drafts map[string]*pullDrafts
+	// unsent is what was typed into the pull requests out of view.
+	unsent  map[prKey]*prBoxes
 	account accountPicker
 	confirm removeConfirm
 	// files is what the Files tab draws with and sends through.
@@ -146,7 +169,7 @@ func (p *pullsScreen) prCheckout(d backend.PRDetail) string {
 }
 
 func newPullsScreen(store *pullsStore, root *ui.Root) *pullsScreen {
-	p := &pullsScreen{store: store, root: root, state: pullsOpen, rowClicks: map[int]*ui.Clickable{}, drafts: map[string]*pullDrafts{}, tour: new(driver.Tour)}
+	p := &pullsScreen{store: store, root: root, state: pullsOpen, rowClicks: map[int]*ui.Clickable{}, drafts: map[string]*pullDrafts{}, unsent: map[prKey]*prBoxes{}, lastRead: map[string]int{}, tour: new(driver.Tour)}
 	p.rows.Axis = layout.Vertical
 	p.view.init()
 	p.view.root = root
@@ -159,10 +182,34 @@ func (p *pullsScreen) show(project backend.Project, branch string, branchPR int)
 		p.startOn(project)
 	}
 	p.open, p.project, p.branch, p.branchPR = true, project, branch, branchPR
+	p.picked, p.chose, p.arrived = false, false, false
 	if branchPR != 0 {
-		p.selected = branchPR
+		p.selectPR(branchPR)
+		p.cursor, p.keyed = branchPR, false
 	}
 	p.store.stale()
+}
+
+// branchArrived takes the branch's pull request, read only after the screen
+// opened.
+func (p *pullsScreen) branchArrived(branch string, number int) {
+	if number == 0 || p.branch != "" && branch != p.branch {
+		return
+	}
+	p.branch, p.branchPR, p.arrived = branch, number, true
+}
+
+// openArrived opens it, unless the person chose one, is typing or has a dialog
+// or menu up.
+func (p *pullsScreen) openArrived(gtx C, th *ui.Theme) {
+	if !p.arrived {
+		return
+	}
+	p.arrived = false
+	if !p.chose && gtx.Source.Focused(nil) && !p.view.dialogUp() && !th.Overlays.Open() {
+		p.openPR(p.branchPR)
+		p.keyed = false
+	}
 }
 
 func (p *pullsScreen) hide() {
@@ -206,43 +253,97 @@ func (p *pullsScreen) layout(gtx C, th *ui.Theme) pullsAction {
 	if p.focused {
 		gtx.Execute(op.InvalidateCmd{At: p.recheck(gtx.Now)})
 	}
+	p.single = gtx.Constraints.Max.X < gtx.Dp(pullsSingleWidth)
 	rows := p.store.list(p.project.Path, p.state)
-	p.keys(gtx, rows.val)
+	p.keys(gtx, th, rows.val, &act)
 	for n, click := range p.rowClicks {
-		if p.selected == 0 && click.Clicked(gtx) {
-			p.keyed = false
+		if click.Clicked(gtx) {
+			p.keyed, p.picked, p.chose = false, true, true
+			// From the filter too, or it would keep the screen's keys.
+			gtx.Execute(key.FocusCmd{})
 			p.openPR(n)
 		}
 	}
+	if p.selected != 0 && p.view.back.Clicked(gtx) {
+		p.backToIndex()
+	}
+	p.openArrived(gtx, th)
+	p.readOn(rows.val)
 	if p.selected != 0 {
-		p.view.navClicks(gtx, p, p.visible(rows.val))
+		p.lastRead[p.project.Path] = p.selected
 	}
 	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
+		reading := func() D {
+			return p.panes(gtx, th, pullsRead[[]backend.PRSummary]{}, &act, func(gtx C) D { return p.view.loadingLayout(gtx, th, p) })
+		}
+		// The account is gh's: nothing asks for one before the forge is known.
 		if _, known := p.store.forges.of(p.project.Path); !known {
-			return p.awaitAccount(gtx, th, &act)
+			return reading()
 		}
 		account := p.store.account(p.project.Path)
 		if !account.loaded {
-			return p.awaitAccount(gtx, th, &act)
+			return reading()
 		}
 		if d, ok := p.accountGateLayout(gtx, th, account.val); ok {
 			return d
 		}
-		if p.selected == 0 {
-			return p.indexLayout(gtx, th, rows, &act)
-		}
-		return p.view.layout(gtx, th, p, &act)
+		return p.panes(gtx, th, rows, &act, func(gtx C) D { return p.view.layout(gtx, th, p, &act) })
 	})
 	return act
 }
 
-// awaitAccount is the screen's skeleton while it does not know yet the
-// project's forge, or whether the gate stands in front of it.
-func (p *pullsScreen) awaitAccount(gtx C, th *ui.Theme, act *pullsAction) D {
-	if p.selected == 0 {
-		return p.indexLayout(gtx, th, pullsRead[[]backend.PRSummary]{}, act)
+// readOn puts a pull request beside the list while both are in sight: the last
+// one read in this project, else the first of the list.
+func (p *pullsScreen) readOn(list []backend.PRSummary) {
+	if p.single || p.selected != 0 {
+		return
 	}
-	return p.view.loadingLayout(gtx, th, p)
+	if n := p.lastRead[p.project.Path]; n != 0 {
+		p.openPR(n)
+		return
+	}
+	rows := p.visible(list)
+	for _, item := range indexItems(rows, p.state) {
+		if item.count == 0 {
+			p.openPR(rows[item.row].Number)
+			return
+		}
+	}
+}
+
+// panes is the list beside the pull request, or whichever of them a
+// narrow island has room for. page draws the pull request.
+func (p *pullsScreen) panes(gtx C, th *ui.Theme, rows pullsRead[[]backend.PRSummary], act *pullsAction, page layout.Widget) D {
+	list := func(gtx C) D { return p.indexLayout(gtx, th, rows, act) }
+	if p.single {
+		if p.selected == 0 {
+			return list(gtx)
+		}
+		return page(gtx)
+	}
+	return layout.Flex{}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(pullsListWidth), gtx.Dp(pullsListWidth)
+			return list(gtx)
+		}),
+		layout.Rigid(th.VerticalRule),
+		layout.Flexed(1, func(gtx C) D {
+			gtx.Constraints.Min = gtx.Constraints.Max
+			if p.selected == 0 {
+				return D{Size: gtx.Constraints.Max}
+			}
+			return page(gtx)
+		}),
+	)
+}
+
+// factsSplit is the width under which a pull request's facts stand over its
+// conversation: any pane of a window that holds one at a time.
+func (p *pullsScreen) factsSplit() unit.Dp {
+	if p.single {
+		return pullsSingleWidth
+	}
+	return factsSplitWidth
 }
 
 // visible is the index's rows under its query, the order the
@@ -251,10 +352,23 @@ func (p *pullsScreen) visible(rows []backend.PRSummary) []backend.PRSummary {
 	return filterPulls(rows, p.state, p.query.Text())
 }
 
+// selectPR changes the pull request in view, and ends what was chosen on the
+// one it leaves.
+func (p *pullsScreen) selectPR(n int) {
+	if n == p.selected {
+		return
+	}
+	p.swapBoxes(n)
+	p.view.tree.chosen = false
+	p.selected = n
+}
+
 // openPR shows pull request n, the index's cursor following it. Both it and
 // backToIndex ask for a frame: a menu's choice lands after the frame drew.
 func (p *pullsScreen) openPR(n int) {
-	p.selected, p.cursor = n, n
+	p.selectPR(n)
+	p.cursor = n
+	p.view.log.close()
 	p.store.invalidate()
 }
 
@@ -264,7 +378,8 @@ func (p *pullsScreen) backToIndex() {
 	if p.selected != 0 {
 		p.cursor = p.selected
 	}
-	p.selected = 0
+	p.chose = true
+	p.selectPR(0)
 	p.view.log.close()
 	p.store.invalidate()
 }

@@ -19,7 +19,7 @@ import (
 // actions is the header's buttons, left to right: what the pull request's
 // state asks for (the hand-off a failing or conflicting one offers, Send open
 // threads, Submit review while one is written) and the session, secondary,
-// then Merge, outlined. While the title and description are edited they are Cancel and Save.
+// then Merge. While the title and description are edited they are Cancel and Save.
 func (v *pullView) actions(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
 	if v.edit.editing(d) {
 		return v.editActions(gtx, th)
@@ -175,7 +175,7 @@ func (v *pullView) mergeButton(gtx C, th *ui.Theme, p *pullsScreen, d backend.PR
 		label = i18n.T("pulls.pullRequestView.merging")
 	}
 	b := th.Button(&v.mergeClick, label)
-	b.Icon, b.Variant, b.Size, b.Disabled = icPullMerged, ui.VariantOutline, ui.SizeSM, blocked || busy != ""
+	b.Icon, b.Variant, b.Size, b.Disabled = icPullMerged, ui.VariantSecondary, ui.SizeSM, blocked || busy != ""
 	if b.Disabled {
 		return v.withTip(gtx, th, p, "merge", mergeHint(d, rules, v.forge), b.Layout)
 	}

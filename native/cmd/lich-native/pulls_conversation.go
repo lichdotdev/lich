@@ -121,7 +121,7 @@ func (e *pendingEdit) clicks(gtx C, pending *pendingReview) {
 func (v *pullView) conversationTab(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction) D {
 	facts := func(gtx C) D { return v.facts(gtx, th, p, d) }
 	height := gtx.Constraints.Max.Y
-	return besideFacts(gtx, facts, func(gtx C, over layout.Widget) D {
+	return besideFacts(gtx, p.factsSplit(), facts, func(gtx C, over layout.Widget) D {
 		height := height
 		// the editor gets what the facts over it leave
 		if over != nil && v.edit.editing(d) {

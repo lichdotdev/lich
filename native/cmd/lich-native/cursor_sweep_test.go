@@ -80,6 +80,8 @@ func TestEveryClickableShowsTheHand(t *testing.T) {
 // no Clickable, so only the tooltip over it takes presses (and passes them
 // on), and the arrow is right. Keyed by screen and bounds.
 var disabledAtRest = map[string]bool{
+	// The branches fact answers no click, only its tooltip takes presses.
+	"pulls(924,88)-(1184,114)":       true,
 	"dock review(8,764)-(36,792)":    true, // Attach, with no session
 	"dock code tab(8,764)-(36,792)":  true,
 	"dock artifacts(8,764)-(36,792)": true,

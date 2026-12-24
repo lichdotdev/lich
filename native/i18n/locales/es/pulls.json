@@ -333,11 +333,6 @@
   "pullsNav": {
     "back": "Volver a los pull requests",
     "backGitLab": "Volver a los merge requests",
-    "previous": "Pull request anterior",
-    "previousGitLab": "Merge request anterior",
-    "next": "Siguiente pull request",
-    "nextGitLab": "Siguiente merge request",
-    "position": "{index} de {total}",
     "more": "Más acciones",
     "create": "Nuevo pull request",
     "createGitLab": "Nuevo merge request"

@@ -490,12 +490,12 @@ is the card variant, `th.TooltipCard`, on the row's right side.
 
 ### Full screens
 
-Settings, Extensions, Services, Usage and an extension's own screen take the whole window under the top bar, from
-the app rail to its right edge, with no sessions sidebar (`full_screen.go`). Agents and Esc leave them, and the
-sidebar comes back as it was left: open or collapsed, its width, scroll, folds and selection. The project tabs
-start at the island's left edge, over the screen; where the window's own buttons sit on the left (macOS), they
-stay clear of those first. Changes keeps the sidebar, since it belongs to a session, and so does Pulls until its
-own layout takes the window.
+Settings, Extensions, Services, Pull requests, Usage and an extension's own screen take the whole window under the
+top bar, from the app rail to its right edge, with no sessions sidebar (`full_screen.go`). Agents and Esc leave
+them, and the sidebar comes back as it was left: open or collapsed, its width, scroll, folds and selection. The
+project tabs start at the island's left edge, over the screen; where the window's own buttons sit on the left
+(macOS), they stay clear of those first. Changes keeps the sidebar, since it belongs to a session. A dropped
+server's cover takes Pulls' place with the sidebar beside it, as over the sessions.
 
 - **The sidebar slides out under the rail and back**, in its collapse's time and curve, and the tabs ride the
   stage's edge with it. The stage takes its new width at once and slides, so a terminal is never resized to a
@@ -528,7 +528,7 @@ name lead it. The dock's, a pane's, the browser's and the sidebar's headers are 
 Every island keeps its content `Space(2)` (8px) from its rounded edge, on all four sides: the sidebar
 (`sidebar.go`, `UniformInset(Space(2))`), the Settings nav (`settings_nav.go`) and the Pulls header strip
 (`pullsToolbarPad`). Controls and rows sit flush on that edge, box first: the sidebar's New button,
-the Settings search field, a nav row, the Pulls back button and tree toggle all start at 8px, and their
+the Settings search field, a nav row, the Pulls filter, back button and tree toggle all start at 8px, and their
 hover fill spans the 8px edge to edge.
 
 Every list row is padded `Space(2)` (8px, `rowInset`; `navRowPadX` is the same), so
@@ -1493,32 +1493,44 @@ header's left, and it closes when the person goes to another session or screen. 
 
 ### Pulls
 
-Every tab is one list on the island, a 28 line a row (`pullsLine`): the state's glyph in the node column (18), the
+One island split by a hairline: the list (320) at the left, the pull request being read at its right. Under 860
+the island shows one at a time, the list, then the pull request behind a back button. The screen opens on the pull
+request of the session's branch, else the last one read in this project, else the first of the list; filtering
+never closes the one being read, and with none to read the right side is blank.
+
+Every tab is one list in that pane, a 28 line a row (`pullsLine`): the state's glyph in the node column (18), the
 text after it (`pullsTextX`), the facts in muted `TextXS`, who and when in columns at the right, the age mono `Dim`.
 No card, rule or zebra separates the rows; a group is a muted uppercase heading with its count (`pullsHeading`) and
 the space over it. A line out of room drops its last facts first and cuts the title last (`lineText`). A line that
 stands for the whole list (loading failed, nothing there, `gh` signed out) starts 16 from the island.
 
 - **The list is sorted by what each one needs** (`needOf`): Ready to merge, Needs work, In review, Drafts; a group
-  with nothing in it is left out, and Closed and Merged have no groups. A row says its one reason (a failed count,
-  Changes requested, checks done of all) and nothing when it is ready. The filter is a search field (raised fill,
-  no edge, 28, 320 wide at most) at the head of the list. No screen the rail opens has a ×.
-- **The head** is two strips: back, the title with its pencil, number and diff size, the actions and `⋯` at the
-  right end; under it the tabs (Conversation, Commits, Files, Checks), segmented at their content's width, and the
-  stepper through the list. Tabs never shrink or cut: where the stepper does not fit beside them it moves whole
-  under the title, at the left of the actions when they leave it room. The actions are what the state calls for
-  (Fix, Send open threads, Submit review) and Go to session, secondary, then Merge (outline, never white). On a
-  narrow island (where the facts go on top) they always take the line under the title, so the loading head, which
+  with nothing in it is left out, and Closed and Merged have no groups. A row is the state's glyph, the title and
+  the number, filled for the one being read (for the keyboard's cursor once a key moved it). Its tooltip card, at
+  the row's right (under it when the list is alone), holds the whole title, the reason in its tone (a failed
+  count, Changes requested, checks done of all), then branch, author and age, then checkout, fork, checks passed
+  and approval where there are any. Over the list, the filter (raised fill, no edge, 28) takes the room, then the
+  state picked and a `+` for a new pull request. No screen the rail opens has a ×.
+- **The head** is two strips: the title with its pencil, number and diff size, the actions and `⋯` at the right
+  end; under it the tabs (Conversation, Commits, Files, Checks), segmented at their content's width. Tabs never
+  shrink or cut. The actions are what the state calls for (Fix, Send open threads, Submit review), Go to session
+  and Merge, all secondary. On a pane under 760 they take the line under the title, so the loading head, which
   cannot know how many there will be, stands as tall; on a wider one they go under it only where the title would
-  keep less than 300 beside them. `⋯` stays on the title's line. A pull
-  request that is over keeps a disabled ghost naming how it ended in Merge's place. The loading head is laid out
-  by the same code (`pullHead`), so nothing moves when the read lands. Under it, the loading
-  Conversation already has the session and checkout lines where the index row or the checkout's chip names the
-  branch.
+  keep less than 300 beside them. `⋯` stays on the title's line. A pull request that is over keeps a disabled
+  ghost naming how it ended in Merge's place. The loading head is laid out by the same code (`pullHead`), so
+  nothing moves when the read lands. Under it, the loading Conversation already has the session and checkout lines
+  where the list's row or the checkout's chip names the branch.
+- **Keys**: `j`/`k` and the arrows move the list's cursor, Enter opens it, `/` goes to the filter, Alt with an
+  arrow steps the pull request along the list. Esc closes an open log, goes back to the list where it is out of
+  sight, else leaves the screen; with the tour up it is the tour's. In the filter it empties the field, then lets
+  the keyboard go, and opening a row takes the keyboard from the field.
+- **What is typed into a pull request stays with it**: comment, review summary and the pending comment being
+  reworded follow the pull request, never the box on screen. The branch's pull request read late opens then,
+  unless the person has chosen one, is typing or has a dialog or menu up.
 - **Conversation** opens first, with the facts in a column (260) at its right, a line each (`factLine`):
   branches, conflicts, checks, a reviewer with what they said, the sessions and checkout it has here. A fact it
-  does not have is left out, never "none". The facts stand still while the conversation scrolls; a narrow island
-  puts them on top. The first message is the description, by whoever opened the pull request, with no `⋯` and
+  does not have is left out, never "none". The facts stand still while the conversation scrolls; a window that
+  shows one side at a time, or a pane under 760, puts them on top. The first message is the description, by whoever opened the pull request, with no `⋯` and
   out of the tab's count; with none it says so in one muted line. The head's pencil edits title and description,
   the box open in the message's place and down to `Space(4)` from the island's foot, its text scrolling inside it
   and the panel not at all, and nothing is said under it until the edit closes. A window too short leaves it its
@@ -1535,7 +1547,9 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
   in it, `Textarea.Bare`, and is filled with what it does not stand on: `Card` on the screen, `Sidebar` in a
   card.
 - **Files** gives each file a header on the island and its code in a well (`codeWell`) under it, ending 8 from
-  the island's edge (the scrollbar lies over that gutter). The tree at its left (240) is rows of a list
+  the island's edge (the scrollbar lies over that gutter). Where the tree would leave the diff under 480 it starts
+  hidden; the toggle shows it, and that choice holds while the pull request is in view. The tree at its left (240)
+  is rows of a list
   (`filetree.Rows.LayoutList`): 28, the interface face, the file the diff stands in marked (the one clicked while
   the diff cannot scroll it to the top). Its threads, pending comments and the box writing one are the
   conversation's cards between the lines, without the file in their head; on light, a card inside a well is the

@@ -328,11 +328,6 @@
   "pullsNav": {
     "back": "プルリクエスト一覧に戻る",
     "backGitLab": "マージリクエスト一覧に戻る",
-    "previous": "前のプルリクエスト",
-    "previousGitLab": "前のマージリクエスト",
-    "next": "次のプルリクエスト",
-    "nextGitLab": "次のマージリクエスト",
-    "position": "{index} / {total}",
     "more": "その他の操作",
     "create": "新しいプルリクエスト",
     "createGitLab": "新しいマージリクエスト"

@@ -74,6 +74,7 @@ func skeletonMarkdownLine(th *ui.Theme, w unit.Dp) layout.Widget {
 // skeletonFiles is filesTab: the toolbar over the tree, when shown, beside
 // the file cards, each a header over lines of diff.
 func (v *pullView) skeletonFiles(gtx C, th *ui.Theme) D {
+	v.tree.fit(gtx)
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
@@ -91,11 +92,7 @@ func (v *pullView) skeletonFiles(gtx C, th *ui.Theme) D {
 					if v.tree.hidden {
 						return D{}
 					}
-					rem := v.tree.widthRem
-					if rem == 0 {
-						rem = treeDefaultRem
-					}
-					w := gtx.Dp(unit.Dp(rem * remDp))
+					w := gtx.Dp(unit.Dp(v.tree.width() * remDp))
 					gtx.Constraints = layout.Exact(image.Pt(w, gtx.Constraints.Max.Y))
 					return skeletonTree(gtx, th)
 				}),
