@@ -1885,7 +1885,7 @@ Settings. With text, the results take the whole column, the foot's entries gone:
 the first 8 under the field, with no count.
 
 The menu, on `Popover` and as wide as the nav's inside, holds Global and each server the window reaches now (a
-reconnecting one is left out), a menu line, then every open project: rows of 26, radius 6, the active fill on
+disconnected one stays only when it is the selected Global), a menu line, then every open project: rows of 26, radius 6, the active fill on
 the scope being edited and under the pointer, a check on the former. At its right end a row says only what
 helps to choose: "This computer" on Global once a server is listed, a remote project's server, or how many
 settings a project of this computer changed (a remote one shows its server, which tells it from a namesake; its
@@ -1894,6 +1894,11 @@ a remote one, or a server's ssh destination. The scope's line has the same toolt
 Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
 name alone (`scopePill`), a server's as well. The menu keeps to the window and scrolls, opening with the current
 scope in view. The note at a row's end is muted, on the active row too.
+
+When a server drops, its Global and its projects keep the nav and the checked scope. The section title and
+scope pill share the header. The settings give way to the stage’s centred Reconnecting line, then return on
+their own. If retries stop, a centred server glyph, “Not connected to {name}” and one secondary small
+“Open Servers” button lead to the connection details. Removing the saved server opens Servers directly.
 
 The nav's count is a gray pill (`TallyBadge`): amber is for someone waiting. Only a project's nav counts
 settings, the ones it changed; a Global's page already says who overrides each row. In a Global, Skills, MCP

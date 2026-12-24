@@ -201,6 +201,10 @@ func (s *settingsScreen) layoutLoginsDialog(gtx C, th *ui.Theme) {
 	if !d.open && !b.dialog.Animating(gtx) {
 		return
 	}
+	if s.open && !s.reachable(s.shownServer) {
+		s.closeLogins()
+		return
+	}
 	cancelled := b.cancel.Clicked(gtx)
 	if b.confirm.Clicked(gtx) && d.open && !d.running {
 		s.runLogins()

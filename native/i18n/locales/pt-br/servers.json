@@ -37,6 +37,8 @@
     "bodyUnknown": "{name} roda o lich {version}, e não deu para contar as sessões dele; atualizar encerra as que estiverem rodando.",
     "update": "Atualizar"
   },
+  "notConnected": "Sem conexão com {name}",
+  "openServers": "Abrir Servidores",
   "reconnecting": "Reconectando a {name}…",
   "remote": {
     "hereOnly": "não num servidor",

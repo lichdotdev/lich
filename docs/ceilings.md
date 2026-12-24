@@ -3029,7 +3029,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   account line of a project on a server reads the plan of the login on that server, for every provider alike,
   and the profiles it would switch between are this machine's, so on a server it offers none.
 - **A server's scope in Settings edits that lich, and only its machine pages** (`settings_machine.go`): the scope
-  selector lists the servers the window reaches now, and a server's scope reads and writes its own Global there:
+  selector lists reachable servers and keeps the selected server during an outage. Its Global and its projects
+  cannot be edited until it returns, even if a project tab disappears. Removing the saved server opens Servers.
+  A server's scope reads and writes its own Global there:
   Providers with their profiles and sign-in, Subagents, Skills, MCP servers, Plugins, Sandbox and Version control,
   read from that server's own provider and profile books (`server_machine.go`). General, Hotkeys, Appearance,
   Editor, Chat, Services, Extensions, Servers, Updates and Help exist only in this computer's Global, so a

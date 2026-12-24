@@ -9,7 +9,10 @@ import (
 
 // settingsServer is a server the window holds, as the scope selector lists
 // it.
-type settingsServer struct{ id, name, destination string }
+type settingsServer struct {
+	id, name, destination string
+	offline, down         bool
+}
 
 // serverScope is the Global of server's own lich.
 func serverScope(server string) string { return backend.Key(server, "") }
@@ -65,9 +68,9 @@ func (s *settingsScreen) globalFor(section string) string {
 }
 
 // reachable reports whether server's lich can be edited now: this computer's
-// always, a server's only while the scope selector lists it.
+// always, a server's only while connected.
 func (s *settingsScreen) reachable(server string) bool {
-	return server == "" || slices.ContainsFunc(s.scopeServers(), func(srv settingsServer) bool { return srv.id == server })
+	return server == "" || slices.ContainsFunc(s.savedServers(), func(srv settingsServer) bool { return srv.id == server && !srv.offline })
 }
 
 // showMachine follows a scope that moved to another lich: its books in place
@@ -75,11 +78,13 @@ func (s *settingsScreen) reachable(server string) bool {
 // has none of left for Providers. The providers are read again even when the
 // book holds them: an agent installed by hand on a server since shows.
 func (s *settingsScreen) showMachine(server string) {
+	if s.shownServer != server {
+		s.providers.open = ""
+	}
 	s.bindMachine(server)
 	if !s.shows(s.section, s.scope) {
 		s.section, s.page = defaultSection, ""
 	}
-	s.providers.open = ""
 	s.sandbox.mu.Lock()
 	s.sandbox.machine = sandboxMachine{}
 	s.sandbox.mu.Unlock()
@@ -106,6 +111,10 @@ func (s *settingsScreen) bindMachine(server string) {
 
 // scopeServers are the servers the scope selector lists.
 func (s *settingsScreen) scopeServers() []settingsServer {
+	return slices.DeleteFunc(s.savedServers(), func(srv settingsServer) bool { return srv.offline && serverScope(srv.id) != s.scope })
+}
+
+func (s *settingsScreen) savedServers() []settingsServer {
 	if s.servers == nil {
 		return nil
 	}
@@ -124,7 +133,7 @@ func (s *settingsScreen) noTerminal(server string) string {
 // serverName is what the scope selector calls server, its id when the window
 // no longer holds it.
 func (s *settingsScreen) serverName(server string) string {
-	for _, srv := range s.scopeServers() {
+	for _, srv := range s.savedServers() {
 		if srv.id == server {
 			return srv.name
 		}

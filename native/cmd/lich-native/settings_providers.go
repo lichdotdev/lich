@@ -530,6 +530,10 @@ func (p *providerSettings) enqueue(id string, do func()) {
 // book or the values the pane draws from so the change shows on the next
 // frame. after runs once the backend has it.
 func (s *settingsScreen) writeProviderKey(key, scope, value string, after func()) {
+	client := s.machine()
+	if !s.reachable(client.Server()) {
+		return
+	}
 	switch {
 	case globalScope(scope):
 		s.providers.book.setGlobal(key, value)
@@ -552,8 +556,10 @@ func (s *settingsScreen) writeProviderKey(key, scope, value string, after func()
 		}
 		s.mu.Unlock()
 	}
-	client := s.machine()
 	s.providers.enqueue(key+"\x00"+scope, func() {
+		if !s.reachable(client.Server()) {
+			return
+		}
 		if err := client.SetSetting(s.ctx, key, scope, value); err != nil {
 			log.Printf("settings: save %s: %v", key, err)
 			return

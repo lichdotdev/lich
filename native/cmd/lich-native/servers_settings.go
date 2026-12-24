@@ -215,14 +215,18 @@ func (u *window) changeServer(s backend.Server, change func(context.Context, str
 	}()
 }
 
-// settingsServers are the servers whose lich Settings can edit: those the
-// window holds and reaches now.
+// The saved list survives a disconnect. A live tunnel alone is insufficient:
+// the window may still be reconnecting its own sockets.
 func (u *window) settingsServers() []settingsServer {
 	var out []settingsServer
-	for _, srv := range u.model.remotes.all() {
-		if !u.model.serverDetached(srv.ID) {
-			out = append(out, settingsServer{id: srv.ID, name: srv.Name, destination: srv.Destination})
-		}
+	m := u.model
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, srv := range m.remotes.all() {
+		link := m.servers[srv.ID]
+		ready := srv.State == api.ServerReady && link != nil && !link.lost && !link.reconnecting
+		down := serverDown(srv.State) || link != nil && link.lost
+		out = append(out, settingsServer{id: srv.ID, name: srv.Name, destination: srv.Destination, offline: !ready, down: down})
 	}
 	return out
 }

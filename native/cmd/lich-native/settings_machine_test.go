@@ -8,6 +8,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // boxSettings is twoBackends with Settings wired as the window wires it and
@@ -45,8 +46,10 @@ func TestTheScopeMenuListsTheServers(t *testing.T) {
 	if got := s.scopeServers(); len(got) != 0 {
 		t.Errorf("a reconnecting server is listed: %+v", got)
 	}
-	if got := resolveScope(serverScope("box"), s.projects, s.scopeServers()); got != "" {
-		t.Errorf("a server out of reach stays the scope: %q", got)
+	// The contract changed: only the selected server stays in the menu during a drop.
+	s.scope = serverScope("box")
+	if s.scopeOf().name != "devbox" || s.reachable("box") {
+		t.Errorf("selected offline server: %+v", s.scopeEntries())
 	}
 }
 
@@ -201,5 +204,113 @@ func TestAServerLoginEventIsThatServers(t *testing.T) {
 	box.push <- backendEvent(api.ClaudeProfileLoginEvent.Name, backend.ProfileLogin{Profile: "work", URL: "https://claude.ai/x"})
 	if got := <-heard; got != "box/claude" {
 		t.Errorf("the login step was heard as %q", got)
+	}
+}
+
+func serverSettingsFrames(u *window, scope string) (*frameRig, *[]settingsProject) {
+	s := u.settings
+	projects := []settingsProject{{id: backend.Key("box", "p"), name: "repo", server: "devbox"}}
+	r := newFrameRig(rigWindow, nil)
+	s.root, s.invalidate = new(ui.Root), r.invalidate
+	s.serverRows = u.serverSettingsRows
+	r.draw = func(gtx C, th *ui.Theme) {
+		s.root.Layout(gtx, func(gtx C) D {
+			s.layoutSandboxDialog(gtx, th)
+			s.layout(gtx, th, projects)
+			return D{Size: gtx.Constraints.Max}
+		})
+	}
+	s.show(scope, projects)
+	s.section = sectionSandbox
+	return r, &projects
+}
+
+func TestSettingsServerDrop(t *testing.T) {
+	for name, id := range map[string]string{"Global": "", "project": "p"} {
+		t.Run(name, func(t *testing.T) {
+			u, local, box := boxSettings(t)
+			s := u.settings
+			scope := backend.Key("box", id)
+			r, projects := serverSettingsFrames(u, scope)
+			waitFor(t, "sandbox loaded", func() bool { return s.sandbox.snapshot().loaded })
+			r.frames(3)
+			s.chooseRung(launchProvider{id: claudeKind, name: "Claude Code"}, rungAsk, rungOff)
+			s.sandbox.confirm.Click()
+			u.model.setServerReconnecting("box", true)
+			r.frames(4)
+			s.writeSandbox(sshAgentKey, "true")
+			s.choose(C{}, settingHit{section: sectionProviders})
+			r.frames(2)
+			if s.scope != scope || !r.shows("Reconnecting to devbox…") || s.section != sectionProviders {
+				t.Errorf("drop: scope %q, want %q and reconnecting", s.scope, scope)
+			}
+			noCall(t, local.gateBackend, api.StoreSetSetting.Name)
+			noCall(t, box.gateBackend, api.StoreSetSetting.Name)
+			u.model.setServerReconnecting("box", false)
+			r.frames(4)
+			if s.scope != scope || s.machine().Server() != "box" || r.shows("Reconnecting to devbox…") || s.sandbox.asking {
+				t.Errorf("return: scope %q on %q", s.scope, s.machine().Server())
+			}
+			u.model.remotes.set([]backend.Server{{ID: "box", Name: "devbox", State: api.ServerFailed}})
+			*projects = nil
+			r.frames(3)
+			if s.scope != scope || !r.shows("Not connected to devbox") || !r.shows("Open Servers") {
+				t.Error("missing Servers action")
+			}
+			u.model.remotes.set(nil)
+			r.frames(3)
+			if s.scope != "" || s.section != sectionServers {
+				t.Errorf("removed: %q on %q", s.section, s.scope)
+			}
+		})
+	}
+}
+
+func TestSettingsRemoteTabClosed(t *testing.T) {
+	for name, outage := range map[string]bool{"server up": false, "during the outage": true} {
+		t.Run(name, func(t *testing.T) {
+			u, local, box := boxSettings(t)
+			s := u.settings
+			scope := backend.Key("box", "p")
+			r, projects := serverSettingsFrames(u, scope)
+			waitFor(t, "sandbox loaded", func() bool { return s.sandbox.snapshot().loaded })
+			r.frames(3)
+			if outage {
+				u.model.setServerReconnecting("box", true)
+				r.frames(3)
+			}
+			*projects = nil
+			r.frames(3)
+			if outage {
+				if s.scope != scope || !r.shows("Reconnecting to devbox…") {
+					t.Errorf("outage: scope %q, want %q and reconnecting", s.scope, scope)
+				}
+				u.model.setServerReconnecting("box", false)
+				r.frames(4)
+			}
+			if s.scope != serverScope("box") || s.section != sectionSandbox {
+				t.Errorf("closed: %q on %q, want the server's Global", s.section, s.scope)
+			}
+			waitFor(t, "the server's sandbox was read", func() bool { return s.sandbox.snapshot().loaded })
+			s.writeSandbox(sshAgentKey, "true")
+			box.await(t, api.StoreSetSetting.Name)
+			noCall(t, local.gateBackend, api.StoreSetSetting.Name)
+		})
+	}
+}
+
+func TestStoppedServerOpensServers(t *testing.T) {
+	for _, state := range []string{api.ServerDisconnected, api.ServerOutdated, api.ServerFailed} {
+		t.Run(state, func(t *testing.T) {
+			u, _, _ := boxSettings(t)
+			r, _ := serverSettingsFrames(u, serverScope("box"))
+			u.model.remotes.set([]backend.Server{{ID: "box", Name: "devbox", State: state}})
+			r.frames(3)
+			r.queueClick(r.at(t, "Open Servers"))
+			r.frames(3)
+			if s := u.settings; s.scope != "" || s.section != sectionServers {
+				t.Errorf("Open Servers: %q on %q", s.section, s.scope)
+			}
+		})
 	}
 }

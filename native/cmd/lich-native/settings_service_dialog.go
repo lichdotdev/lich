@@ -30,6 +30,10 @@ func (s *settingsScreen) layoutServiceDialog(gtx C, th *ui.Theme) {
 	if !p.open && !p.dialog.Animating(gtx) {
 		return
 	}
+	if s.open && !s.reachable(s.shownServer) {
+		s.services.open = false
+		return
+	}
 	v := p.svc
 	if p.cancel.Clicked(gtx) {
 		p.open = false

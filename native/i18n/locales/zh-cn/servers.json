@@ -37,6 +37,8 @@
     "bodyUnknown": "{name} 上运行着 lich {version}，但无法统计它的会话数；更新会结束所有正在运行的会话。",
     "update": "更新"
   },
+  "notConnected": "未连接到 {name}",
+  "openServers": "打开服务器",
   "reconnecting": "正在重新连接 {name}…",
   "remote": {
     "hereOnly": "服务器上不可用",
