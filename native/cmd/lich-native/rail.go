@@ -65,6 +65,12 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 	pad, row, step := gtx.Dp(appRailPad), gtx.Dp(ui.RowHeight), gtx.Dp(ui.RowHeight)+gtx.Dp(appRailGap)
 	left, width := gtx.Dp(gutter), gtx.Dp(appRailButtonW)
 
+	// Read ahead of the ⋯ menu, which would take the Escape meant for the
+	// right-click menu over it, and drawn after, over it.
+	m := op.Record(gtx.Ops)
+	t.railContextMenu(gtx, th, items, ext, act)
+	context := m.Stop()
+
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &a.tag)
 	at := func(y int, w layout.Widget) {
@@ -89,7 +95,7 @@ func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 	}
 	area.Pop()
 
-	t.railContextMenu(gtx, th, items, ext, act)
+	context.Add(gtx.Ops)
 	t.railGhost(gtx, on, items)
 }
 

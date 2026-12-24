@@ -82,7 +82,6 @@ type railArrange struct {
 	queued        []key.Name
 	cancel        bool
 	dropped       bool // a drag ended on the last frame
-	refocus       bool // hand the open menu its focus back
 	press         railPress
 	drag          *railDrag
 
@@ -157,23 +156,14 @@ func (a *railArrange) keys(gtx C) {
 			}
 		}
 	}
-	if a.context.Opened() {
-		a.refocus = true
+	if !a.panel.Opened() || a.context.Opened() {
 		return
 	}
-	if !a.panel.Opened() {
-		return
-	}
-	// A row's menu or a drag from a row took the focus with it.
 	tag := a.panel.FocusTag()
-	if a.refocus && a.drag == nil {
-		a.refocus = false
-		gtx.Execute(key.FocusCmd{Tag: tag})
-	}
 	// Only while the menu has the focus: a field or a dialog over it keeps its keys.
 	filters := []event.Filter{key.Filter{Focus: tag, Name: key.NameF10, Required: key.ModShift}}
 	for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameHome, key.NameEnd,
-		key.NameReturn, key.NameEnter, key.NameSpace, key.NameRightArrow, key.NameEscape} {
+		key.NameReturn, key.NameEnter, key.NameSpace, key.NameRightArrow} {
 		filters = append(filters, key.Filter{Focus: tag, Name: name})
 	}
 	for {
@@ -574,7 +564,7 @@ func (a *railArrange) drop(gtx C, let bool, shown func(string) bool) {
 		a.panel.Close()
 	}
 	a.drag, a.press, a.cancel = nil, railPress{}, false
-	a.dropped, a.refocus = true, true
+	a.dropped = true
 	gtx.Execute(op.InvalidateCmd{})
 }
 

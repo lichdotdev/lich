@@ -49,9 +49,6 @@ func (t *topbar) railMenuKey(gtx C, name key.Name, items map[string]railScreen, 
 	}
 	a.reveal = true
 	switch h := a.highlight; name {
-	case key.NameEscape:
-		a.panel.Close()
-		gtx.Execute(op.InvalidateCmd{})
 	case key.NameDownArrow:
 		a.highlight = (h + 1) % n
 	case key.NameUpArrow:
@@ -212,8 +209,10 @@ func (t *topbar) moreMenu(gtx C, th *ui.Theme, items map[string]railScreen, menu
 			})
 		})))
 	}
+	// The rows report the pointer as they are laid out.
+	d := a.menuArea(gtx, th, rows)
 	a.hovered = hovered
-	return a.menuArea(gtx, th, rows)
+	return d
 }
 
 // menuArea lays the rows out under the handler that reads the menu's presses.

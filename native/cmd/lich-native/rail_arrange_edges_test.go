@@ -175,6 +175,67 @@ func TestACancelledPointerEndsTheDrag(t *testing.T) {
 	}
 }
 
+// A window that lost its backend draws no rail, and never hears the release.
+func TestADragEndsWhenTheRailIsNotDrawn(t *testing.T) {
+	a := newArrangeRig(700, topbarFrame{})
+	a.pointerAt(pointer.Press, pointer.ButtonPrimary, a.spot(t, "usage"))
+	a.pointerAt(pointer.Move, pointer.ButtonPrimary, a.spot(t, "agents"))
+	draw := a.draw
+	a.draw = func(C, *ui.Theme) {}
+	a.frames(2)
+	a.pointerAt(pointer.Release, 0, f32.Point{})
+	a.draw = draw
+	a.frames(2)
+	if a.bar.arrange.drag != nil {
+		t.Error("the drag is still in the air")
+	}
+}
+
+// After a drag from one of its rows the menu still has the keyboard.
+func TestTheMenuKeepsTheKeyboardAfterADrag(t *testing.T) {
+	a := newArrangeRig(330, topbarFrame{extensions: screens(9, api.ExtensionRunning)})
+	a.openMore(t)
+	a.dragAcross(a.rowAt(t, "x8"), a.rowAt(t, "x6"))
+	a.frames(2)
+	a.press(key.NameEnd)
+	a.frames(2)
+	if a.bar.arrange.highlight != len(a.bar.arrange.rows)-1 {
+		t.Errorf("open %v, row %d", a.bar.arrange.panel.Opened(), a.bar.arrange.highlight)
+	}
+}
+
+// The pointer resting on a row does not take the highlight back from the keys.
+func TestTheArrowsMoveWithThePointerOnARow(t *testing.T) {
+	a := newArrangeRig(330, topbarFrame{extensions: screens(9, api.ExtensionRunning)})
+	a.openMore(t)
+	a.pointerAt(pointer.Move, 0, a.rowAt(t, "x6"))
+	a.frames(2)
+	row := a.bar.arrange.highlight
+	a.press(key.NameDownArrow)
+	a.frames(2)
+	if row < 0 || a.bar.arrange.highlight != row+1 {
+		t.Errorf("Down from row %d lit row %d", row, a.bar.arrange.highlight)
+	}
+}
+
+func TestTheMenuKeepsTheKeyboardAfterARowsMenu(t *testing.T) {
+	a := newArrangeRig(330, topbarFrame{extensions: screens(9, api.ExtensionRunning)})
+	a.openMore(t)
+	a.press(key.NameDownArrow)
+	a.pressWith(key.NameF10, key.ModShift)
+	a.frames(2)
+	if !a.bar.arrange.context.Opened() {
+		t.Fatal("no row menu")
+	}
+	a.press(key.NameEscape)
+	a.frames(2)
+	a.press(key.NameDownArrow)
+	a.frames(2)
+	if a.bar.arrange.context.Opened() || !a.bar.arrange.panel.Opened() || a.bar.arrange.highlight != 1 {
+		t.Errorf("context %v, open %v, row %d", a.bar.arrange.context.Opened(), a.bar.arrange.panel.Opened(), a.bar.arrange.highlight)
+	}
+}
+
 func TestAFailedServiceInTheMenuReddensTheMoreButton(t *testing.T) {
 	a := newArrangeRig(240, topbarFrame{project: true, services: servicesTally{total: 1, failed: 1}})
 	a.ground = a.theme.Canvas
