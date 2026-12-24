@@ -58,14 +58,24 @@ func providerMark(kind string) grimoire.Grid {
 // cells cell dp: the book's mark in the provider's color, or the vector mark of
 // a provider with no book.
 func providerGlyph(gtx C, th *ui.Theme, kind string, box, cell unit.Dp) D {
+	return providerGlyphIn(gtx, th.Foreground, kind, box, cell)
+}
+
+// menuMark is kind's mark in a menu row.
+func menuMark(kind string) func(C, unit.Dp, color.NRGBA) D {
+	return func(gtx C, size unit.Dp, ink color.NRGBA) D { return providerGlyphIn(gtx, ink, kind, size, markPixel) }
+}
+
+// providerGlyphIn is providerGlyph with fallback for a mark that has no color.
+func providerGlyphIn(gtx C, fallback color.NRGBA, kind string, box, cell unit.Dp) D {
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(box), gtx.Dp(box)))
 	mark := providerMark(kind)
 	if mark == nil {
-		return ui.CenteredIcon(gtx, providerIcon(kind), box*markIconShare, th.Foreground)
+		return ui.CenteredIcon(gtx, providerIcon(kind), box*markIconShare, fallback)
 	}
 	ink, ok := markColors[kind]
 	if !ok {
-		ink = th.Foreground
+		ink = fallback
 	}
 	return pixelGrid(gtx, mark, ink, cell)
 }

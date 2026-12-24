@@ -129,7 +129,7 @@ func (v *pullView) commitPickList(gtx C, th *ui.Theme, d backend.PRDetail) D {
 				layout.Rigid(on.Text(ui.TextXS, strconv.Itoa(len(d.Commits))).Muted().Layout),
 			)
 		})
-	}), layout.Rigid(func(gtx C) D { return pickSeparator(gtx, th) })}
+	}), layout.Rigid(th.MenuSeparator)}
 	for i, c := range d.Commits {
 		click := clickableOf(k.rows, c.OID)
 		for {
@@ -219,11 +219,6 @@ func (v *pullView) viewChanges(gtx C, th *ui.Theme, d backend.PRDetail, i int) D
 	b := th.Button(click, i18n.T("pulls.pullsCommits.viewChanges"))
 	b.Variant, b.Size = ui.VariantGhost, ui.SizeXS
 	return b.Layout(gtx)
-}
-
-// pickSeparator is the space between a menu's groups, where a hairline stood.
-func pickSeparator(gtx C, th *ui.Theme) D {
-	return layout.Spacer{Height: ui.Space(2)}.Layout(gtx)
 }
 
 func shortOID(oid string) string { return oid[:min(len(oid), 7)] }

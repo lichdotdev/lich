@@ -34,10 +34,10 @@ Elements are defined by space, hover and islands, not by enclosure.
 - **Floating surfaces stand on an elevation; islands stay flat.** What floats over the window (a tooltip, a menu,
   a panel, a toast, a dialog) stands on `ui.ElevationLow`, `ElevationMid` or `ElevationHigh` with the 1px ring
   `th.FloatEdge`, and grows in from where it was called (see Elevation and Motion).
-- **Parts are set apart by space, never a rule.** A screen's header and its body, a list's groups, a menu's
-  groups (`MenuSeparator` is `Space(2)` of nothing), a title bar's groups (`CaptionDivider`), a panel's foot,
-  two comments, two settings rows: each stands apart by the gap between them. The window keeps two lines, a
-  floating surface's edge and an input's edge, since a field needs one to read as editable; the code editor's gutter
+- **Parts are set apart by space, never a rule, except a menu's groups.** A screen's header and its body, a list's
+  groups, a title bar's groups (`CaptionDivider`), a panel's foot, two comments, two settings rows: each stands
+  apart by the gap between them. The window keeps three lines: a floating surface's edge, an input's edge, since
+  a field needs one to read as editable, and the line between a menu's groups; the code editor's gutter
   rule and the split between Settings' nav and content are the lines inside a view (see The editor). An edge of
   a field or a floating surface is `ui.InsetBorder`, which extensions draw with too.
 - **Group labels and heads count in the states' tones.** A group's label is `Text2XS`, uppercase, semibold and
@@ -409,8 +409,19 @@ the current tool reads as a button that can switch tools.
   the reason in `Shortcut`, muted at the row's end ("not on a server", `hereOnly`), so a missing action never reads
   as an oversight and a person is not left guessing why a row did nothing. A button that cannot act is disabled
   with the reason in its tooltip.
-- A menu's groups stand apart by space: a separator entry is `Space(2)` of nothing (`MenuSeparator`). A menu
-  never opens or ends on one, and never shows two in a row.
+- A menu's groups stand apart by a line (`MenuSeparator`): 1px, 4 over and under it and 8 from the rows' ends,
+  `#333333` on the default dark popover and the floating edge on a light one, both derived from the theme. A line
+  that would open, end or double takes no room, so a group with nothing to offer goes with its line.
+- A menu's rows are `th.Soft` with muted glyphs, `AccentForeground` on the lit one.
+- **A menu's main action is a raised row** (`MenuEntry.Variant` `VariantSecondary`), only New session here: 32
+  tall, filled and edged, medium weight in `Foreground`, never white, 4 from its neighbours, its menu 224 wide at
+  least. It wears the mark of the agent a click opens (`MenuEntry.Mark`) before its chevron; with no default
+  agent, or in a folder over several checkouts, it has none and the click opens its submenu.
+- A session's menu runs open (Browser, Open in, pull request), conversation (Fork, Continue in, Schedule prompt,
+  Make it a bot, Copy reply command), organize (Rename, Pin, Color, Move to folder, Take out of the layout),
+  close. Continue leads a card stopped mid-turn, with no line before New session here.
+- The pull request is one row: Link pull request… while the branch has none, else Pull request with its number,
+  a click opening it and the submenu holding link and unlink.
 - A submenu stands `menuSubGap` (4px) off its parent's edge, level with the row that opens it, and never
   over the parent. At the window's edge it flips to the parent's other side, the same gap away.
 - **A choice with a default is one row, its alternatives its submenu.** New's Session and New session here open
@@ -1314,7 +1325,7 @@ moves or grows when another page opens (`TestPageChromeKeepsItsPlaceAsPagesOpen`
 | under 342 | the front page's capsule, with no icon, and `⋯`, which takes the rest |
 
 Under 342 the menu holds, in this order: every other page as a row with its ×, New tab, Back, Forward, Reload, the
-Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the browser, groups parted by space
+Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the browser, groups parted by a line
 (`MenuSeparator`). In a short window it scrolls.
 
 - **Navigation**: back, forward and reload, `MutedForeground`.

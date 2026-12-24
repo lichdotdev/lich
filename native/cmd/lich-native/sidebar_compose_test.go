@@ -25,16 +25,16 @@ func TestBlockLaunchOpensInTheBlocksCheckoutOrAsksAFoldersWhere(t *testing.T) {
 		t.Error("the pinned block offers a +")
 	}
 	checkout := blockLaunch(blockView{kind: blockLoose, path: "/wt/a"}, twoProviders, &act)
-	if want := []string{"Claude Code", "Codex", "", "New Terminal"}; !slices.Equal(labels(checkout), want) {
+	if want := []string{"Claude Code", "Codex", "", "Terminal"}; !slices.Equal(labels(checkout), want) {
 		t.Fatalf("checkout + %v, want %v", labels(checkout), want)
 	}
-	if got := pickedLaunch(t, checkout, &act, "New Terminal"); got != (launchRequest{kind: "shell", dir: "/wt/a"}) {
-		t.Errorf("New Terminal launched %+v", got)
+	if got := pickedLaunch(t, checkout, &act, "Terminal"); got != (launchRequest{kind: "shell", dir: "/wt/a"}) {
+		t.Errorf("Terminal launched %+v", got)
 	}
 
 	one := blockView{kind: blockFolder, folder: "Apps", title: "Apps", checkouts: []launchCheckout{{path: "/wt/a", label: "a"}}}
 	menu := blockLaunch(one, twoProviders, &act)
-	if want := []string{"New session in Apps, on a", "Claude Code", "Codex", "", "New Terminal"}; !slices.Equal(labels(menu), want) {
+	if want := []string{"New session in Apps, on a", "Claude Code", "Codex", "", "Terminal"}; !slices.Equal(labels(menu), want) {
 		t.Fatalf("one-checkout folder + %v, want %v", labels(menu), want)
 	}
 	if got := pickedLaunch(t, menu, &act, "Codex"); got != (launchRequest{kind: "codex", dir: "/wt/a", folder: "Apps"}) {

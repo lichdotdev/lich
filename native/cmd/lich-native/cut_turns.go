@@ -54,7 +54,7 @@ func continueTurnEntries(sv *sessionView, act *sidebarAction) []ui.MenuEntry {
 	if !sv.Cut {
 		return nil
 	}
-	return []ui.MenuEntry{{Label: i18n.T("shell.cutTurns.continue"), Icon: icMenuResume, OnClick: func() { act.resume = sv.ID }}, {Kind: ui.MenuSeparator}}
+	return []ui.MenuEntry{{Label: i18n.T("shell.cutTurns.continue"), Icon: icMenuResume, OnClick: func() { act.resume = sv.ID }}}
 }
 
 // listCut takes the sessions of this computer whose turn was cut as the ones

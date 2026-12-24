@@ -33,15 +33,48 @@ var (
 // New folder… asks for a name first. A pinned card offers no close: closing is
 // what the pin withholds.
 //
-// extra are entries the window adds after Pull request, such as Continue in.
+// Its groups are open, conversation, organize and close; extra are the entries
+// the window adds to the conversation after Fork, such as Continue in.
 func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename, newFolder func(), extra ...ui.MenuEntry) []ui.MenuEntry {
-	pin := ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.pin"), Icon: icMenuPin, OnClick: func() { act.pin, act.pinTo = sv.ID, true }}
-	if sv.Pinned {
-		pin = ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.unpin"), Icon: icMenuUnpin, OnClick: func() { act.pin, act.pinTo = sv.ID, false }}
+	line := ui.MenuEntry{Kind: ui.MenuSeparator}
+	entries := []ui.MenuEntry{
+		{Label: i18n.T("sidebar.sessionCard.browser"), Icon: icBrowser, OnClick: func() { act.browser = sv.ID }},
+		{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sessionCard.openIn"), Icon: icOpenIn, Sub: openInMenu(sv, act)},
+		pullRequestItem(sv, act),
+		line,
 	}
+	entries = append(entries, conversationItems(sv, act, extra)...)
+	entries = append(entries, line)
+	entries = append(entries, organizeItems(sv, folders, act, startRename, newFolder)...)
+	entries = append(entries, line)
+	return append(entries, closeItems(sv, act)...)
+}
+
+// conversationItems are what goes on with the session's conversation.
+func conversationItems(sv *sessionView, act *sidebarAction, extra []ui.MenuEntry) []ui.MenuEntry {
+	var entries []ui.MenuEntry
+	if fork, ok := forkItem(sv, act); ok {
+		entries = append(entries, fork)
+	}
+	entries = append(entries, extra...)
+	if sv.Kind != "shell" {
+		entries = append(entries, scheduleItem(sv, act), botItem(sv, act))
+	}
+	if r := sv.relay; r.Direction == relayIn && r.Ticket != "" {
+		entries = append(entries, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.copyReplyCommand"), Icon: icMenuCopy, OnClick: func() { act.copyText = replyCommand(r.Ticket) }})
+	}
+	return entries
+}
+
+// organizeItems are how the card is named, kept and filed.
+func organizeItems(sv *sessionView, folders []string, act *sidebarAction, startRename, newFolder func()) []ui.MenuEntry {
 	var entries []ui.MenuEntry
 	if startRename != nil {
 		entries = append(entries, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.rename"), Icon: icMenuRename, OnClick: startRename})
+	}
+	pin := ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.pin"), Icon: icMenuPin, OnClick: func() { act.pin, act.pinTo = sv.ID, true }}
+	if sv.Pinned {
+		pin = ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.unpin"), Icon: icMenuUnpin, OnClick: func() { act.pin, act.pinTo = sv.ID, false }}
 	}
 	entries = append(entries,
 		pin,
@@ -50,28 +83,15 @@ func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename
 		})},
 	)
 	if !sv.guest {
-		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sessionCard.moveToFolder"), Icon: icFolder, Sub: cardFolderMenu(sv, folders, act, newFolder)},
-			ui.MenuEntry{Kind: ui.MenuSeparator})
-	}
-	entries = append(entries,
-		ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.browser"), Icon: icBrowser, OnClick: func() { act.browser = sv.ID }},
-		ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sessionCard.openIn"), Icon: icOpenIn, Sub: openInMenu(sv, act)},
-		pullRequestItem(sv, act),
-	)
-	entries = append(entries, linkPRItems(sv, act)...)
-	if sv.Kind != "shell" {
-		entries = append(entries, scheduleItem(sv, act), botItem(sv, act))
-	}
-	if fork, ok := forkItem(sv, act); ok {
-		entries = append(entries, fork)
-	}
-	if r := sv.relay; r.Direction == relayIn && r.Ticket != "" {
-		entries = append(entries, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.copyReplyCommand"), Icon: icMenuCopy, OnClick: func() { act.copyText = replyCommand(r.Ticket) }})
+		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.sessionCard.moveToFolder"), Icon: icFolder, Sub: cardFolderMenu(sv, folders, act, newFolder)})
 	}
 	if sv.split != "" {
 		entries = append(entries, ui.MenuEntry{Label: i18n.T("layouts.pane.unsplit"), Icon: icSplit, OnClick: func() { act.unsplit = sv.ID }})
 	}
-	entries = append(entries, extra...)
+	return entries
+}
+
+func closeItems(sv *sessionView, act *sidebarAction) []ui.MenuEntry {
 	var closes []ui.MenuEntry
 	if kids := sv.place.descendants; len(kids) > 0 {
 		closes = append(closes, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.closeChildSessions"), Icon: icMenuClose, Variant: ui.VariantDestructive, OnClick: func() { act.closeAll = kids }})
@@ -79,10 +99,7 @@ func cardMenu(sv *sessionView, folders []string, act *sidebarAction, startRename
 	if !sv.Pinned {
 		closes = append(closes, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.closeSession"), Icon: icMenuClose, Variant: ui.VariantDestructive, OnClick: func() { act.close = sv.ID }})
 	}
-	if len(closes) == 0 {
-		return entries
-	}
-	return append(append(entries, ui.MenuEntry{Kind: ui.MenuSeparator}), closes...)
+	return closes
 }
 
 // replyCommand is what a session that lost its instruction runs to answer
@@ -164,8 +181,6 @@ func hereOnly(key string, e ui.MenuEntry) ui.MenuEntry {
 	return e
 }
 
-// pullRequestItem opens the branch's PR on the Pulls screen, the session
-// brought up with it; disabled while the branch has none.
 // forkItem is Fork ▸ Here / Worktree… on a session whose provider branches
 // conversations and that has one to branch. A provider that only resumes
 // keeps the row, dead and saying why, so a missing Fork never reads as an
@@ -188,14 +203,19 @@ func forkItem(sv *sessionView, act *sidebarAction) (ui.MenuEntry, bool) {
 	}}, true
 }
 
+// pullRequestItem is the menu's one pull request row: Link pull request…
+// while the branch has none, else its number, a click opening it on the Pulls
+// screen with the session, and the links in its submenu.
 func pullRequestItem(sv *sessionView, act *sidebarAction) ui.MenuEntry {
-	item := ui.MenuEntry{Label: i18n.T(forgeKey(sv.forge, "sidebar.sessionCard.pullRequest", "sidebar.sessionCard.mergeRequest")), Icon: icMenuPR, Disabled: sv.pr == nil}
-	if sv.pr != nil {
-		id := sv.ID
-		number, url := prTarget(sv.pr, sv.shown, sv.path)
-		item.OnClick = func() { act.activate, act.openPR, act.openPRURL = id, number, url }
+	links := linkPRItems(sv, act)
+	if sv.pr == nil {
+		return links[0]
 	}
-	return item
+	id := sv.ID
+	number, url := prTarget(sv.pr, sv.shown, sv.path)
+	return ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T(forgeKey(sv.prForge(), "sidebar.sessionCard.pullRequest", "sidebar.sessionCard.mergeRequest")),
+		Icon: icMenuPR, Shortcut: changeRef(sv.prForge(), sv.pr.Number), Sub: links,
+		OnClick: func() { act.activate, act.openPR, act.openPRURL = id, number, url }}
 }
 
 // linkPRItems are Link pull request…, which asks for one, and Unlink pull

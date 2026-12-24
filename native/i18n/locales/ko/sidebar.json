@@ -101,7 +101,6 @@
   "sessionLaunchMenuItems": {
     "session": "세션",
     "terminal": "터미널",
-    "newTerminal": "새 터미널",
     "worktree": "Worktree"
   },
   "folderLaunchMenuItems": {

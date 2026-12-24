@@ -56,7 +56,7 @@ func flattenEntries(entries []ui.MenuEntry) []ui.MenuEntry {
 func (pf *profileFooter) entryRow(gtx C, th *ui.Theme, key string, e ui.MenuEntry) D {
 	switch e.Kind {
 	case ui.MenuSeparator:
-		return layout.Spacer{Height: ui.Space(2)}.Layout(gtx)
+		return th.MenuSeparator(gtx)
 	case ui.MenuLabel:
 		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 			children := []layout.FlexChild{}
