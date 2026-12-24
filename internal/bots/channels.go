@@ -221,7 +221,7 @@ func (s *Service) speak(c api.Channel, m api.ChannelMessage, from string) (poste
 	s.returned[key] = id
 	s.mu.Unlock()
 	before := slices.DeleteFunc(unread, func(u api.ChannelMessage) bool { return u.ID <= since || u.ID >= id })
-	return api.ChannelPosted{Missed: s.withSeatFiles(from, before), Older: older}, id, nil
+	return api.ChannelPosted{Missed: s.asRead(from, before), Older: older}, id, nil
 }
 
 // unread is the newest readLimit of what member has not read in channelID,
@@ -369,15 +369,15 @@ func (s *Service) seatFiles(seat string, msgs []api.ChannelMessage) []api.DropAt
 // on the first wake of its conversation, the newest of its unread thread under
 // wakeBudget, and where its files are; kept is the messages it carries.
 // Nothing is marked read here: the wake may not go. "" when the member has
-// read it all meanwhile (a channel_post answers with what it missed), unless
-// it is a chase, which has its own news.
+// read all that was said meanwhile (a channel_post answers with what it missed),
+// unless it is a chase, which has its own news.
 func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.ChannelMessage) {
 	words := prompt.For(s.relay.Lang())
 	unread, cut, err := s.unread(c.ID, w.member)
 	if err != nil {
 		slog.Warn("bots: read a member's unread", "err", err)
 	}
-	if len(unread) == 0 && !w.chase {
+	if cut == 0 && nothingSaid(unread) && !w.chase {
 		return "", nil
 	}
 	briefed := s.isBriefed(w.seat)
@@ -405,11 +405,11 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 }
 
 // seatBrief is what a seat's conversation is told once: who it is, its
-// files, the conduct and its skills.
+// files, who is in the channel, the conduct and its skills.
 func (s *Service) seatBrief(c api.Channel, member string) string {
 	lang, dir := s.relay.Lang(), s.notesDir(member)
 	return fmt.Sprintf(prompt.For(lang).ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
-		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + conductNote(lang) + " " + skillsNote(s.homeOf(member), lang)
+		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + s.membersNow(c) + " " + conductNote(lang) + " " + skillsNote(s.homeOf(member), lang)
 }
 
 // notesOver is overCeiling for member's memory and its notes on c.
@@ -562,6 +562,9 @@ func newestUnder(msgs []api.ChannelMessage, budget int) []api.ChannelMessage {
 // messageElement is m as a member reads it: a task handed on is its author's
 // message to whom it went; the wake says whether it is addressed to the reader.
 func (s *Service) messageElement(m api.ChannelMessage) relay.Element {
+	if text, ok := s.membershipText(m); ok {
+		return relay.Element{Tag: "message", Text: text}
+	}
 	author := m.AuthorLabel
 	if m.Author == "" {
 		author = prompt.For(s.relay.Lang()).ChannelPerson
@@ -674,7 +677,7 @@ func (s *Service) deliverWake(w *wake) {
 	}
 	// A member that read everything meanwhile (a round's restart) is passed
 	// over before its seat is started for nothing.
-	if n, err := s.store.CountUnread(c.ID, w.member); err == nil && n == 0 && !w.chase {
+	if unread, cut, err := s.unread(c.ID, w.member); err == nil && cut == 0 && nothingSaid(unread) && !w.chase {
 		s.dropWake(w)
 		return
 	}

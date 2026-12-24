@@ -131,14 +131,13 @@ func (s *Service) setRole(sessionID, role string) error {
 	if _, ok := s.store.SessionProject(sessionID); !ok {
 		return fmt.Errorf("no session %q", sessionID)
 	}
-	var left []string
 	if role == "" {
 		s.closeRoutineSeats(sessionID)
-		var err error
-		if left, err = s.store.LeaveChannels(sessionID); err != nil {
+		change, err := s.store.LeaveChannels(sessionID)
+		if err != nil {
 			return err
 		}
-		s.closeLeft(left)
+		s.membersChanged(change)
 		s.emitChannels()
 	}
 	was, err := s.store.SetBotRole(sessionID, role, defaultDailyLimit)
@@ -521,11 +520,11 @@ func (s *Service) SaveChannel(_ context.Context, o api.SaveChannelOptions) (api.
 		o.ID = id
 	}
 	o.Members = s.answerOrder(o)
-	left, err := s.store.SaveChannel(o)
+	change, err := s.store.SaveChannel(o)
 	if err != nil {
 		return api.Channel{}, err
 	}
-	s.closeLeft(left)
+	s.membersChanged(change)
 	s.emitChannels()
 	return s.channel(o.ID)
 }
@@ -692,17 +691,21 @@ func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.Chann
 	if o.Before > 0 {
 		msgs, err := s.store.Messages(c.ID, o.Before, readLimit)
 		msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
-		return s.withSeatFiles(o.From, msgs), err
+		return s.asRead(o.From, msgs), err
 	}
 	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)
 	s.emitChannels()
-	return s.withSeatFiles(o.From, msgs), err
+	return s.asRead(o.From, msgs), err
 }
 
-// withSeatFiles points msgs' files at copies of the caller's own: the
+// asRead is msgs as the calling agent reads them: a member joining or leaving
+// in words, and files pointed at copies of the caller's own, since the
 // channel's lie where a confined seat cannot read them.
-func (s *Service) withSeatFiles(from string, msgs []api.ChannelMessage) []api.ChannelMessage {
+func (s *Service) asRead(from string, msgs []api.ChannelMessage) []api.ChannelMessage {
 	for i := range msgs {
+		if text, ok := s.membershipText(msgs[i]); ok {
+			msgs[i].Text = text
+		}
 		if len(msgs[i].Files) > 0 {
 			msgs[i].Files = filePaths(s.seatFiles(from, msgs[i:i+1]))
 		}

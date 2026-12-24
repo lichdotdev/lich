@@ -2,6 +2,7 @@ package bots
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -113,6 +114,17 @@ func (s *Service) answerWaits(channelID, author string) []string {
 		}
 	}
 	return waiters
+}
+
+// endWaits ends every wait in channelID on member, who left it, and the one
+// member itself declared there. The waiter is not woken: it reads who left
+// with its next wake.
+func (s *Service) endWaits(channelID, member string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.waits, func(_ string, w *channelWait) bool {
+		return w.channelID == channelID && (w.on == member || w.member == member)
+	})
 }
 
 // wakeWaiters adds to a message's targets, addressed, the members of c that

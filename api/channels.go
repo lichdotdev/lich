@@ -32,6 +32,11 @@ const (
 	// MessageWorked is a woken member's turn in its seat ending, Seconds long;
 	// it has no text and wakes nobody.
 	MessageWorked = "worked"
+	// MessageJoined and MessageLeft are Author coming into the channel or going
+	// out of it, AuthorLabel its name then. They wake nobody and are not
+	// unread for the person; the members read them with their next wake.
+	MessageJoined = "joined"
+	MessageLeft   = "left"
 )
 
 // Channel is a thread shared by bots of one project and the person.
