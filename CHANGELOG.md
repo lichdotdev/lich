@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Pictures in a chat open on a screen of their own.** Click one to see it large, go through the message's other pictures with the arrows, click again for 100%, or copy it. Copying on Linux needs wl-clipboard or xclip.
 - **Files under a kilobyte show their size in bytes.** It applies to the picture screen and to Review's previews.
+- **The Services screen puts the service you pick in the foreground: its command, its address and its buttons stand over the output.** The list is one short line a service, with its port or exit code, and the screen opens on a failed one when there is one. Edit is now there while it runs, and the Ctrl+C hint is Stop's tooltip.
 - **Extensions and themes now live together in the Marketplace.** The store button on the rail opens it, with what you installed above what you can install, and themes moved there from Settings. The Theme in use and Auto light/dark are on Settings › Interface, where System is now the lich theme with Auto on.
 - **Settings' sidebar is shorter, and a project's lists only what that project can change.** The scope is one line with the search beside it, and picking a project or server no longer shows who is working there. A search result a project cannot change opens in Global.
 - **The button on an empty screen is easier to see.** It stands on a stronger fill in both themes, so Restart, New session and the others no longer fade into the panel behind them.
@@ -121,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The install confirmation of an extension no longer changes under you.** A folder chosen late, with the confirmation already open, is ignored, so Install takes exactly what is on screen.
 - **Settings stays on the selected server if the connection drops.** The settings return when it reconnects. If it stops trying, Open Servers takes you to the connection details.
 - **A disconnected server's project can no longer change this computer's settings.** While the server is out of reach, Settings leaves out Open Global and the search results that live in that server's Global.
 - **A name being edited in the sidebar closes when its row is hidden.** The field used to stay open out of sight and keep your typing.

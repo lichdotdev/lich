@@ -2,9 +2,7 @@ package main
 
 import (
 	"image"
-	"strings"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
@@ -20,24 +18,24 @@ import (
 )
 
 // The Services screen's list column, and the most of a narrow body it takes,
-// so the console's bar keeps room for its buttons.
+// so the console's head keeps room for its buttons.
 const (
-	servicesListWidth unit.Dp = 300
+	servicesListWidth unit.Dp = 240
 	servicesListShare         = 0.4
 )
 
 // servicesScreen is the Services screen's own state: its header's buttons and
-// its list's rows, each with its menus and its address.
+// its list's rows, each with its menus.
 type servicesScreen struct {
 	startAll, stopAll, add ui.Clickable
 	list                   widget.List
-	rows, mores, urls      map[string]*ui.Clickable
+	rows, mores            map[string]*ui.Clickable
 	menus, moreMenus       map[string]*ui.MenuState
 }
 
 func newServicesScreen() servicesScreen {
 	s := servicesScreen{
-		rows: map[string]*ui.Clickable{}, mores: map[string]*ui.Clickable{}, urls: map[string]*ui.Clickable{},
+		rows: map[string]*ui.Clickable{}, mores: map[string]*ui.Clickable{},
 		menus: map[string]*ui.MenuState{}, moreMenus: map[string]*ui.MenuState{},
 	}
 	s.list.Axis = layout.Vertical
@@ -64,59 +62,42 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 	}
 	var act sidebarAction
 	var err error
-	body := func(gtx C, w layout.Widget) D {
-		inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}
-		if len(list) == 0 {
-			// The empty screen centres in the island, so it leaves under it
-			// what the header takes over it.
-			inset.Bottom = ui.ScreenHeaderHeight + 2*ui.Space(2)
-		}
-		return inset.Layout(gtx, w)
-	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return u.services.header(gtx, th, p.ID, tallyServices(list), &act) }),
 		layout.Flexed(1, func(gtx C) D {
-			return body(gtx, func(gtx C) D {
-				if len(list) == 0 {
-					return u.services.empty(gtx, th, p.ID, &act)
-				}
-				return layout.Flex{}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						width := min(gtx.Dp(servicesListWidth), int(float32(gtx.Constraints.Max.X)*servicesListShare))
-						gtx.Constraints = layout.Exact(image.Pt(width, gtx.Constraints.Max.Y))
-						return u.services.rowList(gtx, th, &u.root, list, v.console.ID, u.settings.openExternal, &act)
-					}),
-					ui.Gap(2),
-					layout.Flexed(1, func(gtx C) D {
-						err = u.consolePanel(gtx, v.console)
-						return D{Size: gtx.Constraints.Max}
-					}),
-				)
-			})
+			if len(list) == 0 {
+				// The empty screen centres in the island, so it leaves under it
+				// what the header takes over it.
+				inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.ScreenHeaderHeight + 2*ui.Space(2)}
+				return inset.Layout(gtx, func(gtx C) D { return u.services.empty(gtx, th, p.ID, &act) })
+			}
+			return layout.Flex{}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					width := min(gtx.Dp(servicesListWidth), int(float32(gtx.Constraints.Max.X)*servicesListShare))
+					gtx.Constraints = layout.Exact(image.Pt(width, gtx.Constraints.Max.Y))
+					inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}
+					return inset.Layout(gtx, func(gtx C) D {
+						return u.services.rowList(gtx, th, &u.root, list, v.console.ID, &act)
+					})
+				}),
+				layout.Rigid(func(gtx C) D {
+					line := image.Pt(gtx.Dp(1), gtx.Constraints.Max.Y)
+					paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Rect{Max: line}.Op())
+					return D{Size: line}
+				}),
+				layout.Flexed(1, func(gtx C) D {
+					err = u.consolePanel(gtx, v.console)
+					return D{Size: gtx.Constraints.Max}
+				}),
+			)
 		}),
 	)
 	u.applyService(act.service)
 	return err
 }
 
-// consolePanel is the picked service's console on a rounded well.
-func (u *window) consolePanel(gtx C, v backend.Service) error {
-	size := gtx.Constraints.Max
-	r := gtx.Dp(ui.RadiusLG)
-	defer clip.UniformRRect(image.Rectangle{Max: size}, r).Push(gtx.Ops).Pop()
-	// A terminal painted the island's own color would leave no panel to see:
-	// it takes the theme's well.
-	fill := u.terms.backgroundOf(v.Terminal)
-	if fill.A == 0 || fill == u.theme.Sidebar {
-		fill = u.theme.Background
-	}
-	paint.Fill(gtx.Ops, fill)
-	gtx.Constraints.Min = size
-	return u.consoleIsland(gtx, v, size.X, fill)
-}
-
-// header is the screen's first line: its title and how its services stand,
-// then what can be done to all of them and New service.
+// header is the screen's first line: its title, then what can be done to all
+// the services and New service.
 func (s *servicesScreen) header(gtx C, th *ui.Theme, projectID string, t servicesTally, act *sidebarAction) D {
 	switch {
 	case s.startAll.Clicked(gtx):
@@ -134,7 +115,6 @@ func (s *servicesScreen) header(gtx C, th *ui.Theme, projectID string, t service
 		})
 	}
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return servicesCounts(gtx, th, t) }),
 		ui.FlexSpace(),
 	}
 	for _, op := range allServicesOps(t) {
@@ -151,24 +131,6 @@ func (s *servicesScreen) header(gtx C, th *ui.Theme, projectID string, t service
 	return th.ScreenHeader(gtx, i18n.T("sidebar.services.title"), children...)
 }
 
-// servicesCounts is how many services run and how many failed, each in its
-// tone; nothing while none does either.
-func servicesCounts(gtx C, th *ui.Theme, t servicesTally) D {
-	var children []layout.FlexChild
-	if t.up > 0 {
-		text := i18n.T("sidebar.services.screen.running", i18n.Args{"count": t.up})
-		children = append(children, layout.Rigid(th.Text(ui.TextXS, text).In(th.TonePass).Layout))
-	}
-	if t.failed > 0 {
-		if len(children) > 0 {
-			children = append(children, ui.Gap(2))
-		}
-		text := i18n.T("sidebar.services.screen.failed", i18n.Args{"count": t.failed})
-		children = append(children, layout.Rigid(th.Text(ui.TextXS, text).In(th.Destructive).Layout))
-	}
-	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, children...)
-}
-
 // empty is the screen of a project with no service: what one is, and New
 // service.
 func (s *servicesScreen) empty(gtx C, th *ui.Theme, projectID string, act *sidebarAction) D {
@@ -180,7 +142,7 @@ func (s *servicesScreen) empty(gtx C, th *ui.Theme, projectID string, act *sideb
 	return th.EmptyState(icServices, i18n.T("sidebar.services.screen.emptyTitle"), i18n.T("sidebar.services.screen.emptyBody"), b.Layout).Layout(gtx)
 }
 
-func (s *servicesScreen) rowList(gtx C, th *ui.Theme, root *ui.Root, list []backend.Service, shown string, open func(string), act *sidebarAction) D {
+func (s *servicesScreen) rowList(gtx C, th *ui.Theme, root *ui.Root, list []backend.Service, shown string, act *sidebarAction) D {
 	rows := th.ScrollArea(&s.list)
 	rows.AnchorStrategy = material.Overlay
 	return rows.Layout(gtx, len(list), func(gtx C, i int) D {
@@ -189,94 +151,49 @@ func (s *servicesScreen) rowList(gtx C, th *ui.Theme, root *ui.Root, list []back
 			gap.Top = ui.Space(0.5)
 		}
 		return gap.Layout(gtx, func(gtx C) D {
-			return s.row(gtx, th, root, list[i], list[i].ID == shown, open, act)
+			return s.row(gtx, th, root, list[i], list[i].ID == shown, act)
 		})
 	})
 }
 
-// row is one service on two lines: its glyph in its state's tone, the name
-// over the command, and at their end how long it has run or how it failed,
-// which the … takes the place of under the pointer, over the address it
-// listens on, which opens in the browser. A click shows its console; its
-// actions are its menu.
-func (s *servicesScreen) row(gtx C, th *ui.Theme, root *ui.Root, v backend.Service, shown bool, open func(string), act *sidebarAction) D {
-	click, more, link := clickable(s.rows, v.ID), clickable(s.mores, v.ID), clickable(s.urls, v.ID)
-	if link.Clicked(gtx) {
-		open(v.URL)
-	} else if click.Clicked(gtx) && !more.Hovered() {
+// row is one service: its glyph in its state's tone, the name, and at the end
+// its port or how it failed, which the … takes the place of under the
+// pointer. A click shows it beside the list; its actions are its menu.
+func (s *servicesScreen) row(gtx C, th *ui.Theme, root *ui.Root, v backend.Service, shown bool, act *sidebarAction) D {
+	click, more := clickable(s.rows, v.ID), clickable(s.mores, v.ID)
+	if click.Clicked(gtx) && !more.Hovered() {
 		act.service = serviceRequest{op: serviceShow, id: v.ID}
 	}
 	moreMenu := menuOf(s.moreMenus, v.ID)
 	entries := func() []ui.MenuEntry { return serviceMenu(v, act) }
 	lit := click.Hovered() || moreMenu.Opened()
-	fill := cardLayer(th, "", shown, lit)
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return th.ContextMenuLazy(root, menuOf(s.menus, v.ID), entries).Layout(gtx, func(gtx C) D {
-		return click.Layout(gtx, func(gtx C) D {
-			return layout.Background{}.Layout(gtx,
-				func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusLG) },
-				func(gtx C) D {
-					on := th.On(th.Over(fill))
-					end := func(gtx C) D { return serviceReadout(gtx, on, v) }
-					if lit || v.State == api.ServiceStopping {
-						end = func(gtx C) D { return serviceCorner(gtx, on, root, v, more, moreMenu, lit, entries) }
-					}
-					pad := treeRowInset
-					pad.Top, pad.Bottom = ui.Space(1.5), ui.Space(1.5)
-					return pad.Layout(gtx, func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
-								side := gtx.Dp(ui.Space(3.5))
-								gtx.Constraints = layout.Exact(image.Pt(side, side))
-								return ui.CenteredIcon(gtx, icServiceOutput, ui.Space(3.5), serviceGlyphInk(on, v))
-							}),
-							ui.Gap(2),
-							layout.Flexed(1, func(gtx C) D { return serviceLines(gtx, on, v, end, link) }),
-						)
-					})
-				},
-			)
-		})
-	})
-}
-
-// serviceLines is a row's two lines: the name and end, then the command and
-// the address.
-func serviceLines(gtx C, th *ui.Theme, v backend.Service, end layout.Widget, link *ui.Clickable) D {
-	name := th.Text(ui.TextSM, v.Name).Weight(font.Medium).Truncated()
-	if !serviceUp(v) && v.State != api.ServiceFailed {
-		name = name.Muted()
-	}
-	command := th.Text(ui.TextXS, v.Command).Mono().In(th.Dim()).Truncated()
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, name.Layout),
-				ui.Gap(2),
-				layout.Rigid(end),
-			)
-		}),
-		ui.VGap(0.5),
-		layout.Rigid(func(gtx C) D {
-			children := []layout.FlexChild{layout.Flexed(1, command.Layout)}
-			if v.URL != "" {
-				children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return serviceAddress(gtx, th, v.URL, link) }))
+		return th.NavRow(gtx, click, shown, ui.RowHeight, rowInset, func(gtx C, on *ui.Theme) D {
+			name := on.Text(ui.TextSM, v.Name).Truncated()
+			// The row being read keeps the full ink, down or not.
+			switch {
+			case shown:
+			case !serviceUp(v) && v.State != api.ServiceFailed:
+				name = name.Muted()
+			default:
+				name = name.In(on.Soft())
 			}
+			children := []layout.FlexChild{
+				layout.Rigid(func(gtx C) D {
+					side := gtx.Dp(ui.Space(3.5))
+					gtx.Constraints = layout.Exact(image.Pt(side, side))
+					return ui.CenteredIcon(gtx, icServiceOutput, ui.Space(3.5), serviceGlyphInk(on, v))
+				}),
+				ui.Gap(2),
+				layout.Flexed(1, name.Layout),
+			}
+			end := func(gtx C) D { return serviceReadout(gtx, on, v) }
+			if lit || v.State == api.ServiceStopping {
+				end = func(gtx C) D { return serviceCorner(gtx, on, root, v, more, moreMenu, lit, entries) }
+			}
+			children = append(children, ui.Gap(2), layout.Rigid(end))
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-		}),
-	)
-}
-
-// serviceAddress is the address a service listens on, without its scheme or
-// a bare trailing slash, in Foreground under the pointer.
-func serviceAddress(gtx C, th *ui.Theme, url string, link *ui.Clickable) D {
-	text := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "http://"), "/")
-	return link.Layout(gtx, func(gtx C) D {
-		l := th.Text(ui.TextXS, text).Muted()
-		if link.Hovered() {
-			l = l.In(th.Foreground)
-		}
-		return l.Layout(gtx)
+		})
 	})
 }
 

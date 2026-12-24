@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"image"
-	"image/color"
 	"sync"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
@@ -20,13 +20,15 @@ import (
 	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// serviceConsole is the state behind a service's console: its bar's buttons,
+// serviceConsole is the state behind a service's console: its head's buttons,
 // which run each service's terminal shows, and the output fetched for one
 // that stopped before this window saw it run.
 type serviceConsole struct {
-	start, stop, restart, force, edit ui.Clickable
+	start, stop, restart, force, edit, address ui.Clickable
+	stopTip, commandTip                        ui.Tooltip
 
 	mu sync.Mutex
 	// runs is the StartedAt of the run each service's terminal holds.
@@ -121,24 +123,48 @@ func (ts *terminals) showStoppedService(gtx layout.Context, id string, tail []by
 	return t, nil
 }
 
-// consoleIsland is the stage with a service's console on it: its bar, then
-// its terminal, live while it runs and what it printed last once it stopped.
-func (u *window) consoleIsland(gtx C, v backend.Service, termWidth int, ground color.NRGBA) error {
+// consolePanel is the picked service beside the list: its head on the island,
+// over the well that holds its output.
+func (u *window) consolePanel(gtx C, v backend.Service) error {
 	u.consoleClicks(gtx, v)
-	size := gtx.Constraints.Max
 	var err error
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.consoleBar(gtx, u.theme.Grounded(ground), v) }),
+		layout.Rigid(func(gtx C) D { return u.consoleBar(gtx, u.theme.On(u.theme.Sidebar), v) }),
+		ui.VGap(2),
 		layout.Flexed(1, func(gtx C) D {
-			term := gtx
-			// With the terminal's own padding, its text starts on the bar's 12.
-			lead := consoleLead(gtx, u.terms.unzoomed)
-			term.Constraints = layout.Exact(image.Pt(min(termWidth, size.X)-lead, gtx.Constraints.Max.Y))
-			defer op.Offset(image.Pt(lead, 0)).Push(gtx.Ops).Pop()
-			err = u.consoleTerminal(term, v)
-			return D{Size: gtx.Constraints.Max}
+			inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}
+			return inset.Layout(gtx, func(gtx C) D {
+				err = u.consoleWell(gtx, v)
+				return D{Size: gtx.Constraints.Max}
+			})
 		}),
 	)
+	return err
+}
+
+// consoleWell is the rounded well with a service's terminal, live while it
+// runs and what it printed last once it stopped.
+func (u *window) consoleWell(gtx C, v backend.Service) error {
+	size := gtx.Constraints.Max
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
+	// A terminal painted the island's own color would leave no well to see:
+	// it takes the theme's.
+	fill := u.terms.backgroundOf(v.Terminal)
+	if fill.A == 0 || fill == u.theme.Sidebar {
+		fill = u.theme.Background
+	}
+	paint.Fill(gtx.Ops, fill)
+	// With the terminal's own padding, its text starts consolePadX in.
+	lead := image.Pt(consoleLead(gtx, u.terms.unzoomed), gtx.Dp(consolePadX)-u.terms.unzoomed.Dp(terminalPadding.Top))
+	term := gtx
+	term.Constraints = layout.Exact(size.Sub(lead))
+	offset := op.Offset(lead).Push(gtx.Ops)
+	err := u.consoleTerminal(term, v)
+	offset.Pop()
+	if !serviceUp(v) && v.StoppedAt == 0 {
+		line := u.theme.Grounded(fill).Text(ui.TextXS, i18n.T("sidebar.services.console.waiting")).Muted()
+		layout.UniformInset(consolePadX).Layout(gtx, line.Layout)
+	}
 	return err
 }
 
@@ -156,6 +182,8 @@ func (u *window) consoleClicks(gtx C, v backend.Service) {
 		op = serviceForceStop
 	case c.edit.Clicked(gtx):
 		op = serviceEdit
+	case c.address.Clicked(gtx):
+		u.settings.openExternal(v.URL)
 	}
 	u.applyService(serviceRequest{op: op, id: v.ID})
 }
@@ -251,83 +279,84 @@ func (u *window) fetchTail(v backend.Service) {
 	u.model.invalidate()
 }
 
-// consoleLead is what sets the console's terminal in from its panel.
+// consoleLead is what sets the console's terminal in from its well.
 func consoleLead(gtx C, unzoomed unit.Metric) int {
 	return gtx.Dp(consolePadX) - unzoomed.Dp(terminalPadding.Left)
 }
 
-// consolePadX is where the console's text starts, on the bar and under it.
-var consolePadX = ui.Space(3)
+// consolePadX is how far into the well the console's text starts, on the
+// column of the name over it.
+var consolePadX = ui.Space(2)
 
-// consoleBar is the line over a service's console: its name, its state, the
-// way to stop it from the keyboard while it runs, and the buttons its state
-// offers.
+// consoleBar is the head over a service's output: its name and state over its
+// command, then the buttons its state offers. The buttons keep their room.
 func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 	c := &u.console
-	button := func(click *ui.Clickable, text string, variant ui.Variant) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			b := th.Button(click, text)
-			b.Variant, b.Size = variant, ui.SizeSM
-			return b.Layout(gtx)
-		})
-	}
-	// The buttons keep their room: the name, then the state and the hint have
-	// what is left.
 	children := []layout.FlexChild{
-		layout.Flexed(1, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					// The dot and the gaps around it keep their room: the
-					// buttons would be drawn over it.
-					keep := gtx.Dp(ui.Space(1)) + gtx.Dp(ui.StatusDotBox) + gtx.Dp(ui.Space(1)) + gtx.Dp(ui.Space(2))
-					gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-keep, 0)
-					return th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Truncated().Layout(gtx)
-				}),
-				layout.Flexed(1, func(gtx C) D { return consoleStatus(gtx, th, v) }),
-			)
-		}),
-		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D { return u.consoleHeading(gtx, th, v) }),
 	}
+	add := func(click *ui.Clickable, text string, variant ui.Variant, icon *icons.Icon, tip *ui.Tooltip, hint string) {
+		b := th.Button(click, text)
+		b.Variant, b.Size, b.Icon = variant, ui.SizeSM, icon
+		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
+			if tip == nil {
+				return b.Layout(gtx)
+			}
+			return th.Tooltip(&u.root, tip, hint).Layout(gtx, b.Layout)
+		}))
+	}
+	button := func(click *ui.Clickable, key string, variant ui.Variant) {
+		add(click, i18n.T(key), variant, nil, nil, "")
+	}
+	if v.State == api.ServiceRunning && v.URL != "" {
+		add(&c.address, serviceAddress(v.URL), ui.VariantSecondary, icServiceOpen, nil, "")
+	}
+	button(&c.edit, "sidebar.services.editShort", ui.VariantGhost)
 	switch v.State {
 	case api.ServiceRunning:
-		children = append(children,
-			button(&c.restart, i18n.T("sidebar.services.restart"), ui.VariantOutline), ui.Gap(2),
-			button(&c.stop, i18n.T("sidebar.services.stop"), ui.VariantOutline))
+		button(&c.restart, "sidebar.services.restart", ui.VariantGhost)
+		add(&c.stop, i18n.T("sidebar.services.stop"), ui.VariantGhost, nil, &c.stopTip, i18n.T("sidebar.services.console.ctrlC"))
 	case api.ServiceStopping:
-		children = append(children, button(&c.force, i18n.T("sidebar.services.forceStop"), ui.VariantDestructive))
+		button(&c.force, "sidebar.services.forceStop", ui.VariantDestructiveGhost)
 	default:
-		children = append(children,
-			button(&c.edit, i18n.T("sidebar.services.editShort"), ui.VariantGhost), ui.Gap(2),
-			button(&c.start, i18n.T("sidebar.services.start"), ui.VariantDefault))
+		button(&c.start, "sidebar.services.start", ui.VariantSecondary)
 	}
-	return layout.Inset{Left: consolePadX, Right: ui.Space(2), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	inset := layout.Inset{Left: ui.Space(2) + consolePadX, Right: ui.Space(2)}
+	return inset.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
 }
 
-// consoleStatus is the bar's middle: the state, then while it runs how to stop
-// it from the keyboard. A hint that does not fit whole is left out: half of it
-// says nothing.
-func consoleStatus(gtx C, th *ui.Theme, v backend.Service) D {
-	room := ui.FlexSpace()
-	if v.State == api.ServiceRunning {
-		hint := th.Text(ui.TextXS, i18n.T("sidebar.services.console.ctrlC")).In(th.Dim())
-		room = layout.Flexed(1, func(gtx C) D {
-			if textWidth(gtx, hint) > gtx.Constraints.Max.X {
-				return D{Size: image.Pt(gtx.Constraints.Max.X, 0)}
+// consoleHeading is the head's words. The state's give way first, then the
+// command and the name are cut.
+func (u *window) consoleHeading(gtx C, th *ui.Theme, v backend.Service) D {
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					// The dot and the gaps around it keep their room: the
+					// buttons would be drawn over it.
+					keep := gtx.Dp(ui.Space(2)) + gtx.Dp(ui.StatusDotBox) + gtx.Dp(ui.Space(1))
+					gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-keep, 0)
+					return th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Truncated().Layout(gtx)
+				}),
+				ui.Gap(1),
+				layout.Flexed(1, func(gtx C) D { return consolePill(gtx, th, v) }),
+			)
+		}),
+		ui.VGap(0.5),
+		layout.Rigid(func(gtx C) D {
+			command := th.Text(ui.TextXS, v.Command).Mono().Muted().Truncated()
+			tip := ""
+			if textWidth(gtx, command) > gtx.Constraints.Max.X {
+				tip = v.Command
 			}
-			return ui.AlignEnd(hint.Layout)(gtx)
-		})
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		ui.Gap(1),
-		layout.Rigid(func(gtx C) D { return consolePill(gtx, th, v) }),
-		ui.Gap(2),
-		room,
+			return th.Tooltip(&u.root, &u.console.commandTip, tip).Layout(gtx, command.Layout)
+		}),
 	)
 }
 
-// consolePill is a service's state on its bar: the dot, and the words where
+// consolePill is a service's state on its head: the dot, and the words where
 // they fit.
 func consolePill(gtx C, th *ui.Theme, v backend.Service) D {
 	text := consoleStateText(v, gtx.Now)
@@ -370,7 +399,7 @@ func consolePill(gtx C, th *ui.Theme, v backend.Service) D {
 	)
 }
 
-// consoleStateText is the console bar's state: how long it has run, when it
+// consoleStateText is the console head's state: how long it has run, when it
 // stopped, or the code it failed with.
 func consoleStateText(v backend.Service, now time.Time) string {
 	switch v.State {

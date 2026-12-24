@@ -298,6 +298,8 @@ func TestUseWearsAThemeAtOnceAndSwitchBackUndoesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.clickLabel(t, i18n.T("settings.themesPage.update"))
+	// Update answers in its own toast, which would land on top of Use's.
+	eventually(t, "the update finished", func() bool { return s.theme.snapshot().updating == "" })
 	if got := f.get(themeSettingKey + "@"); got != "" || s.theme.page.detail != "" {
 		t.Errorf("Update stored %q and opened %q", got, s.theme.page.detail)
 	}

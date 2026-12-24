@@ -2307,31 +2307,30 @@ The Services screen (`services_screen.go`) opens from the app rail's `server` bu
 project is on screen, and closes from it, from Sessions or Bots or with Esc (a focused console keeps Esc). The button's
 glyph is in the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs, muted
 with none up; its tooltip counts them. That glyph is the quick look: there is no panel. The screen is the
-stage's: the header has Services, how many run and how many failed in their tones, then Start all and Stop all as
-ghost buttons while each has something to do and New service, with a plus, as the secondary one. Under it,
-`Space(2)` from the island's edges and from each other, a 300dp list (never over two fifths of the body) and the
-console of the service picked, on a `RadiusLG` well with no edge: its terminal's background, or the theme's
-`Background` where that is the island's own color. It opens on the console it showed last when that service is
-the project's, else on the first.
+stage's: the header has Services, then Start all and Stop all as ghost buttons while each has something to do and
+New service, with a plus, as the secondary one. No counts: the rows say it. Under it, a 240dp list (never over
+two fifths of the body), a hairline the height of the body, and the service picked. It opens on the first failed
+service when one has failed, else on the one it showed last when that service is the project's, else on the
+first; a service that fails while the screen is up takes nothing from the one being read.
 
 A project with none shows the empty state with New service, centred in the island, and the header drops its own.
 
-A service is a row as a session is, on two lines, `Space(0.5)` from the next: its glyph where the mark sits, in
-its state's tone (`TonePass` while it is up, `Destructive` once it failed, `th.Dim` while it is down), the name
-(muted while it is down) over the command in mono `th.Dim`. At their end, how long it has run or its exit code in
-`Destructive`, over the local address it listens on once it printed one, which opens in the browser. Under the
-pointer, or with its menu open, the `⋯` takes the readout's place, as the souls spinner does while it stops, with
-no word. No dot: the glyph is the state. No button on the row: its actions are its menu; a click shows its
-console. The list scrolls.
+A service is a list row (`ui.RowHeight`), `Space(0.5)` from the next: its glyph in its state's tone (`TonePass`
+while it runs, `ToneWait` while it stops, `Destructive` once it failed, `th.Dim` while it is down), the name
+(muted while it is down), and at the end, in mono, the muted port of the address it printed (the host where the
+address has none) or its exit code in `Destructive`, nothing while it is down. Under the pointer, or with its menu open, the `⋯` takes the
+end's place, as the souls spinner does while it stops, with no word. No dot: the glyph is the state. No button on
+the row: its actions are its menu; a click shows it. The list scrolls.
 
-The console's bar stands on the console's ground and takes its colors from it, as a session's header does
-(`Theme.Grounded`).
+The service's head stands on the island: the name, the dot (beating while it runs) and the state's words over
+the command in mono, one line, cut at the end and whole in its tooltip. The buttons at the right are never cut:
+the state's words are left out first, then the command and the name are cut. Running: the address it printed,
+raised (secondary) with `external-link`, which opens the browser, then Edit, Restart and Stop, ghost, Stop's
+tooltip saying Ctrl+C. Down or failed: Edit and Start, Start raised. Stopping: Edit and Force stop in red ghost.
 
-The console's bar is the name, the beating dot and state, then the buttons its state offers at the right, which
-are never cut; a long name is, before them. While it runs, how to stop it
-from the keyboard stands before them in `th.Dim`. On a narrow bar
-the hint is left out whole, never cut, and after it the state's words, the dot staying: the name yields to it. The bar's text and the
-terminal's start on the same column, `Space(3)` in.
+Under it the output alone, on a `RadiusLG` well with no edge, `Space(2)` from the hairline, the island's edge and
+the head: its terminal's background, or the theme's `Background` where that is the island's own color. Its text
+starts `Space(2)` in, on the name's column. A service that never ran has one muted line there instead.
 
 Adding a service and editing one happen in a dialog over the screen
 (`settings_service_dialog.go`), from the screen's New service, a row's Edit or Settings › Services alike,
