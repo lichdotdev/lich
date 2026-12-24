@@ -2515,6 +2515,9 @@ the top, and one that left keeps its place.
   it holds something not seen: a turn that ended unread on a row, or for Bots an unread channel too. A pane of
   the layout on screen has its row there and lights nothing. It goes when that was read, not when the list
   opens. One dot a button.
+- **Sessions or Bots with a layout on screen** leaves it for that list, the focused pane's included; the layout
+  stays in its tab. The stage takes what the list had there last outside every layout, else its first such row,
+  else nothing, so a list whose rows are all panes opens over an empty stage.
 - The guided tour keeps the button it points at on the rail, hidden or not.
 
 ### The collapsed sidebar

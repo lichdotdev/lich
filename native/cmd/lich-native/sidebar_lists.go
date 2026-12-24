@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/lichdotdev/lich/native/backend"
 )
@@ -43,7 +44,9 @@ func (m *model) listBotsLocked() bool {
 	if m.lastOn == nil {
 		m.lastOn = map[sidebarList]string{}
 	}
-	m.lastOn[m.list] = id
+	if m.layouts.of(id) < 0 {
+		m.lastOn[m.list] = id
+	}
 	return bots
 }
 
@@ -247,9 +250,9 @@ func (m *model) listMarks(rowed map[string]bool) (sessions, bots listMark) {
 }
 
 // switchList shows the rail's Sessions or Bots list and picks what to put on
-// the stage: what that list had there last, else its first row. It returns a
-// channel or a session to open, both "" for a list with nothing in it, which
-// leaves the stage empty.
+// the stage: what that list had there last, else its first row, a layout's
+// panes apart. It returns a channel or a session to open, both "" for a list
+// with nothing to put there, which leaves the stage empty.
 func (m *model) switchList(bots bool) (channel, session string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -260,10 +263,14 @@ func (m *model) switchList(bots bool) (channel, session string) {
 	}
 	m.list = sidebarList{project: p.ID, bots: bots}
 	view := m.listLocked(sidebarFilter{}, bots)
+	// A layout's pane would put the layout's sidebar where the list goes.
+	loose := func(id string) bool { return m.layouts.of(id) < 0 }
 	var ids, channels []string
 	for _, b := range view.blocks {
 		for _, sv := range b.sessions {
-			ids = append(ids, sv.ID)
+			if loose(sv.ID) {
+				ids = append(ids, sv.ID)
+			}
 		}
 	}
 	for _, c := range view.channels {
@@ -273,11 +280,15 @@ func (m *model) switchList(bots bool) (channel, session string) {
 	// A channel's seat and a routine's session have no row and are still a
 	// bot's, so Bots brings one back.
 	seat := bots && m.botOwners(p.Sessions)[pick] != ""
-	if !slices.Contains(ids, pick) && !slices.Contains(channels, pick) && !seat {
+	if !loose(pick) || !slices.Contains(ids, pick) && !slices.Contains(channels, pick) && !seat {
 		pick = ""
-		if len(view.order) > 0 {
-			pick = strings.TrimPrefix(strings.TrimPrefix(view.order[0], botBlockPrefix), channelRowPrefix)
-		} else if len(ids) > 0 {
+		for _, key := range view.order {
+			if id := strings.TrimPrefix(strings.TrimPrefix(key, botBlockPrefix), channelRowPrefix); loose(id) {
+				pick = id
+				break
+			}
+		}
+		if pick == "" && len(ids) > 0 {
 			pick = ids[0]
 		}
 	}
@@ -297,7 +308,10 @@ func (u *window) showList(bots bool) {
 	if u.model.servicesShown() && !u.model.channelsShown() {
 		u.model.closeServices()
 	}
-	if u.model.botsListShown() != bots {
+	// A layout's sidebar stands where the lists do, so under one the button
+	// shows its list even when the focused pane is already of it.
+	_, _, _, layout := u.model.splitSidebar(time.Now())
+	if layout || u.model.botsListShown() != bots {
 		switch channel, session := u.model.switchList(bots); {
 		case channel != "":
 			u.openChannel(channel)
