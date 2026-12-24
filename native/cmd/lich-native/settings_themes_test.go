@@ -105,7 +105,9 @@ func TestInstalledThemesAreGroupedByPack(t *testing.T) {
 	if ids := removalOf(moss).ids; len(ids) != 2 || !slices.Contains(ids, "moss-day") || !slices.Contains(ids, "moss-night") {
 		t.Errorf("removes %v, want every variant", ids)
 	}
-	if !moss.inUse(v) || moss.preferred(v.selected) != "moss-night" || !packs[0].inUse(v) || packs[1].inUse(v) {
+	// The contract changed: a row's Use takes the variant of the window's scheme,
+	// light here, not the chosen one.
+	if !moss.inUse(v) || moss.preferred(v.resolved.light()) != "moss-day" || !packs[0].inUse(v) || packs[1].inUse(v) {
 		t.Error("in use is the chosen theme's pack and the one on screen")
 	}
 	for _, m := range availablePacks(cat, packs) {

@@ -294,7 +294,8 @@ The bundled Light and Dark pair each other.
 
 Picking a theme by name (a variant's Use, Keep after Try, or the list in Settings)
 always shows that theme: where Auto light/dark would show its pair instead, the
-choice turns it off. A pack's Use, which names no variant, leaves it on.
+choice turns it off. A pack's Use, which names no variant, wears the pack's variant
+of the scheme on screen (else the one it has) and leaves Auto as it is.
 
 A pair can be any installed theme, bundled or custom, and need not point back:
 Rosé Pine and Rosé Pine Moon can both pair with Rosé Pine Dawn, and Dawn with

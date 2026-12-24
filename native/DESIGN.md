@@ -2046,7 +2046,8 @@ listing is found by the search, and the listed ones come newest first.
   Foreground over the island rather than `Card`, which a published theme may give the island's own color.
 - **One strong button.** A row's and a variant's buttons are `VariantSecondary`; only Install from… and the main
   button of a detail's head take `VariantDefault`. Removing what the catalog took down stays `Destructive`.
-- **A narrow page** has no margin to hold the scrollbar, which takes its width off the page.
+- **A narrow page** stands 16 from the menu's line and 8 from the right, where the scrollbar takes its width
+  off the page, having no margin to hold it.
 - **Search** is a field on `Raised()` with what narrows or adds after it: the All, Dark and Light group on
   Themes, and Install from… (a `DropdownPanel`). Under `marketNarrow` they wrap below the field.
 - **States.** Skeleton rows, their cover and lines pulsing in `ListBone`, while the catalog is read; a failed read says so with Try again and leaves
@@ -2074,7 +2075,8 @@ listing is found by the search, and the listed ones come newest first.
 - **A row is a pack.** Its picture is painted from the colors of its first dark theme, else its first
   (`themeThumb`), never fetched; lich's own is painted light on a light window. Update and Remove act on every variant; an imported file is a pack of one and
   the bundled two are the pack "lich", with no ⋯. The variants line wraps before it is cut.
-- **Use** wears a theme at once, and its toast offers Switch back, which restores the theme and Auto
+- **Use** wears a theme at once (a row's takes the pack's variant of the window's scheme, else the one it
+  has), and its toast offers Switch back, which restores the theme and Auto
   light/dark. A theme picked by name (a variant's Use, Keep, Settings' select) is the one on screen: when Auto
   would wear its pair, the choice turns Auto off. A row's Use and the one "lich" option name no variant and
   leave Auto alone.

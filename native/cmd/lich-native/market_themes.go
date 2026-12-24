@@ -242,7 +242,7 @@ func (s *settingsScreen) packClicks(gtx C, v appearanceView, m marketPack, r *pa
 	p := s.theme
 	busy := p.snapshot()
 	if r.use.Clicked(gtx) {
-		p.use(m.preferred(v.selected), m.name)
+		p.use(m.preferred(v.resolved.light()), m.name)
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	if r.install.Clicked(gtx) && m.listed != nil && s.themeRefusal(m) == "" && !busy.importing {

@@ -245,3 +245,34 @@ func TestBackFromADetailPageKeepsThePlaceInTheList(t *testing.T) {
 		})
 	}
 }
+
+// A narrow page's text stands 16 from the menu's line; the right keeps its 8
+// and the scrollbar.
+func TestTheNarrowMarketplaceStandsSixteenFromItsMenu(t *testing.T) {
+	const width = 500
+	s, r := settingsFrames(t, sectionExtensions)
+	s.extensions.store = new(extensionStore)
+	r.draw = func(gtx C, th *ui.Theme) { s.marketPage(gtx, th.On(th.Sidebar)) }
+	r.size = image.Pt(width, 600)
+	r.settle(t)
+	bounds := func(label string) image.Rectangle {
+		i := slices.IndexFunc(r.nodes(), func(n input.SemanticNode) bool { return n.Desc.Label == label })
+		if i < 0 {
+			t.Fatalf("no %q:\n%s", label, r.drawn())
+		}
+		return r.nodes()[i].Desc.Bounds
+	}
+	if left := bounds(i18n.T("settings.settings.section.extensions")).Min.X; left != 16 {
+		t.Errorf("the title stands %d from the left, want 16", left)
+	}
+	button, ok := r.smallestClickAt(bounds(i18n.T("settings.extensionsSettings.installFrom")).Min.Add(image.Pt(2, 2)))
+	if !ok {
+		t.Fatal("Install from… takes no click")
+	}
+	if right := width - button.Max.X; right != narrowRight {
+		t.Errorf("Install from… stands %d from the right, want %d", right, narrowRight)
+	}
+}
+
+// narrowRight is the narrow page's right margin with the scrollbar's width.
+const narrowRight = 20

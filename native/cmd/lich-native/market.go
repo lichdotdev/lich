@@ -23,6 +23,7 @@ var (
 	marketColumn     = unit.Dp(1096) // the page's widest, centred
 	marketPad        = ui.Space(8)   // around the page, narrowPad in a narrow one
 	marketNarrowPad  = ui.Space(2)
+	marketNarrowLeft = ui.Space(4) // from the menu's line
 	marketNarrow     = unit.Dp(640)
 	marketRowH       = ui.Space(19.5)
 	marketRowPad     = ui.Space(3)
@@ -156,9 +157,9 @@ func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 	} else {
 		rows = s.extensionsPage(th)
 	}
-	pad := marketPad
+	left, right := marketPad, marketPad
 	if gtx.Constraints.Max.X < gtx.Dp(marketNarrow) {
-		pad = marketNarrowPad
+		left, right = marketNarrowLeft, marketNarrowPad
 	}
 	// The pane moves here, between frames of the list: a click lands while the
 	// list is laid out, which writes the position back.
@@ -182,7 +183,8 @@ func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 	}
 	return list.Layout(gtx, len(rows), func(gtx C, i int) D {
 		full := gtx.Constraints.Max.X
-		width := max(0, min(full-2*gtx.Dp(pad), gtx.Dp(marketColumn)))
+		room := full - gtx.Dp(left) - gtx.Dp(right)
+		width := max(0, min(room, gtx.Dp(marketColumn)))
 		inset := layout.Inset{}
 		if i == 0 {
 			inset.Top = marketPad
@@ -190,7 +192,7 @@ func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 		if i == len(rows)-1 {
 			inset.Bottom = marketPad
 		}
-		defer op.Offset(image.Pt((full-width)/2, 0)).Push(gtx.Ops).Pop()
+		defer op.Offset(image.Pt(gtx.Dp(left)+max(0, room-width)/2, 0)).Push(gtx.Ops).Pop()
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
 		d := inset.Layout(gtx, rows[i])
 		d.Size.X = full

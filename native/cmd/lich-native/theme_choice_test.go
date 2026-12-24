@@ -191,3 +191,56 @@ func TestAPacksPageOffersUseOnTheVariantNotOnScreen(t *testing.T) {
 		}
 	}
 }
+
+// A pack row's Use names no variant: it wears the pack's one in the window's
+// scheme, else the one it has, and leaves Auto as it is.
+func TestAPacksUseKeepsTheWindowsScheme(t *testing.T) {
+	const repo = "o/forest-lich"
+	// by window: light, then dark
+	packs := map[string][2]string{
+		repo:        {"forest-day", "forest-night"},
+		lichPackKey: {themeLight, themeDark},
+		"sun":       {"sun", "sun"},
+		"dusk":      {"dusk", "dusk"},
+	}
+	for key, pack := range packs {
+		for i, light := range []bool{true, false} {
+			for _, follow := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s/light %v/auto %v", key, light, follow), func(t *testing.T) {
+					s, r, f := themesFrames(t)
+					theme := func(id, name, pair string, isLight bool) backend.Theme {
+						th := customTheme(id, name)
+						th.Pair = pair
+						if isLight {
+							th.Scheme = themeSchemeLight
+						}
+						return th
+					}
+					night, day := theme("forest-night", "Forest Night", "forest-day", false), theme("forest-day", "Forest Day", "forest-night", true)
+					night.Source = &backend.ThemeSource{URL: "https://github.com/" + repo, Version: "1.0.0"}
+					day.Source = night.Source
+					// paper and slate are what the window wears before the click, in no pack under test.
+					f.themes = append(f.themes, night, day, theme("sun", "Sun", "", true), theme("dusk", "Dusk", "", false),
+						theme("paper", "Paper", "slate", true), theme("slate", "Slate", "paper", false))
+					if err := s.theme.look.load(); err != nil {
+						t.Fatal(err)
+					}
+					worn := "slate"
+					if light && !follow {
+						worn = "paper"
+					}
+					s.theme.look.setSystemDark(!light)
+					s.theme.look.applySelection(backend.ThemeSelection{Theme: worn, FollowSystem: follow})
+					r.size = image.Pt(1200, 2400)
+					r.settle(t)
+					s.theme.page.row(key).use.Click()
+					r.settle(t)
+					want := pack[i]
+					if v := s.theme.look.view(); v.selected != want || v.resolved.def.ID != want || v.followSystem != follow {
+						t.Errorf("Use chose %q wearing %q following %v, want %q following %v", v.selected, v.resolved.def.ID, v.followSystem, want, follow)
+					}
+				})
+			}
+		}
+	}
+}

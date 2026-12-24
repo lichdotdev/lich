@@ -85,11 +85,11 @@ func (p marketPack) inUse(v appearanceView) bool {
 	return p.installed && (p.holds(v.selected) || p.holds(v.resolved.def.ID))
 }
 
-// preferred is the theme Use chooses: the chosen one when it is the pack's,
-// else its cover.
-func (p marketPack) preferred(selected string) string {
-	if p.holds(selected) {
-		return selected
+// preferred is the theme a row's Use chooses: the pack's first of the window's
+// scheme, else its cover.
+func (p marketPack) preferred(light bool) string {
+	if i := slices.IndexFunc(p.themes, func(t themeLook) bool { return t.light() == light }); i >= 0 {
+		return p.themes[i].def.ID
 	}
 	return p.cover().def.ID
 }
