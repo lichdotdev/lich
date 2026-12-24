@@ -57,6 +57,7 @@ func TestACardFullOfSessionsKeepsOpenConversationInReach(t *testing.T) {
 	r.frames(3)
 	r.queueClick(faceAt(1200, 7))
 	r.frames(5)
+	writeShot(t, r, "channel-card-full.png")
 	for _, label := range []string{i18n.T("bots.channels.dragOrder"), i18n.T("bots.channels.openConversation")} {
 		if at := r.at(t, label); at.Y >= float32(r.size.Y) {
 			t.Errorf("%q is drawn at y %v, past the window", label, at.Y)
@@ -158,6 +159,7 @@ func TestADraggedFaceLiftsOffTheRail(t *testing.T) {
 	if u.channels.order.Dragging() != "forge" {
 		t.Fatalf("Forge's face is not in the air")
 	}
+	writeShot(t, r, "channel-face-lifted.png")
 	img := renderGrounded(t, r)
 	th := u.theme.On(u.theme.Popover)
 	// under the pointer it may take the ghost fill, over the popover
