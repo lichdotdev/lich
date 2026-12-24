@@ -273,7 +273,9 @@ given stays quiet. A member you name with `@` still waits for its place in the o
 while a round goes starts it over from the top once the member in its turn ends; a member that has read
 everything by its place is passed over, so none is woken twice for one message. The order is the one the
 channel was made with, members added later going last; `channels.Reorder` sets it whole, and a round already
-going keeps the order it started with.
+going keeps the order it started with. A change to who is in a channel, from the window (`channels.EditMembers`)
+or from `edit_channel`, names what comes in and goes out and is applied to the members the channel has at the
+write, so two changes at once both hold.
 
 - A member a message addresses is told it is expected to answer: one named with `@label`, the one a task handed
   with `channel_handoff` went to, and the channel's First for your message that names nobody. A label may hold

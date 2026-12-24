@@ -17,6 +17,7 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/store"
 )
 
 // MCP tools a channel's wake names.
@@ -906,16 +907,28 @@ func (s *Service) emitChannels() {
 }
 
 func (s *Service) validChannel(o api.SaveChannelOptions) error {
-	name := strings.TrimPrefix(strings.TrimSpace(o.Name), "#")
+	if err := validChannelName(o.Name); err != nil {
+		return err
+	}
+	if o.First != "" && !slices.Contains(o.Members, o.First) {
+		return store.ErrFirstOutside
+	}
+	return s.validMembers(o.ProjectID, o.Members)
+}
+
+func validChannelName(raw string) error {
+	name := strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if name == "" || len([]rune(name)) > channelNameLimit || strings.ContainsAny(name, " \t\r\n") {
 		return fmt.Errorf("a channel name is one word of at most %d characters", channelNameLimit)
 	}
-	if o.First != "" && !slices.Contains(o.Members, o.First) {
-		return errors.New("the first to answer has to be a member of the channel")
-	}
-	for _, id := range o.Members {
-		project, ok := s.store.SessionProject(id)
-		if !ok || project != o.ProjectID {
+	return nil
+}
+
+// validMembers is whether every one of ids is a bot of project.
+func (s *Service) validMembers(project string, ids []string) error {
+	for _, id := range ids {
+		held, ok := s.store.SessionProject(id)
+		if !ok || held != project {
 			return fmt.Errorf("session %q is not in this project", id)
 		}
 		_, isBot, err := s.store.Bot(id)
