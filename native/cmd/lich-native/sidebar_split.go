@@ -113,6 +113,11 @@ func (s *sidebar) splitHeader(gtx C, th *ui.Theme, name string, act *sidebarActi
 func (s *sidebar) splitList(gtx C, th *ui.Theme, layoutID string, groups []splitGroup, active string, act *sidebarAction) D {
 	f := blockFrame{active: active, settled: s.splitShown == layoutID, act: act}
 	s.splitShown = layoutID
+	blocks := make([]blockView, len(groups))
+	for i, g := range groups {
+		blocks[i] = g.block
+	}
+	s.dropUndrawnRenames(blocks, nil)
 	var rows []layout.FlexChild
 	for g, group := range groups {
 		if g > 0 {
