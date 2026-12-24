@@ -124,6 +124,9 @@ func (s *settingsScreen) openPage(section, page string) {
 		return
 	}
 	s.section, s.page = section, page
+	if s.offline.id != "" || !s.reachable(s.shownServer) {
+		return
+	}
 	saved := section
 	if page != "" {
 		saved += pageSeparator + page

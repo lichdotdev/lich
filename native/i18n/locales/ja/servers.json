@@ -37,6 +37,8 @@
     "bodyUnknown": "{name} では lich {version} が動いていますが、セッション数を確認できませんでした。更新すると実行中のセッションはすべて終了します。",
     "update": "更新"
   },
+  "notConnected": "{name} に接続していません",
+  "openServers": "サーバーを開く",
   "reconnecting": "{name} に再接続しています…",
   "remote": {
     "hereOnly": "サーバーでは不可",

@@ -73,6 +73,8 @@ type settingsScreen struct {
 	// shownServer is the server whose books the pages read, "" for this
 	// computer, and bound its client and book for what runs off the frame.
 	shownServer string
+	offline     settingsServer
+	openServers ui.Clickable
 	bound       atomic.Pointer[machineBinding]
 
 	open     bool
@@ -158,11 +160,10 @@ func (s *settingsScreen) load() error {
 // show opens the screen in scope ("" for Global; a project that is not open
 // falls back to it) and rereads what the open projects set.
 func (s *settingsScreen) show(scope string, projects []settingsProject) {
-	s.open, s.projects = true, projects
-	s.scope = resolveScope(scope, projects, s.scopeServers())
+	s.open = true
+	s.scope = scope
 	s.updates.revalidate()
-	if server := backend.ServerOf(s.scope); server != s.shownServer {
-		s.showMachine(server)
+	if s.resolveMachine(projects) {
 		return
 	}
 	s.vcs.revalidate()
@@ -263,11 +264,7 @@ func (s *settingsScreen) useGlobal(key, projectID string) {
 
 // layout draws the island across gtx; th is on the window's canvas.
 func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject) {
-	s.projects = projects
-	s.scope = resolveScope(s.scope, projects, s.scopeServers())
-	if server := backend.ServerOf(s.scope); server != s.shownServer {
-		s.showMachine(server)
-	}
+	s.resolveMachine(projects)
 	s.leaveHiddenPage()
 	if !s.escapeTaken(th) && escapePressed(gtx) {
 		if s.nav.searching() && !s.onMarket() {
@@ -337,6 +334,13 @@ func (s *settingsScreen) island(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx 
 // a project's scope and the rows. A detail page has no header of its own here,
 // its way back and name lead its rows.
 func (s *settingsScreen) paneLayout(gtx C, th *ui.Theme, values scopedValues) D {
+	if s.offline.id != "" {
+		return s.offlinePane(gtx, th)
+	}
+	if backend.ServerOf(s.scope) != s.shownServer {
+		s.invalidate()
+		return D{Size: gtx.Constraints.Max}
+	}
 	s.providerPaneClicks(gtx)
 	sec := s.shown()
 	rows := s.paneRows(sec, th, values)

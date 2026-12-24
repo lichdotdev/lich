@@ -37,6 +37,8 @@
     "bodyUnknown": "{name} ejecuta lich {version} y no se pudieron contar sus sesiones; al actualizar, se cierran las que tenga.",
     "update": "Actualizar"
   },
+  "notConnected": "Sin conexión con {name}",
+  "openServers": "Abrir Servidores",
   "reconnecting": "Reconectando con {name}…",
   "remote": {
     "hereOnly": "no en un servidor",

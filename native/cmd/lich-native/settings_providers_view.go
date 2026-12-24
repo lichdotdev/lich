@@ -736,6 +736,10 @@ func (s *settingsScreen) layoutProviderDialog(gtx C, th *ui.Theme) {
 	if !(pr.asking && s.open) && !pr.dialog.Animating(gtx) {
 		return
 	}
+	if s.open && !s.reachable(s.shownServer) {
+		s.providers.asking = false
+		return
+	}
 	if pr.confirm.Clicked(gtx) && pr.asking {
 		s.writeSkip(pr.change.provider.id, pr.change.level)
 		pr.asking = false

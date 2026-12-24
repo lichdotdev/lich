@@ -211,6 +211,9 @@ func readSandboxMachine(ctx context.Context, c *backend.Client) (sandboxMachine,
 // writeSandbox stores value at key in the open scope, and in the values the
 // pane draws from so the change shows on the next frame.
 func (s *settingsScreen) writeSandbox(key, value string) {
+	if !s.reachable(s.shownServer) {
+		return
+	}
 	scope := s.scope
 	if globalScope(scope) {
 		s.sandbox.mu.Lock()

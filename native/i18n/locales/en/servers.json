@@ -37,6 +37,8 @@
     "bodyUnknown": "{name} runs lich {version}, and its sessions could not be counted; updating ends any it runs.",
     "update": "Update"
   },
+  "notConnected": "Not connected to {name}",
+  "openServers": "Open Servers",
   "reconnecting": "Reconnecting to {name}…",
   "remote": {
     "hereOnly": "not on a server",

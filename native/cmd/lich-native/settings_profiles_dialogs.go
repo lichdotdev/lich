@@ -89,6 +89,10 @@ func (s *settingsScreen) layoutProfileDialog(gtx C, th *ui.Theme, c *profileSett
 	if !(f.view().open && s.open) && !f.dialog.Animating(gtx) {
 		return
 	}
+	if s.open && !s.reachable(s.shownServer) {
+		c.flow.set(func(d *flowData) { d.open = false })
+		return
+	}
 	s.flowInput(gtx, f, f.view())
 	d := f.view()
 	open := d.open && s.open

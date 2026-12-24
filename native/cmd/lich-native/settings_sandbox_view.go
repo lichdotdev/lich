@@ -161,6 +161,10 @@ func (s *settingsScreen) layoutSandboxDialog(gtx C, th *ui.Theme) {
 	if !(sb.asking && s.open) && !sb.dialog.Animating(gtx) {
 		return
 	}
+	if s.open && !s.reachable(s.shownServer) {
+		s.sandbox.asking = false
+		return
+	}
 	if sb.confirm.Clicked(gtx) && sb.asking {
 		s.writeSandbox(sandboxKey(sb.change.providerID), sb.change.level)
 		sb.asking = false
