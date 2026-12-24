@@ -2116,7 +2116,8 @@ for an account with none, the disc is `Accent` with the initial in `MutedForegro
 The sidebar is the window's reference list; its geometry lives in `sidebar_card.go` and
 `sidebar_tree_draw.go`. It is a list, not a tree of worktrees. A project has two of them, and the app rail
 picks which: **Sessions** and **Bots** (`sidebar_lists.go`). Neither has headings. The list follows what is on
-the stage, and the rail button of a list puts its last item back there.
+the stage, and the rail button of a list puts its last item back there; closing a session takes the stage to a
+neighbor of its own list while there is one. Next waiting session walks the list up, then the other.
 
 - **Sessions**: the sessions filed nowhere come first, with no header, then the folders, and inside each the
   sessions stand in their stored order, whatever checkout they run in and whatever their status: a row never
@@ -2126,7 +2127,7 @@ the stage, and the rail button of a list puts its last item back there.
   not, stand under it and nowhere in Sessions; one that nobody lists a bot for goes back to Sessions. The order
   holds still while the pointer is over the list, a row's menu or rename is open or the keyboard is on a row,
   and reorders once after; what is new meanwhile waits at the foot. Previous and next session follow the order
-  on screen. With neither a bot nor a channel the stage says so with New bot.
+  on screen. Rename is offered only for a session with a row on screen. With neither a bot nor a channel the stage says so with New bot.
 
 ### A row
 

@@ -1,8 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"maps"
 	"slices"
+	"strings"
 
 	"gioui.org/unit"
 
@@ -20,7 +22,7 @@ func (sv sessionView) treeMother() string {
 	if sv.isBot() {
 		return ""
 	}
-	return sv.OriginSessionID
+	return cmp.Or(sv.under, sv.OriginSessionID)
 }
 
 // motherKeyPrefix keys a session's fold among the block keys, which a path or
@@ -148,11 +150,30 @@ const editorRowPrefix = "__editor__:"
 // open files under it.
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
+	if b.kind == blockBots && !b.ofLayout {
+		sessions = hungUnder(sessions, strings.TrimPrefix(b.key, botBlockPrefix))
+	}
 	rows := withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
 	if b.kind == blockBots && !b.ofLayout {
 		underBot(rows)
 	}
 	return rows
+}
+
+// hungUnder is sessions with every one whose mother is not among them hung from
+// bot: a seat or a routine session has no row, and a closed opener leaves none.
+func hungUnder(sessions []sessionView, bot string) []sessionView {
+	in := make(map[string]bool, len(sessions))
+	for _, sv := range sessions {
+		in[sv.ID] = true
+	}
+	out := slices.Clone(sessions)
+	for i := range out {
+		if in[bot] && out[i].ID != bot && !in[out[i].treeMother()] {
+			out[i].under = bot
+		}
+	}
+	return out
 }
 
 // underBot sets the rows under a bot, the first one, a level up: they stand

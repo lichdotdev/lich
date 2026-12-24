@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 
@@ -13,36 +14,37 @@ import (
 
 const botBlockPrefix = "__bot__:"
 
-// stageSeen is the thing on the stage as the sidebar last followed it.
-type stageSeen struct {
-	project, id string
-	bots        bool
+// sidebarList is one of the two lists of a project.
+type sidebarList struct {
+	project string
+	bots    bool
 }
 
 // listBotsLocked is which list the sidebar shows: the one of what is on the
-// stage, or the one picked in the rail while that has nothing to put there.
-// Callers hold m.mu.
+// stage, else the one it showed last in this project, else Sessions. Callers
+// hold m.mu.
 func (m *model) listBotsLocked() bool {
 	p := m.shownProject()
 	if p == nil {
 		return false
 	}
-	seen := stageSeen{project: p.ID}
+	var id string
+	var bots bool
 	switch {
 	case m.servicesOn && m.channelsOn:
-		seen.id, seen.bots = m.channel, true
+		id, bots = m.channel, true
 	case !m.servicesOn && m.active != "":
-		seen.id = m.active
-		seen.bots = m.botOwners(p.Sessions)[m.active] != ""
+		id, bots = m.active, m.botOwners(p.Sessions)[m.active] != ""
 	}
-	if seen.id != "" && seen != m.followed {
-		m.followed, m.listBots, m.listEmpty = seen, seen.bots, false
-		if m.lastOn == nil {
-			m.lastOn = map[stageSeen]string{}
-		}
-		m.lastOn[stageSeen{project: p.ID, bots: seen.bots}] = seen.id
+	if id == "" {
+		return m.list == sidebarList{project: p.ID, bots: true}
 	}
-	return m.listBots
+	m.list = sidebarList{project: p.ID, bots: bots}
+	if m.lastOn == nil {
+		m.lastOn = map[sidebarList]string{}
+	}
+	m.lastOn[m.list] = id
+	return bots
 }
 
 // botsListShown is whether the sidebar shows the Bots list.
@@ -53,11 +55,41 @@ func (m *model) botsListShown() bool {
 }
 
 // botsEmptyShown is whether the stage stands for a Bots list with nothing in
-// it: the rail picked it and there is no bot or channel to put there.
+// it.
 func (m *model) botsEmptyShown() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.listBotsLocked() && m.listEmpty && m.active == ""
+	return m.listBotsLocked() && m.active == "" && !m.servicesOn && len(m.listLocked(sidebarFilter{}, true).order) == 0
+}
+
+// otherListStoredLocked is whether the stage is empty and the session stored
+// for p is of the list the person is not on: putting it back would switch to
+// that one.
+func (m *model) otherListStoredLocked(p *backend.Project) bool {
+	return m.active == "" && m.list.project == p.ID && (m.botOwners(p.Sessions)[p.ActiveSessionID] != "") != m.list.bots
+}
+
+// neighborLocked is the session that takes the stage from the closed id, which
+// stood at slot i of sessions, now without it: the one filling the slot, else
+// the ones before it, of id's own list while there is one.
+func (m *model) neighborLocked(sessions []backend.Session, i int, id string, owners map[string]string) string {
+	before := slices.Clone(sessions[:i])
+	slices.Reverse(before)
+	near := append(slices.Clone(sessions[i:]), before...)
+	seats := m.channels.seats()
+	maps.Copy(seats, m.bots.routineSeats())
+	same := slices.IndexFunc(near, func(s backend.Session) bool {
+		return !seats[s.ID] && (owners[s.ID] != "") == (owners[id] != "")
+	})
+	switch {
+	case same >= 0:
+		return near[same].ID
+	case i < len(sessions):
+		return sessions[i].ID
+	case i > 0:
+		return sessions[i-1].ID
+	}
+	return ""
 }
 
 // botOwners is, for every session of sessions that works for a bot, that bot's
@@ -174,6 +206,13 @@ func heldOrder(held, order []string) []string {
 	return out
 }
 
+// otherList is the list the sidebar does not show, under the same filter.
+func (m *model) otherList(f sidebarFilter) sidebarView {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.listLocked(f, !m.listBotsLocked())
+}
+
 // waitingLists is which of the two lists has someone waiting on the person.
 func (m *model) waitingLists() (sessions, bots bool) {
 	m.mu.Lock()
@@ -208,7 +247,7 @@ func (m *model) switchList(bots bool) (channel, session string) {
 	if p == nil {
 		return "", ""
 	}
-	m.listBots, m.listEmpty = bots, false
+	m.list = sidebarList{project: p.ID, bots: bots}
 	view := m.listLocked(sidebarFilter{}, bots)
 	var ids, channels []string
 	for _, b := range view.blocks {
@@ -219,8 +258,11 @@ func (m *model) switchList(bots bool) (channel, session string) {
 	for _, c := range view.channels {
 		channels = append(channels, c.ID)
 	}
-	pick := m.lastOn[stageSeen{project: p.ID, bots: bots}]
-	if !slices.Contains(ids, pick) && !slices.Contains(channels, pick) {
+	pick := m.lastOn[m.list]
+	// A channel's seat and a routine's session have no row and are still a
+	// bot's, so Bots brings one back.
+	seat := bots && m.botOwners(p.Sessions)[pick] != ""
+	if !slices.Contains(ids, pick) && !slices.Contains(channels, pick) && !seat {
 		pick = ""
 		if len(view.order) > 0 {
 			pick = strings.TrimPrefix(strings.TrimPrefix(view.order[0], botBlockPrefix), channelRowPrefix)
@@ -232,7 +274,6 @@ func (m *model) switchList(bots bool) (channel, session string) {
 	case slices.Contains(channels, pick):
 		return pick, ""
 	case pick == "":
-		m.listEmpty = true
 		m.active, m.shownLayout, m.editorOn = "", "", ""
 		m.servicesOn, m.channelsOn = false, false
 	}

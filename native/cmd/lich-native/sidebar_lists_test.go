@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -34,7 +35,6 @@ func TestABotsSessionsStandUnderItInBotsAlone(t *testing.T) {
 	m, _ := sidebarModel(t, sessions)
 	m.bots.set("", []api.Bot{{SessionID: "bot", Role: "Fix"}})
 
-	m.listBots = true
 	m.active = "bot"
 	want := []string{"bot", "child", "grand", "orphan"}
 	if got := listIDs(m.sidebarBlocks(sidebarFilter{})); len(got) != 1 || !slices.Equal(got[botBlockPrefix+"bot"], want) {
@@ -55,7 +55,7 @@ func TestABotsSessionsStandUnderItInBotsAlone(t *testing.T) {
 }
 
 // Bots is one list, the latest active first, channels among the bots, and it
-// does not move while it is held: what is new stands on top until then.
+// does not move while it is held: what is new waits at the foot until then.
 func TestTheBotsListOrdersByActivityAndHolds(t *testing.T) {
 	m, _ := sidebarModel(t, ss("old", "new"))
 	m.bots.set("", []api.Bot{
@@ -91,5 +91,53 @@ func TestTheRailSwitchesListAndStage(t *testing.T) {
 	m.active = "a"
 	if channel, _ := m.switchList(true); channel != "c" {
 		t.Fatalf("Bots picked %q, want the channel", channel)
+	}
+}
+
+func TestChannelsShownUnderAFilter(t *testing.T) {
+	channels := []channelView{{ID: "1", Name: "launch"}, {ID: "2", Name: "triage"}}
+	names := func(cs []channelView) []string {
+		var out []string
+		for _, c := range cs {
+			out = append(out, c.Name)
+		}
+		return out
+	}
+	cases := []struct {
+		name   string
+		filter sidebarFilter
+		want   []string
+	}{
+		{"no filter", sidebarFilter{}, []string{"launch", "triage"}},
+		{"query by name, any case", sidebarFilter{query: " LAUN "}, []string{"launch"}},
+		{"query matching none", sidebarFilter{query: "deploy"}, nil},
+		{"a phase hides every channel", sidebarFilter{phases: map[sessionPhase]bool{phaseWaiting: true}}, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := names(channelsShown(slices.Clone(channels), c.filter)); !slices.Equal(got, c.want) {
+				t.Errorf("channelsShown = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestBotsBlockTakesNoCarriedCard(t *testing.T) {
+	bots := blockView{key: botBlockPrefix + "bot", kind: blockBots}
+	if takesCard(bots, sessionView{ID: "a", Folder: "Release"}) {
+		t.Error("a bot's block took a carried session: no drop files a session under a bot")
+	}
+}
+
+// The chat a bot left on a runtime change stays a plain session, and what it
+// opened is still the bot's.
+func TestTheChatABotLeftIsNotTheBots(t *testing.T) {
+	m, _ := sidebarModel(t, openedBy(ss("new", "old", "worker"), "worker", "old"))
+	m.bots.set("", []api.Bot{{SessionID: "new", Role: "r", Former: "old"}})
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	want := map[string]string{"new": "new", "worker": "new"}
+	if got := m.botOwners(m.projects[0].Sessions); !maps.Equal(got, want) {
+		t.Errorf("owners = %v, want %v", got, want)
 	}
 }

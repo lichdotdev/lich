@@ -3204,7 +3204,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   a bot moves up when its chat, a channel seat or a routine session of it changes state, so one on an agent that
   reports none (Crush below 0.99.0) never moves, and the work of the sessions it opened does not move it. A bot or
   channel from before the column has no time until it is used, so those stand by name at the foot. A new channel
-  sorts by when it was created and shows an empty second line.
+  sorts by when it was created.
+- **Next waiting session reaches a session with a row, so not a channel seat or a routine session**
+  (`native/cmd/lich-native/hotkeys_dispatch.go`, `waitingTarget`). Their wait dots Bots on the rail
+  (`waitingLists`), and the channel or the bot is where it is answered.
 - **A bot-opened session is listed under the nearest bot up its origin chain** (`botOwners`,
   `native/cmd/lich-native/sidebar_lists.go`), past a closed opener by the `git_bot` its row carries. A session
   with neither (opened in the window under one since closed) is in Sessions, and so is everything a closed bot

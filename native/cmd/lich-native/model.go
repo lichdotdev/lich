@@ -69,14 +69,11 @@ type model struct {
 	// pinned out of the strip and never closed.
 	homeID string
 	active string // session id on screen
-	// listBots is the sidebar's list, Bots or Sessions, following followed, what
-	// was last on the stage; listEmpty that the rail picked a list with
-	// nothing to stand there, and lastOn what each project's list showed last
-	// (sidebar_lists.go).
-	listBots, listEmpty bool
-	followed            stageSeen
-	lastOn              map[stageSeen]string
-	lost                bool // the window gave the backend up
+	// list is the sidebar's list as last shown, and lastOn what each list had
+	// on the stage last (sidebar_lists.go).
+	list   sidebarList
+	lastOn map[sidebarList]string
+	lost   bool // the window gave the backend up
 	// reconnecting is a drop the window is attaching again after.
 	reconnecting bool
 	focused      bool            // the window has the user's focus
@@ -319,8 +316,7 @@ func (m *model) reload(ctx context.Context) error {
 // settleProjects follows the projects just read: the active session, the
 // layouts of sessions gone. It unlocks m.mu, which the caller holds.
 func (m *model) settleProjects() {
-	// An empty Bots list leaves the stage empty on purpose.
-	if p := m.shownProject(); p != nil && !(m.listEmpty && m.listBots && m.active == "") && !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
+	if p := m.shownProject(); p != nil && !m.otherListStoredLocked(p) && !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
 		m.active = p.ActiveSessionID
 	}
 	m.aloneLocked()
@@ -869,6 +865,8 @@ func sessionPath(p backend.Project, s backend.Session) string {
 // and git describes shown.
 type sessionView struct {
 	backend.Session
+	// under is the bot a row hangs from in its block when no row is its mother.
+	under     string
 	projectID string
 	path      string
 	shown     string
@@ -1117,6 +1115,7 @@ func (m *model) closeSession(id string) (projectID, active string, ok bool) {
 	if p == nil {
 		return "", "", false
 	}
+	owners := m.botOwners(p.Sessions)
 	p.Sessions = slices.Delete(p.Sessions, i, i+1)
 	if left, took := m.layouts.take(id); took {
 		m.saveLayoutsLocked()
@@ -1129,13 +1128,7 @@ func (m *model) closeSession(id string) (projectID, active string, ok bool) {
 		}
 	}
 	if m.active == id {
-		m.active = ""
-		switch {
-		case i < len(p.Sessions):
-			m.active = p.Sessions[i].ID
-		case i > 0:
-			m.active = p.Sessions[i-1].ID
-		}
+		m.active = m.neighborLocked(p.Sessions, i, id, owners)
 		p.ActiveSessionID = m.active
 		m.aloneLocked()
 	}
