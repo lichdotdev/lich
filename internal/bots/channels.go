@@ -121,7 +121,7 @@ func (s *Service) memberChannel(from, name string) (api.Channel, error) {
 	if err != nil {
 		return api.Channel{}, err
 	}
-	name = strings.TrimPrefix(strings.TrimSpace(name), "#")
+	name = api.ChannelName(name)
 	for _, c := range chans {
 		if c.ID == name || strings.EqualFold(c.Name, name) {
 			return c, nil
@@ -907,7 +907,7 @@ func (s *Service) emitChannels() {
 }
 
 func (s *Service) validChannel(o api.SaveChannelOptions) error {
-	if err := validChannelName(o.Name); err != nil {
+	if err := s.checkName(o.ProjectID, o.ID, o.Name); err != nil {
 		return err
 	}
 	if o.First != "" && !slices.Contains(o.Members, o.First) {
@@ -916,10 +916,11 @@ func (s *Service) validChannel(o api.SaveChannelOptions) error {
 	return s.validMembers(o.ProjectID, o.Members)
 }
 
-func validChannelName(raw string) error {
-	name := strings.TrimPrefix(strings.TrimSpace(raw), "#")
-	if name == "" || len([]rune(name)) > channelNameLimit || strings.ContainsAny(name, " \t\r\n") {
-		return fmt.Errorf("a channel name is one word of at most %d characters", channelNameLimit)
+// validChannelName takes a name api.ChannelName has been through.
+func validChannelName(name string) error {
+	breaksLine := func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp) }
+	if name == "" || utf8.RuneCountInString(name) > channelNameLimit || strings.ContainsFunc(name, breaksLine) {
+		return fmt.Errorf("a channel name is one line of 1 to %d characters, with no tab or control character", channelNameLimit)
 	}
 	return nil
 }

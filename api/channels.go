@@ -1,5 +1,10 @@
 package api
 
+import (
+	"strings"
+	"unicode"
+)
+
 var (
 	ChannelsList        = define[None, []Channel]("channels.List")
 	ChannelsSave        = define[SaveChannelOptions, Channel]("channels.Save")
@@ -196,4 +201,31 @@ type EditOwnChannelOptions struct {
 	First   *string  `json:"first,omitempty"`
 	Add     []string `json:"add"`
 	Remove  []string `json:"remove"`
+}
+
+// ChannelName is a typed channel name as lich keeps it: no leading #, no
+// spaces around, one between words. A line break, a tab or any other control
+// character inside it stays, for the backend to refuse.
+func ChannelName(raw string) string {
+	name := strings.TrimPrefix(strings.TrimSpace(raw), "#")
+	return strings.Join(strings.FieldsFunc(name, func(r rune) bool { return unicode.Is(unicode.Zs, r) }), " ")
+}
+
+// ChannelFileName is the notes file a bot keeps about a channel, one path
+// element on Linux, macOS and Windows. The extension keeps a name's trailing
+// dot or space off the file name's end, which Windows would drop.
+func ChannelFileName(name string) string {
+	safe := strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`/\:*?"<>|`, r) {
+			return '-'
+		}
+		return r
+	}, name)
+	return "CHANNEL-" + safe + ".md"
+}
+
+// SameChannel is whether two names are one channel's: they would share a notes
+// file where a filesystem ignores case.
+func SameChannel(a, b string) bool {
+	return strings.EqualFold(ChannelFileName(a), ChannelFileName(b))
 }

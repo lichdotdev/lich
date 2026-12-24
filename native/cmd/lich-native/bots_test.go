@@ -305,12 +305,15 @@ func TestCountedRunsLeaveSkippedOut(t *testing.T) {
 }
 
 func TestChannelNameAndTaken(t *testing.T) {
-	if got := channelName("  #launch "); got != "launch" {
-		t.Fatalf("channelName = %q", got)
+	if got := api.ChannelName("  #Melhorias   UI "); got != "Melhorias UI" {
+		t.Fatalf("ChannelName = %q", got)
 	}
 	list := []api.Channel{{Name: "Launch"}}
 	if !nameTaken(list, "launch") || nameTaken(list, "triage") {
 		t.Fatal("a name is taken by a channel of the same name, whatever its case")
+	}
+	if !nameTaken([]api.Channel{{Name: "Front/Back"}}, "front-back") {
+		t.Fatal("a name is taken by a channel that shares its notes file")
 	}
 }
 
