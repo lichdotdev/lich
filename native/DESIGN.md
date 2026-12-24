@@ -2061,7 +2061,8 @@ listing is found by the search, and the listed ones come newest first.
   the rest "will run". An extension's head carries README on GitHub before its buttons, and why the last
   install or restart failed above them. Its screenshots stand left of About (facts, permissions), under it in a
   narrow page. A theme's variants are its painted covers at `RadiusLG`, two to a line while each keeps 300px,
-  each with Use or Try.
+  each with Use or Try. Only the variant on screen says "In use": with Auto on, the chosen one its pair stands in
+  for offers Use, which pins it.
 - **Permissions are always asked.** Review & install and Review update open the confirmation with author,
   source and permissions, from a row, a detail, the update toast and Install from… alike. No path installs or
   updates an extension without it.

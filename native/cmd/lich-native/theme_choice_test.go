@@ -150,3 +150,44 @@ func TestChoosingLichWithAutoOnKeepsFollowing(t *testing.T) {
 		}
 	}
 }
+
+// A pack's page says "In use" of the variant on screen alone: with Auto on, the
+// chosen one the pair stands in for offers Use, which pins it.
+func TestAPacksPageOffersUseOnTheVariantNotOnScreen(t *testing.T) {
+	const repo = "o/forest-lich"
+	packs := map[string]struct{ dark, light string }{
+		repo:        {"forest-night", "forest-day"},
+		lichPackKey: {themeDark, themeLight},
+	}
+	for key, pack := range packs {
+		for _, chosen := range []string{pack.dark, pack.light} {
+			for _, systemDark := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/chosen %s/dark %v", key, chosen, systemDark), func(t *testing.T) {
+					s, r, f := themesFrames(t)
+					night, day := customTheme("forest-night", "Forest Night"), customTheme("forest-day", "Forest Day")
+					night.Pair, day.Pair, day.Scheme = day.ID, night.ID, themeSchemeLight
+					night.Source = &backend.ThemeSource{URL: "https://github.com/" + repo, Version: "1.0.0"}
+					day.Source = night.Source
+					f.themes = append(f.themes, night, day)
+					if err := s.theme.look.load(); err != nil {
+						t.Fatal(err)
+					}
+					s.theme.look.setSystemDark(systemDark)
+					s.theme.look.applySelection(backend.ThemeSelection{Theme: chosen, FollowSystem: true})
+					other := pack.light
+					if !systemDark {
+						other = pack.dark
+					}
+					r.size = image.Pt(1200, 2400)
+					s.showPack(key)
+					r.settle(t)
+					r.clickLabel(t, i18n.T("settings.themesPage.use"))
+					r.settle(t)
+					if v := s.theme.look.view(); v.selected != other || v.resolved.def.ID != other || v.followSystem {
+						t.Errorf("Use chose %q wearing %q following %v, want %q pinned", v.selected, v.resolved.def.ID, v.followSystem, other)
+					}
+				})
+			}
+		}
+	}
+}

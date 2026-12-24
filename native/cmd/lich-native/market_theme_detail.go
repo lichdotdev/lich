@@ -138,7 +138,7 @@ func (s *settingsScreen) variantAction(gtx C, th *ui.Theme, v appearanceView, m 
 	}
 	var action layout.Widget
 	switch {
-	case m.installed && (t.def.ID == v.selected || t.def.ID == v.resolved.def.ID):
+	case m.installed && t.def.ID == v.resolved.def.ID:
 		action = state(i18n.T("settings.themesPage.inUse"))
 	case m.installed:
 		action = button("settings.themesPage.use")
