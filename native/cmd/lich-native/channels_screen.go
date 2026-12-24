@@ -58,6 +58,7 @@ type channelsScreen struct {
 	addButton  ui.Clickable
 	rail       channelRail
 	search     widget.Editor
+	pickRows   widget.List
 	picks      map[string]*ui.Bool
 	newChannel channelDialog
 	// loaded is the channels whose thread was read, marked the unread count a

@@ -9,6 +9,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -151,27 +152,41 @@ func pick(m map[string]*ui.Bool, id string) *ui.Bool {
 	return b
 }
 
-// memberPicks is the popover's search and its rows.
+// memberPicks is the popover's search and its rows, which scroll under it.
 func (u *window) memberPicks(gtx C, th *ui.Theme, c api.Channel, candidates []backend.Session) D {
 	s := &u.channels
 	query := strings.ToLower(strings.TrimSpace(s.search.Text()))
 	search := th.Input(&s.search, i18n.T("bots.channels.searchBots"))
 	search.Leading, search.Height, search.TextSize = icSearch, ui.Space(8), ui.TextXS
-	rows := []layout.FlexChild{layout.Rigid(search.Layout), ui.VGap(1)}
-	changed := false
-	for _, sess := range candidates {
-		if query != "" && !strings.Contains(strings.ToLower(sess.Label), query) {
-			continue
-		}
-		b := pick(s.picks, sess.ID)
-		rows = append(rows, layout.Rigid(func(gtx C) D {
-			was := b.Value
-			d := u.memberPick(gtx, th, b, sess, "")
-			changed = changed || b.Value != was
-			return d
-		}))
+	shown := candidates
+	if query != "" {
+		shown = slices.DeleteFunc(slices.Clone(candidates), func(sess backend.Session) bool {
+			return !strings.Contains(strings.ToLower(sess.Label), query)
+		})
 	}
-	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+	changed := false
+	row := func(gtx C, i int) D {
+		b := pick(s.picks, shown[i].ID)
+		was := b.Value
+		d := u.memberPick(gtx, th, b, shown[i], "")
+		changed = changed || b.Value != was
+		return d
+	}
+	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(search.Layout),
+		ui.VGap(1),
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.Y = 0
+			s.pickRows.Axis = layout.Vertical
+			list := th.ScrollArea(&s.pickRows)
+			// a row ends in its role, which a bar laid over it hides
+			list.AnchorStrategy = material.Overlay
+			if overflows(s.pickRows.Position, len(shown)) {
+				list.AnchorStrategy = material.Occupy
+			}
+			return list.Layout(gtx, len(shown), row)
+		}),
+	)
 	if changed {
 		u.saveMembers(c, candidates)
 	}

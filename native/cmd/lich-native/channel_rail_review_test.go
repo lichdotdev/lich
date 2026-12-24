@@ -203,3 +203,55 @@ func TestAFloatingWorkShutsWithItsChannel(t *testing.T) {
 		}
 	}
 }
+
+// popoverShadow is how far under a popover its shadow still tints.
+const popoverShadow = 16
+
+// Add member keeps its search on top and scrolls a long list of bots inside
+// the popover.
+func TestAddMemberScrollsManyBotsUnderItsSearch(t *testing.T) {
+	for _, height := range []int{560, 700} {
+		u, r, _ := railFrames(t, image.Pt(1200, height))
+		var bots []api.Bot
+		for i := range 20 {
+			id := "helper" + strconv.Itoa(i)
+			label := "Helper " + strconv.Itoa(i)
+			addSessions(u, backend.Session{ID: id, Kind: "claude", Label: label})
+			bots = append(bots, api.Bot{SessionID: id, ProjectID: "p", Label: label, Role: "Helper", Look: "smith"})
+		}
+		u.model.bots.set("", bots)
+		r.frames(3)
+		r.queueClick(faceAt(1200, 3))
+		r.frames(5)
+		box := u.channels.addMember.Box()
+		if !box.In(image.Rectangle{Max: r.size}) {
+			t.Fatalf("at %d the popover is at %v, outside the window", height, box)
+		}
+		// The list cuts its rows, which the semantic bounds do not show, so what
+		// counts is that nothing is painted under the popover, past its shadow.
+		inside := func() {
+			img := renderGrounded(t, r)
+			ground := rgba(r.theme.Background)
+			for y := box.Max.Y + popoverShadow; y < r.size.Y; y++ {
+				for x := box.Min.X; x < box.Max.X; x++ {
+					if got := img.RGBAAt(x, y); got != ground {
+						t.Errorf("at %d something is painted at (%d,%d), under the popover %v", height, x, y, box)
+						return
+					}
+				}
+			}
+		}
+		inside()
+		search := r.glyphAt(t, i18n.T("bots.channels.searchBots"))
+		r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: centre(box), Scroll: f32.Pt(0, 10_000)})
+		r.frames(3)
+		inside()
+		if !r.shows("Helper 19") {
+			t.Errorf("at %d the last bot is out of reach:\n%s", height, r.drawn())
+		}
+		if got := r.glyphAt(t, i18n.T("bots.channels.searchBots")); got != search {
+			t.Errorf("at %d the search moved from %v to %v", height, search, got)
+		}
+		writeShot(t, r, "channel-add-member-20-"+strconv.Itoa(height)+".png")
+	}
+}

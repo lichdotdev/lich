@@ -182,7 +182,7 @@ func (u *window) railActs(gtx C, c api.Channel) {
 	if s.addButton.Clicked(gtx) {
 		s.syncPicks(c)
 		s.shutPopovers()
-		r.addFor = image.Point{}
+		r.addFor, s.pickRows.Position = image.Point{}, layout.Position{}
 		s.addMember.OpenAt(image.Point{})
 	}
 	dragged := u.dragFaces(gtx, c)

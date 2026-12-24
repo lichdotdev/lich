@@ -2417,8 +2417,8 @@ the channel it was opened on.
   under them the order line ("Answers first.
   Drag to change the order." on the first alone) and Open conversation (`VariantSecondary`), its seat or, before
   it has one, the bot's own session.
-- **Add member**, 280dp, its top level with `+`'s: the search and a row per bot of the project, each check saved
-  at once.
+- **Add member**, 280dp and no taller than 360, its top level with `+`'s: the search and a row per bot of the
+  project, scrolling under the search, each check saved at once.
 
 ### The app rail
 
