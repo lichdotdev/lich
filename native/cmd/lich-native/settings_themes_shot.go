@@ -26,7 +26,7 @@ func (u *window) themesShot() error {
 	read, _ := u.model.themeCatalog.read()
 	p := u.settings.theme
 	if pack, ok := read.pack(*flagThemeDetail); ok {
-		u.settings.showPack(repoLabel(pack.def.Repo))
+		u.settings.showPack(repoKey(pack.def.Repo))
 	}
 	if *flagThemeTry == "" {
 		return nil
@@ -35,7 +35,7 @@ func (u *window) themesShot() error {
 		for _, t := range pack.themes {
 			if t.def.ID == *flagThemeTry {
 				p.bar.packID = pack.def.ID
-				u.settings.showPack(repoLabel(pack.def.Repo))
+				u.settings.showPack(repoKey(pack.def.Repo))
 				u.appearance.try(t.themeEntry)
 				return nil
 			}

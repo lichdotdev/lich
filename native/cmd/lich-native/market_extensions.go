@@ -224,7 +224,7 @@ func availableListings(cat extension.Catalog, installed []backend.Extension, que
 // installedMatches is whether an installed extension matches query, by its
 // own words or its listing's.
 func installedMatches(e backend.Extension, cat *backend.ExtensionCatalog, query string) bool {
-	if entry, ok := listedAs(cat, e.ID); ok && entryMatches(entry, query) {
+	if entry, ok := installedListing(cat, e); ok && entryMatches(entry, query) {
 		return true
 	}
 	for _, field := range []string{extensionName(e), extensionDescription(e), e.ID} {
@@ -241,6 +241,17 @@ func listedAs(cat *backend.ExtensionCatalog, id string) (extension.CatalogEntry,
 		return extension.CatalogEntry{}, false
 	}
 	return detailEntry(cat, id)
+}
+
+// installedListing is the listing an installed extension came from. An id is
+// anybody's to take, so it is the catalog's only when its source is the listed
+// repository, matched as the backend matches it.
+func installedListing(cat *backend.ExtensionCatalog, e backend.Extension) (extension.CatalogEntry, bool) {
+	entry, ok := listedAs(cat, e.ID)
+	if !ok || e.Source == "" || !strings.EqualFold(entry.Repo, e.Source) {
+		return extension.CatalogEntry{}, false
+	}
+	return entry, true
 }
 
 // releasedAgo is how long ago a listing's release came out.
@@ -340,7 +351,7 @@ func (s *settingsScreen) installedExtension(gtx C, th *ui.Theme, cat *backend.Ex
 		s.showExtension(e.ID)
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	entry, listed := listedAs(cat, e.ID)
+	entry, listed := installedListing(cat, e)
 	entries := func() []ui.MenuEntry { return s.extensionMenu(e) }
 	row := marketRow{
 		state: &r.row, name: extensionName(e), official: listed && entry.Official,

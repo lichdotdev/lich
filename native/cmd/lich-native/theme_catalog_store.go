@@ -177,7 +177,7 @@ func (c *themeCatalog) fromRepo(src *backend.ThemeSource) (themePack, bool) {
 	if c == nil || src == nil {
 		return themePack{}, false
 	}
-	i := slices.IndexFunc(c.packs, func(p themePack) bool { return repoLabel(p.def.Repo) == repoLabel(src.URL) })
+	i := slices.IndexFunc(c.packs, func(p themePack) bool { return repoKey(p.def.Repo) == repoKey(src.URL) })
 	if i < 0 {
 		return themePack{}, false
 	}

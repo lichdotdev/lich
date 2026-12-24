@@ -154,7 +154,7 @@ func TestChoosingLichWithAutoOnKeepsFollowing(t *testing.T) {
 // A pack's page says "In use" of the variant on screen alone: with Auto on, the
 // chosen one the pair stands in for offers Use, which pins it.
 func TestAPacksPageOffersUseOnTheVariantNotOnScreen(t *testing.T) {
-	const repo = "o/forest-lich"
+	const repo = "https://github.com/o/forest-lich"
 	packs := map[string]struct{ dark, light string }{
 		repo:        {"forest-night", "forest-day"},
 		lichPackKey: {themeDark, themeLight},
@@ -166,7 +166,7 @@ func TestAPacksPageOffersUseOnTheVariantNotOnScreen(t *testing.T) {
 					s, r, f := themesFrames(t)
 					night, day := customTheme("forest-night", "Forest Night"), customTheme("forest-day", "Forest Day")
 					night.Pair, day.Pair, day.Scheme = day.ID, night.ID, themeSchemeLight
-					night.Source = &backend.ThemeSource{URL: "https://github.com/" + repo, Version: "1.0.0"}
+					night.Source = &backend.ThemeSource{URL: repo, Version: "1.0.0"}
 					day.Source = night.Source
 					f.themes = append(f.themes, night, day)
 					if err := s.theme.look.load(); err != nil {
@@ -195,7 +195,7 @@ func TestAPacksPageOffersUseOnTheVariantNotOnScreen(t *testing.T) {
 // A pack row's Use names no variant: it wears the pack's one in the window's
 // scheme, else the one it has, and leaves Auto as it is.
 func TestAPacksUseKeepsTheWindowsScheme(t *testing.T) {
-	const repo = "o/forest-lich"
+	const repo = "https://github.com/o/forest-lich"
 	// by window: light, then dark
 	packs := map[string][2]string{
 		repo:        {"forest-day", "forest-night"},
@@ -217,7 +217,7 @@ func TestAPacksUseKeepsTheWindowsScheme(t *testing.T) {
 						return th
 					}
 					night, day := theme("forest-night", "Forest Night", "forest-day", false), theme("forest-day", "Forest Day", "forest-night", true)
-					night.Source = &backend.ThemeSource{URL: "https://github.com/" + repo, Version: "1.0.0"}
+					night.Source = &backend.ThemeSource{URL: repo, Version: "1.0.0"}
 					day.Source = night.Source
 					// paper and slate are what the window wears before the click, in no pack under test.
 					f.themes = append(f.themes, night, day, theme("sun", "Sun", "", true), theme("dusk", "Dusk", "", false),

@@ -68,9 +68,11 @@ func (d extensionPageData) permissions() []string {
 func (s *settingsScreen) extensionDetail(th *ui.Theme, cat *backend.ExtensionCatalog, installed []backend.Extension, id string) []layout.Widget {
 	g := &s.extensions.page
 	d := extensionPageData{cat: cat}
-	d.entry, d.listed = listedAs(cat, id)
 	if e, ok := installedAs(installed, id); ok {
 		d.installed = &e
+		d.entry, d.listed = installedListing(cat, e)
+	} else {
+		d.entry, d.listed = listedAs(cat, id)
 	}
 	back := func(gtx C) D {
 		if g.back.Clicked(gtx) {

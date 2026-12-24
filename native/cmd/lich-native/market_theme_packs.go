@@ -116,7 +116,7 @@ func installedPacks(v appearanceView, cat *themeCatalog, look func(themeEntry) t
 		}
 		key := e.def.ID
 		if e.def.Source != nil {
-			key = repoLabel(e.def.Source.URL)
+			key = repoKey(e.def.Source.URL)
 		}
 		p, ok := byKey[key]
 		if !ok {
@@ -171,7 +171,7 @@ func availablePacks(cat *themeCatalog, installed []marketPack) []marketPack {
 	}
 	var out []marketPack
 	for _, pack := range cat.packs {
-		key := repoLabel(pack.def.Repo)
+		key := repoKey(pack.def.Repo)
 		if have[key] {
 			continue
 		}

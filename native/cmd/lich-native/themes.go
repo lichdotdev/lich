@@ -296,7 +296,14 @@ func themeByID(themes []themeEntry, id string) (themeEntry, bool) {
 
 var repoSeparators = regexp.MustCompile(`[/\\:]+`)
 
-// repoLabel cuts a clone URL to the owner/repo a user recognizes.
+// repoKey is which repository a clone URL names: the whole address, whether or
+// not it ends in ".git" or a slash.
+func repoKey(url string) string {
+	return strings.TrimSuffix(strings.TrimSuffix(strings.TrimSpace(url), "/"), ".git")
+}
+
+// repoLabel cuts a clone URL to the owner/repo a user recognizes. It is for
+// showing only: two sites may hold the same one.
 func repoLabel(url string) string {
 	trimmed := strings.TrimRight(strings.TrimSuffix(strings.TrimSpace(url), ".git"), `/\`)
 	var segments []string
