@@ -6,15 +6,16 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/store"
 )
 
 // seatingStore seats ada in #launch as a channel save starts, as a wake
 // landing between reading the channel and writing it would.
 type seatingStore struct{ Store }
 
-func (s seatingStore) SaveChannel(o api.SaveChannelOptions) ([]string, error) {
+func (s seatingStore) SaveChannel(o api.SaveChannelOptions) (store.MemberChange, error) {
 	if err := s.SetSeat(o.ID, "ada", "late-seat"); err != nil {
-		return nil, err
+		return store.MemberChange{}, err
 	}
 	return s.Store.SaveChannel(o)
 }

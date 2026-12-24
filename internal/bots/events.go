@@ -214,7 +214,9 @@ func newsLine(n api.ForgeNews) string {
 // newsField is text other people wrote, kept to its place in the notice: on
 // one line, cut, and with no "<" to close <news> or open a tag of its own
 // (docs/hooks/notification.md, Text).
-func newsField(text string) string {
+func newsField(text string) string { return plainField(text, newsFieldLimit) }
+
+func plainField(text string, limit int) string {
 	words := strings.FieldsFunc(text, func(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Zl, unicode.Zp) })
-	return strings.ReplaceAll(clipTo(strings.Join(words, " "), newsFieldLimit), "<", "&lt;")
+	return strings.ReplaceAll(clipTo(strings.Join(words, " "), limit), "<", "&lt;")
 }

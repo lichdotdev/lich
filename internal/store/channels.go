@@ -16,7 +16,7 @@ import (
 func (s *Service) Channels() ([]api.Channel, error) {
 	rows, err := s.db.Query(
 		`SELECT c.id, c.project_id, c.name, c.topic,
-		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = c.id AND m.id > c.person_read AND m.author != '' AND m.kind != 'worked'),
+		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = c.id AND m.id > c.person_read AND m.author != '' AND m.kind NOT IN ('worked', 'joined', 'left')),
 		        COALESCE((SELECT MAX(at) FROM channel_messages m WHERE m.channel_id = c.id), 0)
 		   FROM channels c JOIN projects p ON p.id = c.project_id
 		  WHERE p.is_open = 1 ORDER BY c.name`)
@@ -70,22 +70,39 @@ func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) 
 	return out, rows.Err()
 }
 
+// MemberChange is what a write did to who is in a channel: Lines are the ones
+// it wrote in the threads, in order, and Seats the ones its leavers held, read
+// as they leave so none opened meanwhile is missed.
+type MemberChange struct {
+	Seats []string
+	Lines []api.ChannelMessage
+}
+
 // SaveChannel writes a channel and sets its members to exactly members, in
 // that order, keeping what a member that stays has read. First is not stored:
-// it is the first member. It returns the seats of the members it took out,
-// read as they leave so none opened meanwhile is missed.
-func (s *Service) SaveChannel(c api.SaveChannelOptions) ([]string, error) {
-	var left []string
+// it is the first member. A new channel's first members are no news, so it
+// starts with an empty thread.
+func (s *Service) SaveChannel(c api.SaveChannelOptions) (MemberChange, error) {
+	var change MemberChange
 	err := s.tx(func(tx *sql.Tx) error {
-		_, err := tx.Exec(
+		var existed bool
+		if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM channels WHERE id = ?)`, c.ID).Scan(&existed); err != nil {
+			return fmt.Errorf("read channel %q: %w", c.Name, err)
+		}
+		if _, err := tx.Exec(
 			`INSERT INTO channels (id, project_id, name, topic) VALUES (?, ?, ?, ?)
 			 ON CONFLICT (id) DO UPDATE SET name = excluded.name, topic = excluded.topic`,
-			c.ID, c.ProjectID, c.Name, c.Topic)
-		if err != nil {
+			c.ID, c.ProjectID, c.Name, c.Topic); err != nil {
 			return fmt.Errorf("save channel %q: %w", c.Name, err)
 		}
-		if left, err = dropMembers(tx, c.ID, c.Members); err != nil {
+		members := jsonList(c.Members)
+		if err := change.drop(tx, `channel_id = ? AND session_id NOT IN (SELECT value FROM json_each(?))`, c.ID, members); err != nil {
 			return err
+		}
+		if existed {
+			if err := change.join(tx, c.ID, members); err != nil {
+				return err
+			}
 		}
 		for i, id := range c.Members {
 			// A new member starts at the end of the thread: what was said before
@@ -100,31 +117,65 @@ func (s *Service) SaveChannel(c api.SaveChannelOptions) ([]string, error) {
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return MemberChange{}, err
 	}
-	return left, nil
+	return change, nil
 }
 
-// dropMembers takes out of channelID every member not in stay and returns the
-// seats they held.
-func dropMembers(tx *sql.Tx, channelID string, stay []string) ([]string, error) {
-	rows, err := tx.Query(`DELETE FROM channel_members WHERE channel_id = ? AND session_id NOT IN (SELECT value FROM json_each(?)) RETURNING seat`,
-		channelID, jsonList(stay))
+// drop takes out the members where matches, each with a line in its channel.
+// One whose session is deleted is named as its last message there was.
+func (c *MemberChange) drop(tx *sql.Tx, where string, args ...any) error {
+	err := c.note(tx, api.MessageLeft, `SELECT channel_id, session_id, seat, COALESCE(
+		(SELECT label FROM sessions WHERE id = session_id),
+		(SELECT author_label FROM channel_messages m WHERE m.channel_id = channel_members.channel_id AND m.author = session_id ORDER BY m.id DESC LIMIT 1), '')
+		FROM channel_members WHERE `+where+` ORDER BY channel_id, position`, args...)
 	if err != nil {
-		return nil, fmt.Errorf("drop channel members: %w", err)
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM channel_members WHERE `+where, args...); err != nil {
+		return fmt.Errorf("drop channel members: %w", err)
+	}
+	return nil
+}
+
+// join notes the ones of members, a JSON list, that channelID does not have yet.
+func (c *MemberChange) join(tx *sql.Tx, channelID, members string) error {
+	return c.note(tx, api.MessageJoined, `SELECT ?, s.id, '', s.label FROM json_each(?) j JOIN sessions s ON s.id = j.value
+		WHERE s.id NOT IN (SELECT session_id FROM channel_members WHERE channel_id = ?) ORDER BY j.key`, channelID, members, channelID)
+}
+
+// note writes a line of kind for each member query answers with, as its
+// channel, session, seat and label. One nothing names any more gets none.
+func (c *MemberChange) note(tx *sql.Tx, kind, query string, args ...any) error {
+	rows, err := tx.Query(query, args...)
+	if err != nil {
+		return fmt.Errorf("query channel members: %w", err)
 	}
 	defer rows.Close()
-	var seats []string
+	var lines []api.ChannelMessage
 	for rows.Next() {
+		m := api.ChannelMessage{At: now().Unix(), Kind: kind}
 		var seat string
-		if err := rows.Scan(&seat); err != nil {
-			return nil, fmt.Errorf("drop channel members: %w", err)
+		if err := rows.Scan(&m.ChannelID, &m.Author, &seat, &m.AuthorLabel); err != nil {
+			return fmt.Errorf("scan channel member: %w", err)
 		}
 		if seat != "" {
-			seats = append(seats, seat)
+			c.Seats = append(c.Seats, seat)
+		}
+		if m.AuthorLabel != "" {
+			lines = append(lines, m)
 		}
 	}
-	return seats, rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, m := range lines {
+		if m.ID, err = insertMessage(tx, m); err != nil {
+			return err
+		}
+		c.Lines = append(c.Lines, m)
+	}
+	return nil
 }
 
 // ReorderChannel sets the order of channelID's members, members naming each
@@ -153,25 +204,13 @@ func (s *Service) SetSeat(channelID, member, seat string) error {
 	return nil
 }
 
-// LeaveChannels takes member out of every channel and returns the seats it
-// held there, read as it leaves so none opened meanwhile is missed.
-func (s *Service) LeaveChannels(member string) ([]string, error) {
-	rows, err := s.db.Query(`DELETE FROM channel_members WHERE session_id = ? RETURNING seat`, member)
-	if err != nil {
-		return nil, fmt.Errorf("leave channels: %w", err)
+// LeaveChannels takes member out of every channel.
+func (s *Service) LeaveChannels(member string) (MemberChange, error) {
+	var change MemberChange
+	if err := s.tx(func(tx *sql.Tx) error { return change.drop(tx, `session_id = ?`, member) }); err != nil {
+		return MemberChange{}, err
 	}
-	defer rows.Close()
-	var seats []string
-	for rows.Next() {
-		var seat string
-		if err := rows.Scan(&seat); err != nil {
-			return nil, fmt.Errorf("leave channels: %w", err)
-		}
-		if seat != "" {
-			seats = append(seats, seat)
-		}
-	}
-	return seats, rows.Err()
+	return change, nil
 }
 
 // SeatOf is the channel and member seat talks for, false for a session that
@@ -234,22 +273,24 @@ func (s *Service) DeleteChannel(id string) error {
 func (s *Service) AddMessage(m api.ChannelMessage) (int64, error) {
 	var id int64
 	err := s.tx(func(tx *sql.Tx) error {
-		res, err := tx.Exec(
-			`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds, files)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds, jsonList(m.Files))
-		if err != nil {
-			return fmt.Errorf("add channel message: %w", err)
-		}
-		if id, err = res.LastInsertId(); err != nil {
+		var err error
+		if id, err = insertMessage(tx, m); err != nil || m.Author != "" {
 			return err
-		}
-		if m.Author != "" {
-			return nil
 		}
 		_, err = tx.Exec(`UPDATE channels SET person_read = ? WHERE id = ?`, id, m.ChannelID)
 		return err
 	})
 	return id, err
+}
+
+func insertMessage(tx *sql.Tx, m api.ChannelMessage) (int64, error) {
+	res, err := tx.Exec(
+		`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds, files)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds, jsonList(m.Files))
+	if err != nil {
+		return 0, fmt.Errorf("add channel message: %w", err)
+	}
+	return res.LastInsertId()
 }
 
 const messageColumns = `id, channel_id, author, author_label, at, kind, text, recipient, seconds, files`

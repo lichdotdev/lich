@@ -2328,7 +2328,8 @@ on a `chatPane` per channel). A handoff is its sender's message, whole, like any
 nothing more: the @ in it names who takes the task. What is no message is a thread event, its
 glyph where the look stands and its words on the messages' column (`threadGap` sets the room between rows): the member's look, still, and "*name*
 worked *3m* in its session" when a woken member's turn ends (the look in an 18dp box that takes the glyph's height,
-so the row stays as tall as the others; one that is a bot no more has its provider's mark), `octagon-pause` for a handed-on request stopped, and
+so the row stays as tall as the others; one that is a bot no more has its provider's mark), the same face and "*name*
+joined" or "*name* left" with no chevron when a member comes or goes, `octagon-pause` for a handed-on request stopped, and
 a `clock` line in `ToneWait` for each member whose seat waits on the person, read live off its status; a chevron
 opens the seat it names. Every event's glyph is centred in that 24dp lead, so their words start at one x. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
 the earliest woken first (`channel_live.go`): its look playing its seat's state in the 32dp column, the name line

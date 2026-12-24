@@ -280,6 +280,13 @@ type Catalog struct {
 	// channel, %[2]s, %[3]s and %[4]s the instructions, memory and channel
 	// memory files.
 	ChannelSeat string
+	// ChannelMembers follows ChannelSeat: %[1]s the channel's members, each
+	// with its role in parentheses.
+	ChannelMembers string
+	// ChannelJoined and ChannelLeft are the lines of a thread that say %[1]s, a
+	// member, came into the channel or went out of it.
+	ChannelJoined string
+	ChannelLeft   string
 	// NoteOverCeiling follows a wake whose bot keeps a file past its ceiling:
 	// %[1]s the file, %[2]d the bytes over, %[3]d the ceiling.
 	NoteOverCeiling string
