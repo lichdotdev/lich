@@ -977,7 +977,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						u.usageStage(gtx)
 						return D{Size: gtx.Constraints.Max}
 					}
-					if u.pulls.open && !v.home {
+					if u.pullsShown(v) {
 						u.pulls.files = filesInput{activeID: v.in.sessionID, injector: u.injector, submitter: u.terms.submitter, code: u.code}
 						u.applyPulls(u.pulls.layout(gtx, u.theme))
 						return D{Size: gtx.Constraints.Max}
@@ -1304,6 +1304,13 @@ func (u *window) actGit(gtx C, v stageView) {
 	if !u.gitShown(v) {
 		u.git.hidden()
 	}
+}
+
+// pullsShown is whether Pulls covers the stage.
+func (u *window) pullsShown(v stageView) bool {
+	// A dropped server's cover comes first: what Pulls would read is stale.
+	_, away := detachedTab(v.tabs, v.project)
+	return u.pulls.open && !v.home && !away
 }
 
 // gitShown is whether Changes is open and has room to draw.

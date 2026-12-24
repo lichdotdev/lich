@@ -167,10 +167,15 @@ func (u *window) submitPR(path string, d backend.PRDetail, verdict, summary stri
 	review.drop(sent)
 	v.onFrame(func() {
 		if u.pulls.project.Path == path {
-			v.submit.verdict = ""
+			if u.pulls.selected == d.Number {
+				v.submit.verdict = ""
+			} else if v.submit.verdict != "" {
+				return // another pull request's review is being written
+			}
 		}
-		_, box, _ := u.pulls.draftsOf(path)
-		box.SetText("")
+		if _, box, _ := u.pulls.draftsOf(path); strings.TrimSpace(box.Text()) == summary {
+			box.SetText("")
+		}
 	})
 	u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("pulls.pullRequestView.reviewSent", i18n.Args{"number": d.Number})})
 	u.model.invalidate()
@@ -189,8 +194,10 @@ func (u *window) applyTalk(path string, number int, act pullsAction) {
 				return err
 			}
 			v.onFrame(func() {
-				box, _, _ := u.pulls.draftsOf(path)
-				box.SetText("")
+				// The box is every pull request's: only what was sent leaves it.
+				if box, _, _ := u.pulls.draftsOf(path); strings.TrimSpace(box.Text()) == body {
+					box.SetText("")
+				}
 			})
 			return nil
 		})

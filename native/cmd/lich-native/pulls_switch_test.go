@@ -3,7 +3,10 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"sync"
 	"testing"
+
+	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -12,16 +15,18 @@ import (
 
 // switchRig is the window with Pulls open on project a of two, /a and /b,
 // framed as the window frames it. Each lists one pull request of its own, and
-// a's detail, comment and account wait on release.
+// a's writes wait on release, which the test's end calls too: a failed one
+// must not hang on a request nobody answers.
 type switchRig struct {
 	u       *window
 	r       *frameRig
-	release chan struct{}
+	release func()
 }
 
 func newSwitchRig(t *testing.T, forge string) switchRig {
 	t.Helper()
-	s := switchRig{r: newFrameRig(rigWindow, nil), release: make(chan struct{})}
+	hold := make(chan struct{})
+	s := switchRig{r: newFrameRig(rigWindow, nil), release: sync.OnceFunc(func() { close(hold) })}
 	stub := &rpcStub{answer: func(method string, args []json.RawMessage) (any, int) {
 		var path string
 		if len(args) > 0 {
@@ -37,11 +42,13 @@ func newSwitchRig(t *testing.T, forge string) switchRig {
 		case "project.ListPullRequests":
 			return []backend.PRSummary{{Number: 7, Title: "PR of " + path, State: "OPEN"}}, http.StatusOK
 		case "project.CommentOnPullRequest", "project.EditPullRequestTitle":
-			<-s.release
+			<-hold
 		}
 		return nil, http.StatusOK
 	}}
 	client := stub.client(t)
+	// After the server's own, so it runs first and the server can close.
+	t.Cleanup(s.release)
 	u := &window{ctx: t.Context(), client: client, model: newModel(client, s.r.invalidate)}
 	u.model.projects = []backend.Project{{ID: "a", Name: "a", Path: "/a"}, {ID: "b", Name: "b", Path: "/b"}}
 	u.model.setActiveProject("a")
@@ -159,7 +166,7 @@ func TestPullsLateCommentLandsOnItsOwnProject(t *testing.T) {
 		t.Errorf("b shows %q of a's as its own", busy)
 	}
 	s.u.pulls.view.talk.comment.SetText("typing on b")
-	close(s.release)
+	s.release()
 	waitFor(t, "the comment to land", func() bool {
 		s.u.pulls.view.busyMu.Lock()
 		defer s.u.pulls.view.busyMu.Unlock()
@@ -184,7 +191,7 @@ func TestPullsLateTitleSaveLeavesTheOtherProjectsEdit(t *testing.T) {
 	s.u.showProject("b")
 	s.r.frame()
 	v.edit.url = "https://github.com/o/b/pull/7"
-	close(s.release)
+	s.release()
 	waitFor(t, "the save to land", func() bool {
 		v.busyMu.Lock()
 		defer v.busyMu.Unlock()
@@ -215,5 +222,194 @@ func TestPullsSessionOpenedStillLeavesForTheSession(t *testing.T) {
 	s.u.takeUncover()
 	if s.u.pulls.open {
 		t.Fatal("opening a session left Pulls up")
+	}
+}
+
+// heldWrites replaces the window's client with one whose calls to method wait
+// on the answer it returns, which the test's end gives too.
+func heldWrites(t *testing.T, u *window, status int, method string) (release func()) {
+	t.Helper()
+	hold := make(chan struct{})
+	release = sync.OnceFunc(func() { close(hold) })
+	stub := &rpcStub{answer: func(m string, _ []json.RawMessage) (any, int) {
+		if method == "" || m == method {
+			<-hold
+			return nil, status
+		}
+		return nil, http.StatusOK
+	}}
+	u.client = stub.client(t)
+	t.Cleanup(release)
+	return release
+}
+
+// landed waits for a write to queue what it does on the frame, and runs it.
+func landed(t *testing.T, v *pullView, path string) {
+	t.Helper()
+	waitFor(t, "the write to land", func() bool {
+		v.busyMu.Lock()
+		defer v.busyMu.Unlock()
+		return v.busy[path] == ""
+	})
+	v.runQueued()
+}
+
+// withFiles gives the screen the Files tab's panel, which the window builds at
+// start.
+func withFiles(t *testing.T, s switchRig) *reviewPanel {
+	t.Helper()
+	files, err := newReviewPanel(s.u.client, &s.u.root, new(commentStore), "monospace", 12, s.r.invalidate, func(ui.Toast) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files.pr = &prFiles{ticks: map[string]*ui.Bool{}, viewed: &viewedTicks{}}
+	s.u.pulls.view.files = files
+	return files
+}
+
+func (s switchRig) switchTo(id string) {
+	s.u.showProject(id)
+	s.u.followPulls()
+}
+
+func TestPullsLeaveForTheTabASessionIsCarriedTo(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	s.u.sidebar = &sidebar{}
+	s.u.layoutStage.switchTab = "b"
+	s.u.applyLayoutStage()
+	if s.u.model.shownProjectID() != "b" || s.u.pulls.open {
+		t.Fatalf("on %q with Pulls open=%v, want b's panes uncovered", s.u.model.shownProjectID(), s.u.pulls.open)
+	}
+}
+
+func TestPullsGiveWayToADroppedServersCover(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	tab := projectTab{ID: "a", server: "box", host: "devbox", detached: true}
+	v := stageView{tabs: []projectTab{tab}, project: "a"}
+	if s.u.pullsShown(v) {
+		t.Fatal("Pulls drawn in place of the server's cover")
+	}
+	v.tabs[0].detached = false
+	if !s.u.pullsShown(v) {
+		t.Fatal("Pulls did not come back with the server")
+	}
+}
+
+func TestPullsSentBatchNoteStaysSent(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	files := withFiles(t, s)
+	store := files.comments
+	store.add("ta", "a.go", "1", "x")
+	files.batch.note.SetText("please fix")
+	var done func(error)
+	files.batch.sendBatch(store, "ta", func(_ api.RequestOptions, d func(error)) bool { done = d; return true }, nil)
+	s.switchTo("b")
+	done(nil)
+	files.batch.settle(store)
+	s.switchTo("a")
+	files.batch.settle(store)
+	if n, note := len(store.list("ta")), files.batch.note.Text(); n != 0 || note != "" {
+		t.Errorf("the sent batch came back: %d comments, note %q", n, note)
+	}
+}
+
+func TestPullsLineCommentStaysWithItsProject(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	files := withFiles(t, s)
+	files.takeRead("ua", &diffRead{text: pullsDiff})
+	path := files.order[0]
+	files.cards[path].composer.open(path, "1")
+	files.cards[path].composer.editor.SetText("half a line comment")
+	s.switchTo("b")
+	files.takeRead("ub", &diffRead{text: pullsDiff})
+	if got := files.cards[path].composer.editor.Text(); got != "" {
+		t.Errorf("a's line comment on b: %q", got)
+	}
+	s.switchTo("a")
+	files.takeRead("ua", &diffRead{text: pullsDiff})
+	if got := files.cards[path].composer.editor.Text(); got != "half a line comment" {
+		t.Errorf("back on a the line comment is %q", got)
+	}
+}
+
+func TestPullsLateReviewLeavesAnotherPullRequestsReview(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	v := &s.u.pulls.view
+	release := heldWrites(t, s.u, http.StatusOK, "project.SubmitReview")
+	s.u.pulls.openPR(7)
+	v.submit.summary.SetText("for 7")
+	go s.u.submitPR("/a", backend.PRDetail{Number: 7, URL: "u7"}, "approve", "for 7", v.pendingOf("u7"))
+	waitFor(t, "the review in flight", func() bool { return v.busyNow() == "submit" })
+	s.u.pulls.openPR(8)
+	v.submit.verdict = "comment"
+	v.submit.summary.SetText("for 8")
+	release()
+	landed(t, v, "/a")
+	if v.submit.verdict != "comment" || v.submit.summary.Text() != "for 8" {
+		t.Errorf("7's review landing left 8's verdict %q summary %q", v.submit.verdict, v.submit.summary.Text())
+	}
+}
+
+func TestPullsLateCommentLeavesWhatWasTypedSince(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	v := &s.u.pulls.view
+	release := heldWrites(t, s.u, http.StatusOK, "project.CommentOnPullRequest")
+	s.u.applyTalk("/a", 7, pullsAction{comment: "for 7"})
+	waitFor(t, "the comment in flight", func() bool { return v.busyNow() == "comment" })
+	s.u.pulls.openPR(8)
+	v.talk.comment.SetText("for 8")
+	release()
+	landed(t, v, "/a")
+	if got := v.talk.comment.Text(); got != "for 8" {
+		t.Errorf("7's comment landing left 8's box %q", got)
+	}
+}
+
+func TestPullsFailedWritesKeepTheirDrafts(t *testing.T) {
+	s := newSwitchRig(t, api.ForgeGitHub)
+	v := &s.u.pulls.view
+	release := heldWrites(t, s.u, http.StatusInternalServerError, "")
+	v.talk.comment.SetText("c")
+	v.submit.summary.SetText("s")
+	v.edit.url = "ua"
+	v.edit.title.SetText("t")
+	s.u.applyTalk("/a", 7, pullsAction{comment: "c"})
+	go s.u.submitPR("/a", backend.PRDetail{Number: 7, URL: "ua"}, "approve", "s", v.pendingOf("ua"))
+	s.u.applyEdit("/a", 7, pullsAction{title: "t"})
+	s.switchTo("b")
+	v.talk.comment.SetText("on b")
+	release()
+	landed(t, v, "/a")
+	if got := v.talk.comment.Text(); got != "on b" {
+		t.Errorf("a's failure touched b's box: %q", got)
+	}
+	s.switchTo("a")
+	v.runQueued()
+	got := [4]string{v.talk.comment.Text(), v.submit.summary.Text(), v.edit.url, v.edit.title.Text()}
+	if want := [4]string{"c", "s", "ua", "t"}; got != want {
+		t.Errorf("back on a %q, want %q", got, want)
+	}
+}
+
+func TestPullsLateMergeLeavesAnotherPullRequestsDialog(t *testing.T) {
+	u, r := pullsFrames(t)
+	r.waitFor(t, "Fix the thing")
+	r.clickLabel(t, "Fix the thing")
+	r.waitFor(t, "fix → main")
+	v := &u.pulls.view
+	v.tabs.Selected = int(tabCommits)
+	release := heldWrites(t, u, http.StatusOK, "project.MergePullRequest")
+	d := *u.pulls.store.detail("/repo", 7).val
+	v.mergeEdit.show("squash", false, d)
+	r.settle(t)
+	r.pressKeys(key.NameReturn)
+	waitFor(t, "the merge in flight", func() bool { return v.busyNow() == "merge" })
+	next := d
+	next.Number, next.URL = 8, "https://github.com/o/r/pull/8"
+	v.mergeEdit.show("squash", false, next)
+	release()
+	landed(t, v, "/repo")
+	if !v.mergeEdit.open {
+		t.Error("7's merge landing closed 8's dialog")
 	}
 }

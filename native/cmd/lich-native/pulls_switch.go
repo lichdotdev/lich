@@ -20,14 +20,21 @@ func (u *window) followPulls() {
 	}
 }
 
-// pullDrafts is what was typed into a project's pull requests and not sent.
+// pullDrafts is what was typed into a project's pull requests and not sent,
+// or sent and not yet answered.
 type pullDrafts struct {
-	comment, summary, note widget.Editor
-	pending                pendingEdit
-	edit                   editState
+	comment, summary widget.Editor
+	pending          pendingEdit
+	edit             editState
+	// The Files tab's: its batch, with the note and the send in flight, and
+	// the cards, with the line comments open in them.
+	batch    commentBatch
+	cardsFor string
+	cards    map[string]*fileCard
+	order    []string
 }
 
-// swapDrafts stows the boxes of the project at from and brings back to's.
+// swapDrafts stows what the project at from left and brings back to's.
 func (p *pullsScreen) swapDrafts(from, to string) {
 	v := &p.view
 	out := &pullDrafts{comment: v.talk.comment, summary: v.submit.summary, pending: v.talk.pendingEdit, edit: v.edit}
@@ -36,8 +43,11 @@ func (p *pullsScreen) swapDrafts(from, to string) {
 		in = &pullDrafts{}
 	}
 	v.talk.comment, v.submit.summary, v.talk.pendingEdit, v.edit = in.comment, in.summary, in.pending, in.edit
-	if v.files != nil {
-		out.note, v.files.batch.note = v.files.batch.note, in.note
+	if f := v.files; f != nil {
+		out.batch, out.cardsFor, out.cards, out.order = f.batch, f.cardsFor, f.cards, f.order
+		f.batch, f.cardsFor, f.cards, f.order = in.batch, in.cardsFor, in.cards, in.order
+		f.list.Position = layout.Position{}
+		f.memo.Drop()
 	}
 	delete(p.drafts, to)
 	p.drafts[from] = out
@@ -82,6 +92,7 @@ func (v *pullView) startOn(path string) {
 	v.talk.showResolved.Value = false
 	v.talk.menus = map[string]*ui.MenuState{}
 	v.tree.closed = map[string]bool{}
+	v.tree.builtFor = ""
 	v.tree.rows.List.Position = layout.Position{}
 	v.tree.active, v.tree.clicked = "", ""
 }

@@ -65,6 +65,8 @@ type mergeDialog struct {
 	merge   ui.Clickable
 	cancel  ui.Clickable
 	focus   bool
+	// url is the pull request the message was written for.
+	url string
 	// forge is the forge of the pull request in view, set as each frame
 	// starts.
 	forge string
@@ -72,7 +74,7 @@ type mergeDialog struct {
 
 // show opens the dialog on method's message for d.
 func (m *mergeDialog) show(method string, admin bool, d backend.PRDetail) {
-	m.open, m.admin, m.focus = true, admin, true
+	m.open, m.admin, m.focus, m.url = true, admin, true, d.URL
 	m.edit = mergeEditFor(method, d)
 	if m.forge == api.ForgeGitLab {
 		m.edit = mergeRequestEditFor(method, d)
@@ -127,7 +129,7 @@ func (u *window) layoutMergeDialog(gtx C, th *ui.Theme) {
 		go func() {
 			if u.mergePR(project, detail, method, admin, subject, body) {
 				v.onFrame(func() {
-					if p.project.ID == project.ID {
+					if m.url == detail.URL {
 						m.open = false
 					}
 				})
