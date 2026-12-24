@@ -175,7 +175,7 @@ func (p *pullsScreen) show(project backend.Project, branch string, branchPR int)
 	}
 	p.open, p.project, p.branch, p.branchPR, p.picked = true, project, branch, branchPR, false
 	if branchPR != 0 {
-		p.selected = branchPR
+		p.selectPR(branchPR)
 	}
 	p.store.stale()
 }
@@ -317,13 +317,20 @@ func (p *pullsScreen) visible(rows []backend.PRSummary) []backend.PRSummary {
 	return filterPulls(rows, p.state, p.query.Text())
 }
 
-// openPR shows pull request n, the index's cursor following it. Both it and
-// backToIndex ask for a frame: a menu's choice lands after the frame drew.
-func (p *pullsScreen) openPR(n int) {
+// selectPR changes the pull request in view, and ends what was chosen on the
+// one it leaves.
+func (p *pullsScreen) selectPR(n int) {
 	if n != p.selected {
 		p.view.tree.chosen = false
 	}
-	p.selected, p.cursor = n, n
+	p.selected = n
+}
+
+// openPR shows pull request n, the index's cursor following it. Both it and
+// backToIndex ask for a frame: a menu's choice lands after the frame drew.
+func (p *pullsScreen) openPR(n int) {
+	p.selectPR(n)
+	p.cursor = n
 	p.view.log.close()
 	p.store.invalidate()
 }
@@ -334,7 +341,7 @@ func (p *pullsScreen) backToIndex() {
 	if p.selected != 0 {
 		p.cursor = p.selected
 	}
-	p.selected = 0
+	p.selectPR(0)
 	p.view.log.close()
 	p.store.invalidate()
 }

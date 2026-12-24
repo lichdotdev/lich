@@ -280,6 +280,8 @@ func (v *pullView) resizableTree(gtx C, th *ui.Theme) D {
 	t.widthRem = t.width()
 	w, released := t.resize.Update(gtx, unit.Dp(t.widthRem*remDp), treeMinRem*remDp, treeMaxRem*remDp)
 	t.widthRem = float64(w) / remDp
+	// Or the room would hide the tree under the hand that widens it.
+	t.chosen = t.chosen || released || t.resize.Dragging()
 	if released {
 		rem, store := t.widthRem, v.files.client
 		go func() {

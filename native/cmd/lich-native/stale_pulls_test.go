@@ -10,6 +10,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -461,5 +462,56 @@ func TestPullsFilesTreeStartsHiddenOnACrampedDiff(t *testing.T) {
 	r.settle(t)
 	if !u.pulls.view.tree.hidden {
 		t.Error("the choice outlived the pull request it was made on")
+	}
+}
+
+// Widening the tree is a choice about it: the drag must not take the diff under
+// 480 and have the tree hide under the hand.
+func TestPullsFilesTreeStaysWhileDragged(t *testing.T) {
+	const width = 1100
+	u, r := pullsFilesShown(t, width)
+	tree := &u.pulls.view.tree
+	// past the list, its rule, the tree at 240 and its rule
+	from := f32.Pt(320+1+240+1+3, 500)
+	drag := func(k pointer.Kind, b pointer.Buttons, dx float32) {
+		r.router.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: b, Position: from.Add(f32.Pt(dx, 0))})
+		r.frame()
+		r.frame()
+	}
+	drag(pointer.Press, pointer.ButtonPrimary, 0)
+	for dx := float32(20); dx <= 120; dx += 20 {
+		drag(pointer.Move, pointer.ButtonPrimary, dx)
+	}
+	drag(pointer.Release, 0, 120)
+	if tree.hidden {
+		t.Error("the tree hid under the drag")
+	}
+	if tree.width() <= treeDefaultRem {
+		t.Errorf("tree width=%v rem, want it dragged past %v", tree.width(), treeDefaultRem)
+	}
+}
+
+// The screen lands on another pull request without openPR too: by the session's
+// branch and by another project.
+func TestPullsTreeChoiceEndsWhenTheScreenShowsAnotherPR(t *testing.T) {
+	u, r := pullsFilesShown(t, 1041)
+	tree, project := &u.pulls.view.tree, u.pulls.project
+	choose := func() {
+		u.pulls.openPR(7)
+		tree.toggle.Click.Click()
+		r.settle(t)
+		if !tree.chosen {
+			t.Fatal("the toggle was not taken as a choice")
+		}
+	}
+	choose()
+	u.pulls.show(project, "b", 8)
+	if tree.chosen {
+		t.Error("the choice followed to the branch's pull request")
+	}
+	choose()
+	u.pulls.show(backend.Project{ID: "q", Path: "/other"}, "b", 7)
+	if tree.chosen {
+		t.Error("the choice followed to another project's pull request")
 	}
 }

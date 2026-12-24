@@ -81,7 +81,8 @@ func (p *pullsScreen) draftsOf(path string) (comment, summary *widget.Editor, ed
 // shows or acts on project.
 func (p *pullsScreen) startOn(project backend.Project) {
 	p.swapDrafts(p.project.Path, project.Path)
-	p.selected, p.cursor, p.keyed, p.state = 0, 0, false, pullsOpen
+	p.selectPR(0)
+	p.cursor, p.keyed, p.state = 0, false, pullsOpen
 	p.query.SetText("")
 	p.stateMenu = ui.MenuState{}
 	p.rows.Position = layout.Position{}
