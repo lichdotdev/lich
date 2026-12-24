@@ -29,31 +29,52 @@ func (u *window) layoutToasts(gtx C) {
 	// balloons begin, never darkening them
 	toasts.Bottom = u.toastFloor + gtx.Dp(ui.ElevationMid.Reach())
 	toasts.Expand = *flagToastsExpanded
-	if u.toastRight > 0 {
-		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, u.toastRight)
+	// a composer that fills the window would stand them over the tab strip
+	toasts.Top = gtx.Dp(topbarHeight)
+	right := u.toastRight
+	if u.toastLeft > 0 {
+		toasts.Width, right = u.inStage(gtx)
+	}
+	if right > 0 {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, right)
 		gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
 	}
 	toasts.Layout(gtx)
 }
 
+// inStage is the width of a stack over a composer and the edge to give it: the
+// composer's while the stack fits the stage on its left, further right where
+// it does not, and narrower on a stage narrower than a toast.
+func (u *window) inStage(gtx C) (width, edge int) {
+	left := u.toastLeft + gtx.Dp(balloonInset)
+	limit := gtx.Constraints.Max.X - gtx.Dp(gutter) - gtx.Dp(balloonInset)
+	side := gtx.Dp(ui.ToastSide())
+	width = max(min(gtx.Dp(ui.ToastWidth()), limit-left), 0)
+	return width, min(max(u.toastRight-side, left+width), limit) + side
+}
+
 // liftToasts stands the toasts over a composer h tall at the foot of gtx's
 // area, ending on the right edge of its column.
 func (u *window) liftToasts(gtx C, h int) {
-	if u.composerAside {
+	full := gtx.Constraints.Max.X
+	width := chatColumnWidth(gtx, full, u.chatWidth)
+	// a dock as wide as a narrow stage leaves the column nothing
+	if u.composerAside || width == 0 {
 		return
 	}
-	full := gtx.Constraints.Max.X
-	side := (full - chatColumnWidth(gtx, full, u.chatWidth)) / 2
+	side := (full - width) / 2
 	u.toastFloor = u.composerUnder + h
+	u.toastLeft = u.islandAt.X
 	// the stack keeps its side offset from the edge it is given
 	u.toastRight = u.composerX + full - side + gtx.Dp(ui.ToastSide())
 }
 
 // overToasts draws what a composer opens over the toast stack while one is
 // up: deferred twice, it runs after the stack, itself deferred. A dialog
-// stays over both, so with one up the lists keep their place.
+// stays over both, so with one up the lists keep their place, as they do in a
+// composer the stack does not stand over.
 func (u *window) overToasts(gtx C, draw layout.Widget) D {
-	if len(u.toaster.Covers()) == 0 || len(u.theme.Overlays.Boxes()) > 0 {
+	if u.composerAside || len(u.toaster.Covers()) == 0 || len(u.theme.Overlays.Boxes()) > 0 {
 		return draw(gtx)
 	}
 	m := op.Record(gtx.Ops)
