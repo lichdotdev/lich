@@ -202,6 +202,12 @@
       "other": "{count} с ошибкой"
     },
     "threadsResolved": "Обсуждения решены",
+    "needsRebase": "Нужен rebase",
+    "openDiscussions": "Есть открытые обсуждения",
+    "pipelineMustPass": "Пайплайн должен пройти",
+    "mergeBlocked": "Слияние заблокировано",
+    "pipelineRunning": "Пайплайн выполняется",
+    "cantMergeYet": "Пока нельзя слить",
     "checkedOutIn": "Открыт в {name}"
   },
   "pullsFiles": {

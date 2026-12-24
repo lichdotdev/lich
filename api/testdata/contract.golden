@@ -1871,7 +1871,9 @@ PRSummary {
 	state string
 	isDraft bool
 	reviewDecision string
+	mergeState,omitempty string
 	headRefName string
+	baseRefName string
 	isCrossRepository bool
 	updatedAt string
 	checks ChecksRollup

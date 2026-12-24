@@ -190,6 +190,12 @@
       "other": "{count} 项失败"
     },
     "threadsResolved": "讨论串已解决",
+    "needsRebase": "需要变基",
+    "openDiscussions": "有未解决的讨论",
+    "pipelineMustPass": "流水线必须通过",
+    "mergeBlocked": "合并受阻",
+    "pipelineRunning": "流水线运行中",
+    "cantMergeYet": "暂时无法合并",
     "checkedOutIn": "已检出到 {name}"
   },
   "pullsFiles": {

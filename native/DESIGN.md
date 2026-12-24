@@ -1505,10 +1505,12 @@ the space over it. A line out of room drops its last facts first and cuts the ti
 stands for the whole list (loading failed, nothing there, `gh` signed out) starts 16 from the island.
 
 - **The list is sorted by what each one needs** (`needOf`): Ready to merge, Needs work, In review, Drafts; a group
-  with nothing in it is left out, and Closed and Merged have no groups. A row is the state's glyph, the title and
-  the number, filled for the one being read (for the keyboard's cursor once a key moved it). Its tooltip card, at
+  with nothing in it is left out, and Closed and Merged have no groups. A conflict or another block on the merge is
+  Needs work, its × in `Destructive`, or In review under the dashed circle where it waits on something else. A
+  merge still being worked out draws the dashed circle for the check, keeps its group and says nothing. A row is
+  the state's glyph, the title and the number, filled for the one being read (for the keyboard's cursor once a key moved it). Its tooltip card, at
   the row's right (under it when the list is alone), holds the whole title, the reason in its tone (a failed
-  count, Changes requested, checks done of all), then branch, author and age, then checkout, fork, checks passed
+  count, Changes requested, checks done of all, Conflicts with the base), then branch, author and age, then checkout, fork, checks passed
   and approval where there are any. Over the list, the filter (raised fill, no edge, 28) takes the room, then the
   state picked and a `+` for a new pull request. No screen the rail opens has a ×.
 - **The head** is two strips: the title with its pencil, number and diff size, the actions and `⋯` at the right

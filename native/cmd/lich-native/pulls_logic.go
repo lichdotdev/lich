@@ -35,7 +35,27 @@ const (
 	needReviewer
 	needReview
 	needReady
+	// What the forge's list says holds the merge, PRSummary.MergeState.
+	needConflict
+	needRebase
+	needDiscussions
+	needPipeline
+	needUnblock
+	needPipelineEnd
+	needWait
 )
+
+// mergeNeeds is each MergeState's need. An unknown one is none: the row stays
+// where its other facts put it, and rowNeed only takes its check away.
+var mergeNeeds = map[string]pullNeed{
+	api.MergeConflicting:     needConflict,
+	api.MergeBehind:          needRebase,
+	api.MergeDiscussions:     needDiscussions,
+	api.MergeNeedsPipeline:   needPipeline,
+	api.MergeBlocked:         needUnblock,
+	api.MergePipelineRunning: needPipelineEnd,
+	api.MergeWaiting:         needWait,
+}
 
 // needOf is pr's need, what blocks it soonest first. A draft needs to be
 // marked ready whatever its checks say.
@@ -44,6 +64,8 @@ func needOf(pr backend.PRSummary) pullNeed {
 	switch {
 	case pr.IsDraft:
 		return needReady
+	case pr.MergeState == api.MergeConflicting:
+		return needConflict
 	case checks == verdictFailed:
 		return needFix
 	case waitsOnReviewer(pr):
@@ -55,7 +77,7 @@ func needOf(pr backend.PRSummary) pullNeed {
 	case pr.ReviewDecision == "REVIEW_REQUIRED":
 		return needReview
 	}
-	return needNothing
+	return mergeNeeds[pr.MergeState]
 }
 
 // pullsGroup is a section of the open index, in the order it lists them.
@@ -72,7 +94,7 @@ func (n pullNeed) group() pullsGroup {
 	switch n {
 	case needNothing:
 		return groupReady
-	case needFix, needChanges:
+	case needFix, needChanges, needConflict, needRebase, needDiscussions, needPipeline, needUnblock:
 		return groupWork
 	case needReady:
 		return groupDrafts

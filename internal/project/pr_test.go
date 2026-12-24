@@ -2,6 +2,7 @@ package project
 
 import (
 	"errors"
+	"fmt"
 	"github.com/lichdotdev/lich/api"
 	"slices"
 	"strings"
@@ -750,6 +751,40 @@ func TestParsePRList(t *testing.T) {
 			t.Error("expected a decode error")
 		}
 	})
+}
+
+func TestGitHubListSaysWhatHoldsAMerge(t *testing.T) {
+	t.Parallel()
+	if !slices.Contains(strings.Split(prListFields, ","), "mergeable") {
+		t.Errorf("the list does not ask gh for mergeable: %s", prListFields)
+	}
+	for _, tc := range []struct{ state, mergeable, want string }{
+		{"OPEN", "MERGEABLE", ""},
+		{"OPEN", "CONFLICTING", api.MergeConflicting},
+		{"OPEN", "UNKNOWN", api.MergeUnknown},
+		{"MERGED", "UNKNOWN", ""},
+		{"CLOSED", "CONFLICTING", ""},
+	} {
+		list, err := parsePRList(fmt.Appendf(nil, `[{"number":1,"state":%q,"mergeable":%q}]`, tc.state, tc.mergeable))
+		if err != nil || len(list) != 1 {
+			t.Fatalf("list = %+v, %v", list, err)
+		}
+		if got := list[0].MergeState; got != tc.want {
+			t.Errorf("%s/%s = %q, want %q", tc.state, tc.mergeable, got, tc.want)
+		}
+	}
+}
+
+// A conflicting row names the branch it conflicts with.
+func TestGitHubListCarriesTheBaseBranch(t *testing.T) {
+	t.Parallel()
+	if !slices.Contains(strings.Split(prListFields, ","), "baseRefName") {
+		t.Errorf("the list does not ask gh for baseRefName: %s", prListFields)
+	}
+	list, err := parsePRList([]byte(`[{"number":1,"baseRefName":"release/2"}]`))
+	if err != nil || len(list) != 1 || list[0].BaseRefName != "release/2" {
+		t.Errorf("list = %+v, %v", list, err)
+	}
 }
 
 func TestListPullRequestsFlow(t *testing.T) {

@@ -1990,9 +1990,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   under its neighbour. A GitLab trace names its sections only by the runner's own words for them, so it opens as
   one log with no steps.
 - **Ready to merge on the Pulls list is what a list row says** (`needOf`, `native/cmd/lich-native/pulls_logic.go`):
-  no draft, no failing or running check, and no review asked for or refused. A row does not carry whether the
-  branch conflicts with its base, and a GitLab row carries no checks, so one that cannot merge can stand there;
-  opening it says so.
+  no draft, no failing or running check, no review asked for or refused, and nothing else the list reports holding
+  the merge (`PRSummary.MergeState`). A GitHub row reports only a conflict: a branch behind its base or a rule it
+  does not meet shows when the pull request is opened. A merge the forge is still working out, and a GitLab status
+  lich does not know, keep the row's group with a dashed circle and no words, so one can stand there without its
+  check.
 - **A checkout is GitLab only when its remote says so, and glab is the judge of a self-hosted one**
   (`internal/project/forge.go` `forgeOf`): the remote is origin, else the first one git lists. github.com is
   GitHub, gitlab.com is GitLab, and any other host is GitLab only when `glab config get token --host <host>`
@@ -2017,7 +2019,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
     spawned with (`GHTokenEnv`) and the account picker are gh's, so a session's own glab answers as whoever
     glab is signed in as.
   - A list row carries no checks: GitLab lists a merge request without its pipeline (measured), and a read per
-    row is not a list. Its review decision is only "review required", from `not_approved`.
+    row is not a list. A pipeline shows only where `detailed_merge_status` says `ci_must_pass` or
+    `ci_still_running`; that field names one blocker, so another named ahead of them hides it, and a failing
+    pipeline the project does not require is not shown. Its review decision is only "review required" or "changes
+    requested", from `not_approved` and `requested_changes`. The list does not ask GitLab to recompute
+    mergeability, so a row can stay uncomputed.
   - A detail's reviewers are the requested ones and whoever approved, never "changes requested" (GitLab has no
     such verdict); a commit names no account (GitLab does not say whose an email is), and "approved" needs an
     approver: GitLab's `approved` alone may hold for a merge request no rule asks anything of.
