@@ -191,6 +191,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The Agent menu in New bot and the First menu in New channel open under their field.** They opened off to the side.
 - **lich no longer closes when the item you are dragging disappears.** If a session, project or channel member goes away while you hold it, or another screen opens over its list, nothing moves unless you drop it yourself.
 - **The Pulls screen follows you to the project you switch to.** It used to stay on the previous project, with its search, until you closed it. What you had typed and not sent stays with its own project.
+- **An extension panel grown over the sessions no longer hides what an agent points at.** Lines an agent shows, or a browser it opens, now come as a notice instead of landing behind the panel.
+- **The Services button no longer stays lit under Changes.** With Changes open over Services, Agents is lit, and Services brings the services back.
 
 ### Security
 

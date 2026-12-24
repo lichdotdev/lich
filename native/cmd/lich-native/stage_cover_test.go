@@ -25,6 +25,10 @@ func TestAnAgentsPointerLeavesTheOpenScreen(t *testing.T) {
 		"usage":         func(u *window) *bool { return &u.usageView.open },
 		"extension":     func(u *window) *bool { return &u.extension.open },
 		"settings":      func(u *window) *bool { return &u.settings.open },
+		"extension panel": func(u *window) *bool {
+			u.extPanel = &extensionPanel{}
+			return &u.extPanel.covers
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			u := coveredWindow(t)
