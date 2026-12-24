@@ -1731,6 +1731,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   start the hooks lost, holds the member's slot until that deadline, so messages meanwhile reach it at most once every
   10 minutes, and a turn longer than that can be handed the next wake while it still runs. Members are sessions of the
   channel's project.
+- **A member leaving a channel is told to the others only when something else wakes them** (`internal/bots`,
+  `membersChanged`, `nothingSaid`). The line is unread for every member and starts no turn: a wake left with nothing
+  but such lines is dropped, so a bot at work can still name one that left until its next post answers with the
+  line. A bot waiting on the one that left is still woken, by its wait's chase (below) and not by the line. Only a save of the channel and the removal of the bot's role take a member out: one whose session is closed
+  or deleted stays listed, with no line, until somebody removes it.
 - **A bot that waits on someone in a channel is chased only if it says so, twice, and lich forgets it on
   restart** (`internal/bots/channel_waits.go`). A post's `waiting_on` (a member's label, or `person`) is the
   only way lich learns a bot waits: one that writes "waiting on Marcelo" in its text alone is never chased, and
@@ -1738,8 +1743,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   @, and the next message of the one waited on, the person's or that member's, wakes the waiter as addressed even
   when it names nobody. Nothing from them for 15 minutes (`followUpAfter`) wakes the waiter to chase it, twice
   (`followUpLimit`), counted per wait so re-declaring it does not start over; a post of the waiter's with no
-  `waiting_on` ends it. A wait on the person raises a desktop notification only while the window is not attached:
-  in the window it is the channel's unread count and the chase's post. The waits live in the backend's memory, so a
+  `waiting_on` ends it, and so does its member leaving the channel. When the one waited on leaves, the
+  wait gets one chase more at most, on its usual 15 minutes, which names who left and says an `@` no longer reaches
+  it: until then a waiter nothing else wakes does not know. A wait on the person raises a desktop notification only while
+  the window is not attached: in the window it is the channel's unread count and the chase's post. The waits live in the backend's memory, so a
   restart forgets them. A wait keeps the request its post answered, and its chase wakes the member on that
   request: what it posts counts toward the same cap of eight agents' posts, and a wait whose request already
   passed the cap is dropped unchased, so two bots waiting on each other stop at the cap's line in the thread. It reaches every provider alike: `waiting_on` rides `channel_post`, and the chase
@@ -1817,8 +1824,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   conversation (`terminal.ForgetConversation`), so the next wake starts a new one, on every provider: resuming
   had each wake re-read the whole history, often to end quiet. Whatever the member did not write to its files
   is gone, and the seat's card no longer resumes the old conversation either. Only the first wake of a seat's
-  conversation carries its brief (the files, the conduct, the skills; `Service.briefed`), and a notice the
-  relay hands an unbriefed seat carries it instead. That mark is in memory and is dropped when the seat's
+  conversation carries its brief (the files, the channel's members, the conduct, the skills;
+  `Service.briefed`), and a notice the relay hands an unbriefed seat carries it instead. That mark is in memory and is dropped when the seat's
   conversation is forgotten, when its process exits on its own or when a wake has to restart it, so a crash, a
   closed card or a restarted backend repeats the brief once. A conversation the person resets inside the seat
   (`/clear`) keeps the mark and gets no brief until the seat next idles out, and one the provider compacts keeps

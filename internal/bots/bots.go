@@ -71,9 +71,9 @@ type Store interface {
 	PruneRuns(sessionID string, before int64, keep int) error
 
 	Channels() ([]api.Channel, error)
-	SaveChannel(api.SaveChannelOptions) ([]string, error)
+	SaveChannel(api.SaveChannelOptions) (store.MemberChange, error)
 	ReorderChannel(channelID string, members []string) error
-	LeaveChannels(member string) ([]string, error)
+	LeaveChannels(member string) (store.MemberChange, error)
 	DeleteChannel(id string) error
 	AddMessage(api.ChannelMessage) (int64, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)

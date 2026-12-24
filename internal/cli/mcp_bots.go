@@ -198,7 +198,8 @@ var botTools = []mcpTool{
 		Name: "edit_channel",
 		Description: "Change a channel you are a member of: add or remove members, rename it, or change its topic " +
 			"or who answers first. What you leave out stays as it is. Members answer the person one at a time, " +
-			"in order; added ones go last, and removing the first member makes the next one first. Returns the channel.",
+			"in order; added ones go last, and removing the first member makes the next one first. The channel's thread " +
+			"says who joined or left, and the members read it when they next wake: nobody is woken for it. Returns the channel.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"name":    property("string", "Its new name, one word."),
@@ -222,7 +223,8 @@ var botTools = []mcpTool{
 		Description: "Write in a channel you are a member of. Every other member reads it, but only the ones you " +
 			"name with @ are woken now and told you expect their answer; the rest read it when they next wake. Prefer this to send_to_session when the others in the " +
 			"channel should see the exchange. It answers with what was posted there since you last read: check " +
-			"it, and correct yourself in the channel if it already said what you posted. Attach screenshots and other " +
+			"it, and correct yourself in the channel if it already said what you posted. A line of kind left there is a member " +
+			"who no longer reads the channel: do not name them with @. Attach screenshots and other " +
 			"files with files: the channel shows them as it shows the person's, so post them there rather than pasting their paths.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
@@ -244,7 +246,8 @@ var botTools = []mcpTool{
 	{
 		Name: bots.ToolChannelRead,
 		Description: "Read what you have not read in a channel (at most the oldest 50), and mark it read. " +
-			"With before, read instead the 50 messages before that id, read or not, marking nothing.",
+			"With before, read instead the 50 messages before that id, read or not, marking nothing. A line of kind " +
+			"joined or left is a member coming in or going out: one who left no longer reads the channel or answers.",
 		Schema: schema(map[string]any{
 			"channel": property("string", "The channel's name, with or without #."),
 			"before":  property("integer", "A message id: read the messages before it."),
