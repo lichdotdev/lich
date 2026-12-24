@@ -3207,7 +3207,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   sorts by when it was created.
 - **Next waiting session reaches a session with a row, so not a channel seat or a routine session**
   (`native/cmd/lich-native/hotkeys_dispatch.go`, `waitingTarget`). Their wait dots Bots on the rail
-  (`waitingLists`), and the channel or the bot is where it is answered.
+  (`listMarks`), and the channel or the bot is where it is answered.
 - **A bot-opened session is listed under the nearest bot up its origin chain** (`botOwners`,
   `native/cmd/lich-native/sidebar_lists.go`), past a closed opener by the `git_bot` its row carries. A session
   with neither (opened in the window under one since closed) is in Sessions, and so is everything a closed bot
