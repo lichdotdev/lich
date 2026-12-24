@@ -160,14 +160,15 @@ func (p *extensionsSettings) clearError(at string) {
 }
 
 // prepareInstall stages src from the install row from and opens the
-// confirmation on what it is; nothing happens for an empty source or while an
-// install runs.
+// confirmation on what it is; nothing happens for an empty source, while an
+// install runs or waits for its answer: a folder picked late must not swap the
+// preview the person is about to confirm.
 func (s *settingsScreen) prepareInstall(from, src string) {
 	p := &s.extensions
 	src = strings.TrimSpace(src)
 	start := false
 	p.with(func(t *extensionTasks) {
-		if src != "" && t.installing == "" {
+		if src != "" && t.installing == "" && !t.asking {
 			start, t.installing = true, from
 			if t.err.at == from {
 				t.err = extensionError{}
