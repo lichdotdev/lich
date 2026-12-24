@@ -2169,7 +2169,8 @@ active one.
   surface, `RadiusLG`: one fills it, two stand on the diagonal, three as a triangle, four as a grid, and past
   four the last place counts the rest.
 - **A rename or topic field on a channel** keeps `Space(1)` between text and ring, outside its box
-  (`InlineEditStyle.Bleed`), so the text does not move when it opens.
+  (`InlineEditStyle.Bleed`), so the text does not move when it opens. Both are 22 tall: the topic's smaller line
+  takes 2 more above and below (`BleedY`).
 - **A row's date** is in the interface language (`usage.date`, `usage.dateYear` for another year).
 - **A child row**: a 12px glyph under its session's name and the label in muted `TextXS`, `Foreground` while on
   the stage.
