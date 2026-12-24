@@ -49,13 +49,19 @@ func (u *window) inStage(gtx C) (width, edge int) {
 	left := u.toastLeft + gtx.Dp(balloonInset)
 	limit := gtx.Constraints.Max.X - gtx.Dp(gutter) - gtx.Dp(balloonInset)
 	side := gtx.Dp(ui.ToastSide())
+	right := u.toastRight
+	if right == 0 {
+		right = gtx.Constraints.Max.X
+	}
 	width = max(min(gtx.Dp(ui.ToastWidth()), limit-left), 0)
-	return width, min(max(u.toastRight-side, left+width), limit) + side
+	return width, min(max(right-side, left+width), limit) + side
 }
 
 // liftToasts stands the toasts over a composer h tall at the foot of gtx's
 // area, ending on the right edge of its column.
 func (u *window) liftToasts(gtx C, h int) {
+	// a composer's screen keeps the stack in the stage, lifted or not
+	u.toastLeft = u.islandAt.X
 	full := gtx.Constraints.Max.X
 	width := chatColumnWidth(gtx, full, u.chatWidth)
 	// a dock as wide as a narrow stage leaves the column nothing
@@ -64,7 +70,6 @@ func (u *window) liftToasts(gtx C, h int) {
 	}
 	side := (full - width) / 2
 	u.toastFloor = u.composerUnder + h
-	u.toastLeft = u.islandAt.X
 	// the stack keeps its side offset from the edge it is given
 	u.toastRight = u.composerX + full - side + gtx.Dp(ui.ToastSide())
 }

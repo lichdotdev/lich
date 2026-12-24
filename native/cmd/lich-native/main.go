@@ -165,8 +165,8 @@ type window struct {
 	// the balloons; toastRight is the right edge of the column they end in, 0
 	// for the window's.
 	toastFloor, toastRight int
-	// toastLeft is the stage's left edge while a composer holds them up, which
-	// they stay right of; 0 without one.
+	// toastLeft is the stage's left edge on a composer's screen, which they
+	// stay right of; 0 on the others.
 	toastLeft int
 	// composerX and composerUnder are where the area being drawn starts and
 	// how far it ends above the window's bottom; composerAside is one the
