@@ -31,6 +31,7 @@ const (
 	prBlocked           = "BLOCKED"
 	prReviewRequired    = "REVIEW_REQUIRED"
 	prApproved          = "APPROVED"
+	prChangesRequested  = "CHANGES_REQUESTED"
 	glabOpened          = "opened"
 	glabMergeableStatus = "mergeable"
 )
@@ -94,6 +95,45 @@ var glabMergeStates = map[string]string{
 	"unchecked":         prUnknown,
 	"preparing":         prUnknown,
 	"approvals_syncing": prUnknown,
+}
+
+// glabListMerges maps detailed_merge_status onto PRSummary.MergeState
+// (https://docs.gitlab.com/api/merge_requests/#merge-status); "" for what
+// blocks nothing or has a field of its own. glabRecomputing covers the
+// transient ones, and a status left out waits rather than reading as ready.
+var glabListMerges = map[string]string{
+	"": "", glabMergeableStatus: "", "draft_status": "", "not_approved": "", "requested_changes": "", "not_open": "",
+	"conflict":                       api.MergeConflicting,
+	"need_rebase":                    api.MergeBlocked,
+	"discussions_not_resolved":       api.MergeBlocked,
+	"commits_status":                 api.MergeBlocked,
+	"ci_must_pass":                   api.MergeBlocked,
+	"jira_association_missing":       api.MergeBlocked,
+	"title_regex":                    api.MergeBlocked,
+	"security_policy_violations":     api.MergeBlocked,
+	"ci_still_running":               api.MergeWaiting,
+	"status_checks_must_pass":        api.MergeWaiting,
+	"security_policy_pipeline_check": api.MergeWaiting,
+	"merge_request_blocked":          api.MergeWaiting,
+	"merge_time":                     api.MergeWaiting,
+	"locked_paths":                   api.MergeWaiting,
+	"locked_lfs_files":               api.MergeWaiting,
+}
+
+func glabListMerge(mr glabMR) string {
+	switch {
+	case mr.State != glabOpened:
+		return ""
+	case mr.HasConflicts:
+		return api.MergeConflicting
+	case glabRecomputing[mr.DetailedMergeStatus]:
+		return api.MergeUnknown
+	}
+	state, known := glabListMerges[mr.DetailedMergeStatus]
+	if !known {
+		return api.MergeWaiting
+	}
+	return state
 }
 
 func glabMergeable(mr glabMR) string {
@@ -455,9 +495,12 @@ func (g gitlabForge) listPullRequests(path, state string) ([]PRSummary, error) {
 	for _, mr := range mrs {
 		row := PRSummary{Number: mr.IID, Title: mr.Title, Author: firstNonEmpty(mr.Author.Username, mr.Author.Name),
 			State: glabStates[mr.State], IsDraft: mr.Draft, HeadRefName: mr.SourceBranch,
-			IsCrossRepository: mr.crossRepo(), UpdatedAt: mr.UpdatedAt}
-		if mr.DetailedMergeStatus == "not_approved" {
+			IsCrossRepository: mr.crossRepo(), UpdatedAt: mr.UpdatedAt, MergeState: glabListMerge(mr)}
+		switch mr.DetailedMergeStatus {
+		case "not_approved":
 			row.ReviewDecision = prReviewRequired
+		case "requested_changes":
+			row.ReviewDecision = prChangesRequested
 		}
 		list = append(list, row)
 	}

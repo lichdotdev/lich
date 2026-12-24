@@ -525,6 +525,14 @@ const (
 	FileConflict  = "conflict"
 )
 
+// PRSummary.MergeState. Draft and review travel in their own fields.
+const (
+	MergeConflicting = "CONFLICTING" // conflicts with the base
+	MergeBlocked     = "BLOCKED"     // its author has something to do first
+	MergeWaiting     = "WAITING"     // held by something other than its author
+	MergeUnknown     = "UNKNOWN"     // the forge is still working it out
+)
+
 // PRDetail is the full view of a branch's open pull request — richer than the
 // footer badge's PullRequest — driving the dock's Pulls panel: the title, body,
 // CI rollup and mergeability gate the merge affordance. gh's state does not
@@ -611,7 +619,10 @@ type PRSummary struct {
 	// ReviewDecision is gh's APPROVED | CHANGES_REQUESTED | REVIEW_REQUIRED,
 	// and "" for a repository that requires no review.
 	ReviewDecision string `json:"reviewDecision"`
-	HeadRefName    string `json:"headRefName"`
+	// MergeState is what else an open row's merge waits on, one of the Merge
+	// constants, "" for nothing the forge's list reports.
+	MergeState  string `json:"mergeState,omitempty"`
+	HeadRefName string `json:"headRefName"`
 	// IsCrossRepository marks a PR whose head branch lives on a fork. lich can
 	// check such a branch out, but the commits would have nowhere to push, so
 	// the session flow refuses it (CreateWorktreeFromPR) and the button reads
