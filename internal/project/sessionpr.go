@@ -39,8 +39,12 @@ var (
 	errNoLinkedPR = errors.New("the forge has no such pull request")
 )
 
-// prBadgeFields is what a pull request's badge reads.
-const prBadgeFields = "number,url,title,state,isDraft,headRefName,baseRefName"
+// prBadgeFields is what a pull request's badge reads, and prChecksField the CI
+// that rides the same call.
+const (
+	prBadgeFields = "number,url,title,state,isDraft,headRefName,baseRefName"
+	prChecksField = ",statusCheckRollup"
+)
 
 // prRef is what a person typed to name a pull request: a number in the
 // session's own repository (forge ""), or a URL that names its forge.
@@ -105,7 +109,7 @@ func (s *Service) readLinkedPR(path string, ref prRef) (*PullRequest, string, er
 		if target == "" {
 			target = strconv.Itoa(ref.number)
 		}
-		pr, err = s.ghPRView(prReadTimeout, path, "pr", "view", target, "--json", prBadgeFields)
+		pr, err = s.ghPRView(prReadTimeout, path, "pr", "view", target)
 	}
 	if errors.Is(err, errNoPullRequest) || (err == nil && pr == nil) {
 		return nil, kind, errNoLinkedPR

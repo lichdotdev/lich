@@ -23,7 +23,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
   `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). A screen is one island: the rail's entry swaps the stage for it, and its
   nav and content are split by a hairline, not by a gutter (see Full screens). Only a layout's
-  panes, and a panel beside the stage (the browser, the dock, a channel's members), are islands of their own. A layout has no stage island: each of its panes is an island of its
+  panes, and a panel beside the stage (the browser, the dock, a channel's rail and Work panel), are islands of their own. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar and the app rail sit on the
   canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active (with a
   `Border` hairline where the theme's `Card` blends into the canvas, `th.Blends`), the foreground at 4% on hover, and `Accent` with a `Border` hairline on `ui.ElevationLow` while dragged. It takes hover and clicks on the pill alone. Adjacent tabs stand
@@ -94,7 +94,7 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
 - A list row is 28 tall, in the sidebar, a screen's list, a table and a floating list alike (the composer's
   `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26. A row that holds a control keeps the
   control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's row is 32. Its
-  face is 24 in the sidebar and in a channel's lists (New channel, Add member, the members panel), where a face
+  face is 24 in the sidebar and in a channel's lists (New channel, Add member, the rail), where a face
   at 28 or over touches the next one.
 - A screen's geometry lives in one `var` block at the top of its file, each value named and, when it comes
   from a mockup or a Tailwind class, saying which. Never a bare number inside a layout.
@@ -308,14 +308,14 @@ leftover goes through `ui.CenteredIcon`, at a fractional offset, or it lands hal
 ### Elevation
 
 A surface that floats over the window stands on a shadow, `ui.Elevation` (`ui/shadow.go`), by how high it stands,
-and wears a 1px edge over it (`th.FloatEdge`: `Border` on a light theme, Foreground at 7% on a dark one): a shadow is lost on a light theme, the edge is not. A floating panel
+and wears a 1px edge over it (`th.FloatEdge`, composed over the popover: `Border` on a light theme, Foreground at 7% on a dark one): a shadow is lost on a light theme, the edge is not. A floating panel
 is the raised fill at `RadiusXL`; a list inside it stands `Space(1)` from its edge. Islands are not floating
 surfaces: they stay flat, with no edge at all.
 
 | Elevation | Surfaces |
 | --- | --- |
 | `ElevationLow` | tooltips, the dragged tab, a layout's drop label, the Latest pill, the browser's notes bar |
-| `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged member row, the composer's panels and lists, toasts, the terminal's drop hint, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
+| `ElevationMid` | menus, dropdown panels and popovers, a channel's dragged face, the composer's panels and lists, toasts, the terminal's drop hint, the peeks while they float, the card in hand, a note's popover and the notes tray, the theme trial bar, the tour |
 | `ElevationHigh` | dialogs, the browser's JS dialog included |
 
 A layout's drop label stands on its ground with no ring; the dragged tab keeps the `Border` hairline it wears at
@@ -2137,7 +2137,7 @@ is filled; a name is `th.Soft` at regular weight, `Foreground` on the active one
   no pull request is drawn, so the wrong logo never flashes.
 - **A bot's row** is a session's row with its role after the name, `Gap(1.5)` apart, in `TextXS`
   `th.Dim`, cut before the name is: a word, never a pill. The role's ellipsis ends 12dp (`botRoleGap`)
-  before the status column, which stays put; a channel's Members row keeps the same gap. A paused bot carries `pause` with the
+  before the status column, which stays put. A paused bot carries `pause` with the
   shield and fork glyphs. Nothing on the row says a routine is running: the status is the session's.
 - **A channel row**: `#`, the name in muted text, no member marks. Unread, the name is semibold `Foreground`
   and a gray pill counts what is new, in the corner slot.
@@ -2358,10 +2358,9 @@ seen. Remove bot role in `Destructive` is the page's foot, put while the rest sc
 A channel is a row of the sidebar's Channels section (`sidebar_channel_row.go`), at the top of the list; no
 folder files a channel. The row: `hash` in the
 node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
-deletes it. Opening it puts the channel on the stage in the session's place and the members panel in the dock's
-(`channelStage`): a 280dp island on `Sidebar`. The island's header is a screen header's line: `hash`, the
-name in `TextSM` semibold, the topic muted in `TextXS`, and at the right, 16 from the edge, `users` and how many
-the members are. No provider mark stands in the header or on a message. The thread (`channels_screen.go`) is the chat's own reading: the
+deletes it. Opening it puts the channel on the stage in the session's place and its rail in the dock's
+(`channelStage`, The channel's rail below). The island's header is a screen header's line: `hash`, the
+name in `TextSM` semibold and the topic muted in `TextXS`. No provider mark stands in the header or on a message. The thread (`channels_screen.go`) is the chat's own reading: the
 person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
 member's message under its 24dp look, still, in a 32dp column (one that is a bot no more has its provider's mark,
 centred in the look's box), the name `SemiBold`, role in `Dim`, the time muted, the text as an answer's Markdown (paths, `#` refs and
@@ -2383,19 +2382,12 @@ work). Under it a 28dp `NavRow` per session the seat opened that still works or 
 fill reaching 8 past it: the provider's mark, the
 name in medium, its step muted and truncated, `arrow-up-right` at the end, the row opening the session. Who it
 handed to is no row: a handoff is the member's own message in the thread. The worked line replaces the block when the
-turn ends. A turn that only reads shows on the member's Members row alone, so a member that reads and stays
+turn ends. A turn that only reads shows on the member's face on the rail alone, so a member that reads and stays
 quiet never flickers in. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
-from those chevrons, the members panel and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
+from those chevrons, a member's card and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
 in its dock. The thread and the composer stand in the chat's column (`chatColumn`), and a message's time is the
 chat's. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
-the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. The
-members panel: Members and the count on a screen header's line, a 32dp row a member, in the order they answer, top first, read as the sidebar's bot rows (its look at 24dp playing its seat's
-state, name, role, "· First" after the top row's role, never
-cut with it and on no row while one is dragged, the seat's corner, and no provider mark beside a bot: its look already names it). The whole row
-drags, no handle: it lifts onto `Popover` with `ElevationMid` and the `Border` hairline and follows the pointer up
-and down, the other rows step aside where it would land, as a sidebar card's do, and dropped the new order shows
-at once and is sent whole (`channels.Reorder`). Then the note on who wakes, on the title's column, and Add member (`VariantSecondary`) at its foot, whose popover, centred on it and 8 from both of the
-island's sides, searches the project's bots and saves each check at once. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
+the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
 ring and line), topic, the project's bots as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and, from two checked on, the First select with its line. A bot to check is a 32dp row
 in both: its box, its look at 24dp, still, name and role, no provider mark. The list stops at six rows and a half
@@ -2425,6 +2417,41 @@ its state's pose under the pointer.
 
 A routine that came due reads in the chat as one muted line, `repeat`, its name and time
 (`chatRoutineLine`): the prompt it hands the agent is the agent's to read.
+
+#### The channel's rail
+
+A 48dp island on `Sidebar` at the channel's right (`channel_rail.go`), its controls 32dp boxes at `RadiusLG`, 8
+from its edges, filled `Accent` while what they open is open. From the top: Work (`list-checks`), 16 of room,
+the members' faces in the order they answer, 6 apart, and `+` (Add member). A face is the member's look at 24dp
+playing its seat's state (a bot no more, its provider's mark), with one dot, `ToneWait` on a ring of the
+island, over its bottom right corner while it waits on the person. Faces that do not fit scroll between Work and `+`, which stay put. Hints
+open to the left: "Work", "Add member", a face's "*name* · *role*".
+
+A face drags to another place in the order, with no handle: it lifts onto `Popover` with `ElevationMid` and the
+`Border` hairline, the others step aside, and dropped the new order shows at once and is sent whole
+(`channels.Reorder`). Letting a drag go is no click.
+
+One thing floats at a time: a member's card, Add member or a floating Work. A docked Work stays under the first
+two, so the thread keeps its width. What floats hangs with its right edge 14 from the rail and closes on Esc or a
+click outside, as every popover does; Esc leaves a docked Work alone, whose button stays lit. It hangs where it
+opened until it closes or the stage changes size, whatever the rail does under it, and a floating Work shuts with
+the channel it was opened on.
+
+- **Work** is a 300dp island between the thread and the rail, shut until asked for. Where docking it would leave
+  the thread under 480dp (`channelThreadMin`) it floats over the thread instead. A screen header's line ("Work"
+  and the count), then Waiting on you, Working and Done, each a `SectionHeading` with its count, 12 apart, an
+  empty one left out. A row is a 28dp `NavRow`: the opener's look, still, in an 18dp box, the session's title in
+  `Soft`, and at the end its pull request (number mono muted and one glyph: an open one's checks in the Pulls list's glyphs
+  and tones, running a `circle-dot` in `ToneWait` instead of its ring, else the state's glyph, which drafts and
+  GitLab keep), with the clock in `ToneWait` while it waits, or else its corner while it works and a faint check
+  once done. No session is one `Dim` line where the first row would start.
+- **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it
+  does and for how long, a Work row per session it opened from this channel, scrolling in the room left, and always
+  under them the order line ("Answers first.
+  Drag to change the order." on the first alone) and Open conversation (`VariantSecondary`), its seat or, before
+  it has one, the bot's own session.
+- **Add member**, 280dp and no taller than 360, its top level with `+`'s: the search and a row per bot of the
+  project, scrolling under the search, each check saved at once.
 
 ### The app rail
 

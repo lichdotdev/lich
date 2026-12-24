@@ -105,7 +105,7 @@ func TestBranchPullRequestKeepsAMergedOne(t *testing.T) {
 	if pr == nil || *pr != want {
 		t.Fatalf("BranchPullRequest = %+v, want %+v", pr, want)
 	}
-	if want := []string{"pr", "view", "--json", "number,url,title,state,isDraft,headRefName,baseRefName"}; !slices.Equal(gh.args, want) {
+	if want := []string{"pr", "view", "--json", "number,url,title,state,isDraft,headRefName,baseRefName,statusCheckRollup"}; !slices.Equal(gh.args, want) {
 		t.Errorf("args = %v, want %v", gh.args, want)
 	}
 	if gh.dir != "/repo" || gh.timeout != prLookupTimeout {
