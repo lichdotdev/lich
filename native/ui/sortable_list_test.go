@@ -350,7 +350,7 @@ func TestSortCarryReleaseEndsAStrandedDrag(t *testing.T) {
 
 // The list a1 was picked up from stops being laid out mid-drag: the drag's
 // source is held, the pointer keeps moving and letting go over nothing ends
-// it, where Gio would otherwise trip over the source it forgot.
+// it.
 func TestSortCarryHoldsTheSourceOfADragWhoseListLeft(t *testing.T) {
 	r := newListRig()
 	r.press(onA1)

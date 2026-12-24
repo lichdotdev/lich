@@ -415,3 +415,48 @@ func TestSortableCarriedItemOutlivesItsList(t *testing.T) {
 		t.Errorf("carrying %q, want a1", got)
 	}
 }
+
+// The whole list goes off screen under the pointer, as when a shortcut opens
+// a screen over it, and comes back with the pointer let go in between or
+// still down: the drag is over either way, and the next one works.
+func TestSortableListGoneMidDragDropsNothing(t *testing.T) {
+	at := func(k pointer.Kind, p image.Point) pointer.Event { return pointer.Event{Kind: k, Position: pt(p)} }
+	for name, build := range goneRigs {
+		for travel, by := range map[string]image.Point{"pressed": image.Pt(1, 0), "in the air": image.Pt(6, 6)} {
+			for _, releasedAway := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s/%s/released away %v", name, travel, releasedAway), func(t *testing.T) {
+					g := build()
+					away := g
+					away.frame = func() { g.router.Frame(new(op.Ops)) }
+					g.step(at(pointer.Press, g.from))
+					g.step(at(pointer.Move, g.from.Add(by)))
+					for range 3 {
+						away.step()
+					}
+					away.step(at(pointer.Move, g.to))
+					back := g
+					if releasedAway {
+						back = away
+					} else {
+						g.step()
+					}
+					back.step(at(pointer.Move, g.to.Add(image.Pt(1, 0))))
+					back.step(at(pointer.Release, g.to.Add(image.Pt(1, 0))))
+					g.set(true)
+					g.step()
+					if d := g.sortable.Dragging(); d != "" || len(*g.drops) != 0 {
+						t.Fatalf("dragging %q, drops %v after the list left, want neither", d, *g.drops)
+					}
+					g.step(at(pointer.Press, g.from))
+					g.step(at(pointer.Move, g.from.Add(image.Pt(6, 6))))
+					g.step(at(pointer.Move, g.to))
+					g.step(at(pointer.Move, g.to.Add(image.Pt(1, 0))))
+					g.step(at(pointer.Release, g.to.Add(image.Pt(1, 0))))
+					if !slices.Equal(*g.drops, []SortDrop{g.drop}) {
+						t.Errorf("the next drag dropped %v, want %v", *g.drops, g.drop)
+					}
+				})
+			}
+		}
+	}
+}

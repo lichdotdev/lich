@@ -61,10 +61,7 @@ type Sortable struct {
 	// moved is whether the last pointer press turned into a drag.
 	moved   bool
 	dropped bool
-	// transfer is whether Gio has a transfer of this mime under way, from the
-	// first move of a press to its release.
-	transfer bool
-	list     sortList
+	list    sortList
 }
 
 // SortDrop is dnd-kit's DragEndEvent: ID was dropped over Over. Carried means
@@ -104,17 +101,13 @@ func (s *Sortable) Update(gtx C) (SortDrop, bool) {
 	if s.active != "" && (s.Carry == nil || s.keyboard) && !slices.Contains(s.order, s.active) {
 		s.end()
 	}
-	for id, t := range s.targets {
-		if slices.Contains(s.order, id) {
-			continue
+	s.endLost(gtx)
+	for id := range s.targets {
+		// The item in the air keeps its target while it is not laid out,
+		// for SortCarry.Hold to keep the drag's source alive.
+		if !slices.Contains(s.order, id) && id != s.active {
+			delete(s.targets, id)
 		}
-		// Gio forgets a handler nobody asked about in a frame, and panics on a
-		// transfer whose source it forgot: any target may be that source.
-		if s.transfer {
-			s.hover(gtx, t)
-			continue
-		}
-		delete(s.targets, id)
 	}
 	for _, id := range s.order {
 		s.hover(gtx, s.targets[id])
@@ -129,6 +122,20 @@ func (s *Sortable) Update(gtx C) (SortDrop, bool) {
 	}
 	s.dropped = false
 	return s.drop, true
+}
+
+// endLost ends a drag Gio cancelled. It forgets a handler nobody asked about
+// in a frame, as when the whole list was off screen, and starts it over with a
+// Cancel: the pointer may have been let go unheard. Call it before hover,
+// whose filter loses that Cancel.
+func (s *Sortable) endLost(gtx C) {
+	t := s.targets[s.pressed]
+	if t == nil {
+		return
+	}
+	if _, ok := gtx.Event(pointer.Filter{Target: t, Kinds: pointer.Cancel}); ok {
+		s.end()
+	}
 }
 
 // Dragging is the item in the air, "" when none is.
@@ -287,10 +294,6 @@ func (s *Sortable) hover(gtx C, t *sortTarget) {
 		switch e := ev.(type) {
 		case pointer.Event:
 			t.hovered = e.Kind == pointer.Enter
-		case transfer.InitiateEvent:
-			s.transfer = true
-		case transfer.CancelEvent:
-			s.transfer = false
 		case transfer.RequestEvent:
 			// The drop is read from Over, not from the transfer; offering
 			// nothing ends it, or Gio would hold the next drag's source.
