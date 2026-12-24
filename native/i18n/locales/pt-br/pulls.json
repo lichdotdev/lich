@@ -192,6 +192,12 @@
       "other": "{count} falharam"
     },
     "threadsResolved": "Threads resolvidas",
+    "needsRebase": "Precisa de rebase",
+    "openDiscussions": "Discussões abertas",
+    "pipelineMustPass": "A pipeline precisa passar",
+    "mergeBlocked": "Merge bloqueado",
+    "pipelineRunning": "Pipeline rodando",
+    "cantMergeYet": "Ainda não dá para fazer merge",
     "checkedOutIn": "Checkout em {name}"
   },
   "pullsFiles": {
