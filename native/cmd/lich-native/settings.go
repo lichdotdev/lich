@@ -210,11 +210,11 @@ func (s *settingsScreen) snapshot() scopedValues {
 
 func (s *settingsScreen) openSection(id string) { s.openPage(id, "") }
 
-// choose opens a search result's section on the page that holds its row, in
-// this computer's Global when the scope has no such page, and lights the row.
+// choose opens a search result's section on the page that holds its row, in a
+// Global when the scope cannot show it, and lights the row.
 func (s *settingsScreen) choose(gtx C, h settingHit) {
-	if !s.shows(h.section, s.scope) {
-		s.scope = ""
+	if !s.shows(h.section, s.scope) || s.inProject() && !sectionByID(h.section).drawsInProject(h.title) {
+		s.scope = s.globalFor(h.section)
 	}
 	s.openPage(h.section, sectionByID(h.section).pageOfRow(h.title))
 	if h.section == sectionExtensions {

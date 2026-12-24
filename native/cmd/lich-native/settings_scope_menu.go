@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"slices"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -34,9 +35,17 @@ func (s *settingsScreen) scopeSelector(gtx C, th *ui.Theme, values scopedValues)
 			s.leaveHiddenPage()
 		}
 	}
+	// A shut menu is held at the current scope, so it opens with it in view.
+	if !n.scopeMenu.Opened() {
+		n.scopeList.ScrollTo(slices.IndexFunc(s.scopeRowsOf(), func(p *settingsProject) bool { return p != nil && p.id == s.scope }))
+	}
 	pop := th.DropdownPanel(s.root, &n.scopeMenu, navScopeMenuW, func(gtx C, th *ui.Theme) D {
 		return s.scopeMenu(gtx, th, values)
 	}).Rounded(ui.RadiusMenu)
+	// The room under the line. Without it the panel measures the menu twice,
+	// at two heights over one scroll position, and the last rows are never
+	// reached.
+	pop.MaxHeight = gtx.Metric.PxToDp(gtx.Constraints.Max.Y) - navRowHeight - ui.Space(1)
 	return pop.Layout(gtx, func(gtx C) D { return s.scopeButton(gtx, th) })
 }
 
@@ -145,17 +154,30 @@ func scopeDetail(p settingsProject) string {
 	return displayPath(p.path)
 }
 
-// scopeMenu is Global and the servers, a line, then the projects.
-func (s *settingsScreen) scopeMenu(gtx C, th *ui.Theme, values scopedValues) D {
+// scopeRowsOf are the menu's lines in order: scopeEntries, with nil where the
+// rule before the projects stands.
+func (s *settingsScreen) scopeRowsOf() []*settingsProject {
 	entries := s.scopeEntries()
-	var children []layout.FlexChild
+	var rows []*settingsProject
 	for i, p := range entries {
 		if i > 0 && i == len(entries)-len(s.projects) {
-			children = append(children, layout.Rigid(th.MenuLine))
+			rows = append(rows, nil)
 		}
-		children = append(children, layout.Rigid(func(gtx C) D { return s.scopeRow(gtx, th, p, values) }))
+		rows = append(rows, &p)
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	return rows
+}
+
+// scopeMenu is Global and the servers, a line, then the projects, scrolled
+// where the window is too short for them.
+func (s *settingsScreen) scopeMenu(gtx C, th *ui.Theme, values scopedValues) D {
+	rows := s.scopeRowsOf()
+	return th.ThinScrollArea(&s.nav.scopeList).Layout(gtx, len(rows), func(gtx C, i int) D {
+		if rows[i] == nil {
+			return th.MenuLine(gtx)
+		}
+		return s.scopeRow(gtx, th, *rows[i], values)
+	})
 }
 
 // scopeRow is one menu row: the scope's kind and name, its note at the right
@@ -182,7 +204,9 @@ func (s *settingsScreen) scopeRow(gtx C, th *ui.Theme, p settingsProject, values
 			return layout.Background{}.Layout(gtx,
 				func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusMD) },
 				func(gtx C) D {
-					gtx.Constraints.Min.Y = gtx.Dp(scopeRowHeight)
+					// Bounded too: the list hands its rows no height, and a
+					// label's area would reach down it.
+					gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = gtx.Dp(scopeRowHeight), gtx.Dp(scopeRowHeight)
 					return layout.Inset{Left: ui.Space(1), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 						return layout.W.Layout(gtx, func(gtx C) D {
 							gtx.Constraints.Min.Y = 0
@@ -196,7 +220,7 @@ func (s *settingsScreen) scopeRow(gtx C, th *ui.Theme, p settingsProject, values
 								children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
 									// A long server name is cut before the scope's own is.
 									gtx.Constraints.Max.X = half
-									return on.Text(ui.TextXS, note).In(on.Dim()).Layout(gtx)
+									return on.Text(ui.TextXS, note).Muted().Layout(gtx)
 								}))
 							}
 							if current {

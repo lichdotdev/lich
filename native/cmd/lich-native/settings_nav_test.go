@@ -1,14 +1,18 @@
 package main
 
 import (
+	"fmt"
 	"image"
+	"image/color"
 	"testing"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 var (
@@ -205,6 +209,143 @@ func TestTheScopesLineTellsWhereTheScopeIs(t *testing.T) {
 		r.settle(t)
 		if !r.shows(want) {
 			t.Errorf("scope %q: no %q in the tooltip:\n%s", scope, want, r.drawn())
+		}
+	}
+}
+
+// A result a project cannot show opens in the Global of the project's own
+// machine, this computer's only where that server has no such page.
+func TestAResultAProjectCannotShowOpensInItsMachinesGlobal(t *testing.T) {
+	u, _, _ := boxSettings(t)
+	s := u.settings
+	remote := settingsProject{id: backend.Key("box", "p"), name: "api", server: "devbox"}
+	for name, c := range map[string]struct {
+		hit  settingHit
+		want string
+	}{
+		"a page it lacks":            {settingHit{section: sectionSubagents, title: "x"}, serverScope("box")},
+		"a row it lacks":             {settingHit{section: sectionSandbox, title: i18n.T("settings.sandboxSettings.confinedTitle")}, serverScope("box")},
+		"a page the server lacks":    {settingHit{section: sectionAppearance, title: "x"}, ""},
+		"a provider row it lacks":    {settingHit{section: sectionProviders, title: i18n.T("settings.restoreSetting.title"), providerID: claudeKind}, serverScope("box")},
+		"a provider row it has":      {settingHit{section: sectionProviders, title: i18n.T("settings.providerBinary.title"), providerID: claudeKind}, remote.id},
+		"a chat preference":          {settingHit{section: sectionProviders, title: i18n.T("settings.chatPrefSetting.modelTitle"), providerID: claudeKind}, remote.id},
+		"a row a project may change": {settingHit{section: sectionSandbox, title: i18n.T("settings.sandboxSettings.sshTitle")}, remote.id},
+	} {
+		s.show(remote.id, []settingsProject{{id: "p", name: "repo"}, remote})
+		s.choose(C{}, c.hit)
+		if s.scope != c.want {
+			t.Errorf("%s: opened in %q, want %q", name, s.scope, c.want)
+		}
+	}
+}
+
+func TestAScopeWithoutTheOpenPageShowsTheProviderList(t *testing.T) {
+	s, r := settingsFrames(t, sectionProviders)
+	r.settle(t)
+	s.providers.open = claudeKind
+	r.settle(t)
+	r.clickLabel(t, i18n.T("settings.settings.section.hotkeys"))
+	r.settle(t)
+	r.click(t, f32.Pt(float32(navScopeName.X), float32(navScopeName.Y)))
+	r.settle(t)
+	r.clickLabel(t, "lich-playground")
+	r.settle(t)
+	if s.section != sectionProviders || s.providers.open != "" {
+		t.Errorf("on %q, provider %q's screen; want the list", s.section, s.providers.open)
+	}
+}
+
+func TestALongScopeMenuFitsTheWindowAndScrolls(t *testing.T) {
+	s, r := settingsFrames(t, sectionProviders)
+	r.size = image.Pt(1000, 420)
+	var projects []settingsProject
+	for i := range 30 {
+		projects = append(projects, settingsProject{id: fmt.Sprint("q", i), name: fmt.Sprint("proj", i)})
+	}
+	root := s.root
+	r.draw = func(gtx C, th *ui.Theme) {
+		root.Layout(gtx, func(gtx C) D {
+			s.layout(gtx, th, projects)
+			return D{Size: gtx.Constraints.Max}
+		})
+	}
+	s.scope = "q29"
+	r.settle(t)
+	r.click(t, f32.Pt(float32(navScopeName.X), float32(navScopeName.Y)))
+	r.settle(t)
+	seen := func(name string) bool {
+		box := s.nav.scopeMenu.Box()
+		for _, n := range r.nodes() {
+			if b := n.Desc.Bounds; n.Desc.Label == name && b.Dy() > 4 && b.Min.In(box) && b.Max.Y <= box.Max.Y+4 {
+				return true
+			}
+		}
+		return false
+	}
+	if box := s.nav.scopeMenu.Box(); box.Max.Y > 420 || !seen("proj29") {
+		t.Fatalf("box %v, the current scope seen %v", box, seen("proj29"))
+	}
+	for range 40 {
+		r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(100, 200), Scroll: f32.Pt(0, -100)})
+		r.frame()
+	}
+	r.settle(t)
+	if !seen("proj0") {
+		t.Error("the first project is out of the wheel's reach")
+	}
+	for range 40 {
+		r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(100, 200), Scroll: f32.Pt(0, 100)})
+		r.frame()
+	}
+	r.settle(t)
+	if !seen("proj29") {
+		t.Error("the last project is out of the wheel's reach")
+	}
+}
+
+// In a project the count is what the project changed; what turned up on the
+// machine since the last visit is counted in Global.
+func TestAProjectsCountLeavesOutWhatWasFound(t *testing.T) {
+	s, r, _ := libraryFrames(t, sectionMCP)
+	s.library.store.lib.Found[1].New = true
+	s.scope = "pg"
+	r.settle(t)
+	if r.shows("1") {
+		t.Errorf("a project's nav counts what was found:\n%s", r.drawn())
+	}
+}
+
+// The menu's notes are text to read, on the active row too.
+func TestTheScopeMenusNotesReadOnEveryRow(t *testing.T) {
+	s, r := settingsFrames(t, sectionProviders)
+	light := ui.Light
+	r.theme.Palette, r.theme.Surface = light, light.Background
+	s.values = scopedValues{sshAgentKey: {"pg": "true"}, ghTokenKey: {"ij": "true", "pg": "true"}}
+	s.scope = "ij"
+	r.settle(t)
+	r.click(t, f32.Pt(float32(navScopeName.X), float32(navScopeName.Y)))
+	r.settle(t)
+	img := renderGrounded(t, r)
+	for _, note := range []string{"1 changed", "2 changed"} {
+		var box image.Rectangle
+		for _, n := range r.nodes() {
+			if n.Desc.Label == note {
+				box = n.Desc.Bounds
+			}
+		}
+		if box.Empty() {
+			t.Fatalf("no %q:\n%s", note, r.drawn())
+		}
+		// The label's node reaches past its glyphs: sample the line's own box.
+		ground := color.NRGBAModel.Convert(img.At(box.Min.X-3, box.Min.Y+2)).(color.NRGBA)
+		best := 1.0
+		for y := box.Min.Y; y < box.Min.Y+14; y++ {
+			for x := box.Min.X; x < box.Min.X+40; x++ {
+				best = max(best, ui.Contrast(color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA), ground))
+			}
+		}
+		if best < 4.5 {
+			t.Errorf("%q reads at %.2f:1", note, best)
 		}
 	}
 }

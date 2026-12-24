@@ -85,7 +85,7 @@ func (s *settingsScreen) leaveHiddenPage() {
 			return
 		}
 	}
-	s.section, s.page = defaultSection, ""
+	s.section, s.page, s.providers.open = defaultSection, "", ""
 }
 
 // searchHits are the search's results this scope has a page for.

@@ -49,6 +49,9 @@ type settingEntry struct {
 	// result opens that provider's screen.
 	perProvider bool
 	onlyFor     []string
+	// inProject is a provider's block a project's screen draws although the
+	// entry names no key a project sets: its keys are one per provider.
+	inProject bool
 }
 
 func (e settingEntry) titleText() string { return keyText(e.titleKey) }
@@ -226,6 +229,13 @@ func (s settingsSection) entries() []settingEntry { return append(slices.Clone(s
 // section, which is what puts it in a project's nav.
 func (s settingsSection) projectScoped() bool {
 	return slices.ContainsFunc(s.entries(), func(e settingEntry) bool { return e.scope != scopeGlobalOnly })
+}
+
+// drawsInProject reports whether a project's page has the row titled title; a
+// title that is no row, the section's own, it does.
+func (s settingsSection) drawsInProject(title string) bool {
+	i := slices.IndexFunc(s.rows, func(e settingEntry) bool { return e.titleText() == title })
+	return i < 0 || s.rows[i].scope != scopeGlobalOnly || s.rows[i].inProject
 }
 
 // settingHit is one search result: a row, or a section itself, whose title

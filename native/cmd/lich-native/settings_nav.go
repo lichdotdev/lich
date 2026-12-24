@@ -57,17 +57,18 @@ type settingsNav struct {
 	hits       []ui.Clickable
 	list       widget.List
 	sections   widget.List
+	scopeList  widget.List
 	scopeTip   ui.Tooltip
 }
 
 func (n *settingsNav) init() {
 	n.scopeRows, n.rows = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}
 	n.scopeTips = map[string]*ui.Tooltip{}
-	n.list.Axis, n.sections.Axis = layout.Vertical, layout.Vertical
+	n.list.Axis, n.sections.Axis, n.scopeList.Axis = layout.Vertical, layout.Vertical, layout.Vertical
 }
 
 // navEntry is one nav row: a section, or one page of a split one, cut down
-// to that page so its badge and dimming read as the section's do.
+// to that page so its badge reads as the section's do.
 type navEntry struct {
 	sec     settingsSection
 	section string
@@ -369,7 +370,11 @@ func (s *settingsScreen) sectionRow(gtx C, th *ui.Theme, e navEntry, values scop
 	if p, ok := s.providerScreen(); ok && sec.id == sectionProviders && sec.id == s.section {
 		where = p.name
 	}
-	badge := sectionBadge(sec, s.scope, values) + s.libraryBadge(sec.id)
+	// A project counts what it changed, a Global what turned up on its machine.
+	badge := s.libraryBadge(sec.id)
+	if s.inProject() {
+		badge = sectionBadge(sec, s.scope, values)
+	}
 	on := s.on(e)
 	return th.NavRow(gtx, click, on, navRowHeight, navRowPadX, func(gtx C, th *ui.Theme) D {
 		fg, icon := th.Soft(), th.MutedForeground
