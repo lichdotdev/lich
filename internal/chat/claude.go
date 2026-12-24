@@ -615,7 +615,7 @@ func readClaudeUser(c *chatSession, line claudeLine, history bool) {
 				if b.IsError {
 					it.Tool.State = api.ToolFailed
 				}
-				it.Tool.Output = shorten(blockText(b.Content))
+				setOutput(it.Tool, blockText(b.Content))
 				it.Tool.Ended = stamp(line.Timestamp)
 			})
 		case b.Type == "text" && (claudeShellLine(c, b.Text, stamp(line.Timestamp), history) || claudeCompactLine(c, b.Text) || localCommand(c, b.Text)):

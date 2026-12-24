@@ -29,6 +29,7 @@
   },
   "view": {
     "failed": "채팅 요청이 실패했습니다",
+    "outputCut": "이 출력의 중간 부분은 보관되지 않았습니다",
     "thought": "생각",
     "toolFailed": "실패",
     "shellMore": {
@@ -47,6 +48,7 @@
       "other": "도구 호출 {count}개"
     },
     "call": {
+      "failed": "실패",
       "ran": "실행",
       "read": "읽기",
       "edited": "편집",
@@ -194,7 +196,6 @@
     "own": "“{text}”",
     "recommended": "추천",
     "continue": "계속",
-    "asks": "{provider}의 질문",
     "more": "모두 보기",
     "less": "접기"
   },

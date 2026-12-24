@@ -21,9 +21,9 @@ var icOpenCard = icons.Lucide("arrow-up-right")
 // chatOpened is how a call that reached a card draws in its row: the card's
 // provider mark in place of the tool's glyph, the card's pill in place of the
 // tool's target, or a pill per card that opens it in place of the call's time.
-// A nil one keeps the row's own.
+// A nil one keeps the row's own. chevron follows the target of a call that opens.
 type chatOpened struct {
-	mark, target, links layout.Widget
+	mark, target, links, chevron layout.Widget
 }
 
 // vetoOutcome draws a provider's subagent call lich opened as a card as

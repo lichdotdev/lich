@@ -8,8 +8,6 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
@@ -40,8 +38,8 @@ var (
 	chatOtherHeight = ui.Space(7)
 )
 
-// chatRowLine is a line of TextSM, its leading (text-sm/5).
-const chatRowLine unit.Sp = 20
+// chatLeadLine is a line of TextXS, its leading (text-xs/4).
+const chatLeadLine unit.Sp = 16
 
 var icQuestionDecline = icons.Lucide("x")
 
@@ -62,7 +60,7 @@ func (u *window) chatAsking(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D 
 	q.motion.track(gtx.Now, true, "")
 	m := op.Record(gtx.Ops)
 	d := layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return chatQuestionCard(gtx, th, q, it.Question.Questions, u.providerName(sv))
+		return chatQuestionCard(gtx, th, q, it.Question.Questions)
 	})
 	call := m.Stop()
 	defer q.motion.push(gtx, d.Size, 0)()
@@ -88,42 +86,46 @@ func chatQuestion(gtx C, th *ui.Theme, it backend.ChatItem) D {
 	return chatQuestionAnswered(gtx, th, it.Question.Questions, it.Question.Reply)
 }
 
-// chatQuestionCard is the box of a question waiting, its card q, provider
-// the agent asking.
-func chatQuestionCard(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk, provider string) D {
+// chatQuestionCard is the box of a question waiting, its card q: the question
+// is its title, under the tabs when there are several.
+func chatQuestionCard(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 	box := th.On(th.Raised())
-	d := layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, box.Surface, ui.RadiusXL) },
+	return layout.Background{}.Layout(gtx,
+		chatAskBox(box),
 		func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
+			return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(3), Left: chatPermitPad, Right: chatPermitPad}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return chatQuestionHead(gtx, box, q, asks, provider) }),
-					layout.Rigid(func(gtx C) D {
-						return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-							return chatAskText(gtx, box, q, asks[q.step].Text)
-						})
-					}),
+					layout.Rigid(func(gtx C) D { return chatQuestionHead(gtx, box, q, asks) }),
+					layout.Rigid(func(gtx C) D { return chatAskText(gtx, box, q, asks) }),
 					layout.Rigid(func(gtx C) D { return chatQuestionBody(gtx, box, q, asks) }),
 				)
 			})
 		})
-	return d
 }
 
 // chatLeadLines is how many lines of the text leading to a question show
 // until the person opens it.
 const chatLeadLines = 2
 
-// chatAskText is an ask's text: what leads to the question, muted and held to
-// chatLeadLines with a toggle when longer, then the question itself.
-func chatAskText(gtx C, th *ui.Theme, q *chatQuiz, text string) D {
-	lead, question := askParts(text)
+// chatAskTitle is the question as a title.
+func chatAskTitle(th *ui.Theme, text string) layout.Widget {
+	_, question := askParts(text)
+	return th.Text(ui.TextSM, question).Weight(font.SemiBold).Wrapped().Layout
+}
+
+// chatAskText is what stands between the head and the options: the question of
+// one of several, then what led to it, muted and held to chatLeadLines with a
+// toggle when longer.
+func chatAskText(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 	rows := make([]layout.FlexChild, 0, 4)
-	if lead != "" {
-		full := th.Text(ui.TextSM, lead).Muted().Wrapped()
+	if len(asks) > 1 {
+		rows = append(rows, layout.Rigid(chatAskTitle(th, asks[q.step].Text)), ui.VGap(1))
+	}
+	if lead, _ := askParts(asks[q.step].Text); lead != "" {
+		full := th.Text(ui.TextXS, lead).Muted().Wrapped()
 		probe := op.Record(gtx.Ops)
-		long := full.Layout(gtx).Size.Y > gtx.Sp(chatRowLine)*chatLeadLines
+		long := full.Layout(gtx).Size.Y > gtx.Sp(chatLeadLine)*chatLeadLines
 		probe.Stop()
 		shown := full
 		if long && !q.leadOpen {
@@ -141,35 +143,47 @@ func chatAskText(gtx C, th *ui.Theme, q *chatQuiz, text string) D {
 				})
 			}))
 		}
-		rows = append(rows, ui.VGap(2))
 	}
-	rows = append(rows, layout.Rigid(th.Text(ui.TextBase, question).Weight(font.SemiBold).Wrapped().Layout))
+	if len(rows) == 0 {
+		return D{}
+	}
+	rows = append(rows, ui.VGap(2))
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-// chatQuestionHead is the waiting dot, then who asks and the ask's header, or
-// a tab per ask of several, and the ✕ that declines.
-func chatQuestionHead(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk, provider string) D {
-	tabs := make([]layout.FlexChild, 0, 2*len(asks)+5)
-	tabs = append(tabs, layout.Rigid(func(gtx C) D { return ui.StatusDot(gtx, th.ToneWait) }), ui.Gap(1))
+// chatQuestionHead is the waiting dot, then the question and its short name,
+// or a tab per ask of several, and the ✕ that declines, each centred on the
+// head's first line.
+func chatQuestionHead(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
+	line := func(w layout.Widget) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min = image.Pt(0, gtx.Dp(chatAskHeadH))
+			return layout.Center.Layout(gtx, w)
+		})
+	}
+	row := make([]layout.FlexChild, 0, 2*len(asks)+5)
+	row = append(row, line(func(gtx C) D { return ui.StatusDot(gtx, th.ToneWait) }), ui.Gap(1))
 	if len(asks) == 1 {
-		tabs = append(tabs, layout.Rigid(th.Text(ui.TextXS, i18n.T("chat.question.asks", i18n.Args{"provider": provider})).Muted().Layout))
+		row = append(row, layout.Flexed(1, func(gtx C) D {
+			return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, chatAskTitle(th, asks[0].Text))
+		}))
 		if h := asks[0].Header; h != "" {
-			tabs = append(tabs, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, "·").Muted().Layout),
-				ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, h).Muted().Layout))
+			row = append(row, ui.Gap(2), line(th.Text(ui.TextXS, h).Muted().Layout))
 		}
+		row = append(row, ui.Gap(2))
 	} else {
 		for i, a := range asks {
-			tabs = append(tabs, layout.Rigid(func(gtx C) D {
+			row = append(row, line(func(gtx C) D {
 				return q.steps[i].Layout(gtx, func(gtx C) D { return chatAskTab(gtx, th, a.Header, i, q.done[i], i == q.step) })
 			}), ui.Gap(1))
 		}
+		row = append(row, layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }))
 	}
 	decline := th.Button(&q.decline, "")
 	decline.Icon, decline.Variant, decline.Size = icQuestionDecline, ui.VariantGhost, ui.SizeIconXS
-	tabs = append(tabs, layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }), layout.Rigid(decline.Layout))
-	return layout.Inset{Left: ui.Space(2), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, tabs...)
+	row = append(row, line(decline.Layout))
+	return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Start}.Layout(gtx, row...)
 	})
 }
 
@@ -208,20 +222,18 @@ func chatAskTab(gtx C, th *ui.Theme, label string, i int, done, shown bool) D {
 func chatQuestionBody(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 	a := asks[q.step]
 	if len(a.Options) == 0 {
-		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(th.Textarea(&q.others[q.step], "").Layout),
-				ui.VGap(2),
-				layout.Rigid(func(gtx C) D {
-					// Enter sends from the field; the × above declines, as Esc does
-					send := th.Button(&q.send, i18n.T("chat.composer.send"))
-					send.Size, send.Variant, send.Keys = ui.SizeSM, ui.VariantPrimary, "↵"
-					return layout.Flex{}.Layout(gtx,
-						layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
-						layout.Rigid(send.Layout))
-				}),
-			)
-		})
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(th.Textarea(&q.others[q.step], "").Layout),
+			ui.VGap(2),
+			layout.Rigid(func(gtx C) D {
+				// Enter sends from the field; the × above declines, as Esc does
+				send := th.Button(&q.send, i18n.T("chat.composer.send"))
+				send.Size, send.Variant, send.Keys = ui.SizeSM, ui.VariantPrimary, "↵"
+				return layout.Flex{}.Layout(gtx,
+					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
+					layout.Rigid(send.Layout))
+			}),
+		)
 	}
 	if hasPreview(a) {
 		return chatOptionsWithPreview(gtx, th, q, a)
@@ -310,7 +322,7 @@ func chatOptionRow(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk, j int, o api
 							if !rec {
 								return D{}
 							}
-							return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("chat.question.recommended")).In(th.Primary).Layout)
+							return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("chat.question.recommended")).Muted().Layout)
 						}),
 					)
 				}),
@@ -344,13 +356,7 @@ func chatOtherRow(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk) D {
 	return chatQuizRow(gtx, th, lit, false, lead, func(gtx C) D {
 		in := th.Input(field, hint)
 		in.Bare, in.Height = true, chatOtherHeight
-		d := layout.Inset{Left: -chatOtherPadX, Top: -chatOtherPadY, Bottom: -chatOtherPadY}.Layout(gtx, in.Layout)
-		if !lit {
-			// an underline tells the field from a muted option
-			rule := image.Rect(0, d.Size.Y, d.Size.X, d.Size.Y+gtx.Dp(1))
-			paint.FillShape(gtx.Ops, th.Border, clip.Rect(rule).Op())
-		}
-		return d
+		return layout.Inset{Left: -chatOtherPadX, Top: -chatOtherPadY, Bottom: -chatOtherPadY}.Layout(gtx, in.Layout)
 	})
 }
 
@@ -384,7 +390,7 @@ func chatContinueBar(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk) D {
 
 // chatQuizBar is the card's foot, its action at the right.
 func chatQuizBar(gtx C, action layout.Widget) D {
-	return layout.Inset{Top: ui.Space(2), Right: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 			layout.Rigid(action))

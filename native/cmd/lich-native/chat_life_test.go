@@ -199,7 +199,8 @@ func TestAnOpenGroupListsItsCallsAndOnlyAFailureSpeaks(t *testing.T) {
 	u.chats.pane("s1").fold("done:1").open = true
 	u.chats.pane("s1").fold("work:k1").open = true
 	r.settle(t)
-	for _, label := range []string{"Read", "a.go", "Ran", "go test", i18n.T("chat.view.toolFailed")} {
+	// a failed call says it in its verb
+	for _, label := range []string{"Read", "a.go", i18n.T("chat.view.call.failed"), "go test"} {
 		if !r.shows(label) {
 			t.Errorf("no %q:\n%s", label, r.drawn())
 		}
@@ -210,7 +211,8 @@ func TestAnOpenGroupListsItsCallsAndOnlyAFailureSpeaks(t *testing.T) {
 	if line, verb := labelLeft(t, r, "Ran 1 command, read 1 file"), labelLeft(t, r, "Read"); verb <= line {
 		t.Errorf("a call's verb at x=%d, the group's line at x=%d: the calls do not hang under it", verb, line)
 	}
-	if read, ran := labelLeft(t, r, "a.go"), labelLeft(t, r, "go test"); read != ran {
+	// a read file's icon stands on the column, its name after it
+	if read, ran := labelLeft(t, r, "a.go")-int(ui.Space(3.5)+ui.Space(1.5)), labelLeft(t, r, "go test"); read != ran {
 		t.Errorf("the targets start at x=%d and x=%d: the verbs are not one column", read, ran)
 	}
 }

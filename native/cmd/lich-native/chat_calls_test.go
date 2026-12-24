@@ -80,7 +80,8 @@ func TestACallAloneShowsItsTargetAndAGroupSaysWhatItDid(t *testing.T) {
 	r.click(t, r.at(t, "Ran 2 commands, read 1 file"))
 	r.settle(t)
 	writeShot(t, r, "calls-open.png")
-	if !r.shows("go build ./...") || !r.shows("smoke/shot.png") {
+	// a read file is its name, then its folder
+	if !r.shows("go build ./...") || !r.showsAll("shot.png", "smoke") {
 		t.Errorf("the open group lacks its calls:\n%s", r.drawn())
 	}
 }

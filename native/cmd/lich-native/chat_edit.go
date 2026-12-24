@@ -192,12 +192,12 @@ const chatEditWhyShare = 0.5
 // once done or why it failed.
 func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, file string, running bool, added, deleted int, diff bool) D {
 	dir, name := path.Split(file)
-	base, folder := th.Text(ui.TextXS, name).Mono(), th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")).Mono().Muted()
+	base, folder := th.Text(ui.TextXS, name).Weight(font.Medium), th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")).Muted()
 	if running {
 		folder, base = folder.Shimmer(), base.Muted().Shimmer()
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(th.FileIcon(file, ui.Space(4)).Layout),
+		layout.Rigid(th.FileIcon(file, ui.Space(3.5)).Layout),
 		ui.Gap(2),
 		layout.Rigid(base.Layout),
 		ui.Gap(2),

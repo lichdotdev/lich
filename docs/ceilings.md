@@ -157,6 +157,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   took is its result's time in a Claude Code transcript, and otherwise the moment lich first saw it ended live: a
   conversation read back from Codex or an ACP server carries no end, so its calls show no time. A call the
   provider left running when its turn ended (interrupted) ends at the turn's end, live; read back, it has no end.
+- **A chat call's output is its two ends, not the whole** (`internal/chat/tool.go`, `keptEnds`): past 4,000 bytes
+  (`outputLimit`, lich's own) the first 1,000 and the last 3,000 are kept, cut at a line where one is near, and the
+  middle is gone: `ChatToolCall.OutputEnd` is how the window knows. Terminal escapes and control characters are
+  stripped and a line a `\r` rewrote keeps its last writing, so colors and progress bars do not show. Every
+  provider's chat cuts the same way; a call whose provider sends no output does not open. The 8 lines a failed call
+  shows are lines of the text, so one long line wraps whole. No key leads from the composer into the conversation's
+  rows.
 - **A chat draws a call to one of lich's own tools with its icon, verb and session link only on Claude Code and
   Codex** (`native/cmd/lich-native/chat_lich.go`, `internal/chat/claude.go` `claudeTool`, `codex_items.go`
   `argsTitle`): the window knows a lich tool by the name it is called under (`mcp__lich__…`, and the single

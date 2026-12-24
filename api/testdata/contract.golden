@@ -3539,6 +3539,7 @@ ChatToolCall {
 	title,omitempty string
 	state string
 	output,omitempty string
+	outputEnd,omitempty string
 	diff,omitempty string
 	ended,omitempty int64
 	movable,omitempty bool
