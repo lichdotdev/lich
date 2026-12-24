@@ -119,7 +119,6 @@ func (o *openMenu) content(gtx C, th *ui.Theme, root *ui.Root, recents []backend
 	if len(recents) > 0 {
 		children = append(children,
 			layout.Rigid(func(gtx C) D { return th.MenuHeader(gtx, i18n.T("tabs.openProjectMenu.recent"), "") }),
-			layout.Rigid(th.MenuSeparator),
 		)
 	}
 	for i, r := range recents {
