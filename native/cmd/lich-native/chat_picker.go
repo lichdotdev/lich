@@ -101,7 +101,7 @@ func pickerDefault(c backend.ChatChoice) bool {
 // keys carries out the keys the search takes while the panel is open: the
 // arrows walk the models, Enter takes the one under the cursor, Ctrl+1..4 the
 // n-th shown, Escape closes. It answers the position taken, -1 for none.
-func (pk *modelPicker) keys(gtx C, shown int) (take int) {
+func (pk *modelPicker) keys(gtx C, shown int, overlays *ui.OverlayCount) (take int) {
 	take = -1
 	var filters []event.Filter
 	for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameReturn, key.NameEnter, key.NameEscape} {
@@ -127,6 +127,7 @@ func (pk *modelPicker) keys(gtx C, shown int) (take int) {
 		case e.Name == key.NameReturn || e.Name == key.NameEnter:
 			take = pk.cursor
 		case e.Name == key.NameEscape:
+			overlays.Took(gtx, ev)
 			pk.panel.Close()
 		case e.Modifiers.Contain(key.ModShortcut):
 			if n := int(e.Name[0] - '1'); n < shown {
@@ -236,7 +237,7 @@ func modelColumn(gtx C, th *ui.Theme, pk *modelPicker, name string, model backen
 			pick(model.Choices[i].ID)
 		}
 	}
-	if take := pk.keys(gtx, len(shown)); take >= 0 && take < len(shown) {
+	if take := pk.keys(gtx, len(shown), th.Overlays); take >= 0 && take < len(shown) {
 		pk.cursor = take
 		pick(model.Choices[shown[take]].ID)
 	}

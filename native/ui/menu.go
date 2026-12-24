@@ -447,6 +447,7 @@ func (m menuCore) keyEvents(gtx C) {
 		if !ok {
 			return
 		}
+		m.th.Overlays.Took(gtx, ev)
 		if ke, ok := ev.(key.Event); ok && ke.State == key.Press && m.s.open {
 			m.key(gtx, ke.Name)
 		}

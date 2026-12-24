@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -206,24 +207,24 @@ func TestEscapeClosesADialogOverAPanelFirst(t *testing.T) {
 func TestAPopupTakesTheKeyboardBackFromADialogThatClosed(t *testing.T) {
 	th := testTheme()
 	th.Overlays = &OverlayCount{}
-	cases := map[string]func(root *Root) (layout func(gtx C), open func(), opened func() bool){
-		"menu": func(root *Root) (func(gtx C), func(), func() bool) {
+	cases := map[string]func(root *Root) (layout func(gtx C), open func(), opened func() bool, keys event.Tag){
+		"menu": func(root *Root) (func(gtx C), func(), func() bool, event.Tag) {
 			var s MenuState
 			return func(gtx C) { th.DropdownMenu(root, &s, []MenuEntry{{Label: "A"}}).Layout(gtx, trigger) },
-				func() { s.OpenAt(image.Point{}) }, s.Opened
+				func() { s.OpenAt(image.Point{}) }, s.Opened, &s.backdrop
 		},
-		"panel": func(root *Root) (func(gtx C), func(), func() bool) {
+		"panel": func(root *Root) (func(gtx C), func(), func() bool, event.Tag) {
 			var s DropdownPanelState
 			return func(gtx C) {
 				th.DropdownPanel(root, &s, dropdownWidth, func(gtx C, _ *Theme) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} }).Layout(gtx, trigger)
-			}, func() { s.OpenAt(image.Point{}) }, s.Opened
+			}, func() { s.OpenAt(image.Point{}) }, s.Opened, &s.backdrop
 		},
 	}
 	for name, build := range cases {
 		for _, popupFirst := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, laid out first %v", name, popupFirst), func(t *testing.T) {
 				g := newEscapeRig()
-				popup, open, opened := build(&g.root)
+				popup, open, opened, keys := build(&g.root)
 				var s DialogState
 				var field widget.Editor
 				shown, asked := false, false
@@ -266,6 +267,9 @@ func TestAPopupTakesTheKeyboardBackFromADialogThatClosed(t *testing.T) {
 				}
 				shown = false
 				g.settle(t)
+				if !g.router.Source().Focused(keys) {
+					t.Error("the popup did not take the focus back")
+				}
 				g.press(key.NameEscape)
 				g.settle(t)
 				if opened() {
@@ -273,5 +277,89 @@ func TestAPopupTakesTheKeyboardBackFromADialogThatClosed(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A held key repeats as presses with no release between them: the Escape that
+// closed a popup is not one for what is under it until the key goes up.
+func TestAHeldEscapeClosesOneThing(t *testing.T) {
+	th := testTheme()
+	th.Overlays = &OverlayCount{}
+	cases := map[string]func(root *Root) (layout func(gtx C), open func(), opened func() bool){
+		"menu": func(root *Root) (func(gtx C), func(), func() bool) {
+			var s MenuState
+			return func(gtx C) { th.DropdownMenu(root, &s, []MenuEntry{{Label: "A"}}).Layout(gtx, trigger) },
+				func() { s.OpenAt(image.Point{}) }, s.Opened
+		},
+		"panel": func(root *Root) (func(gtx C), func(), func() bool) {
+			var s DropdownPanelState
+			return func(gtx C) {
+				th.DropdownPanel(root, &s, dropdownWidth, func(gtx C, _ *Theme) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} }).Layout(gtx, trigger)
+			}, func() { s.OpenAt(image.Point{}) }, s.Opened
+		},
+		"dialog": func(root *Root) (func(gtx C), func(), func() bool) {
+			var s DialogState
+			shown := false
+			return func(gtx C) {
+				d := th.Dialog(&s, shown, "Title", "")
+				d.Root = root
+				if d.Layout(gtx) {
+					shown = false
+				}
+			}, func() { shown = true }, func() bool { return shown }
+		},
+	}
+	for name, build := range cases {
+		t.Run(name, func(t *testing.T) {
+			g := newEscapeRig()
+			popup, open, opened := build(&g.root)
+			below := 0
+			g.body = func(gtx C) {
+				th.Overlays.TakeHeldEscape(gtx)
+				popup(gtx)
+				for {
+					ev, ok := gtx.Event(key.Filter{Name: key.NameEscape, Optional: key.ModShift})
+					if !ok {
+						break
+					}
+					if e, ok := ev.(key.Event); ok && e.State == key.Press {
+						below++
+					}
+				}
+			}
+			escape := func(states ...key.State) {
+				for _, state := range states {
+					g.router.Queue(key.Event{Name: key.NameEscape, State: state})
+					g.frame()
+					g.frame()
+				}
+			}
+			reopen := func() {
+				g.frame()
+				open()
+				g.frame()
+				g.frame()
+			}
+			reopen()
+			escape(key.Press, key.Press, key.Press)
+			if opened() || below != 0 {
+				t.Fatalf("held Escape: popup open %v, presses under it %d; want it closed and none", opened(), below)
+			}
+			escape(key.Release, key.Press, key.Release)
+			if below != 1 {
+				t.Errorf("Escape after the release reached what is under %d times, want 1", below)
+			}
+
+			// A tap whose release lands in the frame of its press.
+			reopen()
+			g.router.Queue(key.Event{Name: key.NameEscape, State: key.Press}, key.Event{Name: key.NameEscape, State: key.Release})
+			g.frame()
+			g.frame()
+			below = 0
+			escape(key.Press, key.Release)
+			if opened() || below != 1 {
+				t.Errorf("Escape after a tap: popup open %v, presses under it %d; want closed and 1", opened(), below)
+			}
+		})
 	}
 }

@@ -381,6 +381,7 @@ func (u *window) toolsKeys(gtx C, p *chatPane, id string, rows int, enter func(i
 		case key.NameUpArrow:
 			t.cursor, t.moved = max(t.cursor-1, 0), true
 		case key.NameEscape:
+			u.theme.Overlays.Took(gtx, ev)
 			if t.detail != "" {
 				t.detail, t.showTools, t.focus = "", false, true
 				continue

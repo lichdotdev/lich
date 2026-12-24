@@ -147,7 +147,7 @@ func mentionText(p string) string {
 
 // act runs the clicks and keys the open list takes, before the editor reads
 // its own, as the slash list does.
-func (m *chatMention) act(gtx C, ed *widget.Editor) {
+func (m *chatMention) act(gtx C, ed *widget.Editor, overlays *ui.OverlayCount) {
 	for i := range m.size() {
 		if m.rows[i].Clicked(gtx) {
 			m.pick(ed, i)
@@ -155,13 +155,13 @@ func (m *chatMention) act(gtx C, ed *widget.Editor) {
 		}
 	}
 	if m.size() > 0 {
-		m.keys(gtx, ed)
+		m.keys(gtx, ed, overlays)
 	}
 }
 
 // refresh opens, filters or shuts the list on what the editor holds once it
 // has been laid out, the slash list's way. members is nil but in a channel.
-func (m *chatMention) refresh(gtx C, ed *widget.Editor, files *chatFiles, members []mentionMember) {
+func (m *chatMention) refresh(gtx C, ed *widget.Editor, files *chatFiles, members []mentionMember, overlays *ui.OverlayCount) {
 	was := m.size() > 0
 	m.people, m.shown = nil, nil
 	_, caret := ed.Selection()
@@ -198,7 +198,7 @@ func (m *chatMention) refresh(gtx C, ed *widget.Editor, files *chatFiles, member
 		m.rows = make([]ui.Clickable, n)
 	}
 	m.flush(ed)
-	m.keys(gtx, ed)
+	m.keys(gtx, ed, overlays)
 	m.flush(ed)
 }
 
@@ -226,7 +226,7 @@ func (m *chatMention) matches(files *chatFiles, query string) []string {
 	return m.found
 }
 
-func (m *chatMention) keys(gtx C, ed *widget.Editor) {
+func (m *chatMention) keys(gtx C, ed *widget.Editor, overlays *ui.OverlayCount) {
 	var filters []event.Filter
 	for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameReturn, key.NameEnter, key.NameTab, key.NameEscape} {
 		filters = append(filters, key.Filter{Focus: ed, Name: name})
@@ -247,6 +247,7 @@ func (m *chatMention) keys(gtx C, ed *widget.Editor) {
 		case key.NameUpArrow:
 			m.cursor, m.moved = (m.cursor+n-1)%n, true
 		case key.NameEscape:
+			overlays.Took(gtx, ev)
 			m.dismissed, m.people, m.shown = mentionSigil+m.query, nil, nil
 		case key.NameTab:
 			m.taking = mentionComplete
