@@ -54,6 +54,9 @@ type DialogState struct {
 	scrim popupBackdrop
 	panel bool // the panel's event tag
 	shown transition
+	// popup is whether the last frame laid a menu or a dropdown panel out open
+	// in the dialog: Escape is that one's first.
+	popup bool
 }
 
 // DialogStyle draws shadcn's Dialog: a scrim over the whole window and a
@@ -89,7 +92,8 @@ type DialogStyle struct {
 	Radius unit.Dp
 	// Root is the window's, for a dropdown or tooltip in the dialog: drawn
 	// deferred, the dialog is no descendant of the Root's pointer area, so it
-	// reports its presses to the Root itself.
+	// reports its presses to the Root itself. Escape closes such a popup before
+	// the dialog.
 	Root  *Root
 	theme *Theme
 }
@@ -135,6 +139,15 @@ type OverlayCount struct {
 // Frame closes a frame's count; call it once a frame, before the overlays.
 func (c *OverlayCount) Frame() { c.last, c.shown, c.boxes = c.shown, 0, c.boxes[:0] }
 
+// Settle asks for one more frame when this one shows fewer than the last did;
+// call it once a frame, after the overlays. The focus leaves with a dialog as
+// its last frame ends, and what was under it takes it back in the next.
+func (c *OverlayCount) Settle(gtx C) {
+	if c.shown < c.last {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
 // Boxes are where this frame's dialog panels landed, in window coordinates:
 // what a native window over the window's content has to leave uncovered for
 // them to show, as Root.Popups are for menus.
@@ -170,7 +183,7 @@ func (s *DialogState) dismissed(gtx C) bool {
 	dismissed := s.close.Clicked(gtx)
 	// The press only: the release of an Escape that closed a popup inside
 	// the dialog arrives a frame later, with the popup already gone.
-	for {
+	for !s.popup {
 		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
 		if !ok {
 			break
@@ -182,8 +195,9 @@ func (s *DialogState) dismissed(gtx C) bool {
 	if s.scrim.pressed(gtx) {
 		dismissed = true
 	}
+	// The release with the press, for the reason popupBackdrop.pressed does.
 	for {
-		if _, ok := gtx.Event(key.FocusFilter{Target: &s.panel}, pointer.Filter{Target: &s.panel, Kinds: pointer.Press}); !ok {
+		if _, ok := gtx.Event(key.FocusFilter{Target: &s.panel}, pointer.Filter{Target: &s.panel, Kinds: pointer.Press | pointer.Release}); !ok {
 			break
 		}
 	}
@@ -202,7 +216,12 @@ func (d DialogStyle) overlay(gtx C, amount float32) {
 	width := min(gtx.Dp(d.MaxWidth), window.X-gtx.Dp(Space(8)))
 	panelGtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, window.Y)}
 	macro := op.Record(gtx.Ops)
+	before := 0
+	if d.Root != nil {
+		before = d.Root.menus
+	}
 	size := d.panel(panelGtx).Size
+	d.State.popup = d.Root != nil && d.Root.menus > before
 	panel := macro.Stop()
 
 	origin := window.Sub(size).Div(2)

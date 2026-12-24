@@ -70,7 +70,7 @@ func (u *window) hotkeyPalette(C) {
 // action; the rest are left out of the list rather than listed and refused.
 func (u *window) paletteAvailable(id hotkeyID) bool {
 	_, ok := hotkeyHandlers[id]
-	return ok
+	return ok && u.offered(id)
 }
 
 // layoutPalette draws the palette and carries out its keys and clicks. Call it

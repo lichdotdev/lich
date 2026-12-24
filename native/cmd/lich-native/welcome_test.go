@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/op"
 
@@ -501,5 +502,32 @@ func TestGridImagesKeepWhatTheLastFrameDrew(t *testing.T) {
 	c.get(t0.Add(3*time.Millisecond), gridKey{px: 2}, nil)
 	if later := c.get(t0.Add(4*time.Millisecond), k, g); later == first {
 		t.Fatal("a grid no frame painted for two frames was kept")
+	}
+}
+
+// The Welcome's ground answers nothing, and the click after one on it still
+// arrives, with an animation asking for frames.
+func TestTheClickAfterOneOnTheWelcomesGroundIsNotLost(t *testing.T) {
+	u, r, _ := welcomeRig(t, installedClaude)
+	draw, animating := r.draw, false
+	r.draw = func(gtx C, th *ui.Theme) {
+		if animating {
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		draw(gtx, th)
+	}
+	r.frames(3)
+	if !u.welcome.open {
+		t.Fatal("the Welcome did not open")
+	}
+	r.queueClick(f32.Pt(2, float32(rigWindow.Y-2)))
+	animating = true
+	r.frame()
+	animating = false
+	r.frames(3)
+	r.clickLabel(t, i18n.T("shell.welcome.continue"))
+	r.frames(3)
+	if u.welcome.open {
+		t.Error("the click on Continue was lost")
 	}
 }
