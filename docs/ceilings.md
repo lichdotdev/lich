@@ -1734,7 +1734,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A member leaving a channel is told to the others only when something else wakes them** (`internal/bots`,
   `membersChanged`, `nothingSaid`). The line is unread for every member and starts no turn: a wake left with nothing
   but such lines is dropped, so a bot at work can still name one that left until its next post answers with the
-  line. Only a save of the channel and the removal of the bot's role take a member out: one whose session is closed
+  line. A bot waiting on the one that left is still woken, by its wait's chase (below) and not by the line. Only a save of the channel and the removal of the bot's role take a member out: one whose session is closed
   or deleted stays listed, with no line, until somebody removes it.
 - **A bot that waits on someone in a channel is chased only if it says so, twice, and lich forgets it on
   restart** (`internal/bots/channel_waits.go`). A post's `waiting_on` (a member's label, or `person`) is the
@@ -1743,8 +1743,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   @, and the next message of the one waited on, the person's or that member's, wakes the waiter as addressed even
   when it names nobody. Nothing from them for 15 minutes (`followUpAfter`) wakes the waiter to chase it, twice
   (`followUpLimit`), counted per wait so re-declaring it does not start over; a post of the waiter's with no
-  `waiting_on` ends it, and so does the one waited on leaving the channel: the waiter is not woken to hear it, it
-  reads the line saying who left with its next wake. A wait on the person raises a desktop notification only while
+  `waiting_on` ends it, and so does its member leaving the channel. When the one waited on leaves, the
+  wait gets one chase more at most, on its usual 15 minutes, which names who left and says an `@` no longer reaches
+  it: until then a waiter nothing else wakes does not know. A wait on the person raises a desktop notification only while
   the window is not attached: in the window it is the channel's unread count and the chase's post. The waits live in the backend's memory, so a
   restart forgets them. A wait keeps the request its post answered, and its chase wakes the member on that
   request: what it posts counts toward the same cap of eight agents' posts, and a wait whose request already

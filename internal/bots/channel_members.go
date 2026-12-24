@@ -11,12 +11,12 @@ import (
 	"github.com/lichdotdev/lich/internal/store"
 )
 
-// membersChanged shows the windows who joined and left, and ends what the
-// leavers left pending. The lines wake nobody.
+// membersChanged shows the windows who joined and left, and settles what
+// the leavers left pending. The lines wake nobody.
 func (s *Service) membersChanged(change store.MemberChange) {
 	for _, m := range change.Lines {
 		if m.Kind == api.MessageLeft {
-			s.endWaits(m.ChannelID, m.Author)
+			s.leftWaits(m.ChannelID, m.Author, m.AuthorLabel)
 		}
 		events.Send(s.window.Emit, api.ChannelMessageEvent, m)
 	}

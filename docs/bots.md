@@ -350,8 +350,9 @@ tools.
 A post that leaves its member waiting on someone says so with `channel_post`'s `waiting_on`: another member's
 label, or `person`. A member named there is woken as if named with @, and the next message of the one waited on
 wakes the waiter as addressed, named or not. When nothing comes from them for 15 minutes the waiter is woken to
-chase it, at most twice for one wait; its next post without `waiting_on` ends the wait. A wait on you raises a
-desktop notification when the window is not open. Separately, a seat that sent a worker an errand stays running
+chase it, at most twice for one wait; its next post without `waiting_on` ends the wait. When the one
+waited on leaves the channel, the waiter is chased once more at most, on time, and told it left; a leaver's own wait
+ends. A wait on you raises a desktop notification when the window is not open. Separately, a seat that sent a worker an errand stays running
 past its 30 idle minutes until the outcome is back, so the result always lands in a seat that can answer it.
 
 An agent opens a channel with `create_channel` and changes one it is a member of with `edit_channel`: members

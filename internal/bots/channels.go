@@ -78,14 +78,16 @@ type wake struct {
 	// held one already waited its turn.
 	fresh bool
 	// chase is a wake for a wait its member declared and nobody answered
-	// (chaseWaits); waitingOn is whom it waits on, "" the person.
-	chase     bool
-	waitingOn string
-	busy      bool
-	posted    bool
-	woken     time.Time
-	started   time.Time
-	held      heldTime
+	// (chaseWaits); waitingOn is whom it waits on, "" the person, and waitedLeft
+	// the name it had when it left the channel, "" for one still there.
+	chase      bool
+	waitingOn  string
+	waitedLeft string
+	busy       bool
+	posted     bool
+	woken      time.Time
+	started    time.Time
+	held       heldTime
 }
 
 func wakeKey(channelID, member string) string { return channelID + "/" + member }
@@ -391,7 +393,7 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 		summary, topic = fmt.Sprintf(addressed, c.Name, ToolChannelPost), relay.TopicChannelTask
 	}
 	if w.chase {
-		summary = fmt.Sprintf(words.ChannelChase, c.Name, s.waitedLabel(w.waitingOn), int(followUpAfter.Minutes()), ToolChannelPost)
+		summary = s.chaseText(c, w)
 	}
 	if !briefed {
 		summary += " " + s.seatBrief(c, w.member)

@@ -167,24 +167,138 @@ func TestAPostAnswersWithWhoJoinedAndLeft(t *testing.T) {
 	}
 }
 
-// A wait on a member that left ends with it, on every way out, and nobody is
-// woken to chase it; a wait on somebody still there goes on.
-func TestAWaitEndsWithTheMemberItIsOn(t *testing.T) {
+// chased is the text of ada's chase, one followUpAfter from now.
+func (r *rig) chased(t *testing.T, c api.Channel, ada string) string {
+	t.Helper()
+	before := len(r.f.sent(ada))
+	r.advance(followUpAfter)
+	eventually(t, "ada chased", func() bool { return len(r.f.sent(ada)) > before })
+	r.settle(t, c)
+	return r.f.sent(ada)[before]
+}
+
+func (r *rig) neverChasedAgain(t *testing.T, c api.Channel, ada string) {
+	t.Helper()
+	before := len(r.f.sent(ada))
+	for range followUpLimit {
+		r.advance(followUpAfter)
+		if r.inFlight(c, "ada") {
+			t.Fatal("ada was woken again for a member that left")
+		}
+	}
+	if got := len(r.f.sent(ada)); got != before {
+		t.Fatalf("ada got %d more wakes, want none", got-before)
+	}
+}
+
+const (
+	graceLeft    = "grace left the channel: it no longer reads it"
+	graceWaited  = "waiting on grace"
+	graceLeftRow = "<message>" + graceLeft
+	// chaseSaysLeft is the chase's own words, not the thread's line it may carry.
+	chaseSaysLeft = "only if you still wait. " + graceLeft
+)
+
+// A wait on a member that left wakes its waiter once more, on time, with the
+// news, and then ends.
+func TestAWaitOnAMemberThatLeftIsChasedOnce(t *testing.T) {
+	for name, leave := range leaves {
+		for _, kind := range providerKinds() {
+			t.Run(name+"/"+kind, func(t *testing.T) {
+				r := newChannelRigOf(t, kind, "ada", "linus", "grace")
+				c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", First: "ada", Members: []string{"ada", "linus", "grace"}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				ada := r.seatOf(t, c, "ada")
+				r.sayWaiting(t, ada, "can you look?", "grace")
+				r.settle(t, c)
+				leave(t, r, c, "grace")
+				r.advance(followUpAfter - tick)
+				if r.inFlight(c, "ada") || len(r.f.sent(ada)) != 0 {
+					t.Fatal("grace leaving woke ada before its chase was due")
+				}
+				r.now = r.now.Add(tick - followUpAfter)
+				if text := r.chased(t, c, ada); !strings.Contains(text, graceWaited) || !strings.Contains(text, graceLeftRow) {
+					t.Fatalf("the chase does not say grace left:\n%s", text)
+				}
+				r.neverChasedAgain(t, c, ada)
+			})
+		}
+	}
+}
+
+func TestAWaitChasedBeforeItsMemberLeftGetsTheChaseItHasLeft(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	ada := r.seatOf(t, c, "ada")
+	r.sayWaiting(t, ada, "can you look?", "grace")
+	r.settle(t, c)
+	if text := r.chased(t, c, ada); strings.Contains(text, graceLeft) {
+		t.Fatalf("the chase says grace left while it is there:\n%s", text)
+	}
+	r.save(t, c, "ada", "linus")
+	if text := r.chased(t, c, ada); !strings.Contains(text, graceLeftRow) {
+		t.Fatalf("the last chase does not say grace left:\n%s", text)
+	}
+	r.neverChasedAgain(t, c, ada)
+}
+
+// A waiter that already read the line is chased all the same, and told who
+// left by the name it had, its session deleted meanwhile.
+func TestTheChaseNamesWhoLeftWithTheLineReadAndTheSessionDeleted(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	ada := r.seatOf(t, c, "ada")
+	r.sayWaiting(t, ada, "can you look?", "grace")
+	r.settle(t, c)
+	r.save(t, c, "ada", "linus")
+	if got, err := r.Read(t.Context(), api.ChannelReadOptions{From: ada, Channel: "launch"}); err != nil || len(got) == 0 {
+		t.Fatalf("channel_read = %+v %v, want the line", got, err)
+	}
+	if err := r.db.DeleteSession("p1", "grace", "ada"); err != nil {
+		t.Fatal(err)
+	}
+	text := r.chased(t, c, ada)
+	if !strings.Contains(text, graceWaited) || !strings.Contains(text, chaseSaysLeft) || strings.Contains(text, "<message>") {
+		t.Fatalf("the chase does not name grace, or carries a message ada had read:\n%s", text)
+	}
+}
+
+// A member back in the channel before the chase is chased as one that is there.
+func TestTheChaseOfAMemberThatCameBackDoesNotSayItLeft(t *testing.T) {
+	r, c := channelRig(t, "ada")
+	ada := r.seatOf(t, c, "ada")
+	r.sayWaiting(t, ada, "can you look?", "grace")
+	r.settle(t, c)
+	r.save(t, c, "ada", "linus")
+	r.save(t, c, "ada", "linus", "grace")
+	if _, err := r.Read(t.Context(), api.ChannelReadOptions{From: ada, Channel: "launch"}); err != nil {
+		t.Fatal(err)
+	}
+	if text := r.chased(t, c, ada); !strings.Contains(text, graceWaited) || strings.Contains(text, chaseSaysLeft) {
+		t.Fatalf("the chase says grace, back, left:\n%s", text)
+	}
+}
+
+// The wait a member had declared ends as it leaves, and a leaver nobody waited
+// on wakes nobody.
+func TestALeaversOwnWaitEnds(t *testing.T) {
 	for name, leave := range leaves {
 		t.Run(name, func(t *testing.T) {
 			r, c := channelRig(t, "ada")
-			ada, linus := r.seatOf(t, c, "ada"), r.seatOf(t, c, "linus")
-			r.sayWaiting(t, ada, "can you look?", "grace")
-			r.sayWaiting(t, linus, "need your ok", WaitPerson)
-			r.settle(t, c)
+			grace := r.seatOf(t, c, "grace")
+			r.sayWaiting(t, grace, "need your ok", WaitPerson)
 			leave(t, r, c, "grace")
-			before := len(r.f.sent(ada))
-			r.advance(followUpAfter)
-			eventually(t, "linus chases the person", func() bool { return len(r.f.sent(linus)) > 0 })
-			if r.inFlight(c, "ada") || len(r.f.sent(ada)) != before {
-				t.Fatal("ada was woken to chase a member that left")
+			for range followUpLimit {
+				r.advance(followUpAfter)
+				for _, member := range []string{"ada", "linus", "grace"} {
+					if r.inFlight(c, member) {
+						t.Fatalf("%s was woken", member)
+					}
+				}
 			}
-			r.settle(t, c)
+			if n := len(r.f.sent(grace)); n != 0 {
+				t.Fatalf("grace's seat got %d wakes, want none", n)
+			}
 		})
 	}
 }
