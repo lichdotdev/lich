@@ -200,7 +200,7 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 	s.sessions[opts.ID] = sess
 	// Outside mu's protection by design (see Service.spawns), and stored with the
 	// registration so no report can arrive for a session whose kind is unknown.
-	s.spawns.Store(opts.ID, spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), plugin: l.plugin, checkout: l.spec.checkout, confined: l.confined, holdsHidden: l.confined && holdsHidden(l.spec.checkout)})
+	s.spawns.Store(opts.ID, spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), plugin: l.plugin, checkout: l.spec.checkout, confined: l.confined, holdsHidden: l.confined && holdsHidden(l.spec.checkout), botEnv: l.botEnv})
 	go s.stream(opts.ID, sess)
 	return sess, opts.Cwd, nil
 }
@@ -210,8 +210,9 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 // symlinks.
 type spawnLaunch struct {
 	spec ptySpec
-	// cli is spec as it was before the sandbox wrapped it: the provider's own
-	// binary and environment, which a chat runs its CLI's subcommands on.
+	// cli is spec as it was before the sandbox wrapped it, without the bot's own
+	// variables: the provider's binary and environment, which a chat runs its
+	// CLI's subcommands on.
 	cli      ptySpec
 	confined bool
 	links    []string
@@ -223,6 +224,8 @@ type spawnLaunch struct {
 	card   subagent.Card
 	// botMCP are the bot's own servers its provider takes in a chat over ACP.
 	botMCP map[string]library.Server
+	// botEnv is what of the bot's variables the process gets.
+	botEnv EnvSum
 }
 
 // spawnArgs is everything a spawn's argv is decided from.
@@ -357,6 +360,13 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	reads := []string{sessionDropDir(s.dropDir, filesKey, inSandbox), s.shellIntegrationDir}
 	writes := []string{artifacts, botHome}
 	cli := spec
+	// After cli: what lich runs on the session's side, a title or Codex's hook
+	// check, has no use for the bot's values.
+	var given []string
+	if s.botEnv != nil {
+		given = s.botEnv(opts.ID)
+		spec.env = withBotEnv(spec.env, given)
+	}
 	spec, skippedLinks, err := wrapSandbox(spec, opts.Kind, userHome(), reads, writes, profileDir, inSandbox, creds)
 	if err != nil {
 		return spawnLaunch{}, err
@@ -364,7 +374,7 @@ func (s *Service) prepareSpawnLocked(opts api.StartOptions, profileDir, name str
 	if err := s.views.start(opts.Cwd, spec.checkout, spec.sandboxed); err != nil {
 		return spawnLaunch{}, fmt.Errorf("read what the sandbox hides: %w", err)
 	}
-	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card, botMCP: lib.BotMCP}, nil
+	return spawnLaunch{spec: spec, cli: cli, confined: inSandbox, links: skippedLinks, plugin: plugin, isCard: depth > 0, card: card, botMCP: lib.BotMCP, botEnv: SumEnv(given)}, nil
 }
 
 // providerKind resolves which provider mark a session-start report puts on a
@@ -401,6 +411,8 @@ type spawn struct {
 	// whether its checkout then held what the sandbox hides (HoldsHidden).
 	confined    bool
 	holdsHidden bool
+	// botEnv is what of its bot's variables the process was given (BotEnvGiven).
+	botEnv EnvSum
 }
 
 // spawnOf is how a live session's PTY was started, or the zero spawn once it is

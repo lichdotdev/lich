@@ -92,6 +92,7 @@ type Sessions interface {
 	MarkForked(_ context.Context, opts api.SessionIDOptions) (api.None, error)
 	SessionFilesKey(sessionID string) string
 	SetSessionFilesKey(sessionID, key string) error
+	OpenSeatFor(id, bot string) (opened func())
 	SetSessionLean(sessionID string) error
 	BotSession(sessionID string) (bool, error)
 }
@@ -408,6 +409,9 @@ func (s *Service) openSession(ctx context.Context, req request) (Session, error)
 	// would take it off the folder; held like an override's failure.
 	colorErr := s.wearFolderColor(context.Background(), target, store.Session{ID: id}, folder)
 	forkErr := s.markFork(id, label, req.fork)
+	if req.sharesFiles {
+		defer s.sessions.OpenSeatFor(id, req.fromID)()
+	}
 	filesErr := errors.Join(s.shareFiles(id, label, req), s.markLean(id, label, req))
 	// Announced before the spawn, and regardless of how it goes: the row exists
 	// either way, so the card has to exist either way too — a session only the

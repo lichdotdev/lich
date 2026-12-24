@@ -367,6 +367,9 @@ type Service struct {
 	// the bot it works for (internal/bots), nothing for one of no bot. Wired at
 	// startup.
 	bot func(sessionID string) (home string, mcp []string)
+	// botEnv is the environment variables of the bot a spawning session works
+	// for. Wired at startup (SetBotEnv).
+	botEnv func(sessionID string) []string
 	// usageReports is the latest figures each session's CLI gave, off a chat's
 	// own protocol (ReportChatUsage) or a terminal's hooks (applyState), which
 	// the footer's readout prefers to what lich derives. rateLimitReports is where their rate
@@ -414,6 +417,12 @@ func (s *Service) SetArtifactDir(dir string) {
 // Startup wiring, called before anything spawns.
 func (s *Service) SetBot(fn func(sessionID string) (home string, mcp []string)) {
 	s.bot = fn
+}
+
+// SetBotEnv wires the environment variables of the bot a spawning session works
+// for (bots.Service.EnvOf), none for any other. Startup wiring, like SetBot.
+func (s *Service) SetBotEnv(fn func(sessionID string) []string) {
+	s.botEnv = fn
 }
 
 // SetPluginEnsure wires what a spawn, and a report from a plugin release this

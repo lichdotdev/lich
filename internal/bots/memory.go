@@ -223,7 +223,7 @@ func unifiedDiff(rel string, was, now []byte) (string, error) {
 // that differ from what the person last opened in another way than the last
 // time it looked: a turn that leaves them as they were emits nothing.
 func (s *Service) noteMemory(id string) {
-	b, _, ok, err := s.store.BotFor(id)
+	b, ok, err := s.store.BotFor(id)
 	if err != nil || !ok {
 		return
 	}

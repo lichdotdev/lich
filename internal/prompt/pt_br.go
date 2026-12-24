@@ -297,6 +297,7 @@ Diff staged:
 	BotSkills:             "Suas skills ficam em %[1]s, uma pasta para cada, com um SKILL.md (nome e descrição no cabeçalho). Leia o SKILL.md de uma skill antes de uma tarefa a que ela se aplique. Quando a pessoa pedir para padronizar um fluxo, escreva-o ali como uma skill nova. Suas skills:",
 	BotNoSkills:           "Você ainda não tem skills. Quando a pessoa pedir para padronizar um fluxo, escreva-o como skill em %[1]s: uma pasta com o nome dela contendo um SKILL.md com nome e descrição no cabeçalho.",
 	BotMoreSkills:         "…e mais %[1]d nessa pasta.",
+	BotEnv:                "A pessoa definiu variáveis de ambiente para você, já disponíveis no seu shell. Use cada uma pelo nome no comando, como $NAME; nunca imprima o valor nem o escreva em lugar algum, e nunca peça para a pessoa colar uma chave no chat. Se uma ainda estiver vazia, ela foi definida depois que esta sessão começou e chega no próximo início. Suas variáveis:",
 	BotGitDenied:          "O lich bloqueou isto: a pessoa desligou %[1]s para este bot. Não tente fazer isso por outro caminho; diga o que você teria rodado e deixe com a pessoa.",
 	BotGitPush:            "o push de branches",
 	BotGitTag:             "o push de tags e a criação de releases",

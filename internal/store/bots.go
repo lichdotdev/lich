@@ -509,39 +509,102 @@ func (s *Service) BotRole(sessionID string) string {
 	return role
 }
 
+// BotShare is what a session gets from the bot BotFor finds: the library
+// servers it switched on, and the id its environment variables are kept under
+// ("" for none), both handed only to a session that serves it.
+type BotShare struct {
+	api.Bot
+	Serves bool
+	MCP    []string
+	EnvID  string
+}
+
+// OpenSeatFor has session id serve bot until opened is called: the start of a
+// channel seat, a routine session or a bot's new session, whose agent reads
+// what it gets before the bot records it. In memory, so that none outlives the
+// call that opens the session, a crash included.
+func (s *Service) OpenSeatFor(id, bot string) (opened func()) {
+	s.births.Store(id, bot)
+	return func() { s.births.Delete(id) }
+}
+
 // BotFor is the bot whose files key a session shares, in one read: itself, a
 // channel seat or routine session of it, or a chat it left for another
-// runtime, all of which write its home; false for none. mcp are the library
-// servers the bot switched on, handed only to a session that works for it:
-// the bot, a seat or routine session recorded as one, or one opened from the
-// bot, which a seat is before the bot records it. A chat the bot left was
-// opened from nobody it now serves, so it gets none.
-func (s *Service) BotFor(sessionID string) (bot api.Bot, mcp []string, ok bool, err error) {
-	var raw string
-	var serves bool
+// runtime, all of which write its home; false for none. The session serves the
+// bot when it is the bot, a seat or routine session recorded as one, or one
+// being opened as one (OpenSeatFor). Having been opened from the bot is not
+// enough: a bot that moved was, and stays so when either session is a bot no
+// more or again. Of two bots sharing the files, the one it serves comes first.
+func (s *Service) BotFor(sessionID string) (bot BotShare, ok bool, err error) {
+	var mcp, envID string
+	born, _ := s.births.Load(sessionID)
+	opener, _ := born.(string)
 	err = s.db.QueryRow(
-		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.mcp,
-		        b.session_id = ?1
+		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.mcp, b.env_id,
+		        b.session_id IN (?1, ?2)
 		        OR EXISTS (SELECT 1 FROM channel_members m WHERE m.session_id = b.session_id AND m.seat = ?1)
-		        OR EXISTS (SELECT 1 FROM routines r WHERE r.session_id = b.session_id AND r.seat = ?1)
-		        OR me.origin_session_id = b.session_id
+		        OR EXISTS (SELECT 1 FROM routines r WHERE r.session_id = b.session_id AND r.seat = ?1) AS serves
 		   FROM bots b JOIN sessions s ON s.id = b.session_id JOIN sessions me ON me.id = ?1
 		  WHERE s.is_open = 1 AND (b.session_id = ?1 OR
 		        CASE s.files_id WHEN '' THEN s.id ELSE s.files_id END = CASE me.files_id WHEN '' THEN me.id ELSE me.files_id END)
-		  ORDER BY b.session_id = ?1 DESC LIMIT 1`, sessionID,
-	).Scan(&bot.SessionID, &bot.Role, &bot.DailyLimit, &bot.PausedUntil, &bot.PausedReason, &bot.Failures, &bot.Look, &bot.Home, &bot.Former, &raw, &serves)
+		  ORDER BY b.session_id = ?1 DESC, serves DESC LIMIT 1`, sessionID, opener,
+	).Scan(&bot.SessionID, &bot.Role, &bot.DailyLimit, &bot.PausedUntil, &bot.PausedReason, &bot.Failures, &bot.Look, &bot.Home, &bot.Former, &mcp, &envID, &bot.Serves)
 	if errors.Is(err, sql.ErrNoRows) {
-		return api.Bot{}, nil, false, nil
+		return BotShare{}, false, nil
 	}
 	if err != nil {
-		return api.Bot{}, nil, false, fmt.Errorf("read the bot of %q: %w", sessionID, err)
+		return BotShare{}, false, fmt.Errorf("read the bot of %q: %w", sessionID, err)
 	}
-	if serves && raw != "" {
-		if err := json.Unmarshal([]byte(raw), &mcp); err != nil {
-			return api.Bot{}, nil, false, fmt.Errorf("read bot mcp: %w", err)
+	if !bot.Serves {
+		return bot, true, nil
+	}
+	bot.EnvID = envID
+	if mcp != "" {
+		if err := json.Unmarshal([]byte(mcp), &bot.MCP); err != nil {
+			return BotShare{}, false, fmt.Errorf("read bot mcp: %w", err)
 		}
 	}
-	return bot, mcp, true, nil
+	return bot, true, nil
+}
+
+// BotEnvID is the id bot sessionID's environment variables are kept under, ""
+// for a bot that never had one; false for a session that is no bot.
+func (s *Service) BotEnvID(sessionID string) (id string, ok bool, err error) {
+	err = s.db.QueryRow(`SELECT env_id FROM bots WHERE session_id = ?`, sessionID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("read a bot's env id: %w", err)
+	}
+	return id, true, nil
+}
+
+// EnsureBotEnvID is BotEnvID, with fresh made the bot's when it has none. The id
+// is on the bot's row, so it follows the bot to another session and goes with it.
+func (s *Service) EnsureBotEnvID(sessionID, fresh string) (id string, ok bool, err error) {
+	if _, err := s.db.Exec(`UPDATE bots SET env_id = ? WHERE session_id = ? AND env_id = ''`, fresh, sessionID); err != nil {
+		return "", false, fmt.Errorf("name a bot's env: %w", err)
+	}
+	return s.BotEnvID(sessionID)
+}
+
+// BotEnvIDs is every id a bot's environment variables are kept under.
+func (s *Service) BotEnvIDs() ([]string, error) {
+	rows, err := s.db.Query(`SELECT env_id FROM bots WHERE env_id != ''`)
+	if err != nil {
+		return nil, fmt.Errorf("query the bots' env ids: %w", err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan a bot's env id: %w", err)
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // BotMCP are the library's MCP servers bot sessionID switched on for itself,

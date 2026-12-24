@@ -300,6 +300,7 @@ Staged diff:
 	BotSkills:             "Your skills live in %[1]s, one folder each with a SKILL.md (name and description in its front matter). Read a skill's SKILL.md before a task it fits. When the person asks you to standardise a flow, write it there as a new skill. Your skills:",
 	BotNoSkills:           "You have no skills yet. When the person asks you to standardise a flow, write it as a skill in %[1]s: a folder named after it holding a SKILL.md with name and description in its front matter.",
 	BotMoreSkills:         "…and %[1]d more in that folder.",
+	BotEnv:                "The person set environment variables for you, already in your shell. Use one by its name in the command, as $NAME; never print its value or write it anywhere, and never ask the person to paste a key in the chat. One that is still empty was set after this session started and arrives the next time it starts. Your variables:",
 	BotGitDenied:          "lich blocked this: the person turned off %[1]s for this bot. Do not try another way to do it; say what you would have run and leave it to the person.",
 	BotGitPush:            "pushing branches",
 	BotGitTag:             "pushing tags and creating releases",

@@ -110,22 +110,22 @@ func (s *Service) homePath(bot api.Bot) string {
 // library servers the bot switched on. The home exists once it returns, since
 // a sandbox binds no missing path. Nothing for a session of no bot.
 func (s *Service) SpawnOf(sessionID string) (home string, mcp []string) {
-	b, mcp, ok, err := s.store.BotFor(sessionID)
+	b, ok, err := s.store.BotFor(sessionID)
 	if err != nil {
 		slog.Warn("bots: read the bot of a spawn", "err", err)
 	}
 	if !ok {
 		return "", nil
 	}
-	home = s.homePath(b)
+	home = s.homePath(b.Bot)
 	if home == "" {
-		return "", mcp
+		return "", b.MCP
 	}
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		slog.Warn("bots: create a bot home", "home", home, "err", err)
-		return "", mcp
+		return "", b.MCP
 	}
-	return home, mcp
+	return home, b.MCP
 }
 
 // Files is what a bot's home holds: its notes, then its skills.
