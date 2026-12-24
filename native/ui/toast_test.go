@@ -282,6 +282,55 @@ func TestABottomStackStandsOverTheFooterItIsGiven(t *testing.T) {
 	}
 }
 
+// A toast dragged off the stack and let go there leaves no pointer on it: the
+// times run again, whatever the pointer and however the drag ends.
+func TestAToastersTimesRunAgainAfterADragLeavesIt(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		source pointer.Source
+		end    pointer.Kind
+	}{
+		{"mouse let go outside", pointer.Mouse, pointer.Release},
+		{"finger lifted outside", pointer.Touch, pointer.Release},
+		{"finger lifted on the toast", pointer.Touch, pointer.Release},
+		{"mouse out of the window", pointer.Mouse, pointer.Cancel},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newToasterRig(t)
+			r.pos = ToastBottomRight
+			r.state.Show(Toast{ID: "x", Title: "hello", Duration: time.Minute})
+			r.settle()
+			send := func(kind pointer.Kind, at f32.Point) {
+				e := pointer.Event{Kind: kind, Source: tc.source, Position: at}
+				if kind != pointer.Release {
+					e.Buttons = pointer.ButtonPrimary
+				}
+				r.router.Queue(e)
+				r.frame()
+			}
+			at := r.onFront().Sub(r.toward(100))
+			// against the side it leaves by, so the toast springs back
+			out := at.Sub(r.toward(400))
+			if tc.name == "finger lifted on the toast" {
+				out = at
+			}
+			send(pointer.Press, at)
+			send(pointer.Move, out)
+			send(tc.end, out)
+			r.frame()
+			if r.state.hovered || r.state.pressed {
+				t.Fatalf("hovered = %v, pressed = %v with no pointer on the stack", r.state.hovered, r.state.pressed)
+			}
+			r.now = r.now.Add(2 * time.Minute)
+			r.frame()
+			r.frame()
+			if r.live("x") {
+				t.Error("the time never ran again")
+			}
+		})
+	}
+}
+
 func TestToasterSwipesOutTowardItsOwnSide(t *testing.T) {
 	for name, pos := range everyToastPosition {
 		t.Run(name, func(t *testing.T) {

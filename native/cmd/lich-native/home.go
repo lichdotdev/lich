@@ -49,3 +49,12 @@ func emptySessionsView(gtx C, th *ui.Theme, open *ui.Clickable, noAgent bool, sp
 	button.Icon, button.Variant = icon, ui.VariantSecondary
 	return th.EmptyState(icSquareTerminal, i18n.T("shell.emptySessions.title"), description, func(gtx C) D { return spot(gtx, tourNewEmpty, button.Layout) }).Layout(gtx)
 }
+
+// noBotsView is the stage of a Bots list with nothing in it.
+func noBotsView(gtx C, th *ui.Theme, open *ui.Clickable) D {
+	button := th.Button(open, i18n.T("bots.newBot.title"))
+	button.Variant = ui.VariantSecondary
+	state := th.EmptyState(icBot, i18n.T("bots.empty.title"), i18n.T("bots.empty.description"), button.Layout)
+	state.MaxLines = 2
+	return state.Layout(gtx)
+}

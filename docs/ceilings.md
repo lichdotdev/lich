@@ -1925,8 +1925,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   lose what it was doing. The agent picker lists an agent once per logged-in profile and a bot moved onto one is
   born in it. The usage-limit notice offering to move a bot is the profile offer of Claude Code and Codex, the
   only providers lich reads a limit for; Crush has no profiles, and an opencode chat cannot move to another profile, so there and on Antigravity it
-  is only the picker that starts the bot in a login. The sidebar leads a folder with a bot's face when that bot
-  is filed in it, which only the person does: lich files no bot's session (`spawn.openSession`).
+  is only the picker that starts the bot in a login.
 - **A bot's sessions are kept out of folders by the backend; their tool list only follows when it is next read**
   (`store.BotSession`, `spawn.openSession`, `spawn.File`, `internal/cli/mcp.go`, `botSessionTools`). The list is
   read when a conversation starts, so a session made a bot mid-conversation keeps the folder tools and
@@ -3201,6 +3200,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   clear, every frame is drawn whole even when opted in. The diff sees operations, not pixels: a path is told apart by its
   content hash and transform, an image by its handle, so an image mutated in place behind the same `ImageOp` is
   not seen as a change (`gioterm` makes a new one per changed row).
+- **The Bots list orders by the status a bot reports** (`internal/bots/bots.go`, `noteActive`; `store.TouchBot`):
+  a bot moves up when its chat, a channel seat or a routine session of it changes state, so one on an agent that
+  reports none (Crush below 0.99.0) never moves, and the work of the sessions it opened does not move it. A bot or
+  channel from before the column has no time until it is used, so those stand by name at the foot. A new channel
+  sorts by when it was created.
+- **Next waiting session reaches a session with a row, so not a channel seat or a routine session**
+  (`native/cmd/lich-native/hotkeys_dispatch.go`, `waitingTarget`). Their wait dots Bots on the rail
+  (`listMarks`), and the channel or the bot is where it is answered.
+- **A bot-opened session is listed under the nearest bot up its origin chain** (`botOwners`,
+  `native/cmd/lich-native/sidebar_lists.go`), past a closed opener by the `git_bot` its row carries. A session
+  with neither (opened in the window under one since closed) is in Sessions, and so is everything a closed bot
+  opened, since there is no row to stand under. The stored order and folder of such a session are untouched.
 - **A closed card outlives its session by 180ms** (`native/cmd/lich-native/sidebar_closing.go`, `exitDuration`):
   the card animates out, so the closed session is held and drawn for the length of that exit. For those frames
   the sidebar draws a card for a session the state no longer holds, and anything counting or measuring cards
@@ -3356,7 +3367,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   sampled every 10s, so up to 10s old). The window `lich native` starts from a terminal is not the backend's
   child: the command exits right after, nobody waits on that window, and its death leaves no line in `lich.log`.
   Every window started either way prints into `lich-native.log` beside `lich.log`, where an event loop stuck on
-  one event for 3s or more is reported with every goroutine's stack (`native/cmd/lich-native/stall.go`); a
+  one event for 3s or more is reported with every goroutine's stack (`native/cmd/lich-native/stall.go`), and on
+  macOS alone with the machine's memory pressure and what lich's processes, WebKit's (Safari's too) and the rest
+  take of it (`machine_load*.go`), read just after the stall is noticed; a
   stall inside `w.Event()` itself, in Gio's own dispatch, looks like an idle window and is not reported.
 - **The native window draws its own title bar, and a few desktops keep theirs**
   (`native/cmd/lich-native/caption*.go`, the Gio fork's `app/caption_unix.go` and `app/os_x11_caption.go`):
@@ -3418,6 +3431,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   up to that late: observing `AppleInterfaceThemeChangedNotification` needs an Objective-C shim no one
   could compile or run without a Mac. The BSDs read no scheme and draw dark.
 
+- **The window decides on its own tab list that a page is the last one** (`browser_tabs.go`, `closeTab`): two
+  closes faster than the backend's tabs event leave the second one refused (logged, nothing on screen), and the
+  browser stays open on the remaining page until it is closed again.
 - **Where lich-browser does not run there is no browser** (`internal/browser/launcher_*.go`, `lichbrowser.go`,
   `docs/browser-tab.md`): Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, a server reached over SSH among
   them; Windows without the WebView2 runtime; a lich with no lich-browser beside it, or a `LICH_BROWSER` pointing
@@ -3465,6 +3481,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   leaves the artifact folder alone (`terminal.HoldsHidden`, as it was at the start or is now). It is not a
   sandbox: the page runs as the user, its cookies and storage its own and gone when it closes, unless the project
   keeps its logins (below).
+- **A page nobody sees rests after a minute, on macOS alone** (`internal/browser/rest.go`,
+  `native/cmd/lich-browser/rest_darwin.go`): minimized or never shown, and unused for `restAfter`, its window is
+  ordered out, so WebKit hides it: `document.visibilityState` reads `hidden`, animation frames stop and timers slow
+  down, as in a background tab. The next request on the page wakes it, so an agent never acts on one at rest, but a
+  page that must keep time between two calls more than a minute apart does not. The backend looks every 30 seconds
+  (`reapEvery`), and the window resized wakes every page until the next look. On Linux and Windows an unseen page
+  runs at full rate for as long as it is open. It is the browser's, so it is the same for every provider.
 - **Saved logins are Linux only, in plain text, and no confined session gets them** (`internal/browser/logins.go`,
   `docs/browser-tab.md` › Saved logins). Off until a project turns it on in Settings › Browser; the page is not there
   in Global, in Home, in a server's project, or on Windows and macOS, whose lich-browser takes no

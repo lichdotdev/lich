@@ -18,7 +18,8 @@ const (
 // The rail's own screens, by the ids the setting keeps them under. An
 // extension's screen is kept under its extensionItemID.
 const (
-	railAgents     = "agents"
+	railSessions   = "sessions"
+	railBots       = "bots"
 	railPulls      = "pulls"
 	railServices   = "services"
 	railUsage      = "usage"
@@ -28,8 +29,12 @@ const (
 	railSettings   = "settings"
 )
 
+// railAgents is the one button the sessions and the bots once shared, as
+// an arrangement saved then still names it.
+const railAgents = "agents"
+
 var (
-	railDefaultTop  = []string{railAgents, railPulls, railServices, railUsage}
+	railDefaultTop  = []string{railSessions, railBots, railPulls, railServices, railUsage}
 	railDefaultFoot = []string{railBell, railExtensions, railGuides, railSettings}
 )
 
@@ -53,6 +58,9 @@ func parseRailLayout(raw string) railLayout {
 	seen := map[string]bool{}
 	clean := func(ids []string) []string {
 		var out []string
+		if at := slices.Index(ids, railAgents); at >= 0 {
+			ids = slices.Replace(ids, at, at+1, railSessions, railBots)
+		}
 		for _, id := range ids {
 			_, ext := extensionItemKey(id)
 			own := slices.Contains(railDefaultTop, id) || slices.Contains(railDefaultFoot, id)
@@ -64,7 +72,7 @@ func parseRailLayout(raw string) railLayout {
 		return out
 	}
 	l.Top, l.Foot = clean(l.Top), clean(l.Foot)
-	seen = map[string]bool{railAgents: true}
+	seen = map[string]bool{railSessions: true, railBots: true}
 	l.Hidden = clean(l.Hidden)
 	return l
 }
@@ -215,10 +223,13 @@ func (l railLayout) reset() railLayout {
 
 func (l railLayout) isHidden(id string) bool { return slices.Contains(l.Hidden, id) }
 
-// hide takes id off the rail and its menu. Agents, the visible way back from a
-// full screen, stays.
+// railLists reports whether id is one of the two lists' buttons.
+func railLists(id string) bool { return id == railSessions || id == railBots }
+
+// hide takes id off the rail and its menu. Sessions and Bots, the visible way
+// back from a full screen, stay.
 func (l railLayout) hide(id string) railLayout {
-	if id != railAgents && !l.isHidden(id) {
+	if !railLists(id) && !l.isHidden(id) {
 		l.Hidden = append(slices.Clone(l.Hidden), id)
 	}
 	return l

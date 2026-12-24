@@ -1,8 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"maps"
 	"slices"
+
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/backend"
 )
@@ -18,7 +21,7 @@ func (sv sessionView) treeMother() string {
 	if sv.isBot() {
 		return ""
 	}
-	return sv.OriginSessionID
+	return cmp.Or(sv.under, sv.OriginSessionID)
 }
 
 // motherKeyPrefix keys a session's fold among the block keys, which a path or
@@ -98,7 +101,9 @@ type sessionRow struct {
 	lanes []bool
 	tail  bool // the last row under its parent: the elbow stops here
 	// stub is a line from the row's ring down to its first child.
-	stub   bool
+	stub bool
+	// inset is the room before a row under a bot, 0 for any other.
+	inset  unit.Dp
 	kids   int // sessions under a mother, drawn or folded
 	folded bool
 	mark   string // a folded mother's markWait / markDone
@@ -144,7 +149,53 @@ const editorRowPrefix = "__editor__:"
 // open files under it.
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
-	return withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
+	rows := withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
+	underBot(rows)
+	return rows
+}
+
+// hungUnder is sessions with every one whose mother is not among them hung from
+// bot: a seat or a routine session has no row, and a closed opener leaves none.
+func hungUnder(sessions []sessionView, bot string) []sessionView {
+	in := make(map[string]bool, len(sessions))
+	for _, sv := range sessions {
+		in[sv.ID] = true
+	}
+	out := slices.Clone(sessions)
+	for i := range out {
+		if in[bot] && out[i].ID != bot && !in[out[i].treeMother()] {
+			out[i].under = bot
+		}
+	}
+	return out
+}
+
+// underBot sets the rows under each bot that hangs from nobody a level up: they
+// stand under it in its face's column, with no line to it.
+func underBot(rows []sessionRow) {
+	under := false
+	for i := range rows {
+		r := &rows[i]
+		if r.depth == 0 {
+			if under = r.kind == rowCard && r.sv.isBot(); under {
+				r.stub = false
+			}
+			continue
+		}
+		if !under {
+			continue
+		}
+		// A browser or a file starts under the name, a session's mark under
+		// the face.
+		r.inset = underBotInset
+		if r.kind != rowCard {
+			r.inset = 2 * underBotInset
+		}
+		r.depth--
+		if len(r.lanes) > 0 {
+			r.lanes = r.lanes[1:]
+		}
+	}
 }
 
 // withoutCarriedBrowser is rows without the browsers under the session in the

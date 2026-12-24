@@ -49,7 +49,7 @@ const (
 	seatHistory = 20
 	// messageLimit bounds one channel message, the relay's own prompt cap.
 	messageLimit     = promptLimit
-	channelNameLimit = 40
+	channelNameLimit = api.ChannelNameLimit
 	// wakeStartLimit is how long a wake waits for its turn to be seen
 	// starting before its slot is freed: an agent that reports no status
 	// (Crush before 0.99.0) or a start the hooks lost would otherwise hold

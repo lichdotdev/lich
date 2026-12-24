@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -77,5 +79,17 @@ func TestStallWatchReportsTheNextEventsStall(t *testing.T) {
 
 	if len(*logged) != 3 || !strings.HasPrefix((*logged)[2], "event loop stalled for 5s") {
 		t.Errorf("logged %q, want stall, recovery, stall", *logged)
+	}
+}
+
+func TestStallWatchLogsTheMachineOnlyWhenThereIsSomethingToSay(t *testing.T) {
+	s, _, logged := fakeStallWatch()
+	load := ""
+	s.load = func(context.Context) string { return load }
+	s.logLoad(t.Context())
+	load = "node x2"
+	s.logLoad(t.Context())
+	if want := []string{"the machine during the stall:\nnode x2"}; !slices.Equal(*logged, want) {
+		t.Errorf("logged %q, want %q", *logged, want)
 	}
 }

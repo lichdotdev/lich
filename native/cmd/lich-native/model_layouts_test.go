@@ -452,3 +452,48 @@ func TestALayoutsSidebarLightsTheFocusedPanesSession(t *testing.T) {
 		t.Errorf("the lit row starts at y=%d with the first pane in focus and %d with the second, want it to move down to the second's", at["orch"], at["notes"])
 	}
 }
+
+// A layout's sidebar draws a bot in its two lines, and the rail lights the
+// kind of the focused pane, a bot of another project included.
+func TestALayoutsSidebarHoldsBotsAndTheRailFollowsTheFocus(t *testing.T) {
+	m, _ := newLayoutsModel(t)
+	ctx := context.Background()
+	m.splitBeside(ctx, "orch", "notes", edgeRight, false)
+	m.splitBeside(ctx, "notes", "wa", edgeBottom, false)
+	m.bots.set("", []api.Bot{{SessionID: "notes", Role: "Plans"}, {SessionID: "wa", Role: "Ships"}})
+	for pane, bots := range map[string]bool{"orch": false, "notes": true, "wa": true} {
+		m.focusPane(ctx, "orch")
+		m.botsListShown()
+		m.focusPane(ctx, pane)
+		if got := m.botsListShown(); got != bots {
+			t.Errorf("%s in focus: the rail lights Bots %v, want %v", pane, got, bots)
+		}
+	}
+	root := new(ui.Root)
+	s := newSidebar(root)
+	s.open, s.widthRem = true, 20
+	r := newFrameRig(image.Pt(400, 400), func(gtx C, th *ui.Theme) {
+		_, _, active := layoutScreen(t, m)
+		root.Layout(gtx, func(gtx C) D {
+			s.layout(gtx, th, m, active)
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
+	m.focusPane(ctx, "orch")
+	r.settle(t)
+	if name, role := r.glyph(t, "notes"), r.glyph(t, "Plans"); role.Y-name.Y < 10 {
+		t.Errorf("the name is at y=%d and the role at y=%d, want the role under it", name.Y, role.Y)
+	}
+}
+
+// A bot's pane has its role after its name, as the drawing does.
+func TestABotsPaneHeaderShowsItsRole(t *testing.T) {
+	_, r, _ := besideFrames(t, image.Pt(1200, 800), func(m *model) {
+		m.splitBeside(context.Background(), "orch", "notes", edgeRight, false)
+		m.bots.set("", []api.Bot{{SessionID: "notes", Role: "Plans"}})
+	})
+	// The panes are side by side, so the two names stand on one line.
+	if bot, other, role := r.glyph(t, "notes"), r.glyph(t, "orchestrator"), r.glyph(t, "Plans"); bot.Y != other.Y || max(role.Y-bot.Y, bot.Y-role.Y) > 4 {
+		t.Errorf("the bot's name is at y=%d, the other pane's at y=%d and the role at y=%d, want one line", bot.Y, other.Y, role.Y)
+	}
+}

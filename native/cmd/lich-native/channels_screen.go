@@ -17,13 +17,14 @@ import (
 	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 var (
-	icChannel      = icons.Lucide("hash")
+	icChannel      = icons.Lucide("messages-square")
 	icPaused       = icons.Lucide("octagon-pause")
 	icMemberWaits  = icons.Lucide("clock")
 	icChannelChevr = icons.Lucide("chevron-right")
@@ -64,6 +65,10 @@ type channelsScreen struct {
 	// loaded is the channels whose thread was read, marked the unread count a
 	// channel was last marked read at.
 	loaded, marked map[string]string
+	// topic is the head's topic field, of channel topicFor.
+	topic      ui.InlineEdit
+	topicFor   string
+	topicClick ui.Clickable
 }
 
 func newChannelsScreen() channelsScreen {
@@ -79,6 +84,15 @@ func (u *window) openChannel(id string) {
 	u.model.openChannel(id)
 	u.uncover.Store(true)
 	u.model.invalidate()
+}
+
+// editChannel renames a channel or changes its topic.
+func (u *window) editChannel(o api.EditChannelOptions) {
+	go func() {
+		if err := u.client.For(o.ID).EditChannel(u.ctx, o); err != nil {
+			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+		}
+	}()
 }
 
 // deleteChannel removes channel id, and takes it off the stage first.
@@ -133,7 +147,9 @@ func (u *window) channelsIsland(gtx C) error {
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {
-			return chatColumn(gtx, u.chatWidth, chatComposerGap, channelComposerBottom, 0, func(gtx C) D { return u.channelComposer(gtx, th, p, c) })
+			d := chatColumn(gtx, u.chatWidth, chatComposerGap, channelComposerBottom, 0, func(gtx C) D { return u.channelComposer(gtx, th, p, c) })
+			u.liftToasts(gtx, d.Size.Y-gtx.Dp(chatComposerGap), p)
+			return d
 		}),
 	)
 	return nil
@@ -155,19 +171,46 @@ func (u *window) readThread(id string) {
 	}()
 }
 
-// channelHead is the channel's name and topic.
+// channelHead is the channel's picture, name and topic. A click on the topic,
+// or on Add topic where there is none, turns it into a field.
 func (u *window) channelHead(gtx C, th *ui.Theme, c api.Channel) D {
+	s := &u.channels
+	if s.topicFor != c.ID {
+		s.topic, s.topicFor = ui.InlineEdit{}, c.ID
+	}
+	if s.topicClick.Clicked(gtx) {
+		s.topic.Start(c.Topic)
+	}
+	topic := func(gtx C) D {
+		if s.topic.Active() {
+			field := th.InlineEdit(&s.topic, ui.TextXS)
+			// Its line is 4 under the rename field's, which the ring makes up.
+			field.Empty, field.Bleed, field.BleedY = true, ui.Space(1), ui.Space(0.5)
+			d, res := field.Layout(gtx)
+			if res.Outcome == ui.InlineEditCommitted {
+				u.editChannel(api.EditChannelOptions{ID: c.ID, Topic: &res.Value})
+			}
+			return d
+		}
+		label := th.Text(ui.TextXS, c.Topic).Muted().Truncated()
+		if c.Topic == "" {
+			label = th.Text(ui.TextXS, i18n.T("bots.channels.addTopic")).In(th.Faint())
+		}
+		return s.topicClick.Layout(gtx, label.Layout)
+	}
 	row := []layout.FlexChild{
-		ui.Gap(2),
-		layout.Rigid(func(gtx C) D { return icChannel.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+		layout.Rigid(func(gtx C) D { return channelPicture(gtx, th, u.model.looksOf(c), headPicture) }),
 		ui.Gap(2),
 		layout.Rigid(th.Text(ui.TextSM, c.Name).Weight(font.SemiBold).Layout),
 		ui.Gap(2),
-		layout.Flexed(1, th.Text(ui.TextXS, c.Topic).Muted().Truncated().Layout),
+		layout.Flexed(1, topic),
 		ui.Gap(2),
 	}
 	return th.ScreenHeader(gtx, "", row...)
 }
+
+// headPicture is a channel's picture in its head.
+var headPicture = ui.Space(6)
 
 // threadItems is the thread as rows: each message, a gap between
 // conversations, and at the foot a line for each member waiting on the
@@ -358,9 +401,9 @@ func workedFace(gtx C, th *ui.Theme, sv sessionView) D {
 	if sv.look == "" {
 		return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
 	}
-	glyph, face := gtx.Dp(ui.Space(3.5)), gtx.Dp(botFolderLook)
+	glyph, face := gtx.Dp(ui.Space(3.5)), gtx.Dp(workFaceSize)
 	defer op.Offset(image.Pt(0, (glyph-face)/2)).Push(gtx.Ops).Pop()
-	d := drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, botFolderLook)
+	d := drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, workFaceSize)
 	d.Size.Y = glyph
 	return d
 }

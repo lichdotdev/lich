@@ -42,7 +42,8 @@
     "reorderFailed": "Não foi possível reordenar os projetos: {error}"
   },
   "rail": {
-    "agents": "Agentes",
+    "sessions": "Sessões",
+    "bots": "Bots",
     "more": "Mais telas",
     "moveUp": "Mover para cima",
     "moveDown": "Mover para baixo",

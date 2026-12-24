@@ -14,6 +14,8 @@ var (
 	ChannelsMarkRead    = define[ChannelIDOptions, None]("channels.MarkRead")
 	ChannelsReorder     = define[ReorderChannelOptions, Channel]("channels.Reorder")
 	ChannelsEditMembers = define[EditChannelMembersOptions, Channel]("channels.EditMembers")
+	// ChannelsEdit is the person renaming a channel or changing its topic.
+	ChannelsEdit = define[EditChannelOptions, Channel]("channels.Edit")
 
 	// The agent's side: From is the calling agent's session, which must be a
 	// member of the channel it names. Send and Handoff answer with what the
@@ -49,16 +51,20 @@ const (
 // Members are in the order they answer the person, one at a time; First is the
 // first of them, the one a message from the person that names nobody
 // addresses, "" for a channel with no member. Unread counts what the person
-// has not seen.
+// has not seen. LastAt is its newest line, else when it was made. LastText is
+// its newest post or handoff, cut to one short line, and LastAuthor who wrote
+// it, "" for the person.
 type Channel struct {
-	ID        string          `json:"id"`
-	ProjectID string          `json:"projectId"`
-	Name      string          `json:"name"`
-	Topic     string          `json:"topic"`
-	First     string          `json:"first"`
-	Members   []ChannelMember `json:"members"`
-	Unread    int             `json:"unread"`
-	LastAt    int64           `json:"lastAt"`
+	ID         string          `json:"id"`
+	ProjectID  string          `json:"projectId"`
+	Name       string          `json:"name"`
+	Topic      string          `json:"topic"`
+	First      string          `json:"first"`
+	Members    []ChannelMember `json:"members"`
+	Unread     int             `json:"unread"`
+	LastAt     int64           `json:"lastAt"`
+	LastText   string          `json:"lastText"`
+	LastAuthor string          `json:"lastAuthor"`
 }
 
 // ChannelMember is a bot in a channel. Unread counts the messages it has
@@ -114,6 +120,14 @@ type EditChannelMembersOptions struct {
 	ID     string   `json:"id"`
 	Add    []string `json:"add"`
 	Remove []string `json:"remove"`
+}
+
+// EditChannelOptions changes channel ID: a nil Name or Topic keeps it, "" as
+// Topic removes it.
+type EditChannelOptions struct {
+	ID    string  `json:"id"`
+	Name  *string `json:"name,omitempty"`
+	Topic *string `json:"topic,omitempty"`
 }
 
 // ReorderChannelOptions sets the order a channel's members answer the person
@@ -202,6 +216,9 @@ type EditOwnChannelOptions struct {
 	Add     []string `json:"add"`
 	Remove  []string `json:"remove"`
 }
+
+// ChannelNameLimit is the most characters a channel name has.
+const ChannelNameLimit = 40
 
 // ChannelName is a typed channel name as lich keeps it: no leading #, no
 // spaces around, one between words. A line break, a tab or any other control

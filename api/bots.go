@@ -123,6 +123,10 @@ type Bot struct {
 	// where lich cannot hold a switch that is off (docs/hooks/bot-access.md).
 	Git       BotGit         `json:"git"`
 	GitUnheld []BotGitUnheld `json:"gitUnheld"`
+	// LastAt is when a turn of the bot, or of one of its channel seats or
+	// routine sessions, last started or ended, else when it became a bot, in
+	// unix seconds.
+	LastAt int64 `json:"lastAt"`
 }
 
 // The git actions a bot is switched for, as BotGit and the /bot-access

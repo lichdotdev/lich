@@ -308,6 +308,22 @@ func (th *Theme) Strong() color.NRGBA {
 	}
 }
 
+// The shares of Foreground over Accent that make Tile the gray the design
+// draws in each bundled theme.
+const (
+	tileMixDark  = 0.056
+	tileMixLight = 0.063
+)
+
+// Tile is the opaque fill behind a channel's faces, the same on every surface.
+func (th *Theme) Tile() color.NRGBA {
+	mix := tileMixDark
+	if isLight(th) {
+		mix = tileMixLight
+	}
+	return MixOKLab(Over(th.Sidebar, th.Accent), th.Foreground, mix)
+}
+
 // Ink is c as text. A light theme's state tones are picked for dots and icons,
 // so one used as text is deepened toward Foreground until it reads on the
 // darkest surface it stands on, the active row. Every other color is kept.

@@ -1,9 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -35,7 +38,7 @@ var hotkeyHandlers = map[hotkeyID]hotkeyHandler{
 	hotkeyRotateSplit:        {(*window).hasLayout, func(u *window, _ C) { u.model.rotateFocused(); u.model.invalidate() }},
 	hotkeyNewSession:         {(*window).canNewSession, (*window).hotkeyNewSession},
 	hotkeyNewWorktree:        {(*window).hasProject, func(u *window, _ C) { u.showWorktreeDialog() }},
-	hotkeyRenameSession:      {(*window).hasActiveSession, (*window).hotkeyRename},
+	hotkeyRenameSession:      {(*window).canRename, (*window).hotkeyRename},
 	hotkeyCloseSession:       {(*window).canCloseActive, (*window).hotkeyClose},
 	hotkeyTogglePin:          {(*window).hasActiveSession, (*window).hotkeyPin},
 	hotkeyOpenTerminal:       {(*window).canOpenTerminal, (*window).hotkeyTerminal},
@@ -216,11 +219,22 @@ func (u *window) hotkeyNewSession(C) {
 	go u.newSession(launchRequest{kind: u.model.newSessionKind()}, "")
 }
 
+// canRename is whether the session on screen has its row in the list up: under
+// a channel, or folded away, its field would be one nobody sees.
+func (u *window) canRename() bool {
+	id := u.activeSessionID()
+	// A layout's sidebar has a row for each of its panes.
+	if _, _, _, ok := u.model.splitSidebar(time.Now()); ok {
+		return id != ""
+	}
+	return slices.ContainsFunc(u.hotkeyCards(), func(c hotkeyCard) bool { return c.id == id && c.shown })
+}
+
 // hotkeyRename opens the sidebar first when it is the rail, which carries no
 // card to rename.
 func (u *window) hotkeyRename(gtx C) {
 	sv, ok := u.model.activeSession()
-	if !ok {
+	if !ok || !u.canRename() {
 		return
 	}
 	if !u.sidebar.open {
@@ -260,8 +274,19 @@ func (u *window) hotkeyTerminal(C) {
 // hotkeyCards are the cards in the order the sidebar draws them, the ones in
 // a folded block or under a folded mother marked hidden.
 func (u *window) hotkeyCards() []hotkeyCard {
+	view := u.model.sidebarBlocks(u.sidebar.header.filter())
+	if view.bots && u.sidebar.holding {
+		order := heldOrder(u.sidebar.held, view.order)
+		slices.SortStableFunc(view.blocks, func(a, b blockView) int {
+			return cmp.Compare(slices.Index(order, a.key), slices.Index(order, b.key))
+		})
+	}
+	return viewCards(view)
+}
+
+func viewCards(view sidebarView) []hotkeyCard {
 	var cards []hotkeyCard
-	for _, b := range u.model.sidebarBlocks(u.sidebar.header.filter()).blocks {
+	for _, b := range view.blocks {
 		drawn := map[string]bool{}
 		for _, r := range blockRows(b, b.sessions) {
 			if r.kind == rowCard {
@@ -290,8 +315,10 @@ func (u *window) hotkeyStep(step int) {
 	}
 }
 
+// The list up comes first, then the other one, which the rail's dot points at.
 func (u *window) waitingTarget() string {
-	return nextShownCard(u.hotkeyCards(), u.activeSessionID(), 1, u.model.isWaiting)
+	cards := append(u.hotkeyCards(), viewCards(u.model.otherList(u.sidebar.header.filter()))...)
+	return nextShownCard(cards, u.activeSessionID(), 1, u.model.isWaiting)
 }
 
 // hasWaiting declines the chord when no other session waits: there is no move

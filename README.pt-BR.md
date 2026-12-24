@@ -145,6 +145,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Ao passar o trabalho, um agente pode sugerir um perfil seu para a sucessora, e um aviso deixa você decidir se ela muda | sim | sim | sim | não | sim | não | Linux e Windows | só Linux |
 | As sessões de canal e as rotinas de um bot rodam no login do chat dele e o acompanham quando você move o chat; o seletor de agente lista cada login | sim | sim | sim | nasce nesse login, mas o chat dele não muda de login | sim | não | sim | sim |
 | Quando o chat de um bot bate o limite de uso e outro login ainda tem cota, um aviso oferece mover o bot, as sessões de canal e as rotinas para lá | sim | sim | não | não | não | não | não | não |
+| Um bot sobe para o topo da lista Bots quando trabalha | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | Spinner enquanto o turno roda, anel quando termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | O card ganha o nome da conversa | sim | pelo seu primeiro prompt | pelo seu primeiro prompt | sim | sim, a partir do segundo turno | quando o primeiro turno termina, a partir do Crush 0.99.0 | sim, quando o primeiro turno termina | pelo seu primeiro prompt, quando o primeiro turno termina |
 | Escrever a mensagem de commit pela tela Mudanças com o agente da sessão | sim | sim | não | sim | sim | não | não | não |

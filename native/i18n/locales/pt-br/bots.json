@@ -149,15 +149,12 @@
     "agent": "Agente"
   },
   "channels": {
-    "section": "Canais",
-    "sessionsSection": "Sessões",
-    "botsSection": "Bots",
     "newItem": "Canal",
     "open": "Abrir",
     "delete": "Excluir canal",
     "paused": "Os membros pararam de ser acordados: a cadeia ficou longa demais. Escreva para retomar.",
     "waiting": "{name} está esperando você",
-    "composer": "Mensagem em #{name}, @ pede a resposta de um membro",
+    "composer": "Mensagem em {name}, @ pede a resposta de um membro",
     "members": "Membros",
     "first": "Primeiro",
     "worked": "{name} trabalhou {duration} na sessão dele",
@@ -167,8 +164,8 @@
       "one": "Esperando {count} sessão",
       "other": "Esperando {count} sessões"
     },
-    "seatTitle": "{name} em #{channel}",
-    "seatComposer": "Mensagem para {name} em #{channel}",
+    "seatTitle": "{name} em {channel}",
+    "seatComposer": "Mensagem para {name} em {channel}",
     "addMember": "Adicionar membro",
     "work": "Trabalho",
     "noWork": "Nenhuma sessão aberta a partir deste canal",
@@ -181,11 +178,16 @@
     "noBots": "Os membros de um canal são bots, e este projeto ainda não tem nenhum.",
     "name": "Nome",
     "namePlaceholder": "lancamento",
-    "nameTaken": "Este projeto já tem #{name}.",
+    "nameTaken": "Este projeto já tem {name}.",
     "topic": "Assunto",
     "topicPlaceholder": "Lançamento de sexta",
     "picked": "{count} de {total}",
-    "firstHint": "Responde suas mensagens que não citam ninguém."
+    "firstHint": "Responde suas mensagens que não citam ninguém.",
+    "you": "Você",
+    "lastLine": "{name}: {text}",
+    "taken": "Nome já em uso",
+    "addTopic": "Adicionar assunto",
+    "noMessages": "Nenhuma mensagem ainda"
   },
   "kind": {
     "pr_opened": {
@@ -238,5 +240,9 @@
     "left": "{bot} agora roda no {provider}. Este chat continua no {old}.",
     "handOff": "Passar adiante",
     "openNew": "Abrir o chat novo"
+  },
+  "empty": {
+    "title": "Nenhum bot ainda",
+    "description": "Um bot é uma sessão com um papel, que se lembra e sabe trabalhar sozinha."
   }
 }

@@ -31,6 +31,8 @@ void lich_tab_close(LichTab *tab);
 uint64_t lich_tab_xid(LichTab *tab);
 void lich_tab_close_inspector(LichTab *tab);
 void lich_tab_resize(LichTab *tab, int width, int height);
+// lich_tab_in_sight has WebKit run the tab as a page in sight, or out of it.
+void lich_tab_in_sight(LichTab *tab, int on);
 void lich_tab_zoom(LichTab *tab, double scale);
 void lich_tab_navigate(LichTab *tab, const char *url);
 void lich_tab_reload(LichTab *tab);

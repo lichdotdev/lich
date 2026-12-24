@@ -69,7 +69,11 @@ type model struct {
 	// pinned out of the strip and never closed.
 	homeID string
 	active string // session id on screen
-	lost   bool   // the window gave the backend up
+	// list is the sidebar's list as last shown, and lastOn what each list had
+	// on the stage last (sidebar_lists.go).
+	list   sidebarList
+	lastOn map[sidebarList]string
+	lost   bool // the window gave the backend up
 	// reconnecting is a drop the window is attaching again after.
 	reconnecting bool
 	focused      bool            // the window has the user's focus
@@ -312,7 +316,7 @@ func (m *model) reload(ctx context.Context) error {
 // settleProjects follows the projects just read: the active session, the
 // layouts of sessions gone. It unlocks m.mu, which the caller holds.
 func (m *model) settleProjects() {
-	if p := m.shownProject(); p != nil && !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
+	if p := m.shownProject(); p != nil && !m.otherListStoredLocked(p) && !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
 		m.active = p.ActiveSessionID
 	}
 	m.aloneLocked()
@@ -861,6 +865,8 @@ func sessionPath(p backend.Project, s backend.Session) string {
 // and git describes shown.
 type sessionView struct {
 	backend.Session
+	// under is the bot a row hangs from in its block when no row is its mother.
+	under     string
 	projectID string
 	path      string
 	shown     string
@@ -916,6 +922,10 @@ type sessionView struct {
 	// look is the bot's character, quietAt when its latest quiet run ended.
 	look    string
 	quietAt time.Time
+	// lastAt is a bot's last activity (api.Bot.LastAt), and ofBot that the row
+	// is in the Bots list, where no folder files it.
+	lastAt int64
+	ofBot  bool
 }
 
 // pose is what a bot's look plays at now.
@@ -940,7 +950,7 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 	}
 	bot, _ := m.bots.of(s.ID)
 	return sessionView{
-		role: bot.Role, paused: bot.PausedUntil > now.Unix(), look: bot.Look, quietAt: m.bots.quietAt(s.ID),
+		role: bot.Role, paused: bot.PausedUntil > now.Unix(), look: bot.Look, lastAt: bot.LastAt, quietAt: m.bots.quietAt(s.ID),
 		Session: s, projectID: p.ID, path: sessionPath(p, s), shown: shown, host: m.cwd[s.ID].Host, web: web,
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],
@@ -1010,6 +1020,10 @@ func (m *model) setConversation(id, providerSessionID string) {
 func (m *model) sessionViewOf(id string) (sessionView, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.sessionViewLocked(id)
+}
+
+func (m *model) sessionViewLocked(id string) (sessionView, bool) {
 	p, i := m.sessionAt(id)
 	if p == nil {
 		return sessionView{}, false
@@ -1101,6 +1115,7 @@ func (m *model) closeSession(id string) (projectID, active string, ok bool) {
 	if p == nil {
 		return "", "", false
 	}
+	owners := m.botOwners(p.Sessions)
 	p.Sessions = slices.Delete(p.Sessions, i, i+1)
 	if left, took := m.layouts.take(id); took {
 		m.saveLayoutsLocked()
@@ -1113,13 +1128,7 @@ func (m *model) closeSession(id string) (projectID, active string, ok bool) {
 		}
 	}
 	if m.active == id {
-		m.active = ""
-		switch {
-		case i < len(p.Sessions):
-			m.active = p.Sessions[i].ID
-		case i > 0:
-			m.active = p.Sessions[i-1].ID
-		}
+		m.active = m.neighborLocked(p.Sessions, i, id, owners)
 		p.ActiveSessionID = m.active
 		m.aloneLocked()
 	}

@@ -16,6 +16,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 func clickable(m map[string]*ui.Clickable, key string) *ui.Clickable {
@@ -190,6 +191,9 @@ func (s *sidebar) renaming(id string) bool {
 func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	sv.place.hot = hovered && sv.place.kids > 0
+	if sv.isBot() {
+		return s.botBody(gtx, th, sv, more, hovered)
+	}
 	row := append(treeLead(sv.place), s.titleRow(th, sv, hovered)...)
 	if sv.place.folded {
 		row = append(row, ui.Gap(1.5))
@@ -227,20 +231,72 @@ func (s *sidebar) cardLine(gtx C, th *ui.Theme, sv *sessionView, more layout.Wid
 	if sv.split != "" && !sv.guest {
 		row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icSplit.Layout(gtx, 12, th.MutedForeground) }))
 	}
-	gap, height := float32(2), itemNode
-	if sv.isBot() {
-		gap, height = botRoleGap, botRow
-	}
-	row = append(row, ui.Gap(gap), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
+	row = append(row, ui.Gap(2), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
 	return treeRowInset.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = gtx.Dp(height)
+		gtx.Constraints.Min.Y = gtx.Dp(itemNode)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	})
 }
 
-// titleRow is the start of the card's line: the status ring around the
-// provider mark, a shield on a session that runs sandboxed, a fork on one born
-// of a fork, a globe while a fold hides its browser's row, and the label.
+// botBody is a bot's two lines beside its face: its name and when it was last
+// active, then its role and the corner slot.
+func (s *sidebar) botBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
+	top := s.cardMarks(th, sv)
+	if s.renaming(sv.ID) {
+		// As a channel's: room between the name and the ring.
+		top = append(top, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID], ui.Space(1)) }))
+	} else {
+		top = append(top, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).Weight(font.Medium).In(rowInk(th, th.Surface == th.Accent)).Truncated().Layout))
+	}
+	if sv.split != "" && !sv.guest {
+		top = append(top, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return icSplit.Layout(gtx, 12, th.MutedForeground) }))
+	}
+	if !s.renaming(sv.ID) {
+		top = append(top, rowStamp(th, sv.lastAt))
+	}
+	bottom := []layout.FlexChild{layout.Flexed(1, th.Text(ui.TextXS, sv.role).In(th.Dim()).Truncated().Layout)}
+	if sv.place.folded {
+		bottom = append(bottom, ui.Gap(1.5))
+		bottom = append(bottom, foldedCount(th, sv.place.kids, sv.place.mark)...)
+	}
+	bottom = append(bottom, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
+	face := func(gtx C) D {
+		if sv.place.kids == 0 {
+			return s.cardLead(gtx, th, sv, hovered)
+		}
+		return clickable(s.mothers, sv.ID).Layout(gtx, func(gtx C) D { return s.cardLead(gtx, th, sv, hovered) })
+	}
+	return itemRow(gtx, face, top, bottom)
+}
+
+// cardMarks are what stands before a row's name: a shield on a session that
+// runs sandboxed, a fork on one born of a fork, a globe while a fold hides its
+// browser's row, what it has scheduled and a bot's pause.
+func (s *sidebar) cardMarks(th *ui.Theme, sv *sessionView) []layout.FlexChild {
+	var row []layout.FlexChild
+	mark := func(icon *icons.Icon) {
+		row = append(row, layout.Rigid(func(gtx C) D { return icon.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
+	}
+	if sv.sandbox.Confined {
+		mark(s.icShield)
+	}
+	if sv.Forked {
+		mark(icMenuFork)
+	}
+	if (sv.browser || len(sv.seatPages) > 0) && sv.place.folded {
+		mark(icBrowser)
+	}
+	if icon := scheduleMark(sv); icon != nil {
+		mark(icon)
+	}
+	if sv.paused {
+		mark(icBotPaused)
+	}
+	return row
+}
+
+// titleRow is the start of a session's line: the status ring around the
+// provider mark, its marks and its label.
 func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout.FlexChild {
 	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
@@ -252,44 +308,18 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 		}),
 		ui.Gap(2),
 	}
-	if sv.sandbox.Confined {
-		row = append(row, layout.Rigid(func(gtx C) D { return s.icShield.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
+	if sv.place.inset > 0 {
+		row = append(row, layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gtx.Dp(underBotInset), 0)} }))
 	}
-	if sv.Forked {
-		row = append(row, layout.Rigid(func(gtx C) D { return icMenuFork.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
-	}
-	if (sv.browser || len(sv.seatPages) > 0) && sv.place.folded {
-		row = append(row, layout.Rigid(func(gtx C) D { return icBrowser.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
-	}
-	if mark := scheduleMark(sv); mark != nil {
-		row = append(row, layout.Rigid(func(gtx C) D { return mark.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
-	}
-	if sv.paused {
-		row = append(row, layout.Rigid(func(gtx C) D { return icBotPaused.Layout(gtx, 12, th.MutedForeground) }), ui.Gap(1.5))
-	}
+	row = append(row, s.cardMarks(th, sv)...)
 	if s.renaming(sv.ID) {
-		return append(row, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID]) }))
+		return append(row, layout.Flexed(1, func(gtx C) D { return s.renameField(gtx, th, sv.ID, s.renames[sv.ID], 0) }))
 	}
 	ink := th.Soft()
 	if th.Surface == th.Accent {
 		ink = th.Foreground
 	}
-	name := th.Text(ui.TextSM, sv.Label).In(ink)
-	if sv.role == "" {
-		return append(row, layout.Flexed(1, name.Layout))
-	}
-	// The role follows the name in muted text, no pill: the name keeps the
-	// row's width and the role gives way first.
-	return append(row, layout.Flexed(1, func(gtx C) D {
-		// The line's height is the row's (itemNode); held here it would lift
-		// the words to the top of it.
-		gtx.Constraints.Min.Y = 0
-		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-			layout.Rigid(name.Truncated().Layout),
-			ui.Gap(1.5),
-			layout.Flexed(1, th.Text(ui.TextXS, sv.role).In(th.Dim()).Truncated().Layout),
-		)
-	}))
+	return append(row, layout.Flexed(1, th.Text(ui.TextSM, sv.Label).In(ink).Layout))
 }
 
 // sessionKind is the provider sv runs, the agent it reported over its kind.
@@ -301,8 +331,9 @@ func sessionKind(sv *sessionView) string {
 }
 
 // renameField is the label as a field while the card is being renamed.
-func (s *sidebar) renameField(gtx C, th *ui.Theme, id string, rename *ui.InlineEdit) D {
+func (s *sidebar) renameField(gtx C, th *ui.Theme, id string, rename *ui.InlineEdit, bleed unit.Dp) D {
 	field := th.InlineEdit(rename, ui.TextSM)
+	field.Bleed = bleed
 	d, res := field.Layout(gtx)
 	if res.Outcome == ui.InlineEditCommitted {
 		s.renamed = sessionRename{id: id, label: res.Value}
@@ -404,15 +435,13 @@ func (s *sidebar) cardLead(gtx C, th *ui.Theme, sv *sessionView, hovered bool) D
 	// Tracked under the chevron too, so the eyes leave the pointer on their way
 	// out when the look comes back.
 	pose := s.rowPose(sv, hovered, gtx.Now)
-	// The face is taller than its column, which keeps the name on the rows'
-	// line, so it is drawn centred over it.
-	size := image.Pt(gtx.Dp(2*sessionTreeRingR), gtx.Dp(botFaceSize))
+	size := image.Pt(gtx.Dp(botTile), gtx.Dp(botTile))
 	gtx.Constraints = layout.Exact(size)
 	if lead == leadFold {
 		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
 	}
 	face := gtx.Dp(botFaceSize)
-	defer op.Offset(image.Pt((size.X-face)/2, 0)).Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt((size.X-face)/2, (size.Y-face)/2)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(face, face))
 	drawLook(gtx, sv.look, pose, botFaceSize)
 	return D{Size: size}

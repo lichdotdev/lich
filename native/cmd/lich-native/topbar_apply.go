@@ -70,6 +70,9 @@ func (u *window) applyTopbar(act topbarAction) {
 	if act.agents {
 		u.showAgents()
 	}
+	if act.sessions || act.bots {
+		u.showList(act.bots)
+	}
 	if act.extensions {
 		u.toggleMarketplace()
 	}

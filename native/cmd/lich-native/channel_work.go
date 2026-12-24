@@ -184,12 +184,15 @@ func workPRGlyph(th *ui.Theme, pr *backend.PullRequest, forge string) (*icons.Ic
 // smallFace is a member's look standing still, or its provider's mark, in an
 // 18dp box.
 func smallFace(gtx C, th *ui.Theme, sv sessionView) D {
-	side := gtx.Dp(botFolderLook)
+	side := gtx.Dp(workFaceSize)
 	gtx.Constraints = layout.Exact(image.Pt(side, side))
 	return layout.Center.Layout(gtx, func(gtx C) D {
 		if sv.look == "" {
 			return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
 		}
-		return drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, botFolderLook)
+		return drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, workFaceSize)
 	})
 }
+
+// workFaceSize is the look of the bot heading its sessions in the Work panel.
+var workFaceSize = 2 * sessionTreeRingR

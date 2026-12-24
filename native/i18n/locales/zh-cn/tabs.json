@@ -40,7 +40,8 @@
     "reorderFailed": "无法重新排序项目：{error}"
   },
   "rail": {
-    "agents": "智能体",
+    "sessions": "会话",
+    "bots": "机器人",
     "more": "更多界面",
     "moveUp": "上移",
     "moveDown": "下移",
