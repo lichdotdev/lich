@@ -606,15 +606,15 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	}
 	sent, submit := p.folded.sentOf(u.model.chat.of(sv.ID)), false
 	if keys && asking == nil && !p.picker.panel.Opened() && !p.tools.opened() {
-		submit = p.search.acts(gtx, &p.editor, sent)
+		submit = p.search.acts(gtx, &p.editor, sent, u.theme.Overlays)
 	}
 	p.slash.blocked = !keys || asking != nil || p.picker.panel.Opened() || p.tools.opened() || p.search.open
 	p.mention.blocked = p.slash.blocked
 	p.refPick.blocked = p.slash.blocked
 	if !p.slash.blocked {
-		p.slash.act(gtx, &p.editor)
-		p.mention.act(gtx, &p.editor)
-		p.refPick.act(gtx, &p.editor)
+		p.slash.act(gtx, &p.editor, u.theme.Overlays)
+		p.mention.act(gtx, &p.editor, u.theme.Overlays)
+		p.refPick.act(gtx, &p.editor, u.theme.Overlays)
 	}
 	if keys {
 		u.shellsActs(gtx, p, sv.ID)
@@ -696,6 +696,7 @@ func (u *window) escapeChat(gtx C, p *chatPane, id string, waiting, asking *back
 		if !ok {
 			return
 		}
+		u.theme.Overlays.Took(gtx, ev)
 		e, ok := ev.(key.Event)
 		if !ok || e.State != key.Press || p.shutRewind() || u.unholdChat(p, id) {
 			continue
@@ -832,12 +833,12 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			gtx.Constraints.Max.X = d.Size.X
 			room := p.slashRoom - d.Size.Y - gtx.Dp(2*chatComposerGap)
 			u.overToasts(gtx, func(gtx C) D {
-				p.slash.refresh(gtx, &p.editor, slashCommands(u.model.chat.commandsOf(sv.ID), sv.Kind))
+				p.slash.refresh(gtx, &p.editor, slashCommands(u.model.chat.commandsOf(sv.ID), sv.Kind), u.theme.Overlays)
 				p.slash.layout(gtx, th, room)
 				files, _, _ := p.files.get()
-				p.mention.refresh(gtx, &p.editor, files, nil)
+				p.mention.refresh(gtx, &p.editor, files, nil, u.theme.Overlays)
 				p.mention.layout(gtx, th, room)
-				p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(sv.path); return refs })
+				p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(sv.path); return refs }, u.theme.Overlays)
 				p.refPick.layout(gtx, th, room)
 				u.chatToolsPanel(gtx, th, p, sv, working, room)
 				return D{}

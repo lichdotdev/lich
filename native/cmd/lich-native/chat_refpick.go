@@ -89,7 +89,7 @@ func refMatches(refs []api.Ref, query string) []api.Ref {
 	return out
 }
 
-func (m *chatRefPick) act(gtx C, ed *widget.Editor) {
+func (m *chatRefPick) act(gtx C, ed *widget.Editor, overlays *ui.OverlayCount) {
 	for i := range m.shown {
 		if m.rows[i].Clicked(gtx) {
 			m.pick(ed, i)
@@ -97,13 +97,13 @@ func (m *chatRefPick) act(gtx C, ed *widget.Editor) {
 		}
 	}
 	if len(m.shown) > 0 {
-		m.keys(gtx, ed)
+		m.keys(gtx, ed, overlays)
 	}
 }
 
 // refresh opens, filters or shuts the list on what the editor holds once it
 // has been laid out; refs is the repository's latest, nil while unread.
-func (m *chatRefPick) refresh(gtx C, ed *widget.Editor, refs func() []api.Ref) {
+func (m *chatRefPick) refresh(gtx C, ed *widget.Editor, refs func() []api.Ref, overlays *ui.OverlayCount) {
 	was := len(m.shown) > 0
 	m.shown = nil
 	_, caret := ed.Selection()
@@ -129,7 +129,7 @@ func (m *chatRefPick) refresh(gtx C, ed *widget.Editor, refs func() []api.Ref) {
 		m.rows = make([]ui.Clickable, len(shown))
 	}
 	m.flush(ed)
-	m.keys(gtx, ed)
+	m.keys(gtx, ed, overlays)
 	m.flush(ed)
 }
 
@@ -140,7 +140,7 @@ func (m *chatRefPick) flush(ed *widget.Editor) {
 	m.taking = false
 }
 
-func (m *chatRefPick) keys(gtx C, ed *widget.Editor) {
+func (m *chatRefPick) keys(gtx C, ed *widget.Editor, overlays *ui.OverlayCount) {
 	var filters []event.Filter
 	for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameReturn, key.NameEnter, key.NameTab, key.NameEscape} {
 		filters = append(filters, key.Filter{Focus: ed, Name: name})
@@ -160,6 +160,7 @@ func (m *chatRefPick) keys(gtx C, ed *widget.Editor) {
 		case key.NameUpArrow:
 			m.cursor, m.moved = (m.cursor+len(m.shown)-1)%len(m.shown), true
 		case key.NameEscape:
+			overlays.Took(gtx, ev)
 			m.dismissed, m.shown = string(refSigil)+m.query, nil
 		default:
 			m.taking = true

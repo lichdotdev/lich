@@ -145,7 +145,7 @@ func searchFilter(tag event.Tag, name key.Name) key.Filter {
 
 // acts runs the search's keys before the box reads its own, and reports
 // whether Enter asked for the box to be sent.
-func (s *chatSearch) acts(gtx C, ed *widget.Editor, sent []string) (submit bool) {
+func (s *chatSearch) acts(gtx C, ed *widget.Editor, sent []string, overlays *ui.OverlayCount) (submit bool) {
 	if !s.open {
 		for len(sent) > 0 {
 			ev, ok := gtx.Event(searchFilter(ed, "R"))
@@ -185,6 +185,7 @@ func (s *chatSearch) acts(gtx C, ed *widget.Editor, sent []string) (submit bool)
 		case "R":
 			s.find(ed, sent, s.at+1)
 		case key.NameEscape, key.NameTab:
+			overlays.Took(gtx, ev)
 			s.close(ed)
 		case key.NameReturn, key.NameEnter:
 			submit = s.at >= 0 || s.query.Len() == 0
