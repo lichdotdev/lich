@@ -225,20 +225,20 @@ func TestRepoLabel(t *testing.T) {
 	}
 }
 
-// The contract changed: the themes live in the Marketplace, the catalog first.
+// The contract changed: themes are chosen on Settings › Interface and browsed
+// in the Marketplace, and search finds both.
 func TestThemeIsFoundBySearch(t *testing.T) {
-	catalog := i18n.T("settings.themesPage.catalogRow")
-	for _, q := range []string{"theme", "DARK"} {
-		if got := searchSettings(q); len(got) == 0 || got[0].title != catalog || got[0].section != sectionThemes {
-			t.Errorf("%q: %+v", q, got)
+	row, catalog := i18n.T("settings.themesPage.themeRow"), i18n.T("settings.themesPage.catalogRow")
+	for _, q := range []string{"theme", "DARK", "palette"} {
+		got := searchSettings(q)
+		for _, want := range []struct{ title, section string }{{row, sectionAppearance}, {catalog, sectionThemes}} {
+			if !slices.ContainsFunc(got, func(h settingHit) bool { return h.title == want.title && h.section == want.section }) {
+				t.Errorf("%q misses %q: %+v", q, want.title, got)
+			}
 		}
 	}
-	// "palette" is also the title of a Hotkeys row, a prefix match that
-	// outranks the catalog's also words, so the catalog is found but not first.
-	if got := searchSettings("palette"); !slices.ContainsFunc(got, func(h settingHit) bool {
-		return h.title == catalog && h.section == sectionThemes
-	}) {
-		t.Errorf("palette: %+v", got)
+	if got := searchSettings("theme"); got[0].title != row {
+		t.Errorf("theme: %+v", got)
 	}
 }
 
@@ -251,8 +251,9 @@ func TestAppearanceChoosesAndStores(t *testing.T) {
 	if err := a.load(); err != nil {
 		t.Fatal(err)
 	}
-	if a.view().selected != themeSystem {
-		t.Errorf("nothing stored opens on %q", a.view().selected)
+	// The contract changed: nothing stored reads as lich following the OS.
+	if v := a.view(); v.selected != themeDark || !v.followSystem {
+		t.Errorf("nothing stored opens on %q, following %v", v.selected, v.followSystem)
 	}
 	a.setSystemDark(false)
 	if e, ok := a.take(); !ok || e.def.ID != themeLight || !e.light() {

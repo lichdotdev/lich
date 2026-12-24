@@ -882,7 +882,6 @@
     "themeRow": "テーマ",
     "noLight": "{name} にはライト版がありません",
     "noDark": "{name} にはダーク版がありません",
-    "noPair": "{name} には対になるテーマがありません",
     "removeVariants": {
       "other": "{count} 個のバリエーションを削除します。ここからもう一度インストールできます。"
     },
@@ -925,7 +924,9 @@
       "askShort": "リトライを入れて"
     },
     "try": "試す",
-    "imported": "ファイルから読み込み"
+    "imported": "ファイルから読み込み",
+    "autoRow": "ライトとダークの自動切り替え",
+    "autoSearchWords": "システム 追従 OS テーマ"
   },
   "providerGroups": {
     "accounts": "アカウント",

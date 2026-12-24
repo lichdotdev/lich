@@ -882,7 +882,6 @@
     "themeRow": "Theme",
     "noLight": "{name} has no light variant",
     "noDark": "{name} has no dark variant",
-    "noPair": "{name} has no pair",
     "removeVariants": {
       "one": "lich deletes its {count} variant. You can install it again from here.",
       "other": "lich deletes its {count} variants. You can install it again from here."
@@ -926,7 +925,9 @@
       "askShort": "Add a retry"
     },
     "try": "Try",
-    "imported": "imported from a file"
+    "imported": "imported from a file",
+    "autoRow": "Auto light/dark",
+    "autoSearchWords": "system follow os theme"
   },
   "providerGroups": {
     "accounts": "Accounts",

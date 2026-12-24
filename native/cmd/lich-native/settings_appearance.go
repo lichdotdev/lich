@@ -90,6 +90,11 @@ func (s *settingsScreen) commitAppearance(p appearancePrefs, key, value string) 
 func (s *settingsScreen) appearanceRow(gtx C, th *ui.Theme, e settingEntry, r settingRow, first bool) (D, bool) {
 	var control func(gtx C, th *ui.Theme) D
 	switch e.key {
+	case themeSettingKey:
+		control = s.themeControl
+	case followSystemKey:
+		r.description = noPairReason(s.theme.look.view())
+		control = s.themeAutoControl
 	case zoomKey:
 		control = s.zoomControl
 	case terminalFontSizeKey:
@@ -308,6 +313,8 @@ func (s *settingsScreen) rowApplies(e settingEntry) bool {
 	case savedSitesKey:
 		l, _ := s.browser.store.of(s.scope)
 		return l.Saved
+	case themeSettingKey, followSystemKey:
+		return s.theme != nil
 	}
 	return true
 }

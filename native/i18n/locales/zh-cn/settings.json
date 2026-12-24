@@ -881,7 +881,6 @@
     "themeRow": "主题",
     "noLight": "{name} 没有浅色版本",
     "noDark": "{name} 没有深色版本",
-    "noPair": "{name} 没有配对主题",
     "removeVariants": {
       "other": "lich 将删除它的 {count} 个版本。之后可以在这里重新安装。"
     },
@@ -924,7 +923,9 @@
       "askShort": "加上重试"
     },
     "try": "试用",
-    "imported": "从文件导入"
+    "imported": "从文件导入",
+    "autoRow": "自动切换浅色和深色",
+    "autoSearchWords": "系统 跟随 操作系统 主题"
   },
   "providerGroups": {
     "accounts": "账号",

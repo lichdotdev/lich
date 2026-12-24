@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"gioui.org/layout"
 	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -29,6 +30,8 @@ type themePicker struct {
 	catalog *themeCatalogStore
 
 	follow  ui.SwitchState
+	browse  ui.Clickable
+	menu    ui.MenuState
 	dialogs themeDialogs
 	page    themesPageState
 	looks   map[string]themeLook
@@ -97,4 +100,69 @@ func selectedPair(v appearanceView) string {
 		return ""
 	}
 	return pair.def.ID
+}
+
+// noPairReason is why Auto light/dark is off, "" while it can be turned on.
+func noPairReason(v appearanceView) string {
+	e, ok := themeByID(v.themes, v.selected)
+	if !ok || selectedPair(v) != "" {
+		return ""
+	}
+	if e.light() {
+		return i18n.T("settings.themesPage.noDark", i18n.Args{"name": e.def.Name})
+	}
+	return i18n.T("settings.themesPage.noLight", i18n.Args{"name": e.def.Name})
+}
+
+// themeChoice is one entry of the Theme row's select.
+type themeChoice struct{ id, name string }
+
+// themeChoices lists the installed themes and names the chosen one. The bundled
+// two are one, lich, while the OS picks between them.
+func themeChoices(v appearanceView) (choices []themeChoice, current string) {
+	for _, e := range v.themes {
+		id, name := e.def.ID, e.def.Name
+		if id == themeDark || id == themeLight {
+			name = lichPackKey + " " + name
+			if v.followSystem {
+				if id == themeLight {
+					continue
+				}
+				name = lichPackKey
+			}
+		}
+		choices = append(choices, themeChoice{id, name})
+		if id == v.selected || v.followSystem && id == themeDark && v.selected == themeLight {
+			current = name
+		}
+	}
+	return choices, current
+}
+
+// themeControl is the Theme row's: Browse themes, then the installed themes.
+func (s *settingsScreen) themeControl(gtx C, th *ui.Theme) D {
+	p := s.theme
+	if p.browse.Clicked(gtx) {
+		s.openPage(sectionThemes, "")
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	browse := th.Button(&p.browse, i18n.T("settings.themesPage.browse"))
+	browse.Variant, browse.Size = ui.VariantSecondary, ui.SizeMD
+	choices, current := themeChoices(p.look.view())
+	entries := make([]ui.MenuEntry, len(choices))
+	for i, c := range choices {
+		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: c.name, Checked: c.name == current, OnClick: func() { p.look.choose(c.id) }}
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(browse.Layout),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			return th.DropdownMenu(s.root, &p.menu, entries).Layout(gtx, func(gtx C) D { return fontTrigger(gtx, th, current) })
+		}),
+	)
+}
+
+// themeAutoControl is the Auto light/dark row's switch.
+func (s *settingsScreen) themeAutoControl(gtx C, th *ui.Theme) D {
+	return s.theme.followSwitch(gtx, th, s.theme.look.view())
 }

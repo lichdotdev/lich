@@ -878,7 +878,6 @@
     "themeRow": "테마",
     "noLight": "{name}에는 밝은 버전이 없습니다",
     "noDark": "{name}에는 어두운 버전이 없습니다",
-    "noPair": "{name}에는 짝 테마가 없습니다",
     "removeVariants": {
       "other": "변형 {count}개를 삭제합니다. 여기에서 다시 설치할 수 있습니다."
     },
@@ -918,7 +917,9 @@
       "askShort": "재시도를 넣어 줘"
     },
     "try": "써 보기",
-    "imported": "파일에서 가져옴"
+    "imported": "파일에서 가져옴",
+    "autoRow": "라이트와 다크 자동 전환",
+    "autoSearchWords": "시스템 따르기 OS 테마"
   },
   "providerGroups": {
     "accounts": "계정",

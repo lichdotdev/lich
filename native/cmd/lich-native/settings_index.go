@@ -122,6 +122,8 @@ var settingsSections = []settingsSection{
 		{id: "terminal", groupKey: groupTerminal, icon: icons.Lucide("square-terminal")},
 		{id: "footer", groupKey: groupFooter, icon: icons.Lucide("panel-bottom")},
 	}, rows: []settingEntry{
+		{titleKey: "settings.themesPage.themeRow", alsoKey: "settings.themesPage.catalogSearchWords", key: themeSettingKey, groupKey: groupInterface},
+		{titleKey: "settings.themesPage.autoRow", alsoKey: "settings.themesPage.autoSearchWords", key: followSystemKey, groupKey: groupInterface},
 		{titleKey: "settings.appearanceSettings.zoomTitle", key: zoomKey, groupKey: groupInterface},
 		{titleKey: "settings.settingsAppearance.uiFontTitle", alsoKey: "settings.settingsAppearance.uiFontSearchWords", key: uiFontKey, groupKey: groupInterface},
 		{titleKey: "settings.backdropSetting.title", alsoKey: "settings.backdropSetting.searchWords", key: backdropKey, groupKey: groupInterface},

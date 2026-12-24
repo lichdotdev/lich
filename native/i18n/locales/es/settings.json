@@ -882,7 +882,6 @@
     "themeRow": "Tema",
     "noLight": "{name} no tiene variante clara",
     "noDark": "{name} no tiene variante oscura",
-    "noPair": "{name} no tiene pareja",
     "removeVariants": {
       "one": "lich borra {count} variante. Puedes volver a instalarlo desde aquí.",
       "other": "lich borra sus {count} variantes. Puedes volver a instalarlo desde aquí."
@@ -926,7 +925,9 @@
       "askShort": "Añade reintentos"
     },
     "try": "Probar",
-    "imported": "importado de un archivo"
+    "imported": "importado de un archivo",
+    "autoRow": "Claro y oscuro automático",
+    "autoSearchWords": "sistema seguir so tema"
   },
   "providerGroups": {
     "accounts": "Cuentas",

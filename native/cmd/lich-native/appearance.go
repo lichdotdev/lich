@@ -12,6 +12,9 @@ import (
 // or the id of a custom theme.
 const themeSettingKey = "appearance.theme"
 
+// followSystemKey is internal/themes' FollowSystemSettingKey.
+const followSystemKey = "appearance.followSystem"
+
 const (
 	themeLight = "light"
 	themeDark  = "dark"
@@ -49,8 +52,19 @@ type appearanceView struct {
 func (a *appearance) view() appearanceView {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return appearanceView{themes: a.themes, broken: a.broken, selected: a.selected, followSystem: a.followSystem,
+	selected, follow := chosen(a.selected, a.followSystem, a.themes)
+	return appearanceView{themes: a.themes, broken: a.broken, selected: selected, followSystem: follow,
 		resolved: resolveTheme(a.selected, a.themes, a.systemDark, a.followSystem)}
+}
+
+// chosen is the selection as the screens show it. A stored id no theme answers
+// to, "system" first among them, wears lich following the OS, so it reads as
+// that; nothing is rewritten until the person changes it.
+func chosen(selected string, follow bool, themes []themeEntry) (string, bool) {
+	if _, ok := themeByID(themes, selected); ok {
+		return selected, follow
+	}
+	return themeDark, true
 }
 
 // take returns the theme to draw with when anything it resolves from
@@ -96,25 +110,54 @@ func (a *appearance) update(change func()) {
 	a.invalidate()
 }
 
-// choose selects id and stores it.
+// choose selects id and stores it. Picked over a selection that reads as lich
+// following the OS, id keeps following it.
 func (a *appearance) choose(id string) {
-	a.update(func() { a.selected, a.trial = id, nil })
-	go func() {
-		if err := a.client.SelectTheme(a.ctx, id); err != nil {
-			log.Printf("appearance: save theme: %v", err)
+	var startsFollowing bool
+	a.update(func() {
+		if _, ok := themeByID(a.themes, a.selected); !ok && id != themeSystem {
+			startsFollowing, a.followSystem = true, true
 		}
+		a.selected, a.trial = id, nil
+	})
+	go func() {
+		if startsFollowing {
+			a.storeFollowSystem(true)
+		}
+		a.storeSelection(id)
 	}()
 }
 
 // setFollowSystem turns following the OS to the selected theme's pair on
-// or off, and stores it.
+// or off, and stores it. A selection no theme answers to becomes the theme on
+// screen first, the one the switch was showing.
 func (a *appearance) setFollowSystem(on bool) {
-	a.update(func() { a.followSystem = on })
-	go func() {
-		if err := a.client.SetFollowSystem(a.ctx, on); err != nil {
-			log.Printf("appearance: save follow system: %v", err)
+	var becomes string
+	a.update(func() {
+		if _, ok := themeByID(a.themes, a.selected); !ok {
+			becomes = resolveTheme(a.selected, a.themes, a.systemDark, a.followSystem).def.ID
+			a.selected = becomes
 		}
+		a.followSystem = on
+	})
+	go func() {
+		if becomes != "" {
+			a.storeSelection(becomes)
+		}
+		a.storeFollowSystem(on)
 	}()
+}
+
+func (a *appearance) storeSelection(id string) {
+	if err := a.client.SelectTheme(a.ctx, id); err != nil {
+		log.Printf("appearance: save theme: %v", err)
+	}
+}
+
+func (a *appearance) storeFollowSystem(on bool) {
+	if err := a.client.SetFollowSystem(a.ctx, on); err != nil {
+		log.Printf("appearance: save follow system: %v", err)
+	}
 }
 
 // applySelection takes a selection the backend stored, from this window,

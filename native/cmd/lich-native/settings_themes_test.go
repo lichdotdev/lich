@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/io/input"
 	"gioui.org/layout"
 
@@ -302,8 +303,10 @@ func TestUseWearsAThemeAtOnceAndSwitchBackUndoesIt(t *testing.T) {
 	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
 	toasts := s.theme.toaster
 	r.draw = func(gtx C, th *ui.Theme) { th.Toaster(toasts).Layout(gtx) }
+	// Nothing stored reads as lich following the OS: both are kept that way.
+	waitForSetting(t, f, followSystemKey+"@", "true")
 	r.clickLabel(t, i18n.T("settings.themesPage.switchBack"))
-	waitForSetting(t, f, themeSettingKey+"@", themeSystem)
+	waitForSetting(t, f, themeSettingKey+"@", themeDark)
 }
 
 // Escape closes the Marketplace when nothing in it took the key: a trial's bar
@@ -391,6 +394,7 @@ func TestRemovingThePackInUseFallsBackToSystem(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.theme.look.choose("rose-test")
+	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
 	s.theme.removeThemes(themeRemoval{name: "Rose Test", ids: []string{"rose-test"}})
 	waitForSetting(t, f, themeSettingKey+"@", themeSystem)
 }
@@ -414,4 +418,68 @@ func TestTheVariantsLineIsWholeInEveryLanguage(t *testing.T) {
 			t.Errorf("%q is cut: %dpx wide in %dpx, the next line %dpx down", line, one.X, at.Dx(), below)
 		}
 	})
+}
+
+// What was stored before the Marketplace wears what it wore, reads as lich
+// following the OS when it was System, and is left as it was until changed.
+func TestStoredSelectionsWearWhatTheyWore(t *testing.T) {
+	themes := []themeEntry{}
+	defs, _ := readThemes([]backend.Theme{bundledTheme(t, themeDark), bundledTheme(t, themeLight), customTheme("rose-test", "Rose Test")}, nil)
+	themes = append(themes, defs...)
+	for _, c := range []struct {
+		stored             string
+		follow, systemDark bool
+		worn, shown        string
+		shownFollow        bool
+	}{
+		{"", false, false, themeLight, themeDark, true},
+		{themeSystem, false, true, themeDark, themeDark, true},
+		{themeSystem, true, false, themeLight, themeDark, true},
+		{"gone", false, false, themeLight, themeDark, true},
+		{themeDark, false, false, themeDark, themeDark, false},
+		{themeDark, true, false, themeLight, themeDark, true},
+		{themeLight, false, true, themeLight, themeLight, false},
+		{"rose-test", true, false, "rose-test", "rose-test", true},
+	} {
+		a := &appearance{themes: themes, selected: c.stored, followSystem: c.follow, systemDark: c.systemDark}
+		v := a.view()
+		if v.resolved.def.ID != c.worn || v.selected != c.shown || v.followSystem != c.shownFollow {
+			t.Errorf("%q follow %v dark %v: wears %q, shows %q follow %v", c.stored, c.follow, c.systemDark, v.resolved.def.ID, v.selected, v.followSystem)
+		}
+		if a.selected != c.stored || a.followSystem != c.follow {
+			t.Errorf("%q: reading it rewrote it to %q, %v", c.stored, a.selected, a.followSystem)
+		}
+	}
+}
+
+func TestTurningAutoOffUnderSystemKeepsTheThemeOnScreen(t *testing.T) {
+	s, _, f := themesFrames(t)
+	s.theme.look.setSystemDark(false)
+	s.theme.look.setFollowSystem(false)
+	waitForSetting(t, f, themeSettingKey+"@", themeLight)
+	waitForSetting(t, f, followSystemKey+"@", "false")
+}
+
+// Settings › Interface chooses among the installed themes and leads to the
+// Marketplace; a theme with no pair says why Auto light/dark is off.
+func TestTheInterfacePageChoosesAThemeAndBrowsesTheRest(t *testing.T) {
+	s, r, f := themesFrames(t)
+	f.themes = append(f.themes, customTheme("rose-test", "Rose Test"))
+	if err := s.theme.look.load(); err != nil {
+		t.Fatal(err)
+	}
+	s.openPage(sectionAppearance, "interface")
+	r.clickLabel(t, lichPackKey)
+	r.clickLabel(t, "Rose Test")
+	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
+	// A select's list stays up on a radio item: a press beside it shuts it.
+	r.click(t, f32.Pt(1100, 700))
+	r.settle(t)
+	if why := i18n.T("settings.themesPage.noLight", i18n.Args{"name": "Rose Test"}); !r.shows(why) {
+		t.Errorf("no %q:\n%s", why, r.drawn())
+	}
+	r.clickLabel(t, i18n.T("settings.themesPage.browse"))
+	if s.section != sectionThemes {
+		t.Errorf("Browse themes opened %q", s.section)
+	}
 }
