@@ -36,10 +36,6 @@ func (s *settingsScreen) resolveMachine(projects []settingsProject) bool {
 	}
 	s.projects = projects
 	s.scope = resolveScope(s.scope, projects, servers)
-	if s.scope == "" && server != "" {
-		s.openServersPage()
-		server = ""
-	}
 	if server == s.shownServer && previous.id == "" {
 		return false
 	}

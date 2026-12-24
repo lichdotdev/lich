@@ -266,6 +266,39 @@ func TestSettingsServerDrop(t *testing.T) {
 	}
 }
 
+func TestSettingsRemoteTabClosed(t *testing.T) {
+	for name, outage := range map[string]bool{"server up": false, "during the outage": true} {
+		t.Run(name, func(t *testing.T) {
+			u, local, box := boxSettings(t)
+			s := u.settings
+			scope := backend.Key("box", "p")
+			r, projects := serverSettingsFrames(u, scope)
+			waitFor(t, "sandbox loaded", func() bool { return s.sandbox.snapshot().loaded })
+			r.frames(3)
+			if outage {
+				u.model.setServerReconnecting("box", true)
+				r.frames(3)
+			}
+			*projects = nil
+			r.frames(3)
+			if outage {
+				if s.scope != scope || !r.shows("Reconnecting to devbox…") {
+					t.Errorf("outage: scope %q, want %q and reconnecting", s.scope, scope)
+				}
+				u.model.setServerReconnecting("box", false)
+				r.frames(4)
+			}
+			if s.scope != serverScope("box") || s.section != sectionSandbox {
+				t.Errorf("closed: %q on %q, want the server's Global", s.section, s.scope)
+			}
+			waitFor(t, "the server's sandbox was read", func() bool { return s.sandbox.snapshot().loaded })
+			s.writeSandbox(sshAgentKey, "true")
+			box.await(t, api.StoreSetSetting.Name)
+			noCall(t, local.gateBackend, api.StoreSetSetting.Name)
+		})
+	}
+}
+
 func TestStoppedServerOpensServers(t *testing.T) {
 	for _, state := range []string{api.ServerDisconnected, api.ServerOutdated, api.ServerFailed} {
 		t.Run(state, func(t *testing.T) {

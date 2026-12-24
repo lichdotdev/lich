@@ -126,17 +126,18 @@ func projectChanges(projectID string, values scopedValues) int {
 	return n
 }
 
-// resolveScope is the remembered scope if its project or server is still
-// open, else this computer's Global.
+// resolveScope is the remembered scope while it is still there, else the
+// Global of its server, else this computer's.
 func resolveScope(scope string, projects []settingsProject, servers []settingsServer) string {
 	for _, p := range projects {
 		if p.id == scope {
 			return scope
 		}
 	}
+	global := serverScope(backend.ServerOf(scope))
 	for _, srv := range servers {
-		if serverScope(srv.id) == scope {
-			return scope
+		if serverScope(srv.id) == global {
+			return global
 		}
 	}
 	return ""
