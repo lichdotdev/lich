@@ -39,7 +39,14 @@
     "reorderFailed": "프로젝트 순서를 바꿀 수 없습니다: {error}"
   },
   "rail": {
-    "agents": "에이전트"
+    "agents": "에이전트",
+    "more": "화면 더 보기",
+    "moveUp": "위로 이동",
+    "moveDown": "아래로 이동",
+    "hide": "숨기기",
+    "reset": "순서 초기화",
+    "hidden": "숨긴 항목",
+    "saveFailed": "앱 레일을 저장하지 못했습니다: {error}"
   },
   "mainMenu": {
     "guides": "가이드",

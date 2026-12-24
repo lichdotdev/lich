@@ -40,7 +40,14 @@
     "reorderFailed": "无法重新排序项目：{error}"
   },
   "rail": {
-    "agents": "智能体"
+    "agents": "智能体",
+    "more": "更多界面",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "hide": "隐藏",
+    "reset": "重置顺序",
+    "hidden": "已隐藏的项目",
+    "saveFailed": "无法保存应用栏：{error}"
   },
   "mainMenu": {
     "guides": "指南",

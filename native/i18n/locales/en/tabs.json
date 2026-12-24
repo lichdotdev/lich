@@ -42,7 +42,14 @@
     "reorderFailed": "Could not reorder the projects: {error}"
   },
   "rail": {
-    "agents": "Agents"
+    "agents": "Agents",
+    "more": "More screens",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "hide": "Hide",
+    "reset": "Reset order",
+    "hidden": "Hidden items",
+    "saveFailed": "Could not save the app rail: {error}"
   },
   "mainMenu": {
     "guides": "Guides",

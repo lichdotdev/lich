@@ -2454,16 +2454,29 @@ the channel it was opened on.
 
 The column on the canvas at the window's left (`rail.go`), 38 wide, no island: 32x28 buttons at `RadiusXL` a
 gutter in from the window's edge and a gutter off the sidebar, 16px icons, `Space(1.5)` apart, the open screen's
-filled with `Accent`. At its top Agents, Pull requests, Services
-(with a project on screen), Usage and one button per extension screen, in the extensions' order
-(`rail_extensions.go`); at its foot Notifications, Extensions, Guides (with the Welcome) and
-Settings. It is the only way into those screens from the chrome: the top bar keeps the lich mark over the rail
-and the project tabs from the stage's edge. Agents leaves any of them. An extension's button is the rail's own,
-its `iconFile` picture in its colors or as a silhouette, and wears an amber dot while the extension restarts, a red
-one once it failed. A window too low for them all scrolls the extensions' buttons alone, with no scrollbar; the
-foot takes its room first. Notifications
-wear an amber dot while something is pending, Extensions a red one while an update is out. Extensions is a
-screen of its own, without Settings' nav.
+filled with `Accent`. It is the only way into those screens from the chrome: the top bar keeps the lich mark over
+the rail and the project tabs from the stage's edge. Agents leaves any of them. An extension's button is the
+rail's own, its `iconFile` picture in its colors or as a silhouette, and wears an amber dot while the extension
+restarts, a red one once it failed. Notifications wear an amber dot while something is pending, Extensions a red
+one while an update is out. Extensions is a screen of its own, without Settings' nav.
+
+It is one list in two groups, the person's to arrange (`rail_layout.go`). By default: at the top Agents, Pull
+requests, Services (with a project on screen), Usage and one button per extension screen; at the foot
+Notifications, Extensions, Guides (with the Welcome) and Settings. A new extension's screen enters at the end of
+the top, and one that left keeps its place.
+
+- **⋯** shows only when the height cannot hold every screen, after the last icon of the top: the top gives way
+  first, from the bottom up, then the foot. Its menu (`rail_menu.go`) opens beside it, 190 wide, a menu's rows:
+  icon, name, dot. The ⋯ wears the worst dot in the menu (red over amber) and is filled while its menu or one of
+  its screens is open.
+- **Drag** any screen, Agents too, inside the rail, inside the menu or between them; where it would land is a
+  dashed slot, and resting on the ⋯ opens the menu. Let go off the rail and the menu, or press Esc, and nothing
+  moved.
+- **Right-click** a button or a menu row (Shift+F10 from the keyboard): Move up, Move down, Hide (every screen but
+  Agents) and, once the order changed, Reset order. Hidden items, a submenu that brings one back to its place, is
+  there and at the end of the ⋯ menu only while something is hidden; the empty rail offers it too. A hidden
+  screen shows no dot, and hiding the open one goes to Agents.
+- The guided tour keeps the button it points at on the rail, hidden or not.
 
 ### The collapsed sidebar
 

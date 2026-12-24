@@ -3,8 +3,6 @@ package main
 import (
 	"image/color"
 
-	"gioui.org/layout"
-
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/extension"
 	"github.com/lichdotdev/lich/native/backend"
@@ -49,35 +47,4 @@ func surfaceDot(th *ui.Theme, status string) (color.NRGBA, bool) {
 		return th.Destructive, true
 	}
 	return color.NRGBA{}, false
-}
-
-// extensionList is the surfaces' buttons, scrolling in what the rail has left
-// between its own.
-func (t *topbar) extensionList(gtx C, on *ui.Theme, f topbarFrame, act *topbarAction) D {
-	buttons := surfaceButtons(f.extensions)
-	return t.surfaces.Layout(gtx, len(buttons), func(gtx C, i int) D {
-		b := buttons[i]
-		click := t.surfaceClick(b.key)
-		if click.Clicked(gtx) {
-			act.extension = b.key
-		}
-		e := railEntry{click: click, icon: surfaceGlyph(b.icon), key: extensionItemID(b.key), hint: b.title, on: f.extension == b.key}
-		if img := f.surfaceImages[b.key]; img != nil {
-			e.icon = img
-		}
-		e.dot, _ = surfaceDot(on, b.status)
-		return layout.Inset{Top: appRailGap}.Layout(gtx, func(gtx C) D { return t.railButton(gtx, on, e) })
-	})
-}
-
-func (t *topbar) surfaceClick(k extensionKey) *ui.Clickable {
-	if t.surfaceClicks == nil {
-		t.surfaceClicks = map[extensionKey]*ui.Clickable{}
-	}
-	c, ok := t.surfaceClicks[k]
-	if !ok {
-		c = new(ui.Clickable)
-		t.surfaceClicks[k] = c
-	}
-	return c
 }
