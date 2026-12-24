@@ -1833,7 +1833,7 @@ rows, never on them. Every screen body follows its rows (see the
 island's edge), Settings included: the pane insets `settingsPanePadX` (8px) and a row, a heading, a note or a
 card another `rowPadX` (8px, `bodyInset`), so the header's title, every label and every provider mark start at
 16 from the pane's edge. Escape closes Settings, once no dialog, menu, hotkey recording or theme trial takes
-it, and from the search once it is empty.
+it; while the search is open it closes the search first.
 
 ### Settings
 
@@ -1845,7 +1845,8 @@ A section whose rows fall into groups gives each group an entry and a page of it
 General is Language, Window and Notifications; Appearance is Interface, Themes, Terminal (its font, its size
 and Copy on select) and Footer. The entry is named after the group, the page's title is that name, and the page draws no
 group heading under it. A section with a structure of its own (Providers, Sandbox, Extensions, Services, Version
-Control, Hotkeys, Updates, Help) stays one entry. A search result's path names the section and the group.
+Control, Hotkeys, Updates, Help) stays one entry. A search result's path is its nav group and its page
+("Appearance › Editor"); a provider's block names Providers and the provider, Updates and Help stand alone.
 
 The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
 they start on the title's line; the
@@ -1870,24 +1871,41 @@ A project's scope draws only what that project can change. A row only Global set
 Open Global (outline, `SizeSM`) at its right (`globalElsewhere`). A page with nothing a project sets is that line
 alone. The pane has no intro sentence under its title in a project; the scope lines say it.
 
-Ctrl+F (Cmd+F on macOS) focuses the search field while Settings is open, and its key cap sits at the field's
-right end while the field is empty. It is Settings' own key, not a window hotkey, and not in the Hotkeys table.
+Ctrl+F (Cmd+F on macOS) opens the search while Settings is open. It is Settings' own key, not a window hotkey,
+and not in the Hotkeys table.
 
 #### The scope selector
 
-The nav's top is the scope being edited, as one line of two (`settings_scope_menu.go`): the name over a muted
-mono line, then what runs there and the chevrons, on the nav's hover fill while hovered or open, with no border.
-Global's line is "Every project", or "This computer" once a server is listed, since without it Global and a
-server would read alike; a project's is its path, its last parts behind "…" (`shortPath`); a server's is its ssh
-destination, in full. What runs is
-the pixel mark of each provider its sessions run, once each and at most four, at the sidebar's 1dp a cell, led
-by the sidebar's souls while one of them is mid-turn. The menu, on `Popover` and as wide as the trigger, holds
-Global, then each server the window reaches now (a reconnecting one is left out) in that shape, space, a
-"Projects" heading in the nav's label style only when both servers and projects are listed, then every open
-project in that same shape, with how many settings it changed as a muted mono number after its marks ("· 1") and
-the check on the scope being edited. A remote project carries its server's name in mono before its own. A project
-has no color here or anywhere: the pane names the scope in a pill of its name alone (`scopePill`), a server's as
-well.
+The nav's top is the scope being edited, one line of 28 on the raised fill (`settings_scope_menu.go`): the
+kind's icon (`globe`, `server`, `folder`) on the rows' icon column, the name in medium and the chevrons, the
+active fill while pointed at or open. Beside it a 28 square opens the search, its shortcut in the tooltip. No
+path and nothing about what runs there: the line picks where a setting applies.
+
+The search takes that line: the icon on the icon column, the text where a row's label starts and × at the end.
+Escape or × gives the scope back and clears the text, whether or not anything was typed; the next Escape closes
+Settings. With text, the results take the whole column, the foot's entries gone: each hit's title over its muted path,
+the first 8 under the field, with no count.
+
+The menu, on `Popover` and as wide as the nav's inside, holds Global and each server the window reaches now (a
+reconnecting one is left out), a menu line, then every open project: rows of 26, radius 6, the active fill on
+the scope being edited and under the pointer, a check on the former. At its right end a row says only what
+helps to choose: "This computer" on Global once a server is listed, a remote project's server, or how many
+settings a project of this computer changed (a remote one shows its server, which tells it from a namesake; its
+nav counts the changes). The row's tooltip is where the scope is: a project's path, under its server's name for
+a remote one, or a server's ssh destination. The scope's line has the same tooltip, "Scope" on this computer's
+Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
+name alone (`scopePill`), a server's as well. The menu keeps to the window and scrolls, opening with the current
+scope in view. The note at a row's end is muted, on the active row too.
+
+The nav's count is a gray pill (`TallyBadge`): amber is for someone waiting. Only a project's nav counts
+settings, the ones it changed; a Global's page already says who overrides each row. In a Global, Skills, MCP
+servers and Plugins count what appeared on the machine since the last visit.
+
+A project's nav has only the pages it can change (Providers, MCP servers, Plugins, Sandbox, Browser, Version
+Control, Services), and no note under them. A scope that lacks the open page shows Providers' list; a search result it
+cannot show, a page or a row it lacks, opens in the Global of its machine, or this computer's where the server
+has no such page. While a project's server is out of reach, a result that would open that server's Global is not
+listed and the page's last line has no Open Global: neither ever falls back to this computer's.
 
 A server's scope is that machine's own Global, and it draws what a lich holds: Providers (with profiles and
 sign-in), Subagents, Skills, MCP servers, Plugins, Sandbox and Version control. What belongs to this window

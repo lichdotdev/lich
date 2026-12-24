@@ -16,10 +16,6 @@
   },
   "settings": {
     "search": "Buscar",
-    "resultCount": {
-      "one": "{count} configuração",
-      "other": "{count} configurações"
-    },
     "noMatch": "Nada corresponde a {query}. A busca lê o nome de cada configuração, não os valores delas.",
     "section": {
       "appearance": "Aparência",
@@ -524,10 +520,11 @@
   "settingsNav": {
     "scopeLabel": "Escopo",
     "scopeGlobal": "Global",
-    "everyProject": "Todos os projetos",
     "thisComputer": "Este computador",
-    "scopeProjects": "Projetos",
-    "scopeNote": "Só as configurações que um projeto pode mudar ficam ativas. As demais são iguais em todo lugar.",
+    "changed": {
+      "one": "{count} alterada",
+      "other": "{count} alteradas"
+    },
     "groupAgents": "Agentes",
     "groupWorkspace": "Espaço de trabalho"
   },

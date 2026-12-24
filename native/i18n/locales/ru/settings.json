@@ -16,12 +16,6 @@
   },
   "settings": {
     "search": "Поиск",
-    "resultCount": {
-      "one": "{count} настройка",
-      "few": "{count} настройки",
-      "many": "{count} настроек",
-      "other": "{count} настройки"
-    },
     "noMatch": "По запросу {query} ничего нет. Поиск идёт по названиям настроек, а не по их значениям.",
     "section": {
       "appearance": "Оформление",
@@ -538,10 +532,13 @@
   "settingsNav": {
     "scopeLabel": "Область",
     "scopeGlobal": "Глобальные",
-    "everyProject": "Все проекты",
-    "thisComputer": "Этот компьютер",
-    "scopeProjects": "Проекты",
-    "scopeNote": "Включены только настройки, которые проект может менять. Остальные везде одинаковы.",
+    "thisComputer": "Этот ПК",
+    "changed": {
+      "one": "{count} изменение",
+      "few": "{count} изменения",
+      "many": "{count} изменений",
+      "other": "{count} изменения"
+    },
     "groupAgents": "Агенты",
     "groupWorkspace": "Рабочее пространство"
   },

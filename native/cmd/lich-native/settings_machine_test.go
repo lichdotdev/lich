@@ -38,8 +38,8 @@ func TestTheScopeMenuListsTheServers(t *testing.T) {
 	if want := []string{"", serverScope("box"), "p", backend.Key("box", "p")}; !slices.Equal(ids, want) {
 		t.Errorf("scope entries %q, want %q", ids, want)
 	}
-	if got := s.scopeLine(settingsProject{}); got != "This computer" {
-		t.Errorf("Global's line is %q with a server listed", got)
+	if got := s.scopeNote(settingsProject{}, nil); got != "This computer" {
+		t.Errorf("Global's note is %q with a server listed", got)
 	}
 	u.model.setServerReconnecting("box", true)
 	if got := s.scopeServers(); len(got) != 0 {
@@ -113,8 +113,8 @@ func TestTheLocalBookReadsOnlyItsOwnProjects(t *testing.T) {
 	}
 }
 
-// Window-only pages exist only in this computer's Global; a project of either
-// machine keeps them, dimmed as before.
+// Window-only pages exist only in this computer's Global: neither a server's
+// nor a project of either machine has them.
 func TestWindowPagesStayOnThisComputer(t *testing.T) {
 	server := serverScope("box")
 	for _, c := range []struct {
@@ -128,7 +128,8 @@ func TestWindowPagesStayOnThisComputer(t *testing.T) {
 		{sectionProviders, server, true},
 		{sectionSandbox, server, true},
 		{sectionVersionControl, server, true},
-		{sectionAppearance, backend.Key("box", "p"), true},
+		{sectionAppearance, backend.Key("box", "p"), false},
+		{sectionServices, backend.Key("box", "p"), true},
 	} {
 		if got := shownIn(c.section, c.scope); got != c.want {
 			t.Errorf("shownIn(%s, %q) = %v, want %v", c.section, c.scope, got, c.want)

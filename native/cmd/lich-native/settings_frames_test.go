@@ -70,13 +70,14 @@ func TestAProjectLeavesOutWhatOnlyGlobalSets(t *testing.T) {
 	}
 }
 
-// TestAPageWithNothingAProjectSetsSaysSo: a page whose every row is global
-// draws only the foot from a project.
+// TestAPageWithNothingAProjectSetsSaysSo: Sandbox is in a project's nav for
+// its grants; where the machine cannot confine, every row left is global and
+// the page is the foot alone.
 func TestAPageWithNothingAProjectSetsSaysSo(t *testing.T) {
-	s, r := settingsFrames(t, sectionGeneral+"/window")
+	s, r := settingsFrames(t, sectionSandbox)
 	s.scope = "pg"
 	r.settle(t)
-	if r.shows(i18n.T("settings.closeSetting.title")) || !r.shows(i18n.T("settings.settingsRow.allGlobal")) {
+	if r.shows(i18n.T("settings.sandboxSettings.confinedTitle")) || !r.shows(i18n.T("settings.settingsRow.allGlobal")) {
 		t.Errorf("drawn: %s", r.drawn())
 	}
 }

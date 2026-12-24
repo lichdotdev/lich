@@ -302,11 +302,11 @@ func TestProviderKeysAreScopedAndCountedPerProject(t *testing.T) {
 		t.Error("the default provider is not read per project")
 	}
 	values := scopedValues{providerDefaultKey: {"pg": "codex"}, "provider.codex.bin": {"pg": "/opt/codex"}}
-	if got := sectionBadge(sectionByID(sectionProviders), "pg", openTabs, values); got != 2 {
+	if got := sectionBadge(sectionByID(sectionProviders), "pg", values); got != 2 {
 		t.Errorf("Providers badge = %d, want the default and the binary", got)
 	}
-	if got := sectionBadge(sectionByID(sectionProviders), "", openTabs, values); got != 2 {
-		t.Errorf("Providers from Global = %d, want 2 rows overridden somewhere", got)
+	if got := sectionBadge(sectionByID(sectionProviders), "", values); got != 0 {
+		t.Errorf("Providers from Global = %d, want no count: only a project's nav has one", got)
 	}
 }
 

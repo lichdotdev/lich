@@ -7,6 +7,7 @@ import (
 
 	"gioui.org/layout"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -74,21 +75,30 @@ func (s *settingsScreen) shows(id, scope string) bool {
 	return l.Supported
 }
 
-// leaveBrowser takes Settings off the Browser page in a scope without one. A
-// project whose answer is on its way keeps it.
-func (s *settingsScreen) leaveBrowser() {
-	if s.section != sectionBrowser || s.shows(sectionBrowser, s.scope) {
+// leaveHiddenPage takes Settings off a page the scope does not have. A project
+// whose answer about its Browser page is on its way keeps it.
+func (s *settingsScreen) leaveHiddenPage() {
+	if s.section == sectionExtensions || s.shows(s.section, s.scope) {
 		return
 	}
-	if _, known := s.browser.store.of(s.scope); known || !s.inProject() || s.shownServer != "" {
-		s.section, s.page = defaultSection, ""
+	if s.section == sectionBrowser && s.inProject() && s.shownServer == "" {
+		if _, known := s.browser.store.of(s.scope); !known {
+			return
+		}
 	}
+	s.section, s.page, s.providers.open = defaultSection, "", ""
 }
 
 // searchHits are the search's results this scope has a page for.
 func (s *settingsScreen) searchHits() []settingHit {
 	hits := searchSettings(s.nav.query.Text(), s.providers.snapshot().launchEnabled()...)
-	return slices.DeleteFunc(hits, func(h settingHit) bool { return h.section == sectionBrowser && !s.shows(h.section, s.scope) })
+	return slices.DeleteFunc(hits, func(h settingHit) bool {
+		// Browser has no Global to open instead.
+		if h.section == sectionBrowser {
+			return !s.shows(h.section, s.scope)
+		}
+		return s.leaves(h) && !s.reachable(backend.ServerOf(s.globalFor(h.section)))
+	})
 }
 
 func (s *settingsScreen) loadLogins(projects []settingsProject) {

@@ -138,11 +138,11 @@ func providerEntries() []settingEntry {
 			settingEntry{titleKey: "settings.settingsProfiles.profilesTitle", alsoKey: p.words.profilesAlsoKey, perProvider: true, onlyFor: []string{p.kind}})
 	}
 	return append(entries, []settingEntry{
-		{titleKey: "settings.planUsageSetting.title", alsoKey: "settings.planUsageSetting.searchWords", perProvider: true},
-		{titleKey: "settings.providerBinary.title", alsoKey: "settings.providerBinary.searchWords", perProvider: true},
+		{titleKey: "settings.planUsageSetting.title", alsoKey: "settings.planUsageSetting.searchWords", perProvider: true, inProject: true},
+		{titleKey: "settings.providerBinary.title", alsoKey: "settings.providerBinary.searchWords", perProvider: true, inProject: true},
 		{titleKey: "settings.providerBinSettings.skipTitle", alsoKey: "settings.providerBinSettings.skipSearchWords", perProvider: true, onlyFor: kindsWhere(hasSkipFlag)},
-		{titleKey: "settings.chatPrefSetting.modelTitle", alsoKey: "settings.chatPrefSetting.modelSearchWords", perProvider: true, onlyFor: kindsWhere(hasChatPrefs)},
-		{titleKey: "settings.chatPrefSetting.effortTitle", alsoKey: "settings.chatPrefSetting.effortSearchWords", perProvider: true, onlyFor: kindsWhere(hasChatPrefs)},
+		{titleKey: "settings.chatPrefSetting.modelTitle", alsoKey: "settings.chatPrefSetting.modelSearchWords", perProvider: true, inProject: true, onlyFor: kindsWhere(hasChatPrefs)},
+		{titleKey: "settings.chatPrefSetting.effortTitle", alsoKey: "settings.chatPrefSetting.effortSearchWords", perProvider: true, inProject: true, onlyFor: kindsWhere(hasChatPrefs)},
 		{titleKey: "settings.ultracodeSetting.title", alsoKey: "settings.ultracodeSetting.searchWords", perProvider: true, onlyFor: kindsWhere(supportsUltracode)},
 		{titleKey: "settings.pasteUnfoldSetting.title", alsoKey: "settings.pasteUnfoldSetting.searchWords", perProvider: true, onlyFor: kindsWhere(hasPasteUnfold)},
 		{titleKey: "settings.restoreSetting.title", alsoKey: "settings.restoreSetting.searchWords", perProvider: true, onlyFor: kindsWhere(canResume)},
