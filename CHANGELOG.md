@@ -123,6 +123,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The dock's scrollbar no longer covers or pushes what you read.** In the Code tab's tree and search, the comments to send and the Artifacts tab, the bar now stands in the margin beside the content.
 - **The install confirmation of an extension no longer changes under you.** A folder chosen late, with the confirmation already open, is ignored, so Install takes exactly what is on screen.
 - **Settings stays on the selected server if the connection drops.** The settings return when it reconnects. If it stops trying, Open Servers takes you to the connection details.
 - **A disconnected server's project can no longer change this computer's settings.** While the server is out of reach, Settings leaves out Open Global and the search results that live in that server's Global.

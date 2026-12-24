@@ -19,6 +19,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/lich/native/backend"
@@ -382,7 +383,7 @@ func (f *fileEditor) editable() bool {
 func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 	switch f.kind {
 	case blobImage:
-		return th.ScrollArea(&f.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
+		return f.readScroll(th, &f.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
 			return f.readInset(editorTextColumn).Layout(gtx, func(gtx C) D { return f.image.layout(gtx, th) })
 		}), nil
 	case blobPDF:
@@ -412,6 +413,17 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 		layout.Flexed(1, func(gtx C) D { return f.markdownBody(gtx, th) }),
 	)
 	return d, viewErr
+}
+
+// readScroll is the list what is only read scrolls in. Where edge is set, as
+// the dock sets it, the bar stands in that margin instead of taking a lane.
+func (f *fileEditor) readScroll(th *ui.Theme, state *widget.List) ui.ListStyle {
+	list := th.ScrollArea(state)
+	if f.edge != 0 {
+		list.AnchorStrategy = material.Overlay
+		list.Track.MinorPadding = (f.edge - list.Indicator.MinorWidth) / 2
+	}
+	return list
 }
 
 // editorTextColumn is where the editor's words start, from the island's edge: its

@@ -95,7 +95,7 @@ func (p *fileEditor) markdownBody(gtx C, th *ui.Theme) D {
 		inset.Left, inset.Right = p.edge, p.edge
 	}
 	viewport := gtx.Constraints.Max.Y
-	return th.ScrollArea(&p.md.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
+	return p.readScroll(th, &p.md.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
 		window := markdown.ViewportWindow(p.md.scroll.Position.Offset-gtx.Dp(inset.Top), viewport)
 		return inset.Layout(gtx, func(gtx C) D {
 			full := gtx.Constraints.Max.X

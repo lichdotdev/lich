@@ -134,21 +134,24 @@ func (c *codeTab) listingNote() string {
 func (c *codeTab) resultsView(gtx C, th *ui.Theme, rows []searchRow, shown []string, groups []searchGroup, settled string) D {
 	c.hitInput(gtx, shown, groups)
 	typed := strings.TrimSpace(c.query.Text())
-	return th.ScrollArea(&c.hits.list).Layout(gtx, len(rows), func(gtx C, i int) D {
-		r := rows[i]
-		switch r.kind {
-		case resultSection:
-			return sectionHeader(gtx, th, r.text, r.count)
-		case resultNote:
-			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx,
-				th.Text(ui.TextXS, r.text).Muted().Layout)
-		case resultFile:
-			return c.fileRow(gtx, th, r.hit, r.path, typed)
-		case resultGroup:
-			return hitGroupHeader(gtx, th, *r.group)
+	lines := make([]layout.Widget, len(rows))
+	for i, r := range rows {
+		lines[i] = func(gtx C) D {
+			switch r.kind {
+			case resultSection:
+				return sectionHeader(gtx, th, r.text, r.count)
+			case resultNote:
+				return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx,
+					th.Text(ui.TextXS, r.text).Muted().Layout)
+			case resultFile:
+				return c.fileRow(gtx, th, r.hit, r.path, typed)
+			case resultGroup:
+				return hitGroupHeader(gtx, th, *r.group)
+			}
+			return c.hitRow(gtx, th, r.hit, flatHit(groups, r.hit-len(shown)), settled)
 		}
-		return c.hitRow(gtx, th, r.hit, flatHit(groups, r.hit-len(shown)), settled)
-	})
+	}
+	return layout.Inset{Right: botMargin}.Layout(gtx, func(gtx C) D { return scrolled(gtx, th, &c.hits.list, lines) })
 }
 
 // searchRows lays the two sections out as rows and sizes the clickables of
