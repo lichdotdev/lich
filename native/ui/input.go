@@ -442,10 +442,13 @@ type inputFocusTag struct{ editor *widget.Editor }
 func inputFocusOnPress(gtx C, editor *widget.Editor, size image.Point) {
 	tag := inputFocusTag{editor}
 	for {
-		if _, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press | pointer.Release}); !ok {
+		ev, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press | pointer.Release})
+		if !ok {
 			break
 		}
-		gtx.Execute(key.FocusCmd{Tag: editor})
+		if e, ok := ev.(pointer.Event); ok && e.Kind == pointer.Press {
+			gtx.Execute(key.FocusCmd{Tag: editor})
+		}
 	}
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	pointer.CursorText.Add(gtx.Ops)

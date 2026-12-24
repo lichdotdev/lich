@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"testing"
 	"time"
@@ -29,6 +30,18 @@ func (g *escapeRig) frame() {
 	g.root.Layout(gtx, func(gtx C) D { g.body(gtx); return D{Size: g.size} })
 	g.router.Frame(&g.ops)
 	g.now = g.now.Add(time.Second)
+}
+
+// settle draws the frames asked for, as the window does, until none is.
+func (g *escapeRig) settle(t *testing.T) {
+	t.Helper()
+	for range 20 {
+		g.frame()
+		if _, wake := g.router.WakeupTime(); !wake {
+			return
+		}
+	}
+	t.Fatal("the window never went still")
 }
 
 func (g *escapeRig) escape() {
@@ -184,5 +197,81 @@ func TestEscapeClosesADialogOverAPanelFirst(t *testing.T) {
 	g.escape()
 	if p.Opened() {
 		t.Error("second Escape left the panel open")
+	}
+}
+
+// A dialog opened over a popup by a shortcut, as the palette is, takes the
+// focus with it when it closes; the popup under it takes it back, and never
+// from the dialog or from a field.
+func TestAPopupTakesTheKeyboardBackFromADialogThatClosed(t *testing.T) {
+	th := testTheme()
+	th.Overlays = &OverlayCount{}
+	cases := map[string]func(root *Root) (layout func(gtx C), open func(), opened func() bool){
+		"menu": func(root *Root) (func(gtx C), func(), func() bool) {
+			var s MenuState
+			return func(gtx C) { th.DropdownMenu(root, &s, []MenuEntry{{Label: "A"}}).Layout(gtx, trigger) },
+				func() { s.OpenAt(image.Point{}) }, s.Opened
+		},
+		"panel": func(root *Root) (func(gtx C), func(), func() bool) {
+			var s DropdownPanelState
+			return func(gtx C) {
+				th.DropdownPanel(root, &s, dropdownWidth, func(gtx C, _ *Theme) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} }).Layout(gtx, trigger)
+			}, func() { s.OpenAt(image.Point{}) }, s.Opened
+		},
+	}
+	for name, build := range cases {
+		for _, popupFirst := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, laid out first %v", name, popupFirst), func(t *testing.T) {
+				g := newEscapeRig()
+				popup, open, opened := build(&g.root)
+				var s DialogState
+				var field widget.Editor
+				shown, asked := false, false
+				dialog := func(gtx C) {
+					if !shown && !s.Animating(gtx) {
+						return
+					}
+					d := th.Dialog(&s, shown, "", "")
+					d.Raw = func(gtx C) D {
+						if asked {
+							gtx.Execute(key.FocusCmd{Tag: &field})
+							asked = false
+						}
+						return th.Input(&field, "").Layout(gtx)
+					}
+					if d.Layout(gtx) {
+						shown = false
+					}
+				}
+				g.body = func(gtx C) {
+					th.Overlays.Frame()
+					defer th.Overlays.Settle(gtx)
+					if popupFirst {
+						popup(gtx)
+						dialog(gtx)
+						return
+					}
+					dialog(gtx)
+					popup(gtx)
+				}
+				g.frame()
+				open()
+				g.settle(t)
+				shown, asked = true, true
+				for range 4 {
+					g.frame()
+					if !g.router.Source().Focused(&field) {
+						t.Fatal("the popup took the focus from the dialog's field")
+					}
+				}
+				shown = false
+				g.settle(t)
+				g.press(key.NameEscape)
+				g.settle(t)
+				if opened() {
+					t.Error("Escape no longer closes the popup")
+				}
+			})
+		}
 	}
 }

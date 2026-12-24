@@ -157,7 +157,8 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	defer op.Offset(s.origin.Mul(-1)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Constraints{Max: p.Root.window}
 	s.backdrop.layout(gtx, p.Root.window)
-	if s.focus {
+	// Nobody holds the focus once a dialog over the panel took it and closed.
+	if s.focus || gtx.Focused(nil) {
 		gtx.Execute(key.FocusCmd{Tag: &s.backdrop})
 		s.focus = false
 	}

@@ -70,40 +70,59 @@ func TestAddServerNameKeepsFocusFromTheTerminal(t *testing.T) {
 	}
 }
 
-// Escape closes the notifications over a session: the terminal under them kept
-// the keyboard, took the Escape, and left them to swallow the next click.
-func TestEscapeClosesThePanelOverATerminal(t *testing.T) {
-	terminalTag := new(int)
-	u := keysWindow()
-	bell := &u.topbar.bell.popover
-	rig := newFrameRig(image.Pt(1000, 800), func(gtx C, th *ui.Theme) {
-		u.root.Layout(gtx, func(gtx C) D {
-			if u.terminalTakesKeys(gtx) && !gtx.Focused(terminalTag) {
-				gtx.Execute(key.FocusCmd{Tag: terminalTag})
+// Escape closes a panel or a menu over a session, as the notifications and the
+// guides: the terminal under them kept the keyboard, took the Escape, and left
+// them to swallow the next click.
+func TestEscapeClosesThePopupOverATerminal(t *testing.T) {
+	for name, build := range map[string]func(u *window) (layout func(gtx C, th *ui.Theme) D, open func(), opened func() bool){
+		"panel": func(u *window) (func(gtx C, th *ui.Theme) D, func(), func() bool) {
+			bell := &u.topbar.bell.popover
+			return func(gtx C, th *ui.Theme) D {
+				return th.DropdownPanel(&u.root, bell, bellWidth, func(gtx C, th *ui.Theme) D { return D{Size: image.Pt(100, 40)} }).
+					Layout(gtx, func(C) D { return D{Size: image.Pt(20, 20)} })
+			}, func() { bell.OpenAt(image.Pt(10, 10)) }, bell.Opened
+		},
+		"menu": func(u *window) (func(gtx C, th *ui.Theme) D, func(), func() bool) {
+			guides := &u.topbar.menu
+			return func(gtx C, th *ui.Theme) D {
+				return th.DropdownMenu(&u.root, guides, []ui.MenuEntry{{Label: "A"}}).
+					Layout(gtx, func(C) D { return D{Size: image.Pt(20, 20)} })
+			}, func() { guides.OpenAt(image.Pt(10, 10)) }, guides.Opened
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			terminalTag := new(int)
+			u := keysWindow()
+			popup, open, opened := build(u)
+			rig := newFrameRig(image.Pt(1000, 800), func(gtx C, th *ui.Theme) {
+				u.root.Layout(gtx, func(gtx C) D {
+					if u.terminalTakesKeys(gtx) && !gtx.Focused(terminalTag) {
+						gtx.Execute(key.FocusCmd{Tag: terminalTag})
+					}
+					for {
+						if _, ok := gtx.Event(key.FocusFilter{Target: terminalTag}, key.Filter{Focus: terminalTag}); !ok {
+							break
+						}
+					}
+					event.Op(gtx.Ops, terminalTag)
+					popup(gtx, th)
+					return D{Size: gtx.Constraints.Max}
+				})
+			})
+			rig.frame()
+			open()
+			rig.frame()
+			rig.frame()
+			rig.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+			rig.frame()
+			if opened() {
+				t.Error("Escape did not reach the open popup")
 			}
-			for {
-				if _, ok := gtx.Event(key.FocusFilter{Target: terminalTag}, key.Filter{Focus: terminalTag}); !ok {
-					break
-				}
+			rig.frame()
+			if !rig.router.Source().Focused(terminalTag) {
+				t.Error("the terminal did not take the keyboard back")
 			}
-			event.Op(gtx.Ops, terminalTag)
-			th.DropdownPanel(&u.root, bell, bellWidth, func(gtx C, th *ui.Theme) D { return D{Size: image.Pt(100, 40)} }).
-				Layout(gtx, func(C) D { return D{Size: image.Pt(20, 20)} })
-			return D{Size: gtx.Constraints.Max}
 		})
-	})
-	rig.frame()
-	bell.OpenAt(image.Pt(10, 10))
-	rig.frame()
-	rig.frame()
-	rig.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
-	rig.frame()
-	if bell.Opened() {
-		t.Error("Escape did not reach the open panel")
-	}
-	rig.frame()
-	if !rig.router.Source().Focused(terminalTag) {
-		t.Error("the terminal did not take the keyboard back")
 	}
 }
 

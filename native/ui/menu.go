@@ -505,7 +505,8 @@ func (m menuCore) drawOverlay(gtx C) {
 	defer op.Offset(m.s.origin.Mul(-1)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Constraints{Max: m.root.window}
 	m.s.backdrop.layout(gtx, m.root.window)
-	if m.s.focus {
+	// Nobody holds the focus once a dialog over the menu took it and closed.
+	if m.s.focus || gtx.Focused(nil) {
 		gtx.Execute(key.FocusCmd{Tag: &m.s.backdrop})
 		m.s.focus = false
 	}

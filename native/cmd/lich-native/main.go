@@ -855,6 +855,7 @@ func (u *window) layout(gtx C) error {
 		return D{Size: gtx.Constraints.Max}
 	}
 	u.root.Layout(gtx, func(gtx C) D { return u.tour.Layout(gtx, content) })
+	u.theme.Overlays.Settle(gtx)
 	u.settings.worktrees.store.follow(u.settings.worktreeProjects())
 	u.extension.settle()
 	pointerArea.Pop()

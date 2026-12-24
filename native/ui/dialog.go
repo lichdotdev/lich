@@ -139,6 +139,15 @@ type OverlayCount struct {
 // Frame closes a frame's count; call it once a frame, before the overlays.
 func (c *OverlayCount) Frame() { c.last, c.shown, c.boxes = c.shown, 0, c.boxes[:0] }
 
+// Settle asks for one more frame when this one shows fewer than the last did;
+// call it once a frame, after the overlays. The focus leaves with a dialog as
+// its last frame ends, and what was under it takes it back in the next.
+func (c *OverlayCount) Settle(gtx C) {
+	if c.shown < c.last {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+}
+
 // Boxes are where this frame's dialog panels landed, in window coordinates:
 // what a native window over the window's content has to leave uncovered for
 // them to show, as Root.Popups are for menus.

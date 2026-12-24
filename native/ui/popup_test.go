@@ -234,19 +234,26 @@ func TestTheClickAfterOneOnADialogsGroundIsNotLost(t *testing.T) {
 // What closes a menu or a panel draws one more frame: its trigger may have been
 // laid out lit in this one, and what was under it takes the keyboard back.
 func TestAClosedPanelAsksForTheNextFrame(t *testing.T) {
-	g, s, frame := openPanel(t, 400, false, func(gtx C, _ *Theme) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} })
+	g, th := newEscapeRig(), testTheme()
+	var s DropdownPanelState
+	g.body = func(gtx C) {
+		th.DropdownPanel(&g.root, &s, dropdownWidth, func(gtx C, _ *Theme) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} }).Layout(gtx, trigger)
+	}
+	g.frame()
+	s.OpenAt(triggerAt)
+	g.settle(t)
 	if !g.root.MenuOpen() {
 		t.Error("an open panel is not told as open")
 	}
 	g.press(key.NameEscape)
-	frame()
+	g.frame()
 	if s.Opened() {
 		t.Fatal("Escape did not close the panel")
 	}
 	if _, wake := g.router.WakeupTime(); !wake {
 		t.Error("the frame that closed the panel asked for no next frame")
 	}
-	frame()
+	g.frame()
 	if g.root.MenuOpen() {
 		t.Error("a closed panel is told as open")
 	}
@@ -286,5 +293,30 @@ func TestTheClickAfterOneOnAFieldInAPanelIsNotLost(t *testing.T) {
 	g.frame()
 	if clicks != 1 {
 		t.Errorf("the row under the field heard %d clicks, want 1", clicks)
+	}
+}
+
+// The same for a click on a tooltip's trigger that answers none, in a panel.
+func TestTheClickAfterOneOnATooltipInAPanelIsNotLost(t *testing.T) {
+	g, th := newEscapeRig(), testTheme()
+	var s DropdownPanelState
+	var tip Tooltip
+	g.body = func(gtx C) {
+		gtx.Execute(op.InvalidateCmd{})
+		th.DropdownPanel(&g.root, &s, dropdownWidth, func(gtx C, th *Theme) D {
+			return th.Tooltip(&g.root, &tip, "x").Layout(gtx, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, 40)} })
+		}).Layout(gtx, trigger)
+	}
+	g.frame()
+	s.OpenAt(triggerAt)
+	g.frame()
+	g.frame()
+	g.click(pointer.ButtonPrimary, s.Box().Min.Add(image.Pt(20, 20)))
+	g.frame()
+	g.frame()
+	g.click(pointer.ButtonPrimary, image.Pt(790, 590))
+	g.frame()
+	if s.Opened() {
+		t.Error("the click outside after it was lost")
 	}
 }
