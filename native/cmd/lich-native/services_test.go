@@ -67,7 +67,7 @@ func TestServiceGlyphWearsItsStateTone(t *testing.T) {
 	th := &ui.Theme{Palette: ui.Dark}
 	for state, want := range map[string]color.NRGBA{
 		api.ServiceRunning:  th.TonePass,
-		api.ServiceStopping: th.TonePass,
+		api.ServiceStopping: th.ToneWait,
 		api.ServiceFailed:   th.Destructive,
 		api.ServiceStopped:  th.Dim(),
 	} {

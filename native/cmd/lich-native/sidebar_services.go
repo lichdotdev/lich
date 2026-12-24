@@ -80,13 +80,16 @@ func servicesHint(t servicesTally) string {
 	return i18n.T("sidebar.services.railHint", i18n.Args{"up": strconv.Itoa(t.up), "total": strconv.Itoa(t.total)})
 }
 
-// serviceGlyphInk is a row's glyph in its state's tone: TonePass while it is
-// up, Destructive once it failed, dim while it is down.
+// serviceGlyphInk is a row's glyph in its state's tone: TonePass while it
+// runs, ToneWait while it stops, Destructive once it failed, dim while it is
+// down.
 func serviceGlyphInk(th *ui.Theme, v backend.Service) color.NRGBA {
-	switch {
-	case serviceUp(v):
+	switch v.State {
+	case api.ServiceRunning:
 		return th.TonePass
-	case v.State == api.ServiceFailed:
+	case api.ServiceStopping:
+		return th.ToneWait
+	case api.ServiceFailed:
 		return th.Destructive
 	}
 	return th.Dim()

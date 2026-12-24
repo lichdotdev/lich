@@ -2288,9 +2288,9 @@ first; a service that fails while the screen is up takes nothing from the one be
 A project with none shows the empty state with New service, centred in the island, and the header drops its own.
 
 A service is a list row (`ui.RowHeight`), `Space(0.5)` from the next: its glyph in its state's tone (`TonePass`
-while it is up, `Destructive` once it failed, `th.Dim` while it is down), the name (muted while it is down), and
-at the end, in mono, the port of the address it printed (the host where the address has none), or muted nothing
-while it is down, or its exit code in `Destructive`. Under the pointer, or with its menu open, the `⋯` takes the
+while it runs, `ToneWait` while it stops, `Destructive` once it failed, `th.Dim` while it is down), the name
+(muted while it is down), and at the end, in mono, the muted port of the address it printed (the host where the
+address has none) or its exit code in `Destructive`, nothing while it is down. Under the pointer, or with its menu open, the `⋯` takes the
 end's place, as the souls spinner does while it stops, with no word. No dot: the glyph is the state. No button on
 the row: its actions are its menu; a click shows it. The list scrolls.
 
