@@ -36,11 +36,13 @@ type stallWatch struct {
 	// only the watcher reads or writes it.
 	reported int64
 	logf     func(format string, args ...any)
+	// load is what else the machine was doing, "" for nothing to say.
+	load func(context.Context) string
 }
 
 func newStallWatch() *stallWatch {
 	start := time.Now()
-	s := &stallWatch{now: func() time.Duration { return time.Since(start) }, reported: notHandling, logf: log.Printf}
+	s := &stallWatch{now: func() time.Duration { return time.Since(start) }, reported: notHandling, logf: log.Printf, load: machineLoad}
 	s.handlingSince.Store(notHandling)
 	return s
 }
@@ -58,32 +60,44 @@ func (s *stallWatch) watch(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			s.check()
+			if s.check() {
+				// Apart: reading it waits on the slow machine, and the watcher
+				// would tell the stall's end late.
+				go s.logLoad(ctx)
+			}
 		}
 	}
 }
 
+func (s *stallWatch) logLoad(ctx context.Context) {
+	if load := s.load(ctx); load != "" {
+		s.logf("the machine during the stall:\n%s", load)
+	}
+}
+
 // check reports a stall once, with every goroutine's stack, and its end once
-// the loop moved past the event it was stuck on.
-func (s *stallWatch) check() {
+// the loop moved past the event it was stuck on. It says whether it reported a
+// new one.
+func (s *stallWatch) check() bool {
 	since := s.handlingSince.Load()
 	now := s.now()
 	if s.reported != notHandling {
 		if since == s.reported {
-			return
+			return false
 		}
 		s.logf("event loop recovered after %s", (now - time.Duration(s.reported)).Round(time.Second))
 		s.reported = notHandling
 	}
 	if since == notHandling {
-		return
+		return false
 	}
 	held := now - time.Duration(since)
 	if held < stallAfter {
-		return
+		return false
 	}
 	s.reported = since
 	s.logf("event loop stalled for %s\n%s", held.Round(time.Second), allStacks())
+	return true
 }
 
 // allStacks is every goroutine's stack, the buffer grown until it fits.
