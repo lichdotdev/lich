@@ -14,6 +14,13 @@ on:
 permissions:
   contents: read
 
+# A push to a pull request cancels its run before it, which held the few macOS
+# runners for a commit nobody merges. Any other run is a group of its own: each
+# commit on main is tested to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   native-test:
     runs-on: ubuntu-latest
