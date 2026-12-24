@@ -1947,6 +1947,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   permissions are what keep it. What holds a value, and what does not:
   - The agent can print it, write it to a file or send it anywhere, sandbox or not: the network is never cut. The
     notice telling it not to is only an instruction.
+  - Once the agent prints one (`env`, `echo $X`), lich cannot take it back, and it stays wherever the conversation
+    does: the provider's transcript and servers, the card's screen and scrollback, a file the agent wrote (its
+    notes included, with the copy `bots-seen/` keeps), and `lich.db`, whose search index takes a session's
+    transcript as it closes and which holds a routine run's final message and what a bot posts in a channel.
+    Nothing lich writes or hands an agent carries a value (`TestABotsValueIsNowhereElse`, not run on Windows).
   - Only the person edits them: no MCP tool nor `lich` command does. What lich can tell apart is a confined session,
     whose token is refused `bots.Env`, `bots.SetEnv` and `bots.DeleteEnv` (`internal/scope`, deny by default). An
     agent outside the sandbox holds the window's own `LICH_TOKEN`: it can call the three, though no answer carries a

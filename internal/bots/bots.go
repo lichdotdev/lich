@@ -127,6 +127,9 @@ type Terminal interface {
 	// PluginRelease is the lich-plugin release a session's hooks last named,
 	// "" when none reported.
 	PluginRelease(id string) string
+	// BotEnvGiven is what of its bot's variables a session's process was
+	// started with, false for a session with none running.
+	BotEnvGiven(id string) (terminal.EnvSum, bool)
 }
 
 // Window is what bots tell the person: events for the window, and a desktop
@@ -179,9 +182,13 @@ type Service struct {
 	// keeps its notes.
 	files func(sessionID string) string
 	// env holds the bots' environment variables (env.go).
-	env   *botenv.Store
-	check func(ctx context.Context, dir, command string) checkResult
-	now   func() time.Time
+	env *botenv.Store
+	// envMu orders the BotEnvEvents, and holds envPending, the bots last told
+	// to hold a change not every process of theirs has.
+	envMu      sync.Mutex
+	envPending map[string]bool
+	check      func(ctx context.Context, dir, command string) checkResult
+	now        func() time.Time
 	// after is the clock a fresh wake waits wakeDebounce on, and a finished
 	// turn turnSettle (time.After).
 	after func(time.Duration) <-chan time.Time
@@ -262,7 +269,7 @@ type Service struct {
 // folder and env the bots' environment variables.
 func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, detail string), root string, files func(sessionID string) string, env *botenv.Store) *Service {
 	return &Service{
-		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files, env: env,
+		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files, env: env, envPending: map[string]bool{},
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},

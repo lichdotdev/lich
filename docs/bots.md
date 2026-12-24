@@ -103,7 +103,8 @@ one-line description and a value. Its agent finds them in its environment and us
   description can be edited without typing the value again.
 - **Names**: letters, digits and `_`, not starting with a digit, up to 64 characters, and none that lich, the system
   or an agent sets (`LICH_*`, `PATH`, `HOME`, `XDG_*`, `GH_TOKEN`, `CLAUDE_*`, `OPENAI_API_KEY` and the like). A bot
-  holds up to 20, a description takes 160 characters and a value 8 KiB.
+  holds up to 20, a description takes 160 characters and a value 8 KiB. `NODE_OPTIONS`, `ANTHROPIC_BASE_URL` and the
+  proxy variables are allowed, and can change how the agent itself runs and where it sends its data.
 
 The values are in `bot-env.json`, in lich's config directory (`~/.config/lich` on Linux), readable by your account
 alone and not encrypted: a key kept beside them would protect nothing. They are not in `lich.db`, so a copy of the

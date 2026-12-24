@@ -661,6 +661,7 @@ RoutineIDOptions {
 BotEnv {
 	sessionId string
 	vars []BotEnvVar
+	pending bool
 }
 
 BotFiles {

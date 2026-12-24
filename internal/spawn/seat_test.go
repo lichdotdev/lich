@@ -1,6 +1,10 @@
 package spawn
 
-import "testing"
+import (
+	"errors"
+	"slices"
+	"testing"
+)
 
 // A seat is a handoff successor that also keeps its member's files, written
 // before the agent starts so its sandbox can reach them.
@@ -27,6 +31,48 @@ func TestOpenSeatSharesTheMembersFiles(t *testing.T) {
 	}
 	if len(term.spawns) != 1 || term.spawns[0].cwd != "/wt/bot" || opened.Kind != "codex" {
 		t.Errorf("spawns %+v, kind %q; want one start in the member's checkout on its provider", term.spawns, opened.Kind)
+	}
+}
+
+// A session serves the bot it is opened for while its agent starts and no
+// longer, a start that fails included; one that only works for it never does.
+func TestASeatServesItsBotOnlyWhileItOpens(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		open func(svc *Service) error
+		want bool
+	}{
+		{"a seat", nil, func(svc *Service) error { _, err := svc.OpenSeat(t.Context(), "s1", "seat"); return err }, true},
+		{"a seat that fails to start", errors.New("no pty"), func(svc *Service) error { _, err := svc.OpenSeat(t.Context(), "s1", "seat"); return err }, true},
+		{"a bot's new session", nil, func(svc *Service) error {
+			_, err := svc.OpenSeatOn(t.Context(), SeatOptions{Member: "s1", Label: "moved"})
+			return err
+		}, true},
+		{"a new bot", nil, func(svc *Service) error {
+			_, err := svc.OpenBot(t.Context(), SeatOptions{Member: "s1", Label: "new"})
+			return err
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, sessions, _, term, _ := newService(t)
+			term.err = tc.err
+			var during []string
+			term.starting = func() { during = slices.Clone(sessions.opening) }
+			if err := tc.open(svc); (err != nil) != (tc.err != nil) {
+				t.Fatalf("open: %v", err)
+			}
+			if !tc.want {
+				if len(sessions.opening) != 0 {
+					t.Errorf("marked %v", sessions.opening)
+				}
+				return
+			}
+			id := term.spawns[0].id
+			if !slices.Equal(during, []string{id + " for s1"}) || !slices.Equal(sessions.opening, []string{id + " for s1", id + " opened"}) {
+				t.Errorf("during the start %v, after it %v", during, sessions.opening)
+			}
+		})
 	}
 }
 

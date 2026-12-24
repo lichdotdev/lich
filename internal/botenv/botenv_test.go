@@ -74,6 +74,8 @@ func TestSetRefusesAndNeverRepeatsWhatWasTyped(t *testing.T) {
 		"a long name":           {strings.Repeat("A", api.BotEnvNameMax+1), "", fakeValue},
 		"lich's":                {"LICH_TOKEN", "", fakeValue},
 		"the system's":          {"Path", "", fakeValue},
+		"the loader's":          {"LD_PRELOAD", "", fakeValue},
+		"macOS's loader's":      {"DYLD_INSERT_LIBRARIES", "", fakeValue},
 		"a provider's profile":  {"CLAUDE_CONFIG_DIR", "", fakeValue},
 		"two lines":             {"OTHER", "a\nb", fakeValue},
 		"a long description":    {"OTHER", strings.Repeat("d", api.BotEnvDescriptionMax+1), fakeValue},
@@ -85,8 +87,8 @@ func TestSetRefusesAndNeverRepeatsWhatWasTyped(t *testing.T) {
 		err := s.Set("a", tc.name, tc.description, tc.value)
 		if err == nil {
 			t.Errorf("%s was taken", name)
-		} else if strings.Contains(err.Error(), fakeValue) {
-			t.Errorf("%s: the error repeats the value: %v", name, err)
+		} else if strings.Contains(err.Error(), fakeValue) || strings.HasPrefix(tc.name, "LICH_") && strings.Contains(err.Error(), tc.name) {
+			t.Errorf("%s: the error repeats what was typed: %v", name, err)
 		}
 	}
 	if got := environ(t, s, "a"); !slices.Equal(got, []string{"API_TOKEN=one"}) {
@@ -173,22 +175,32 @@ func TestSweepErasesWhatNoBotHolds(t *testing.T) {
 }
 
 func TestADamagedFileIsNeitherQuotedNorOverwritten(t *testing.T) {
-	dir := t.TempDir()
-	path, damaged := filepath.Join(dir, fileName), `{"a":[{"name":"API_TOKEN","value":"`+fakeValue
-	if err := os.WriteFile(path, []byte(damaged), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s := New(dir)
-	_, listed := s.List("a")
-	for name, err := range map[string]error{
-		"List": listed, "Set": s.Set("a", "OTHER", "", "x"), "Delete": s.Delete("a", "API_TOKEN"),
-		"Sweep": s.Sweep(func() ([]string, error) { return nil, nil }),
+	for name, damaged := range map[string]string{
+		"cut short": `{"a":[{"name":"API_TOKEN","value":"` + fakeValue,
+		"null":      `null`,
+		// The decoder's own error quotes a byte of this one.
+		"a value out of its quotes": `{"a":[{"name":"API_TOKEN","value":` + fakeValue + `}]}`,
 	} {
-		if err == nil || strings.Contains(err.Error(), fakeValue) {
-			t.Errorf("%s = %v, want an error that does not quote the file", name, err)
-		}
-	}
-	if raw, _ := os.ReadFile(path); string(raw) != damaged {
-		t.Error("the damaged file was written over")
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, fileName)
+			if err := os.WriteFile(path, []byte(damaged), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s := New(dir)
+			_, listed := s.List("a")
+			want := path + " does not hold the bots' variables: repair it, or delete it and set them again"
+			for call, err := range map[string]error{
+				"List": listed, "Set": s.Set("a", "OTHER", "", "x"), "Delete": s.Delete("a", "API_TOKEN"),
+				"Sweep": s.Sweep(func() ([]string, error) { return nil, nil }),
+			} {
+				if err == nil || err.Error() != want {
+					t.Errorf("%s = %v, want %q and nothing of the file", call, err, want)
+				}
+			}
+			if raw, _ := os.ReadFile(path); string(raw) != damaged {
+				t.Error("the damaged file was written over")
+			}
+		})
 	}
 }

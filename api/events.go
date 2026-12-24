@@ -375,7 +375,8 @@ var (
 	BotMemoryEvent = defineEvent[BotMemoryChanged]("bot.memory")
 
 	// BotEnvEvent carries a bot's variables, never their values, once one is
-	// written or deleted. Those of a bot whose role ended go with no event of
+	// written or deleted, and as a session's start ends a change being pending.
+	// Those of a bot whose role ended go with no event of
 	// their own: BotsEvent no longer lists it.
 	BotEnvEvent = defineEvent[BotEnv]("bot.env")
 

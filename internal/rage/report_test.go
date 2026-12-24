@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/agentplugin"
-	"github.com/lichdotdev/lich/internal/botenv"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/singleton"
 )
@@ -88,7 +88,7 @@ func TestEnvMasksBySecretNameAndReportsWhatIsUnset(t *testing.T) {
 // env.txt prints the value of.
 func TestEnvPrintsNoVariableABotCanHold(t *testing.T) {
 	for _, name := range reported {
-		if !secretish.MatchString(name) && !botenv.Reserved(name) {
+		if !secretish.MatchString(name) && !api.BotEnvReserved(name) {
 			t.Errorf("%s can be a bot's variable and env.txt prints its value", name)
 		}
 	}

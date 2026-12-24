@@ -174,7 +174,8 @@ func (s *Store) read() (map[string][]variable, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the bots' variables: %w", err)
 	}
-	if json.Unmarshal(raw, &all) != nil {
+	// A file holding null decodes to no map at all.
+	if json.Unmarshal(raw, &all) != nil || all == nil {
 		// Without the decoder's error, which may quote the file.
 		return nil, fmt.Errorf("%s does not hold the bots' variables: repair it, or delete it and set them again", s.path)
 	}

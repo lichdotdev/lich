@@ -514,37 +514,48 @@ func (s *Service) BotRole(sessionID string) string {
 // ("" for none), both handed only to a session that serves it.
 type BotShare struct {
 	api.Bot
-	MCP   []string
-	EnvID string
+	Serves bool
+	MCP    []string
+	EnvID  string
+}
+
+// OpenSeatFor has session id serve bot until opened is called: the start of a
+// channel seat, a routine session or a bot's new session, whose agent reads
+// what it gets before the bot records it. In memory, so that none outlives the
+// call that opens the session, a crash included.
+func (s *Service) OpenSeatFor(id, bot string) (opened func()) {
+	s.births.Store(id, bot)
+	return func() { s.births.Delete(id) }
 }
 
 // BotFor is the bot whose files key a session shares, in one read: itself, a
 // channel seat or routine session of it, or a chat it left for another
 // runtime, all of which write its home; false for none. The session serves the
 // bot when it is the bot, a seat or routine session recorded as one, or one
-// opened from the bot, which a seat is before the bot records it. A chat the
-// bot left was opened from nobody it now serves, so it gets no MCP and no EnvID.
+// being opened as one (OpenSeatFor). Having been opened from the bot is not
+// enough: a bot that moved was, and stays so when either session is a bot no
+// more or again. Of two bots sharing the files, the one it serves comes first.
 func (s *Service) BotFor(sessionID string) (bot BotShare, ok bool, err error) {
 	var mcp, envID string
-	var serves bool
+	born, _ := s.births.Load(sessionID)
+	opener, _ := born.(string)
 	err = s.db.QueryRow(
 		`SELECT b.session_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.mcp, b.env_id,
-		        b.session_id = ?1
+		        b.session_id IN (?1, ?2)
 		        OR EXISTS (SELECT 1 FROM channel_members m WHERE m.session_id = b.session_id AND m.seat = ?1)
-		        OR EXISTS (SELECT 1 FROM routines r WHERE r.session_id = b.session_id AND r.seat = ?1)
-		        OR me.origin_session_id = b.session_id
+		        OR EXISTS (SELECT 1 FROM routines r WHERE r.session_id = b.session_id AND r.seat = ?1) AS serves
 		   FROM bots b JOIN sessions s ON s.id = b.session_id JOIN sessions me ON me.id = ?1
 		  WHERE s.is_open = 1 AND (b.session_id = ?1 OR
 		        CASE s.files_id WHEN '' THEN s.id ELSE s.files_id END = CASE me.files_id WHEN '' THEN me.id ELSE me.files_id END)
-		  ORDER BY b.session_id = ?1 DESC LIMIT 1`, sessionID,
-	).Scan(&bot.SessionID, &bot.Role, &bot.DailyLimit, &bot.PausedUntil, &bot.PausedReason, &bot.Failures, &bot.Look, &bot.Home, &bot.Former, &mcp, &envID, &serves)
+		  ORDER BY b.session_id = ?1 DESC, serves DESC LIMIT 1`, sessionID, opener,
+	).Scan(&bot.SessionID, &bot.Role, &bot.DailyLimit, &bot.PausedUntil, &bot.PausedReason, &bot.Failures, &bot.Look, &bot.Home, &bot.Former, &mcp, &envID, &bot.Serves)
 	if errors.Is(err, sql.ErrNoRows) {
 		return BotShare{}, false, nil
 	}
 	if err != nil {
 		return BotShare{}, false, fmt.Errorf("read the bot of %q: %w", sessionID, err)
 	}
-	if !serves {
+	if !bot.Serves {
 		return bot, true, nil
 	}
 	bot.EnvID = envID

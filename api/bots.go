@@ -470,6 +470,9 @@ type BotEnvVar struct {
 type BotEnv struct {
 	SessionID string      `json:"sessionId"`
 	Vars      []BotEnvVar `json:"vars"`
+	// Pending is whether a session of the bot runs without the variables as
+	// they now stand, which it gets at its next start.
+	Pending bool `json:"pending"`
 }
 
 // SetBotEnvOptions writes variable Name of bot SessionID, for its sessions born

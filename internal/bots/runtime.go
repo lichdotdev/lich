@@ -160,10 +160,17 @@ func slugOf(profile string) string {
 // ObserveEvent follows the profile of a bot's chat: what the bot opened (its
 // channel seats and routine sessions) runs in the bot's profile, so it moves
 // there too, off the event's goroutine since each move respawns a session. A
-// seat whose process ends gives its channel slot back.
+// seat whose process ends gives its channel slot back, and a start or an end
+// may settle a change of the bot's variables.
 func (s *Service) ObserveEvent(name string, data any) {
 	if seat, ok := api.TerminalExitEvents.ID(name); ok {
 		s.seatExited(seat)
+		go s.noteEnvGiven(seat)
+		return
+	}
+	// The last thing a start reports, a chat's or a terminal's.
+	if agent, ok := data.(api.SessionAgent); ok {
+		go s.noteEnvGiven(agent.ID)
 		return
 	}
 	moved, ok := data.(api.SessionProfile)

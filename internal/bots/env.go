@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // A bot's environment variables: the person writes them, the bot's agent reads
@@ -24,7 +26,37 @@ func (s *Service) Env(_ context.Context, o api.SessionIDOptions) (api.BotEnv, er
 		return api.BotEnv{}, fmt.Errorf("session %q is no bot", o.ID)
 	}
 	vars, err := s.env.List(id)
-	return api.BotEnv{SessionID: o.ID, Vars: vars}, err
+	if err != nil {
+		return api.BotEnv{}, err
+	}
+	pending, err := s.envStale(o.ID, id)
+	return api.BotEnv{SessionID: o.ID, Vars: vars, Pending: pending}, err
+}
+
+// envStale is whether a running session that serves bot was started with other
+// variables than those kept under id now.
+func (s *Service) envStale(bot, id string) (bool, error) {
+	now, err := s.env.Environ(id)
+	if err != nil {
+		return false, err
+	}
+	sessions, err := s.store.Seats(bot)
+	if err != nil {
+		return false, err
+	}
+	routines, err := s.store.Routines()
+	if err != nil {
+		return false, err
+	}
+	for _, r := range routines {
+		if r.SessionID == bot && r.Seat != "" {
+			sessions = append(sessions, r.Seat)
+		}
+	}
+	return slices.ContainsFunc(append(sessions, bot), func(session string) bool {
+		given, running := s.term.BotEnvGiven(session)
+		return running && given != terminal.SumEnv(now)
+	}), nil
 }
 
 // SetEnv writes a variable for a bot's sessions born from now on: its chat's
@@ -64,12 +96,40 @@ func (s *Service) DeleteEnv(ctx context.Context, o api.BotEnvNameOptions) (api.N
 }
 
 func (s *Service) emitEnv(ctx context.Context, sessionID string) error {
+	s.envMu.Lock()
+	defer s.envMu.Unlock()
 	env, err := s.Env(ctx, api.SessionIDOptions{ID: sessionID})
 	if err != nil {
 		return err
 	}
+	s.envPending[sessionID] = env.Pending
 	events.Send(s.window.Emit, api.BotEnvEvent, env)
 	return nil
+}
+
+// noteEnvGiven announces a bot's variables once the start of session, or its
+// end, changed whether they are pending.
+func (s *Service) noteEnvGiven(session string) {
+	bot, _, err := s.store.BotFor(session)
+	if err != nil {
+		slog.Warn("bots: read the bot of a session that started", "err", err)
+		return
+	}
+	if bot.EnvID == "" {
+		return
+	}
+	s.envMu.Lock()
+	defer s.envMu.Unlock()
+	env, err := s.Env(context.Background(), api.SessionIDOptions{ID: bot.SessionID})
+	if err != nil {
+		slog.Warn("bots: read a bot's variables", "err", err)
+		return
+	}
+	if s.envPending[bot.SessionID] == env.Pending {
+		return
+	}
+	s.envPending[bot.SessionID] = env.Pending
+	events.Send(s.window.Emit, api.BotEnvEvent, env)
 }
 
 // EnvOf is the variables a session spawning now gets, as environment entries:

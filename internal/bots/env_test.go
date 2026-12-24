@@ -1,8 +1,6 @@
 package bots
 
 import (
-	"bytes"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,7 +10,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/prompt"
-	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 const (
@@ -196,14 +194,10 @@ func TestEveryBotWakeNamesItsVariables(t *testing.T) {
 	}
 }
 
-// The value leaves only through EnvOf: no answer, event, log line, notice,
-// error or byte of the database holds it.
+// The value leaves only through EnvOf: no answer, event, error or notice holds
+// it, and an edit of the description keeps it. The whole path, the disk
+// included, is internal/routes' TestABotsValueIsNowhereElse.
 func TestTheValueStaysOutOfEverythingElse(t *testing.T) {
-	var logged bytes.Buffer
-	was := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(was) })
-
 	r := newRig(t, "ada")
 	r.bot(t, "ada")
 	r.giveToken(t, "ada")
@@ -213,40 +207,137 @@ func TestTheValueStaysOutOfEverythingElse(t *testing.T) {
 	if _, err := r.SetEnv(t.Context(), api.SetBotEnvOptions{SessionID: "ada", Name: "API_TOKEN", Description: "production"}); err != nil {
 		t.Fatal(err)
 	}
-	want := api.BotEnv{SessionID: "ada", Vars: []api.BotEnvVar{{Name: "API_TOKEN", Description: "production"}}}
-	got, err := r.Env(t.Context(), api.SessionIDOptions{ID: "ada"})
-	if err != nil || got.SessionID != want.SessionID || !slices.Equal(got.Vars, want.Vars) {
+	want := []api.BotEnvVar{{Name: "API_TOKEN", Description: "production"}}
+	if got, err := r.Env(t.Context(), api.SessionIDOptions{ID: "ada"}); err != nil || got.SessionID != "ada" || !slices.Equal(got.Vars, want) {
 		t.Errorf("Env = %+v, %v; want %+v", got, err, want)
 	}
 	if _, err := r.DeleteEnv(t.Context(), api.BotEnvNameOptions{SessionID: "ada", Name: "NOT_THERE"}); err != nil {
 		t.Fatal(err)
 	}
-	r.f.mu.Lock()
-	events := slices.Clone(r.f.botEnvs)
-	r.f.mu.Unlock()
-	if len(events) != 3 || !slices.Equal(events[1].Vars, want.Vars) {
-		t.Errorf("events %+v, want one per write and delete with the variables as they stand", events)
+	if told := r.envEvents(); len(told) != 3 || !slices.Equal(told[1].Vars, want) {
+		t.Errorf("events %+v, want one per write and delete with the variables as they stand", told)
 	}
 	if got := r.EnvOf("ada"); !slices.Equal(got, []string{fakeEntry}) {
 		t.Fatalf("EnvOf = %q", got)
 	}
-	dir, err := os.UserConfigDir()
+	if note := r.envNote("ada", prompt.English); strings.Contains(note, fakeValue) || !strings.Contains(note, "API_TOKEN: production") {
+		t.Errorf("notice:\n%s", note)
+	}
+}
+
+func (r *rig) envEvents() []api.BotEnv {
+	r.f.mu.Lock()
+	defer r.f.mu.Unlock()
+	return slices.Clone(r.f.botEnvs)
+}
+
+// twoBots is ada moved to a new session, b, and given a role again: two bots
+// of one files key, the second opened from the first, each with a variable
+// and a server of its own.
+func twoBots(t *testing.T) (r *rig, b string) {
+	t.Helper()
+	r = newRig(t, "ada")
+	r.SetLibrary(&fakeLibrary{})
+	r.bot(t, "ada")
+	r.giveToken(t, "ada")
+	if _, err := r.SetRuntime(t.Context(), api.SetBotRuntimeOptions{SessionID: "ada", Kind: "codex"}); err != nil {
+		t.Fatal(err)
+	}
+	b = onlyBot(t, r)
+	r.bot(t, "ada")
+	if _, err := r.SetEnv(t.Context(), api.SetBotEnvOptions{SessionID: "ada", Name: "SECOND", Value: "fake-second"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SetMCP(t.Context(), api.SetBotMCPOptions{SessionID: "ada", Name: "gockup", On: true}); err != nil {
+		t.Fatal(err)
+	}
+	return r, b
+}
+
+func (r *rig) wants(t *testing.T, session string, env, mcp []string) {
+	t.Helper()
+	if got := r.EnvOf(session); !slices.Equal(got, env) {
+		t.Errorf("EnvOf(%s) = %q, want %q", session, got, env)
+	}
+	if _, got := r.SpawnOf(session); !slices.Equal(got, mcp) {
+		t.Errorf("SpawnOf(%s) servers = %q, want %q", session, got, mcp)
+	}
+}
+
+// A session that is a bot no more gets nothing of the one it was opened from.
+func TestAFormerBotGetsNothingOfTheOneItCameFrom(t *testing.T) {
+	r, b := twoBots(t)
+	r.wants(t, b, []string{fakeEntry}, nil)
+	if _, err := r.SetRole(t.Context(), api.SetBotRoleOptions{SessionID: b}); err != nil {
+		t.Fatal(err)
+	}
+	r.wants(t, b, nil, nil)
+	r.wants(t, "ada", []string{"SECOND=fake-second"}, []string{"gockup"})
+}
+
+// Of two bots sharing their files, a seat gets those of the one it serves,
+// while it opens and once recorded.
+func TestASeatGetsItsOwnBotsShareOfTwo(t *testing.T) {
+	r, b := twoBots(t)
+	saved, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"ada", b}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	dbFiles, err := filepath.Glob(filepath.Join(dir, "lich", "lich.db*"))
-	if err != nil || len(dbFiles) == 0 {
-		t.Fatalf("no database under %s (%v)", dir, err)
+	for bot, want := range map[string]struct{ env, mcp []string }{
+		b: {[]string{fakeEntry}, nil}, "ada": {[]string{"SECOND=fake-second"}, []string{"gockup"}},
+	} {
+		seat, err := r.sp.OpenSeat(t.Context(), bot, "seat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.wants(t, seat.ID, want.env, want.mcp)
+		r.db.OpenSeatFor(seat.ID, bot)()
+		r.wants(t, seat.ID, nil, nil)
+		if err := r.db.SetSeat(saved.ID, bot, seat.ID); err != nil {
+			t.Fatal(err)
+		}
+		r.wants(t, seat.ID, want.env, want.mcp)
 	}
-	for _, path := range dbFiles {
-		if raw, err := os.ReadFile(path); err != nil || bytes.Contains(raw, []byte(fakeValue)) {
-			t.Errorf("%s holds the value (%v)", filepath.Base(path), err)
+}
+
+// A change is pending while a session of the bot runs without it, and said so
+// once as that ends.
+func TestAChangeIsPendingUntilTheNextStart(t *testing.T) {
+	r := newRig(t, "ada")
+	r.bot(t, "ada")
+	start := func() {
+		r.f.mu.Lock()
+		r.f.given["ada"] = terminal.SumEnv(r.EnvOf("ada"))
+		r.f.mu.Unlock()
+		r.noteEnvGiven("ada")
+	}
+	pending := func(want bool, when string) {
+		t.Helper()
+		if got, err := r.Env(t.Context(), api.SessionIDOptions{ID: "ada"}); err != nil || got.Pending != want {
+			t.Errorf("%s: pending %v, %v; want %v", when, got.Pending, err, want)
 		}
 	}
-	if strings.Contains(logged.String(), fakeValue) {
-		t.Error("the log holds the value")
+	r.giveToken(t, "ada")
+	pending(false, "saved with nothing running")
+	start()
+	pending(false, "started with it")
+	if _, err := r.SetEnv(t.Context(), api.SetBotEnvOptions{SessionID: "ada", Name: "API_TOKEN", Description: "production"}); err != nil {
+		t.Fatal(err)
 	}
-	if text := relay.Notice(relay.TopicBot, r.envNote("ada", prompt.English)); strings.Contains(text, fakeValue) || !strings.Contains(text, "API_TOKEN: production") {
-		t.Errorf("notice:\n%s", text)
+	pending(false, "only the description changed")
+	if _, err := r.SetEnv(t.Context(), api.SetBotEnvOptions{SessionID: "ada", Name: "API_TOKEN", Value: "fake-new"}); err != nil {
+		t.Fatal(err)
 	}
+	pending(true, "another value")
+	told := len(r.envEvents())
+	start()
+	r.noteEnvGiven("ada")
+	pending(false, "started again")
+	if got := r.envEvents()[told:]; len(got) != 1 || got[0].Pending {
+		t.Errorf("events after the start: %+v, want one, no longer pending", got)
+	}
+	if _, err := r.DeleteEnv(t.Context(), api.BotEnvNameOptions{SessionID: "ada", Name: "API_TOKEN"}); err != nil {
+		t.Fatal(err)
+	}
+	pending(true, "deleted while running")
 }

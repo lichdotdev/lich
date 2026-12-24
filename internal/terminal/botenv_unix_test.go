@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
-	"github.com/lichdotdev/lich/internal/botenv"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/internal/sandbox"
 )
 
 const fakeBotValue = "fake-value-3f9a"
@@ -97,7 +97,7 @@ func TestABotsVariablesStayOutOfTheArgvAndTheSideCalls(t *testing.T) {
 	}
 	for _, p := range providers.Registry {
 		t.Run(p.ID, func(t *testing.T) {
-			svc := New(stubBins{bin: "sh"}, nil, events.New())
+			svc := New(stubBins{bin: "sh", sandboxOn: sandbox.Available()}, nil, events.New())
 			svc.SetBotEnv(func(string) []string { return []string{"API_TOKEN=" + fakeBotValue} })
 			svc.mu.Lock()
 			l, err := svc.prepareSpawnLocked(api.StartOptions{ID: "s1", ProjectID: "p1", Cwd: t.TempDir(), Kind: p.ID}, "", "", false, false, ptyArgs)
@@ -143,14 +143,14 @@ func TestEveryVariableASpawnSetsIsReserved(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, kv := range l.spec.env {
-				if name, _, _ := strings.Cut(kv, "="); !botenv.Reserved(name) {
+				if name, _, _ := strings.Cut(kv, "="); !api.BotEnvReserved(name) {
 					t.Errorf("%s (profile %q) sets %s, which a bot's variable could replace", p.ID, profile, name)
 				}
 			}
 		}
 	}
 	for _, name := range []string{openCodeQuestionEnv, openCodePasswordEnv, claudeCheckpointEnv, crushConfigVar, crushSkillsVar, claudeDisableMemoryVar, opencodeDisableClaudeVar} {
-		if !botenv.Reserved(name) {
+		if !api.BotEnvReserved(name) {
 			t.Errorf("%s is not reserved", name)
 		}
 	}
