@@ -545,8 +545,10 @@ A screen body follows its rows: the Pulls body sits at 14px (`pullsPadX`), where
 Rows of a text list stand `Space(0.5)` to `Space(1.5)` apart, groups of rows `Space(2)`; tree rows stand
 flush (see the sidebar).
 
-A scrolling list lays its bar over the rows (`material.Overlay`), never beside them: a bar that takes its
-own width pushes the rows' right edge in, and their hover lands farther from the right edge than the left.
+In the dock the bar stands in the 8px margin between the content and the island's edge: it never covers anything and
+never pushes the content in. Outside the dock, a scrolling list lays its bar over the rows (`material.Overlay`), never
+beside them: a bar that takes its own width pushes the rows' right edge in, and their hover lands farther from the
+right edge than the left.
 Three exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
 own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
 a count, a channel's thread (`channelsIsland`), whose messages end in their time at the right, and the rail's
@@ -2318,6 +2320,8 @@ card's menu (Make it a bot…, or Bot) opens the session with the dock on it. Th
 for setting it: one page, no sub-tabs, and a page of its own in the tab's place for the settings or a routine, behind
 a ghost ‹ and its title in `SemiBold` (`botPageHead`). Every line of the tab starts at `botRowPad` (8dp past the body's 8dp, the line the artifacts' rows stand on), rows are `TextXS`, and a
 section is its label in the artifacts' group look with a muted count at the right (`botSection`), apart by space alone.
+The scrollbar of every page stands in the tab's 8dp margin, the list reaching over it (`scrolled`), never on what the
+rows hold.
 
 A session that is no bot shows, centred in 300dp, the look a bot made now would take at 64dp, Make *name* a bot, one
 line, the role's field, Make it a bot as wide as the field, and New bot ghost. A terminal gets a `dockEmpty` line under
@@ -2341,6 +2345,17 @@ its separator), and Open in chat `VariantSecondary` `xs` while the session it ra
 **Routines** is a 44dp `NavRow` a routine: `repeat`, `clock` or the event's glyph, the name over its schedule as one sentence ("Every 30m, weekdays, 09:00 to 18:00", `routineSentence`) and "added by" muted in `Text2XS`, the next run in muted mono `Text2XS` ("in *12m*", "14:30", "tomorrow *09:00*"; "running" while it runs, "Waiting for you" while that run does, "paused" while the bot is), no button, no switch and no menu; a click opens its page. One switched off reads "off" there, its name in `th.Dim` and its glyph and sentence in `th.Faint`. Add routine ghost `xs` closes the section.
 **Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (`messages-square`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat.
+
+**Secrets** (`bot_tab_secrets.go`), in the settings between MCP servers and What it knows: a 32dp `NavRow` a secret,
+its name in mono medium, its description muted and truncated (the name keeps two thirds at most), a chevron; Add secret
+ghost `xs` under them, and with none, one muted line saying what a secret is for. A row unfolds in place into its form on
+a `Card` (`RadiusIsland`), and Add secret gives way to the same card for a new one: each label muted over a 32dp field,
+12 apart, name and value in mono, the value masked, never filled from what is saved, and not copyable. A refused name
+rings its field in `Destructive` with the reason under it and Save off. The foot is Remove in `Destructive` at the left
+for a secret there is, Cancel and Save (`VariantDefault`) at the right; Remove turns it into its question. The line
+about the next start shows under the section only while the backend says a change is pending. Enter saves, Escape
+closes the form, and a draft does not outlive the page. A card that opens or grows (a refused name,
+a failed save, Remove's question) scrolls the list once, as little as shows it whole, or its start when it is taller.
 
 A routine's page (`bot_routine_page.go`) is its name with Run now `VariantSecondary` `xs` at the title's right, disabled
 while the routine runs or the form holds changes it would not run; the routine's small `Switch` with "On" and, muted,

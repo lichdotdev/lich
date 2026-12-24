@@ -29,6 +29,8 @@ var (
 	// section's label and a field's.
 	botRowPad    = ui.Space(2)
 	botMakeWidth = ui.Space(75)
+	// botMargin is between the tab's lines and the island's edge.
+	botMargin = ui.Space(2)
 	// botDotSize is the dot of the bot's state and of a run.
 	botDotSize = ui.Space(1.5)
 )
@@ -106,7 +108,8 @@ type botTab struct {
 	// logins are the logged-in profiles of a provider, one agent row each.
 	logins func(kind string) []backend.Profile
 
-	mcp botMCPState
+	mcp     botMCPState
+	secrets botSecrets
 	// git is the settings' switches, push, tag and merge.
 	git [3]ui.SwitchState
 	// gitWant is the switches as last clicked, until the bots event says so
@@ -145,6 +148,9 @@ func (t *botTab) holdsKeys(gtx C) bool {
 			return true
 		}
 	}
+	if t.secrets.form.holdsKeys(gtx) {
+		return true
+	}
 	return t.look.panel.Opened() || t.runtime.picker.panel.Opened() || t.formRuntime.picker.panel.Opened() || t.form.event.Opened()
 }
 
@@ -174,6 +180,7 @@ func (t *botTab) follow(id string, bot api.Bot) {
 	t.mu.Lock()
 	t.memory = botMemoryState{gen: t.bots.memoryGeneration(id)}
 	t.history, t.home, t.seen, t.gitWant = nil, api.BotFiles{}, "\x00", nil
+	t.secrets = botSecrets{}
 	t.mu.Unlock()
 }
 
@@ -252,15 +259,25 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 }
 
 func (t *botTab) inset(gtx C, w layout.Widget) D {
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, w)
+	return layout.Inset{Left: ui.Space(2), Right: botMargin, Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, w)
 }
 
-// scrolled is rows in a list that scrolls, its bar over them.
+// scrolled is a page's rows in a list that scrolls. The list reaches over the
+// tab's margin, so the bar stands there instead of on what ends the rows.
 func scrolled(gtx C, th *ui.Theme, state *widget.List, rows []layout.Widget) D {
+	margin := gtx.Dp(botMargin)
+	gtx.Constraints.Min.X += margin
+	gtx.Constraints.Max.X += margin
 	state.Axis = layout.Vertical
 	list := th.ScrollArea(state)
 	list.AnchorStrategy = material.Overlay
-	return list.Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
+	// Thumb and padding fill the margin, a dp clear on each side.
+	list.Track.MinorPadding = (botMargin - list.Indicator.MinorWidth) / 2
+	d := list.Layout(gtx, len(rows), func(gtx C, i int) D {
+		return layout.Inset{Right: botMargin}.Layout(gtx, rows[i])
+	})
+	d.Size.X -= margin
+	return d
 }
 
 // rowsOf is the page under the header: today's runs, the routines and, while
