@@ -154,12 +154,12 @@ type window struct {
 	gate     *spawnGate
 	resume   resumeDialog
 	chats    chatScreens
-	// attachPreview is the dialog a chat's file card opens.
-	attachPreview attachPreview
-	th            *material.Theme
-	theme         *ui.Theme
-	root          ui.Root
-	toaster       ui.Toaster
+	// viewer is the screen a chat's picture or file card opens.
+	viewer  pictureScreen
+	th      *material.Theme
+	theme   *ui.Theme
+	root    ui.Root
+	toaster ui.Toaster
 	// toastFloor is how high off the window's bottom the toasts stand a
 	// gutter over this frame: the stage's foot, or the top of a composer or of
 	// the balloons; toastRight is the right edge of the column they end in, 0
@@ -873,7 +873,6 @@ func (u *window) layout(gtx C) error {
 		u.layoutNotifyOptIn(gtx, u.theme)
 		u.layoutGitMissing(gtx, u.theme)
 		u.layoutMoveConfirm(gtx, u.theme)
-		u.layoutAttachPreview(gtx, u.theme)
 		usageAct = u.layoutUsageDialog(gtx, u.theme)
 		var edge int
 		edge, act, contentErr = u.body(gtx, v)
@@ -978,6 +977,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	u.footer.frame(gtx, v.in)
 	// Before the sidebar: Changes opening takes a full screen down.
 	u.actGit(gtx, v)
+	u.actPicture(gtx, v)
 	edge, act := u.sidebarColumn(gtx, v)
 	u.islandAt = image.Pt(edge, bar)
 	u.composerX, u.composerUnder = edge, gtx.Dp(gutter)
@@ -985,6 +985,10 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 		return layout.Inset{Right: gutter, Bottom: gutter}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Flexed(1, func(gtx C) D {
+					if u.viewer.open {
+						u.layoutPicture(gtx, u.theme)
+						return D{Size: gtx.Constraints.Max}
+					}
 					if u.settings.open {
 						u.pulls.hide()
 						u.extension.hide()
@@ -1227,7 +1231,7 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 		f.marketUpdates = f.marketUpdates || e.Latest != ""
 	}
 	f.marketUpdates = f.marketUpdates || themesAttention(u.appearance.view())
-	f.agents = !u.settings.open && !u.extension.open && !f.usage && !f.pulls && !f.servicesOpen
+	f.agents = !u.viewer.open && !u.settings.open && !u.extension.open && !f.usage && !f.pulls && !f.servicesOpen
 	f.bots = u.model.botsListShown()
 	rowed := u.layoutRows()
 	sessions, bots := u.model.listMarks(rowed)
@@ -1482,6 +1486,7 @@ func (u *window) uncoverStage() {
 // uncoverForProject is uncoverStage for a switch of project alone, which Pulls
 // stays up across.
 func (u *window) uncoverForProject() {
+	u.viewer.close()
 	u.settings.hide()
 	u.extension.hide()
 	u.usageView.hide()

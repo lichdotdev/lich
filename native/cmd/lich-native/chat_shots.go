@@ -10,10 +10,10 @@ import (
 	"path"
 	"path/filepath"
 
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -25,11 +25,10 @@ var (
 	// chatShotMaxW and chatShotMaxH are the box one image alone fits in, at
 	// its own aspect.
 	chatShotMaxW, chatShotMaxH = ui.Space(120), ui.Space(80)
-	// chatShotTileW and chatShotTileH are each image's tile when a block
-	// names several, the image whole on the tile.
-	chatShotTileW, chatShotTileH = ui.Space(52), ui.Space(36)
-	chatShotGapX, chatShotGapY   = ui.Space(2), ui.Space(3)
-	chatShotNameGap              = float32(1.5)
+	// chatShotRow is the height of several in rows, and chatShotGap the room
+	// between them either way. chatShotMinW keeps a sliver clickable.
+	chatShotRow, chatShotGap = ui.Space(39), ui.Space(2)
+	chatShotMinW             = ui.Space(6)
 )
 
 // chatShot is an image as /blob reads it, rel under dir, and key, the
@@ -69,23 +68,7 @@ func newChatShot(dir, rel string) chatShot {
 // shotImage is s decoded, read through the backend of session once; nil
 // while it reads and for a file it cannot read.
 func (u *window) shotImage(session string, s chatShot) *previewImage {
-	r, ok := u.chats.thumbs[s.key]
-	if !ok {
-		if u.chats.thumbs == nil {
-			u.chats.thumbs = map[string]*remote[*previewImage]{}
-		}
-		r = &remote[*previewImage]{invalidate: u.model.invalidate}
-		u.chats.thumbs[s.key] = r
-		client := u.client.For(session)
-		r.want(s.key, "", func(ctx context.Context) (*previewImage, error) {
-			data, err := client.Blob(ctx, s.dir, s.rel, "")
-			if err != nil {
-				return nil, err
-			}
-			return decodePreview(data)
-		})
-	}
-	img, _, _ := r.get()
+	img, _, _ := u.pictureImage(picture{chatShot: s, session: session})
 	return img
 }
 
@@ -102,62 +85,78 @@ func (u *window) artifactFolder(p *chatPane, session string) string {
 }
 
 type shownShot struct {
-	key string
-	img *previewImage
+	shot chatShot
+	img  *previewImage
 }
 
 // chatShots draws the images of written that have loaded: one alone at its
-// aspect, several as a grid of tiles with each file's name under it. A click
-// on one opens the attachment preview.
+// aspect, several in rows of one height. A click on one opens the picture
+// screen on the message's pictures.
 func (u *window) chatShots(gtx C, th *ui.Theme, p *chatPane, session string, resolve func(string) (chatShot, bool), written []string) D {
 	var shown []shownShot
+	var block messagePictures
 	for _, w := range written {
 		s, ok := resolve(w)
 		if !ok {
 			continue
 		}
 		if img := u.shotImage(session, s); img != nil {
-			shown = append(shown, shownShot{s.key, img})
+			shown = append(shown, shownShot{s, img})
+			block = block.add(picture{chatShot: s, session: session})
 		}
-	}
-	switch len(shown) {
-	case 0:
-		return D{}
-	case 1:
-		return u.shotButton(gtx, th, p, shown[0].key, func(gtx C) D { return shotAlone(gtx, th, shown[0].img) })
 	}
 	items := make([]ui.WrapChild, len(shown))
 	for i, s := range shown {
 		items[i] = ui.WrapItem(func(gtx C) D {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					return u.shotButton(gtx, th, p, s.key, func(gtx C) D { return shotTile(gtx, th, s.img) })
-				}),
-				ui.VGap(chatShotNameGap),
-				layout.Rigid(func(gtx C) D {
-					gtx.Constraints.Max.X = gtx.Dp(chatShotTileW)
-					return th.Text(ui.TextXS, filepath.Base(s.key)).Mono().Muted().Layout(gtx)
-				}),
-			)
+			return u.shotButton(gtx, th, p, block, s, len(shown) == 1)
 		})
 	}
-	return ui.Wrap{GapX: chatShotGapX, GapY: chatShotGapY, ContentStart: true}.Layout(gtx, items...)
+	if len(items) == 0 {
+		return D{}
+	}
+	return ui.Wrap{GapX: chatShotGap, GapY: chatShotGap, ContentStart: true}.Layout(gtx, items...)
 }
 
-func (u *window) shotButton(gtx C, th *ui.Theme, p *chatPane, key string, w layout.Widget) D {
+// shotControl is one picture's click and name, per message: the same file in
+// two of them opens each on its own pictures.
+type shotControl struct {
+	click ui.Clickable
+	tip   ui.Tooltip
+}
+
+func (u *window) shotButton(gtx C, th *ui.Theme, p *chatPane, block messagePictures, s shownShot, alone bool) D {
+	key := p.source.md + "\x00" + s.shot.key
 	c, ok := p.shots[key]
 	if !ok {
 		if p.shots == nil {
-			p.shots = map[string]*ui.Clickable{}
+			p.shots = map[string]*shotControl{}
 		}
-		c = new(ui.Clickable)
+		c = new(shotControl)
 		p.shots[key] = c
 	}
-	if c.Clicked(gtx) {
-		u.attachPreview.show(u, key)
+	if c.click.Clicked(gtx) {
+		// A body no row named as a message walks its own block.
+		list := p.pictures()
+		if list.index(s.shot.key) < 0 {
+			list = block
+		}
+		u.viewer.show(list, s.shot.key)
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	return c.Layout(gtx, w)
+	return u.pictureThumb(gtx, th, &c.click, &c.tip, filepath.Base(s.shot.key), s.img, alone)
+}
+
+// pictureThumb is a picture in the conversation, named by its tooltip.
+func (u *window) pictureThumb(gtx C, th *ui.Theme, click *ui.Clickable, tip *ui.Tooltip, name string, img *previewImage, alone bool) D {
+	return th.Tooltip(&u.root, tip, name).Layout(gtx, func(gtx C) D {
+		return click.Layout(gtx, func(gtx C) D {
+			semantic.LabelOp(name).Add(gtx.Ops)
+			if alone {
+				return shotAlone(gtx, th, img)
+			}
+			return shotInRow(gtx, th, img)
+		})
+	})
 }
 
 // shotAlone is img at its own size in dp, shrunk into chatShotMaxW by chatShotMaxH and the
@@ -169,19 +168,23 @@ func shotAlone(gtx C, th *ui.Theme, img *previewImage) D {
 	return shotFrame(gtx, th, img, image.Pt(max(1, int(w*scale)), max(1, int(h*scale))))
 }
 
-// shotTile is img whole on its tile.
-func shotTile(gtx C, th *ui.Theme, img *previewImage) D {
-	return shotFrame(gtx, th, img, image.Pt(gtx.Dp(chatShotTileW), gtx.Dp(chatShotTileH)))
+// shotInRow is img chatShotRow high at its own aspect, lower only where the
+// column is narrower than that makes it.
+func shotInRow(gtx C, th *ui.Theme, img *previewImage) D {
+	h := float32(gtx.Dp(chatShotRow))
+	w := h * float32(img.width) / float32(img.height)
+	if maxW := float32(gtx.Constraints.Max.X); w > maxW {
+		w, h = maxW, maxW*float32(img.height)/float32(img.width)
+	}
+	return shotFrame(gtx, th, img, image.Pt(max(gtx.Dp(chatShotMinW), int(w+0.5)), max(1, int(h+0.5))))
 }
 
-// shotFrame is img contained in size on the Muted fill, at RadiusLG with a
-// Border hairline, as the composer's cards are.
+// shotFrame is img contained in size, at RadiusLG with a Border hairline.
 func shotFrame(gtx C, th *ui.Theme, img *previewImage, size image.Point) D {
 	gtx.Constraints = layout.Exact(size)
 	radius := gtx.Dp(ui.RadiusLG)
 	func() {
 		defer clip.UniformRRect(image.Rectangle{Max: size}, radius).Push(gtx.Ops).Pop()
-		paint.FillShape(gtx.Ops, th.Over(th.Muted), clip.Rect{Max: size}.Op())
 		pic := th.Image(img.src)
 		pic.Fit = widget.Contain
 		pic.Layout(gtx)

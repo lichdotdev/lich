@@ -62,8 +62,8 @@ func gradientPNG(t *testing.T, w, h int) []byte {
 }
 
 // An answer naming images in its artifact folder draws them under the block
-// that names them, and a click on one opens the attachment preview on it.
-func TestAnAnswersImagesShowUnderItAndOpenThePreview(t *testing.T) {
+// that names them, and a click on one opens the picture screen on it.
+func TestAnAnswersImagesShowUnderItAndOpenTheirScreen(t *testing.T) {
 	u, r, f := chatFrames(t, api.ViewChat)
 	folder := filepath.FromSlash("/cfg/lich/artifacts/k1")
 	f.mu.Lock()
@@ -94,13 +94,10 @@ func TestAnAnswersImagesShowUnderItAndOpenThePreview(t *testing.T) {
 	if img := u.shotImage("s1", newChatShot(folder, "foot/wide.png")); img == nil || img.width != 320 {
 		t.Fatalf("foot/wide.png was not read from the artifact folder: %+v", img)
 	}
-	c := u.chats.pane("s1").shots[wide]
-	if c == nil {
-		t.Fatalf("no shot drawn for %s:\n%s", wide, r.drawn())
-	}
-	c.Click()
-	r.settle(t)
-	if !u.attachPreview.open || u.attachPreview.path != wide {
-		t.Errorf("the click opened %q (open %v), want %s", u.attachPreview.path, u.attachPreview.open, wide)
+	// The contract changed: the dialog on one file left for the screen on the
+	// message's pictures, so a picture's click is one per message.
+	r.click(t, r.at(t, "wide.png"))
+	if !u.viewer.open || u.viewer.current().key != wide {
+		t.Errorf("the click did not open %s:\n%s", wide, r.drawn())
 	}
 }

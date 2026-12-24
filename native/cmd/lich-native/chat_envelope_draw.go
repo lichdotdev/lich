@@ -269,6 +269,7 @@ func (u *window) chatWorkerNote(gtx C, th *ui.Theme, p *chatPane, key string, en
 						return th.Text(ui.TextSM, body).Muted().Wrapped().Layout(gtx)
 					}
 					notify := func(t ui.Toast) { u.toaster.Show(t) }
+					p.source = pictureSource{links: p, cache: p.md, md: key}
 					return p.md.LayoutLinks(gtx, th, key, result, markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs})
 				})
 			})

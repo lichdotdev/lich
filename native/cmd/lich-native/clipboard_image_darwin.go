@@ -1,8 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 )
 
@@ -13,6 +15,27 @@ const macClipScript = `try
 	if (the clipboard as text) is not "" then return ""
 end try
 return the clipboard as «class PNGf»`
+
+// macCopyScript reads the PNG at the path given as its argument: no name goes
+// into the script's text.
+const macCopyScript = `on run argv
+	set the clipboard to (read (POSIX file (item 1 of argv)) as «class PNGf»)
+end run`
+
+// writeClipImage copies data, a PNG, with osascript.
+func writeClipImage(ctx context.Context, data []byte) error {
+	f, err := os.CreateTemp("", "lich-copy-*.png")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	if err := cmp.Or(err, f.Close()); err != nil {
+		return err
+	}
+	_, err = execClip(ctx, clipReadTimeout, []string{"osascript", "-e", macCopyScript, f.Name()})
+	return err
+}
 
 // clipboardImage reads the image with osascript, which fails on a clipboard
 // with no PNG.

@@ -27,14 +27,14 @@ func (u *window) fullScreen() bool {
 	}
 	// Home shows no Services, left on as the last project closed.
 	services := project && u.model.servicesShown() && !u.pulls.open
-	return u.settings.open || u.extension.open || u.usageView.open || services
+	return u.viewer.open || u.settings.open || u.extension.open || u.usageView.open || services
 }
 
 // stageCovered is whether something has taken the sessions' stage: a screen of
 // the app rail, Changes, or an extension's panel grown over it. Services and
 // channels are not covers but what the stage holds: a caller adds its own.
 func (u *window) stageCovered() bool {
-	return u.settings.open || u.pulls.open || u.usageView.open || u.extension.open ||
+	return u.viewer.open || u.settings.open || u.pulls.open || u.usageView.open || u.extension.open ||
 		u.git != nil && u.git.open || u.extPanel != nil && u.extPanel.covers
 }
 

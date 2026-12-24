@@ -83,6 +83,7 @@ func (u *window) chatPaths(p *chatPane, sv sessionView, items int) *markdown.Pat
 	files, _, _ := p.files.get()
 	artifacts := func() string { return u.artifactFolder(p, sv.ID) }
 	resolve := func(written string) (chatShot, bool) { return resolveShot(files, checkout, artifacts, written) }
+	p.resolve, p.resolveAs = resolve, sv.ID
 	return &markdown.Paths{
 		Held:    u.terms.linkKeyHeld,
 		Version: files,

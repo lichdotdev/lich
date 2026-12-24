@@ -416,6 +416,18 @@
       "result": "Result"
     }
   },
+  "picture": {
+    "count": "{at} of {total}",
+    "previous": "Previous picture",
+    "next": "Next picture",
+    "actualSize": "Show at 100%",
+    "fit": "Fit to the window",
+    "copy": "Copy picture",
+    "close": "Close",
+    "noPreview": "No preview for this file",
+    "copyFailed": "Could not copy {name}",
+    "copyNoTool": "Copying a picture needs wl-clipboard or xclip"
+  },
   "attach": {
     "remove": "Remove",
     "pasteNeedsTool": "Pasting an image needs wl-paste (wl-clipboard) or xclip",

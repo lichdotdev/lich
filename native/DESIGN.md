@@ -511,6 +511,34 @@ server's cover takes Pulls' place with the sidebar beside it, as over the sessio
 - **Width goes to columns, not to stretched rows.** The Marketplace's rows take a second column when it fits; a
   Settings form keeps its 760 cap.
 
+### The picture screen
+
+A picture or a file card of a chat opens a full screen, not a dialog (`picture_screen.go`, `picture_stage.go`), the
+same for an agent's chat, a bot's and a channel. The rail lights nothing over it. ×, Esc, Sessions and Bots go back
+to the conversation where it was, and it closes on its own when what it stands over changes (the session or channel
+goes away).
+
+- **Header:** `ScreenHeader` with no title; the name in `TextSM` semibold 12 from the island's edge, its path the
+  tooltip, never over half the line; 8 after it the facts in `TextXS` muted (dimensions, format, size; a file with
+  no picture has its type and size). At the end: the count, the percentage, Copy, Open in default app and × as ghost
+  `SizeIconSM` buttons with 14 icons, `Space(1)` apart. A file with no picture has × alone.
+- **The well** is `Background`, `RadiusLG`, 8 from the island's sides. The picture stands centred between the room
+  the arrows take (`Space(14)` each side, there for one alone too) and `Space(4)` above and below, on the checker
+  so a transparent one reads.
+- **Size:** fitted to that room, never past its own size, but for one whose longest side is under `Space(48)`,
+  scaled up by the smallest whole factor that reaches it, nearest pixel. The percentage and a click on the picture
+  go between fitted and 100%; a picture with no other size has the number as plain text. At 100% one that does not
+  fit is dragged, under the grab cursor, and the wheel scrolls it. 100% reads the whole file.
+- **Arrows, small pictures and the count** go through the pictures of the same message, one per file, in reading
+  order, and are not there for one alone. Left and Right do it too, round from the ends. A picture still loading
+  keeps its place, blank; one that cannot be read leaves all three. The arrows are secondary `SizeIcon` buttons
+  `Space(3)` from the well's sides. A small picture is `Space(10)` high at its own aspect, between `Space(3)` and
+  `Space(30)` wide, `Space(1)` inside its ring (2dp `Foreground` on the one shown), 8 over and under the row.
+- **A file with no picture** is its icon at `Space(12)`, "No preview for this file" and a secondary Open in default
+  app, centred on the well. A file the OS has a picture of shows that picture, with Open and × alone.
+- **Open in default app** is off for a file on a server, with the hint that says so. Copy puts the picture on this
+  computer's clipboard, a check for a moment once it lands.
+
 ### The screen header
 
 Settings, Usage, Services, Pull requests and Changes open with one line, `th.ScreenHeader`:
@@ -1179,20 +1207,18 @@ never makes the Latest pill show.
   `Space(1.5)` in from the bottom left corner. Any other file, and one the OS has no picture of, is its name without
   the extension, `TextXS` up to three lines, over its type in `Text2XS` semibold muted capitals at the card's foot. The ×, a
   `SizeIconXS` secondary button `Space(1.5)` in from the top right corner, shows while the pointer is on the card,
-  and a click on the card opens a dialog with the file's name over its path and the image whole, or the picture
-  over the file's size, or the size alone. The dialog is as wide as its image (never under `DialogWidthMD`), the image
-  shrunk to leave `Space(12)` of window around the dialog; one whose longest side is under `Space(48)` grows by the
-  smallest whole factor that reaches it, nearest-pixel, and its caption ends in that factor (` · 4×`). The person's message shows its cards the same way, without the ×, at the column's right over the text.
+  and a click on the card opens the picture screen. In the composer every file is a card; in the conversation an
+  attached image is the picture itself, as an answer's (below), and any other file keeps its card, without the ×,
+  standing on the pictures' foot: the person's at the column's right over the text.
   These cards are the chat's one exception to rows over boxes: a thumbnail needs an edge to read as a file, and
   Claude's web composer, which the person asked for, draws them so.
   Ctrl+V with an image and no text on the clipboard makes a card the same way.
   **An image an answer names in code** (`chat_shots.go`), a file of the checkout, an absolute path or one in the
-  session's artifact folder, stands under the block that names it, `Space(4)` below, on the cards' look: `Muted`
-  fill, `RadiusLG`, a `Border` hairline, the image whole on it. One alone keeps its aspect within
-  `Space(120)`×`Space(80)` and has no name, the line above already saying it; several are `Space(52)`×`Space(36)`
-  tiles wrapping `Space(2.5)` apart, `Space(3)` between lines, each with its file name in `TextXS` mono muted
-  `Space(1.5)` under it. No cap on how many. A click opens the cards' preview dialog. A path that does not
-  resolve, or is still being read, draws nothing.
+  session's artifact folder, stands under the block that names it, `Space(4)` below, `RadiusLG` with a `Border`
+  hairline, no fill around it and no name under it: the name is its tooltip. One alone keeps its aspect within
+  `Space(120)`×`Space(80)`; several stand in rows `Space(39)` high, each at its own aspect, `Space(2)` apart either
+  way, wrapping at the column. No cap on how many. A click opens the picture screen. A path that does not resolve,
+  or is still being read, draws nothing.
   **A file dragged over the session** (anywhere on it, not only the box) shows where it will land, in a chat only;
   a session in its terminal keeps the drop hint, since there the file becomes a pasted path: the island,
   footer included, veiled in its own color, so what stands on it fades and the ground does not change, and, at its

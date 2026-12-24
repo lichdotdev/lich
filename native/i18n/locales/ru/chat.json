@@ -484,6 +484,18 @@
       "result": "Результат"
     }
   },
+  "picture": {
+    "count": "{at} из {total}",
+    "previous": "Предыдущее изображение",
+    "next": "Следующее изображение",
+    "actualSize": "Показать в масштабе 100%",
+    "fit": "Вписать в окно",
+    "copy": "Копировать изображение",
+    "close": "Закрыть",
+    "noPreview": "Для этого файла нет предпросмотра",
+    "copyFailed": "Не удалось скопировать {name}",
+    "copyNoTool": "Чтобы копировать изображения, нужен wl-clipboard или xclip"
+  },
   "attach": {
     "remove": "Убрать",
     "pasteNeedsTool": "Чтобы вставить изображение, нужен wl-paste (wl-clipboard) или xclip",

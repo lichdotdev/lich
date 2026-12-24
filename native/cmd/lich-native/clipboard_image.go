@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -9,6 +11,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
 )
 
 // The Gio fork reads the clipboard as text alone, so an image is read with
@@ -72,6 +77,67 @@ func unixClipTools(wayland bool) []clipTool {
 		return []clipTool{waylandClip, x11Clip}
 	}
 	return []clipTool{x11Clip, waylandClip}
+}
+
+// copyError is why a copy failed, in the words of the toast under its title.
+func copyError(err error) string {
+	if errors.Is(err, errNoClipboardTool) {
+		return i18n.T("chat.picture.copyNoTool")
+	}
+	return backend.ErrorText(err)
+}
+
+// clipCopyWait is how long a tool is given to fail before it is taken as
+// holding the clipboard: xclip and wl-copy stay up to serve what was copied.
+const clipCopyWait = 3 * time.Second
+
+// feedClip hands data to argv on its standard input and answers how it ended,
+// nil for one still running after wait, which is left to run and reaped when
+// it ends.
+func feedClip(argv []string, data []byte, wait time.Duration) error {
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Stdin = bytes.NewReader(data)
+	hideConsoleWindow(cmd)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("%s: %w", argv[0], err)
+		}
+		return nil
+	case <-time.After(wait):
+		return nil
+	}
+}
+
+// copyWith hands data to the first of argvs that takes it.
+func copyWith(data []byte, argvs [][]string, wait time.Duration) error {
+	var failed error
+	for _, argv := range argvs {
+		err := feedClip(argv, data, wait)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, exec.ErrNotFound) {
+			failed = cmp.Or(failed, err)
+		}
+	}
+	return cmp.Or(failed, errNoClipboardTool)
+}
+
+// unixCopyArgvs are the commands tried in turn to copy a PNG, the session's
+// own display's first, as unixClipTools reads.
+func unixCopyArgvs(wayland bool) [][]string {
+	wl := []string{"wl-copy", "--type", "image/png"}
+	x11 := []string{"xclip", "-selection", "clipboard", "-t", "image/png", "-i"}
+	if wayland {
+		return [][]string{wl, x11}
+	}
+	return [][]string{x11, wl}
 }
 
 // runClip runs argv within timeout and answers its stdout.
