@@ -80,7 +80,7 @@ func (s *Service) BotSession(id string) (bool, error) {
 // Bots returns every bot, its session open or closed, without routines.
 func (s *Service) Bots() ([]api.Bot, error) {
 	rows, err := s.db.Query(
-		`SELECT b.session_id, s.label, s.project_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.git_off
+		`SELECT b.session_id, s.label, s.project_id, b.role, b.daily_limit, b.paused_until, b.paused_reason, b.failures, b.look, b.home, b.former, b.git_off, b.active_at
 		   FROM bots b JOIN sessions s ON s.id = b.session_id ORDER BY s.label, s.rowid`)
 	if err != nil {
 		return nil, fmt.Errorf("query bots: %w", err)
@@ -90,7 +90,7 @@ func (s *Service) Bots() ([]api.Bot, error) {
 	for rows.Next() {
 		var b api.Bot
 		var off string
-		if err := rows.Scan(&b.SessionID, &b.Label, &b.ProjectID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former, &off); err != nil {
+		if err := rows.Scan(&b.SessionID, &b.Label, &b.ProjectID, &b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former, &off, &b.LastAt); err != nil {
 			return nil, fmt.Errorf("scan bot: %w", err)
 		}
 		if b.Git, err = gitOf(off); err != nil {
@@ -106,8 +106,8 @@ func (s *Service) Bot(sessionID string) (api.Bot, bool, error) {
 	b := api.Bot{SessionID: sessionID}
 	var off string
 	err := s.db.QueryRow(
-		`SELECT role, daily_limit, paused_until, paused_reason, failures, look, home, former, git_off FROM bots WHERE session_id = ?`, sessionID,
-	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former, &off)
+		`SELECT role, daily_limit, paused_until, paused_reason, failures, look, home, former, git_off, active_at FROM bots WHERE session_id = ?`, sessionID,
+	).Scan(&b.Role, &b.DailyLimit, &b.PausedUntil, &b.PausedReason, &b.Failures, &b.Look, &b.Home, &b.Former, &off, &b.LastAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return api.Bot{}, false, nil
 	}
@@ -141,13 +141,28 @@ func (s *Service) SetBotRole(sessionID, role string, dailyLimit int) (bool, erro
 		return was, err
 	}
 	_, err = s.db.Exec(
-		`INSERT INTO bots (session_id, role, daily_limit, git_off) VALUES (?, ?, ?, ?)
+		`INSERT INTO bots (session_id, role, daily_limit, git_off, active_at) VALUES (?, ?, ?, ?, unixepoch())
 		 ON CONFLICT (session_id) DO UPDATE SET role = excluded.role`,
 		sessionID, role, dailyLimit, off)
 	if err != nil {
 		return was, fmt.Errorf("save bot role: %w", err)
 	}
 	return was, nil
+}
+
+// TouchBot records activity on the bot session id works as: itself, one of its
+// channel seats or one of its routine sessions. It reports whether there is one.
+func (s *Service) TouchBot(sessionID string) (bool, error) {
+	res, err := s.db.Exec(
+		`UPDATE bots SET active_at = unixepoch() WHERE session_id IN (
+		   SELECT ?1
+		   UNION SELECT session_id FROM channel_members WHERE seat = ?1
+		   UNION SELECT session_id FROM routines WHERE seat = ?1)`, sessionID)
+	if err != nil {
+		return false, fmt.Errorf("record the activity of %q: %w", sessionID, err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // SetBotPause pauses a bot's routines until a unix second, or resumes them

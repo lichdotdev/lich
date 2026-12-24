@@ -40,7 +40,8 @@
     "reorderFailed": "プロジェクトを並べ替えられませんでした: {error}"
   },
   "rail": {
-    "agents": "エージェント",
+    "sessions": "セッション",
+    "bots": "ボット",
     "more": "その他の画面",
     "moveUp": "上に移動",
     "moveDown": "下に移動",

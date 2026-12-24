@@ -34,6 +34,7 @@
     }
   },
   "date": "{day} {month}",
+  "dateYear": "{day} {month} {year}",
   "tab": {
     "provider": "Провайдер",
     "project": "Проект",

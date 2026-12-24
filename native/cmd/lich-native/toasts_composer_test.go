@@ -615,7 +615,12 @@ func TestMenusAndPeeksStandOverAComposersList(t *testing.T) {
 		for i := range 20 {
 			members = append(members, api.ChannelMember{SessionID: "s1", Label: fmt.Sprintf("Bot%02d", i)})
 		}
-		u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: members}})
+		// and enough channels for the last row to stand that low
+		channels := []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: members}}
+		for i := range 4 {
+			channels = append(channels, api.Channel{ID: fmt.Sprintf("x%d", i), ProjectID: "p", Name: fmt.Sprintf("other%d", i)})
+		}
+		u.model.channels.set("", channels)
 		windowFrames(t, u, r)
 		r.size = image.Pt(1200, 560)
 		u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
@@ -625,10 +630,10 @@ func TestMenusAndPeeksStandOverAComposersList(t *testing.T) {
 		typeIn(r, p, "@")
 		r.frames(2)
 		row := labelBox(t, r, "Bot02").Min
-		// the last sidebar row, a session's card, which draws no label of its own
+		// the last row of the Bots list, which a channel on the stage brings up
 		var card image.Point
 		for _, n := range r.nodes() {
-			if b := n.Desc.Bounds; b.Max.X < u.islandAt.X && b.Min.Y > int(topbarHeight)*2 && b.Dy() == int(ui.RowHeight) && b.Dx() > 150 {
+			if b := n.Desc.Bounds; b.Max.X < u.islandAt.X && b.Min.Y > int(topbarHeight)*2 && b.Dy() == int(botRow) && b.Dx() > 150 {
 				card = b.Min
 			}
 		}

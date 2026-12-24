@@ -12,6 +12,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/unit"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -114,6 +115,7 @@ func (t *topbar) moreButton(gtx C, th *ui.Theme, f topbarFrame, items map[string
 	for _, id := range menu {
 		it := items[id]
 		e.on = e.on || it.on
+		e.news = e.news || it.news
 		if e.dot.A == 0 || it.alert == on.Destructive {
 			e.dot = it.alert
 		}
@@ -192,10 +194,13 @@ func (t *topbar) moreMenu(gtx C, th *ui.Theme, items map[string]railScreen, menu
 				tint = it.ink
 			}
 			return railMenuRow(gtx, th, it.icon, tint, it.name, fg, func(gtx C) D {
-				if it.alert.A == 0 {
-					return D{}
+				switch {
+				case it.alert.A != 0:
+					return ui.Dot(gtx, it.alert, appRailDot)
+				case it.news:
+					return ui.Dot(gtx, th.Foreground, appRailNewsDot)
 				}
-				return ui.Dot(gtx, it.alert, appRailDot)
+				return D{}
 			})
 		}))
 	}
@@ -259,7 +264,10 @@ func (a *railArrange) menuList(gtx C, th *ui.Theme, rows []layout.Widget) D {
 		a.reveal = false
 	}
 	gtx.Constraints.Min.Y = view
-	d := th.ThinScrollArea(&a.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
+	list := th.ThinScrollArea(&a.list)
+	// The rows end in a dot or a chevron, which the bar would touch.
+	list.AnchorStrategy = material.Occupy
+	d := list.Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 	a.scroll = a.list.Position.First*row + a.list.Position.Offset
 	return d
 }
@@ -314,7 +322,7 @@ func (t *topbar) railContextEntries(gtx C, th *ui.Theme, items map[string]railSc
 			return ui.MenuEntry{Label: label, Icon: icon, Disabled: !can, OnClick: func() { a.commit(gtx, next) }}
 		}
 		entries = append(entries, move(i18n.T("tabs.rail.moveUp"), icRailUp, -1), move(i18n.T("tabs.rail.moveDown"), icRailDown, 1))
-		if id != railAgents {
+		if !railLists(id) {
 			entries = append(entries, ui.MenuEntry{Label: i18n.T("tabs.rail.hide"), Icon: icRailHide, OnClick: func() {
 				a.commit(gtx, a.layout.hide(id))
 				// The open screen has no button left to say where one is.

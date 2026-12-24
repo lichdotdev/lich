@@ -93,9 +93,9 @@ catalogs, their Installed tabs included, are the screens of cards, and the reaso
   inner box keeps its own role's radius. A radius that fits neither is the bug to fix, not a new constant.
 - A list row is 28 tall, in the sidebar, a screen's list, a table and a floating list alike (the composer's
   `/`, `@` and `#`, the palette, Pulls, Usage). A menu's row is 26. A row that holds a control keeps the
-  control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's row is 32. Its
-  face is 24 in the sidebar and in a channel's lists (New channel, Add member, the rail), where a face
-  at 28 or over touches the next one.
+  control's room (a provider's row with its switch is 36), and a form's field is 32. A bot's and a channel's row
+  in the sidebar is 48, two lines, its picture 36; a bot's face in a channel's lists (New channel, Add member,
+  the rail) is 24, where a face at 28 or over touches the next one.
 - A screen's geometry lives in one `var` block at the top of its file, each value named and, when it comes
   from a mockup or a Tailwind class, saying which. Never a bare number inside a layout.
 
@@ -350,7 +350,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **A picker** is a ghost chip, `RadiusMD`, its value in `TextXS` and a chevron (the composer's model and mode
   chips). Its menu opens below the chip, clear of it, never over it.
 - **An alert dot** on a rail icon or a tab says something there needs the person: `Destructive` for a failure,
-  `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color.
+  `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color. On the rail it has no ring and
+  stands 4 from its button's top and right, clear of the glyph.
 - **Toasts stand over the composer**, in the stage's column, on a floating panel. Their buttons stand on a row under the
   text, taking another row when one is full.
 
@@ -491,8 +492,8 @@ is the card variant, `th.TooltipCard`, on the row's right side.
 ### Full screens
 
 Settings, Extensions, Services, Pull requests, Usage and an extension's own screen take the whole window under the
-top bar, from the app rail to its right edge, with no sessions sidebar (`full_screen.go`). Agents and Esc leave
-them, and the sidebar comes back as it was left: open or collapsed, its width, scroll, folds and selection. The
+top bar, from the app rail to its right edge, with no sessions sidebar (`full_screen.go`). Sessions, Bots and Esc
+leave them, and the sidebar comes back as it was left: open or collapsed, its width, scroll, folds and selection. The
 project tabs start at the island's left edge, over the screen; where the window's own buttons sit on the left
 (macOS), they stay clear of those first. Changes keeps the sidebar, since it belongs to a session. A dropped
 server's cover takes Pulls' place with the sidebar beside it, as over the sessions.
@@ -518,7 +519,7 @@ Settings, Usage, Services, Pull requests, Extensions and Changes open with one l
 semibold, 16 from the island's edge, what belongs to it (a count) 8 after it, the actions at the right ending
 8 from the edge. Pull requests has no title, its filter field starts the line, and neither has Changes, whose way
 back to the session does. The title does not scroll with
-the body. No screen the rail opens has a close ×: Agents leaves each, and Esc leaves Usage, Services, Extensions,
+the body. No screen the rail opens has a close ×: Sessions and Bots leave each, and Esc leaves Usage, Services, Extensions,
 Settings and an extension's screen once no field, dialog, menu or extension shortcut takes it.
 A detail page inside Settings (a provider, a skill, a provider's subagents) has no header, its way back and
 name lead it. The dock's, a pane's, the browser's and the sidebar's headers are not this one.
@@ -547,9 +548,10 @@ flush (see the sidebar).
 
 A scrolling list lays its bar over the rows (`material.Overlay`), never beside them: a bar that takes its
 own width pushes the rows' right edge in, and their hover lands farther from the right edge than the left.
-Two exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
+Three exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
 own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
-a count, and a channel's thread (`channelsIsland`), whose messages end in their time at the right.
+a count, a channel's thread (`channelsIsland`), whose messages end in their time at the right, and the rail's
+⋯ menu, whose rows end in a dot or a chevron.
 
 The geometry is shared; the look is not. Every screen lays out on the island's edge, its rows' padding and
 the sidebar's hover shape, and keeps what makes it itself: the Settings pane its reading column, the Pulls list
@@ -1592,7 +1594,7 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
 
 The app rail's `activity` button opens Usage over the stage like Pulls, on the island (`usage_screen.go`,
 `usage_draw.go`). The screen header is the title, then the project and period pickers as ghost `SizeSM` buttons
-with a chevron after the label, with no ×: Esc and Agents leave it. Under it the figures run in one scrolling column, `Space(4)`
+with a chevron after the label, with no ×: Esc, Sessions and Bots leave it. Under it the figures run in one scrolling column, `Space(4)`
 from the island's edges, with the Plans column, 280dp, `Space(6)` to its right. A body narrower than
 `usageSplitW` puts the plans under the table instead, so the names never give their room away. The scroll bar
 takes the `Space(4)` at the figures' right, so on a narrow body it stands on the island's edge, clear of them.
@@ -2119,24 +2121,29 @@ for an account with none, the disc is `Accent` with the initial in `MutedForegro
 ## The sidebar: a list of rows
 
 The sidebar is the window's reference list; its geometry lives in `sidebar_card.go` and
-`sidebar_tree_draw.go`. It is a list, not a tree of worktrees: the sessions filed nowhere come first, with no
-header, then the folders, and inside each the sessions stand in their stored order, whatever checkout they run
-in and whatever their status: a row never moves because its session changed phase.
+`sidebar_tree_draw.go`. It is a list, not a tree of worktrees. A project has two of them, and the app rail
+picks which: **Sessions** and **Bots** (`sidebar_lists.go`). Neither has headings. The list follows what is on
+the stage, and the rail button of a list puts its last item back there; closing a session takes the stage to a
+neighbor of its own list while there is one. Next waiting session walks the list up, then the other.
 
-A project with channels or bots splits the list into sections (`sidebar_sections.go`), each under a heading:
-**Channels**, then **Bots**, then **Sessions**. A project of sessions alone has no heading and reads as above. A
-heading is the `SectionHeading` with its count in faint mono, `Space(3)` over it and `Space(1)` under, on the rows'
-inset, lit under the pointer as a row is, with the fold's chevron at its end under the pointer; a click folds the
-section, stored as a block's fold is. Folded, it also says what waits on the person: the channels' unread pill,
-or the folded block's dot. The filter narrows every section, a channel by its name and none while a phase is picked, and a
-section with nothing left goes with its heading.
+- **Sessions**: the sessions filed nowhere come first, with no header, then the folders, and inside each the
+  sessions stand in their stored order, whatever checkout they run in and whatever their status: a row never
+  moves because its session changed phase.
+- **Bots**: bots and channels in one flat list, the latest activity first (a turn of the bot, of a seat or a
+  routine of it, a message of the channel), ties by name. The sessions a bot opened, at any depth and filed or
+  not, stand under it and nowhere in Sessions; one that nobody lists a bot for goes back to Sessions. The order
+  holds still while the pointer is over the list, a row's menu or rename is open or the keyboard is on a row,
+  and reorders once after; what is new meanwhile waits at the foot. Previous and next session follow the order
+  on screen. Rename is offered only for a session with a row on screen. With neither a bot nor a channel the stage says so with New bot.
 
 ### A row
 
-Every row is one line, its height its role's: a session, a channel and a group header 28 (`ui.RowHeight`), a
-bot 32 (`botRow`), a row under an item (a browser, an editor) 24 (`childRow`). Rows stand flush, 8 from their
-edges, the mark in an 18px column 16 from the island's edge and the name on one line at 42. Only the active row
-is filled; a name is `th.Soft` at regular weight, `Foreground` on the active one.
+A session's row is one line, 28 (`ui.RowHeight`), as a group header's is; a row under an item (a browser, an
+editor) is 24 (`childRow`); a bot's and a channel's is 48 (`botRow`), two lines beside a 36 picture
+(`botTile`). In a layout's sidebar a bot's row is still one line of 32 (`layoutBotRow`), its 24 face over the
+node's column and the role after the name. Rows stand flush, 8 from their edges, a session's mark in an 18px column 16 from the island's edge
+and its name at 42. Only the active row is filled; a name is `th.Soft` at regular weight, `Foreground` on the
+active one.
 
 - **A session row**: the provider's mark, the shield and fork glyphs it earns, its name and the corner slot.
   Nothing on the line says the branch: no label over the sessions of a checkout, no branch or pull request glyph.
@@ -2155,12 +2162,23 @@ is filled; a name is `th.Soft` at regular weight, `Foreground` on the active one
   `ToneMerged`, closed `git-pull-request-closed` in `Destructive`. A merged or closed one stays while the
   checkout is on its branch. The forge is the checkout's, from the window's forge store; while it is unknown
   no pull request is drawn, so the wrong logo never flashes.
-- **A bot's row** is a session's row with its role after the name, `Gap(1.5)` apart, in `TextXS`
-  `th.Dim`, cut before the name is: a word, never a pill. The role's ellipsis ends 12dp (`botRoleGap`)
-  before the status column, which stays put. A paused bot carries `pause` with the
-  shield and fork glyphs. Nothing on the row says a routine is running: the status is the session's.
-- **A channel row**: `#`, the name in muted text, no member marks. Unread, the name is semibold `Foreground`
-  and a gray pill counts what is new, in the corner slot.
+- **A bot's row**: its look in the 36 picture, the name with the shield, fork and `pause` marks, and the status
+  in the corner slot; under it the role in `TextXS` `th.Dim`. No provider mark: the look names it. A folded bot
+  counts what it hides at the end of the second line. Nothing on the row says a routine is running: the status is
+  the session's.
+- **A channel row**: its picture, the name in medium with the time of the last message at the end, and under it
+  "Author: text" (You for the person's) cut to the line; with no message yet, its topic, else "No messages yet".
+  The end of that line holds one thing: the waiting corner while a member waits for the person, else a gray pill
+  counting what is unread, else the working corner while a member shows a live block in the thread (a turn that
+  only reads shows nothing). Work starting moves neither the time nor the row. The `⋯` takes the place under the
+  pointer. Unread, the name is semibold `Foreground`. Its menu is Open, Rename, Delete channel; Rename edits the
+  name on the row, over the whole first line, stops at the name's limit and stays open with "Name already taken".
+- **A channel's picture** (`channelPicture`) is its members' faces on a `th.Tile` tile, one opaque gray on any
+  surface, `RadiusLG`: one fills it, two stand on the diagonal, three as a triangle, four as a grid, and past
+  four the last place counts the rest.
+- **A rename or topic field on a channel** keeps `Space(1)` between text and ring, outside its box
+  (`InlineEditStyle.Bleed`), so the text does not move when it opens.
+- **A row's date** is in the interface language (`usage.date`, `usage.dateYear` for another year).
 - **A child row**: a 12px glyph under its session's name and the label in muted `TextXS`, `Foreground` while on
   the stage.
 - **The provider's mark** is its book's medallion in pixel art (`grimoire.Mark`), 1dp a pixel, in the
@@ -2171,18 +2189,18 @@ is filled; a name is `th.Soft` at regular weight, `Foreground` on the active one
   folded mother shows a globe on her own row instead.
   A channel seat's or a routine session's browser has no card to hang from: its row goes under the member or bot it
   works for, after that session's own, a child indented as its sessions are, with where it is from after the
-  title (`#channel`, the routine's name) as a bot's role follows its name. The tooltip says it whole.
+  title (the channel's or the routine's name). The tooltip says it whole.
 - **An editor row**: a file open in the stage editor for a session's checkout, one row a file in the order opened, its node the file's icon (`th.FileIcon`, as the Files tree), under the session working in
   that checkout (the active one, else the first drawn), after its browser row. Its name is `MutedForeground`
   until it is the one on the stage.
-- **The lit session** stays lit under every screen of the app rail that keeps the sidebar: it is where Agents
-  goes back to. A channel or a file on the stage is a row of its own and takes the fill.
+- **The lit session** stays lit under every screen of the app rail that keeps the sidebar: it is where Sessions
+  and Bots go back to. A channel or a file on the stage is a row of its own and takes the fill.
 - **A session in a layout** carries the columns glyph before its corner slot in its project's sidebar. The
   layout's own sidebar draws none: every card there is in it.
 - **A layout's sidebar**: the layout's name where New stands, then its sessions under each
   project's name in `TextXS` `MutedForeground`, in the same list of session, browser and editor rows, with their motion. The
   focused pane's session wears the active fill, which follows the focus, and its header names it in
-  `Foreground`, the others' in `MutedForeground`. A pane wears no frame for focus, only its 1px hairline.
+  `Foreground`, the others' in `MutedForeground`. A bot's pane header has its role after the name, muted, giving way before it. A pane wears no frame for focus, only its 1px hairline.
 - **A pane's motion**: a pane new to the stage grows out of the edge it was split on in 200ms ease-out, and
   one that leaves shrinks back into it in 180ms ease-in, the neighbours giving and taking the room over the
   same time. A zoom, a divider and a change of tab move at once.
@@ -2190,7 +2208,7 @@ is filled; a name is `th.Soft` at regular weight, `Foreground` on the active one
   row's does: the glyph in the node's column (`folder-open` over its rows, `folder` closed, the pin), the name as
   typed in muted `TextSM` semibold, its count faint mono, and the `⋯` in the corner slot, under the pointer as a row's is.
 
-The header is one row of `railHeaderRow` (32): New, white (`Primary`), its `+` and label 10 from its edge, then
+The header, the same on both lists, is one row of `railHeaderRow` (32): New, white (`Primary`), its `+` and label 10 from its edge, then
 the filter and collapse, each a 28px raised square.
 
 The corner slot (`cardSlotSize`, 18px, the mark's column) is always reserved, so nothing on the line moves when
@@ -2212,8 +2230,9 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
 - A node that folds (a mother, a group header) shows the fold's chevron in place of its glyph under the
   pointer; there is no separate disclosure column. A folded node keeps a count and the mark of what it hides:
   `ToneWait` for a session waiting, `TonePass` for an unread turn.
-- A bot is never a child: it stands at the top of its block whoever opened it, and its row leads with its
-  look (`botFaceSize`) in place of the ring, children or not. A bot with children shows the chevron in the look's
+- A bot is never a child: it stands on its own whoever opened it, and its row leads with its
+  look (`botFaceSize`) in place of the ring, children or not. A session under a bot is indented so its mark stands
+  under the middle of the face (`underBotInset`). A bot with children shows the chevron in the look's
   box under the pointer, so the label does not move. The bots it opened are not its descendants: Close child
   sessions, a folder's count (`sessionView.treeMother`), the chat's chip of children and the layout's delegates
   (`model.childOf`) leave them out.
@@ -2224,16 +2243,7 @@ A folder is the one nested surface: its header and rows sit on a tray, `RadiusLG
 reads against the rows after it, with 2 under its last row. The tray is `Alpha(Accent, 0.45)`, or the
 folder's color at `tintRest`; a card painted the folder's color paints nothing at rest on it. Rows run to
 the tray's edges, clipped to its corners, so a lit row fills it to the end. A closed folder is its header
-alone, no tray. A folder holding the sessions a bot opened leads with that bot's idle look, `botFolderLook`
-(18dp), in the place of the folder glyph, and keeps its name, count and tray; the bot need not be filed there,
-the sessions' origin names it. A folder mixing openers shows the bot that opened most of them, the first drawn
-among those tied, and only when it opened more than the sessions no bot opened; otherwise it keeps the glyph. A
-session counts for the nearest bot up its origin chain, seats included, so a subagent card a worker opened, or a
-worker a routine seat opened, is the bot's. The chain breaks where a session closed: the cards of a worker closed
-mid-chain count as nobody's. A bot moved to another agent or login keeps the folders of its last former session only (a
-second move drops the first one's), and that old chat, left open, counts for nobody. The whole folder is counted,
-so a search or phase filter never flips the face. The face does not give way to the fold's chevron under the
-pointer.
+alone, no tray.
 A bot that hit its usage limit gets the limit toast with its own words: "*Bot* hit its usage limit" · "*Profile*
 still has quota. Its chat, seats and routines move with it.", Wait and "Move *Bot* to *Profile*", up until
 answered.
@@ -2246,7 +2256,7 @@ Nothing else stands there: the services have a screen of their own. With no acco
 layout's sidebar has the same foot.
 
 The Services screen (`services_screen.go`) opens from the app rail's `server` button while a
-project is on screen, and closes from it, from Agents or with Esc (a focused console keeps Esc). The button's
+project is on screen, and closes from it, from Sessions or Bots or with Esc (a focused console keeps Esc). The button's
 glyph is in the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs, muted
 with none up; its tooltip counts them. That glyph is the quick look: there is no panel. The screen is the
 stage's: the header has Services, how many run and how many failed in their tones, then Start all and Stop all as
@@ -2310,7 +2320,7 @@ one with no words. The page opens on the newest four, so a busy day does not pus
 the name and, muted, how it ended when not well; model · effort · how long at the right of the line, or under it where the name would be cut (what came from the provider's default left out, with
 its separator), and Open in chat `VariantSecondary` `xs` while the session it ran in is there. One run is open at a time, and it stays shown.
 **Routines** is a 44dp `NavRow` a routine: `repeat`, `clock` or the event's glyph, the name over its schedule as one sentence ("Every 30m, weekdays, 09:00 to 18:00", `routineSentence`) and "added by" muted in `Text2XS`, the next run in muted mono `Text2XS` ("in *12m*", "14:30", "tomorrow *09:00*"; "running" while it runs, "Waiting for you" while that run does, "paused" while the bot is), no button, no switch and no menu; a click opens its page. One switched off reads "off" there, its name in `th.Dim` and its glyph and sentence in `th.Faint`. Add routine ghost `xs` closes the section.
-**Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (`hash`, the name in medium, "worked *3m* · *11:06*" from its latest worked
+**Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (`messages-square`, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat.
 
 A routine's page (`bot_routine_page.go`) is its name with Run now `VariantSecondary` `xs` at the title's right, disabled
@@ -2375,12 +2385,11 @@ edit's code view (`chat_edit_diff.go`) and a second folds it and marks it seen, 
 stage. One the bot deleted keeps a row after its kind, in path order, with `file-x` and its name muted, until it is
 seen. Remove bot role in `Destructive` is the page's foot, put while the rest scrolls.
 
-A channel is a row of the sidebar's Channels section (`sidebar_channel_row.go`), at the top of the list; no
-folder files a channel. The row: `hash` in the
-node column, the name in medium, up to three members' marks and the person's unread `CountBadge`; ⋯ opens and
-deletes it. Opening it puts the channel on the stage in the session's place and its rail in the dock's
-(`channelStage`, The channel's rail below). The island's header is a screen header's line: `hash`, the
-name in `TextSM` semibold and the topic muted in `TextXS`. No provider mark stands in the header or on a message. The thread (`channels_screen.go`) is the chat's own reading: the
+A channel is a row of the Bots list (`sidebar_channel_row.go`, A row above); no folder files a channel.
+Opening it puts the channel on the stage in the session's place and its rail in the dock's
+(`channelStage`, The channel's rail below). The island's header is a screen header's line: the channel's picture
+at 24, the name in `TextSM` semibold and the topic muted in `TextXS`, edited where it stands ("Add topic" with
+none). No provider mark stands in the header or on a message. The thread (`channels_screen.go`) is the chat's own reading: the
 person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
 member's message under its 24dp look, still, in a 32dp column (one that is a bot no more has its provider's mark,
 centred in the look's box), the name `SemiBold`, role in `Dim`, the time muted, the text as an answer's Markdown (paths, `#` refs and
@@ -2404,10 +2413,10 @@ name in medium, its step muted and truncated, `arrow-up-right` at the end, the r
 handed to is no row: a handoff is the member's own message in the thread. The worked line replaces the block when the
 turn ends. A turn that only reads shows on the member's face on the rail alone, so a member that reads and stays
 quiet never flickers in. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
-from those chevrons, a member's card and the Bot tab, titled "*name* in #*channel*" in the band, the bot's tab
+from those chevrons, a member's card and the Bot tab, titled "*name* in *channel*" in the band, the bot's tab
 in its dock. The thread and the composer stand in the chat's column (`chatColumn`), and a message's time is the
 chat's. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
-the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. New channel follows Worktree in New: name with a `#` addon (taken: `Destructive`
+the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. New channel follows Worktree in New: name (taken: `Destructive`
 ring and line), topic, the project's bots as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and, from two checked on, the First select with its line. A bot to check is a 32dp row
 in both: its box, its look at 24dp, still, name and role, no provider mark. The list stops at six rows and a half
@@ -2421,13 +2430,12 @@ chosen one lit, preselected with the look the project's bots use least. Create o
 then gives it its role and look, and shows it with the dock on Bot; it stays disabled until Name and Role are
 filled, and a failure is a toast with the dialog still open.
 
-A bot lives in the sidebar's Bots section, never under a folder or the pinned block: a bot filed or pinned before
-it had its role stays there in the store and shows in Bots, its unfiled children with it, in the stored order, and
-no card is dropped into the section or carried out of it.
-A bot's sidebar row is its look at 24dp over the ring's column, the name and muted role, and no provider mark: its
-look already names it, on a 32dp row. A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
-whole multiple of its frame and nearest-neighbour; the 24dp face of a sidebar row and a channel's lists is the
-one exception, a drawing decision. It plays the pose of its session's state (working, waiting, a
+A bot lives in the Bots list, never under a folder or the pinned block: a bot filed or pinned before it had its
+role stays there in the store and shows in Bots, its unfiled children with it, and no card is dropped into the
+list or filed from it. A bot's row or session is still dragged onto a pane.
+A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
+whole multiple of its frame and nearest-neighbour; the faces of a sidebar row (32dp), a channel's picture and
+a channel's lists (24dp) are the exception, a drawing decision. It plays the pose of its session's state (working, waiting, a
 quiet run once, a finished turn once) and asks for a frame only when the next one is due; at rest, and paused, it
 holds a frame, so a still bot redraws nothing. At rest on its sidebar row a bot's eyes glance away from the centre,
 left, right, up or up and right, one per bot by its id (`bot_gaze.go`); the pointer on the row centres them, each time
@@ -2478,13 +2486,13 @@ the channel it was opened on.
 The column on the canvas at the window's left (`rail.go`), 38 wide, no island: 32x28 buttons at `RadiusXL` a
 gutter in from the window's edge and a gutter off the sidebar, 16px icons, `Space(1.5)` apart, the open screen's
 filled with `Accent`. It is the only way into those screens from the chrome: the top bar keeps the lich mark over
-the rail and the project tabs from the stage's edge. Agents leaves any of them. An extension's button is the
+the rail and the project tabs from the stage's edge. Sessions and Bots leave any of them. An extension's button is the
 rail's own, its `iconFile` picture in its colors or as a silhouette, and wears an amber dot while the extension
 restarts, a red one once it failed. Notifications wear an amber dot while something is pending, Extensions a red
 one while an update is out. Extensions is a screen of its own, without Settings' nav.
 
-It is one list in two groups, the person's to arrange (`rail_layout.go`). By default: at the top Agents, Pull
-requests, Services (with a project on screen), Usage and one button per extension screen; at the foot
+It is one list in two groups, the person's to arrange (`rail_layout.go`). By default: at the top Sessions, Bots,
+Pull requests, Services (with a project on screen), Usage and one button per extension screen; at the foot
 Notifications, Extensions, Guides (with the Welcome) and Settings. A new extension's screen enters at the end of
 the top, and one that left keeps its place.
 
@@ -2492,13 +2500,17 @@ the top, and one that left keeps its place.
   first, from the bottom up, then the foot. Its menu (`rail_menu.go`) opens beside it, 190 wide, a menu's rows:
   icon, name, dot. The ⋯ wears the worst dot in the menu (red over amber) and is filled while its menu or one of
   its screens is open.
-- **Drag** any screen, Agents too, inside the rail, inside the menu or between them; where it would land is a
+- **Drag** any button, Sessions and Bots too, inside the rail, inside the menu or between them; where it would land is a
   dashed slot, and resting on the ⋯ opens the menu. Let go off the rail and the menu, or press Esc, and nothing
   moved.
 - **Right-click** a button or a menu row (Shift+F10 from the keyboard): Move up, Move down, Hide (every screen but
-  Agents) and, once the order changed, Reset order. Hidden items, a submenu that brings one back to its place, is
+  Sessions and Bots) and, once the order changed, Reset order. Hidden items, a submenu that brings one back to its place, is
   there and at the end of the ⋯ menu only while something is hidden; the empty rail offers it too. A hidden
-  screen shows no dot, and hiding the open one goes to Agents.
+  screen shows no dot, and hiding the open one goes back to the sessions. Sessions and Bots wear an amber dot
+  while something in their list waits on the person. Otherwise, and only while their list is out of sight (the
+  other list up, or a full screen over it), a 5dp `Foreground` dot with no count says it holds something not seen:
+  a turn that ended unread on a row, or for Bots an unread channel too. It goes when that was read, not when the
+  list opens. One dot a button.
 - The guided tour keeps the button it points at on the rail, hidden or not.
 
 ### The collapsed sidebar
@@ -2584,5 +2596,5 @@ at once, whatever its row is still doing.
   only.
 - **Semantic color**: it carries meaning.
 - **Buttons do not move when pressed**; only their color changes.
-- **A sidebar row is one line.** Its branch, pull request and changes are in its tooltip; a name too long is cut,
+- **A session's sidebar row is one line.** Its branch, pull request and changes are in its tooltip; a name too long is cut,
   not wrapped.

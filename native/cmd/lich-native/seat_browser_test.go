@@ -40,7 +40,7 @@ func openPageOf(m *model, sessions ...string) {
 // away from the channel on the stage.
 func TestABrowserWithNoCardHangsUnderItsBot(t *testing.T) {
 	for _, c := range []struct{ session, from, title string }{
-		{"seat", "#launch", "Suspiro in #launch"},
+		{"seat", "launch", "Suspiro in launch"},
 		{"routine", "Daily check", "Daily check"},
 	} {
 		t.Run(c.session, func(t *testing.T) {
@@ -48,7 +48,7 @@ func TestABrowserWithNoCardHangsUnderItsBot(t *testing.T) {
 			openPageOf(m, c.session)
 			b := m.sidebarBlocks(sidebarFilter{}).blocks[0]
 			rows := blockRows(b, b.sessions)
-			if got, want := rowShape(rows), []string{"0:orch.", "1:" + browserRowKey(c.session), "1:worker."}; !slices.Equal(got, want) {
+			if got, want := rowShape(rows), []string{"0:orch.", "0:" + browserRowKey(c.session), "0:worker."}; !slices.Equal(got, want) {
 				t.Fatalf("rows = %v, want %v", got, want)
 			}
 			if got := rows[1]; got.sv.ID != c.session || got.seat.from != c.from || got.seat.title != c.title {
@@ -71,7 +71,7 @@ func TestABotInTheAirOrFoldedHidesEveryBrowserUnderIt(t *testing.T) {
 	m.projects[0].Sessions = slices.DeleteFunc(m.projects[0].Sessions, func(s backend.Session) bool { return s.ID == "worker" })
 	openPageOf(m, "orch", "seat", "routine")
 	b := m.sidebarBlocks(sidebarFilter{}).blocks[0]
-	want := []string{"0:orch.", "1:" + browserRowKey("orch"), "1:" + browserRowKey("seat"), "1:" + browserRowKey("routine") + "."}
+	want := []string{"0:orch.", "0:" + browserRowKey("orch"), "0:" + browserRowKey("seat"), "0:" + browserRowKey("routine") + "."}
 	if got := rowShape(blockRows(b, b.sessions)); !slices.Equal(got, want) {
 		t.Fatalf("rows = %v, want %v", got, want)
 	}
@@ -104,16 +104,16 @@ func TestASeatsBrowserRowOpensItsPage(t *testing.T) {
 		})
 	})
 	r.play(90)
-	for _, label := range []string{"Page of orch", "Page of seat", "#launch", "Page of routine", "Daily check"} {
+	for _, label := range []string{"Page of orch", "Page of seat", "launch", "Page of routine", "Daily check"} {
 		if !r.shows(label) {
 			t.Errorf("the sidebar does not show %q", label)
 		}
 	}
-	r.hover(r.at(t, "#launch"))
+	r.hover(r.at(t, "launch"))
 	r.now = r.now.Add(2 * time.Second)
 	r.play(30)
 	writeShot(t, r, "seat-browser-rows.png")
-	r.clickLabel(t, "#launch")
+	r.clickLabel(t, "launch")
 	if act.browser != "seat" {
 		t.Errorf("the click asked for the browser of %q, want the seat's", act.browser)
 	}

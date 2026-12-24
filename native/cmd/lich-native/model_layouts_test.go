@@ -452,3 +452,37 @@ func TestALayoutsSidebarLightsTheFocusedPanesSession(t *testing.T) {
 		t.Errorf("the lit row starts at y=%d with the first pane in focus and %d with the second, want it to move down to the second's", at["orch"], at["notes"])
 	}
 }
+
+// A bot's card in a layout's sidebar is one line, its name and then its role,
+// not the two the Bots list draws.
+func TestABotInALayoutsSidebarIsOneLine(t *testing.T) {
+	m, _ := newLayoutsModel(t)
+	m.splitBeside(context.Background(), "orch", "notes", edgeRight, false)
+	m.bots.set("", []api.Bot{{SessionID: "notes", Role: "Plans"}})
+	root := new(ui.Root)
+	s := newSidebar(root)
+	s.open, s.widthRem = true, 20
+	r := newFrameRig(image.Pt(400, 400), func(gtx C, th *ui.Theme) {
+		_, _, active := layoutScreen(t, m)
+		root.Layout(gtx, func(gtx C) D {
+			s.layout(gtx, th, m, active)
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
+	r.settle(t)
+	if name, role := r.glyph(t, "notes"), r.glyph(t, "Plans"); max(name.Y-role.Y, role.Y-name.Y) > 4 {
+		t.Errorf("the name is at y=%d and the role at y=%d, want one line", name.Y, role.Y)
+	}
+}
+
+// A bot's pane has its role after its name, as the drawing does.
+func TestABotsPaneHeaderShowsItsRole(t *testing.T) {
+	_, r, _ := besideFrames(t, image.Pt(1200, 800), func(m *model) {
+		m.splitBeside(context.Background(), "orch", "notes", edgeRight, false)
+		m.bots.set("", []api.Bot{{SessionID: "notes", Role: "Plans"}})
+	})
+	// The panes are side by side, so the two names stand on one line.
+	if bot, other, role := r.glyph(t, "notes"), r.glyph(t, "orchestrator"), r.glyph(t, "Plans"); bot.Y != other.Y || max(role.Y-bot.Y, bot.Y-role.Y) > 4 {
+		t.Errorf("the bot's name is at y=%d, the other pane's at y=%d and the role at y=%d, want one line", bot.Y, other.Y, role.Y)
+	}
+}

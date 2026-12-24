@@ -221,6 +221,7 @@ type window struct {
 	// emptyNew is the empty stage's New session button, and emptyInstall its
 	// way to the providers of a server that has none.
 	emptyNew, emptyInstall ui.Clickable
+	emptyBot               ui.Clickable // the empty Bots list's New bot
 	// exitFocus is the card that had focus last frame, and exitRaised the
 	// cards whose exit toast is up, under exitMu: syncExitToasts reads both.
 	exitFocus  string
@@ -1096,6 +1097,9 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	if u.emptyInstall.Clicked(gtx) {
 		u.showServerProviders(agentless)
 	}
+	if u.emptyBot.Clicked(gtx) {
+		u.newBotHere()
+	}
 	switch {
 	case v.home:
 		homeView(gtx, on, &u.homeOpen)
@@ -1106,6 +1110,9 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 		return u.servicesIsland(gtx, v)
 	case v.hasEditor:
 		return u.editorIsland(gtx, v)
+	case !v.hasActive && u.model.botsEmptyShown():
+		noBotsView(gtx, on, &u.emptyBot)
+		return nil
 	case !v.hasActive && u.model.everySessionInALayout():
 		allInLayoutView(gtx, on, &u.emptyNew, u.spot)
 		return nil
@@ -1210,6 +1217,12 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 		f.extensionUpdates = f.extensionUpdates || e.Latest != ""
 	}
 	f.agents = !u.settings.open && !u.extension.open && !f.usage && !f.pulls && !f.servicesOpen
+	f.bots = u.model.botsListShown()
+	sessions, bots := u.model.listMarks()
+	// A list in sight says its news on its rows.
+	seen := !u.fullScreen()
+	f.sessionsWait, f.sessionsNews = sessions.waits, sessions.news && (!seen || f.bots)
+	f.botsWait, f.botsNews = bots.waits, bots.news && (!seen || !f.bots)
 	switch {
 	case u.settings.open:
 		f.extensionsOpen = u.settings.section == sectionExtensions
@@ -1484,6 +1497,9 @@ func (u *window) apply(act sidebarAction) {
 	}
 	if act.channelDelete != "" {
 		u.deleteChannel(act.channelDelete)
+	}
+	if act.channelEdit.ID != "" {
+		u.editChannel(act.channelEdit)
 	}
 	if act.newChannel {
 		u.newChannelHere()

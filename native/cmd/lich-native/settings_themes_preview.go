@@ -102,7 +102,7 @@ func previewTabs(gtx C, th *ui.Theme, p ui.Palette, height int) {
 func previewRail(gtx C, p ui.Palette, box image.Rectangle) {
 	defer op.Offset(box.Min).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(box.Size())
-	entries := []*icons.Icon{icRailAgents, icRailPulls, icRailServer, icRailUsage}
+	entries := []*icons.Icon{icRailSessions, icRailPulls, icRailServer, icRailUsage}
 	children := make([]layout.FlexChild, len(entries))
 	for i, ic := range entries {
 		bg, ink := p.Canvas, p.MutedForeground
