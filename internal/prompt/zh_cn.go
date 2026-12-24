@@ -181,6 +181,7 @@ lich 交给本会话的一切都以 lich-notification 块的形式到达，其 k
 	LargeTargetCLI:        "%[1]q 会话的上下文约有 %[2]dk 个 token，它每次调用模型都会把这些全部重读一遍。如果任务用不到该会话已掌握的内容，放到新会话（`lich open`）里做会更省。\n",
 	OpenedProject:         "项目 %q",
 	OpenedWorktree:        "%[1]s，位于 worktree %[2]s",
+	FolderIgnored:         " 已忽略文件夹：机器人的会话留在侧边栏中该机器人下面，lich 不会把它们归入文件夹。",
 	OpenedConfined: " 它在受限环境中运行：一个空的主目录，只包含它的智能体自己的状态，" +
 		"整台机器只读，只能写入它自己的检出。",
 	OpenedSession: "已打开会话 %[1]q（%[2]s），位于 %[3]s。%[4]s\n" +

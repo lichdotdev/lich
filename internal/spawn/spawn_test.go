@@ -103,6 +103,12 @@ type fakeSessions struct {
 	closeProjErr   error
 	// forked records each session row marked a fork.
 	forked []string
+	// underBot names the sessions that work for a bot.
+	underBot map[string]bool
+}
+
+func (f *fakeSessions) BotSession(id string) (bool, error) {
+	return f.underBot[id], nil
 }
 
 func (f *fakeSessions) SessionFilesKey(id string) string {

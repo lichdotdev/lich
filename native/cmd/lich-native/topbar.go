@@ -53,24 +53,18 @@ type topbar struct {
 	hints    map[string]*ui.Tooltip
 	menu     ui.MenuState
 	menuOpen ui.Clickable
-	pulls    ui.Clickable
-	usage    ui.Clickable
-	services ui.Clickable
-
-	agents, extensions, settings ui.Clickable
 	// tour is the window's guided tour, which points at the menu.
 	tour     *driver.Tour
 	confirm  closeConfirm
 	controls captionControls
 
-	// surfaces and surfaceClicks are the extension surfaces' buttons on the
-	// rail (rail_extensions.go).
-	surfaces      layout.List
-	surfaceClicks map[extensionKey]*ui.Clickable
+	// arrange is the app rail's order, its drag and its menus
+	// (rail_arrange.go).
+	arrange railArrange
 }
 
 func newTopbar(root *ui.Root) *topbar {
-	return &topbar{root: root, list: layout.List{Axis: layout.Horizontal}, surfaces: layout.List{Axis: layout.Vertical},
+	return &topbar{root: root, list: layout.List{Axis: layout.Horizontal},
 		tabs: map[string]*tabState{}, hints: map[string]*ui.Tooltip{}, tour: new(driver.Tour)}
 }
 

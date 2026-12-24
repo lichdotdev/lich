@@ -221,6 +221,9 @@ type Peer struct {
 	// session. lich mcp reads its own to leave a card's tool list without the
 	// workspace administration tools (internal/cli, cardTools).
 	Subagent int `json:"subagent,omitempty"`
+	// UnderBot is whether the session works for a bot, set by Self alone: lich
+	// mcp leaves its tool list without the folders (internal/cli, offeredTools).
+	UnderBot bool `json:"underBot,omitempty"`
 	// Role is the session's role as a bot, "" for a session that is none: what
 	// a lead reads to pick whom to hand work to.
 	Role string `json:"role,omitempty"`

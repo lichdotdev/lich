@@ -40,8 +40,16 @@ func (cardSessions) SessionSubagentDepth(id string) int {
 	return 0
 }
 
-// listedTools runs tools/list in session id against the real relay.
-func listedTools(t *testing.T, port, id string) map[string]bool {
+type listedTool struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	InputSchema struct {
+		Properties map[string]any `json:"properties"`
+	} `json:"inputSchema"`
+}
+
+// listTools runs tools/list in session id against the real relay.
+func listTools(t *testing.T, port, id string) map[string]listedTool {
 	t.Helper()
 	env := func(key string) string {
 		if key == "LICH_SESSION_ID" {
@@ -57,17 +65,24 @@ func listedTools(t *testing.T, port, id string) map[string]bool {
 	}
 	var reply struct {
 		Result struct {
-			Tools []struct {
-				Name string `json:"name"`
-			} `json:"tools"`
+			Tools []listedTool `json:"tools"`
 		} `json:"result"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &reply); err != nil {
 		t.Fatalf("decode %q: %v", stdout.String(), err)
 	}
-	names := map[string]bool{}
+	tools := map[string]listedTool{}
 	for _, tool := range reply.Result.Tools {
-		names[tool.Name] = true
+		tools[tool.Name] = tool
+	}
+	return tools
+}
+
+func listedTools(t *testing.T, port, id string) map[string]bool {
+	t.Helper()
+	names := map[string]bool{}
+	for name := range listTools(t, port, id) {
+		names[name] = true
 	}
 	return names
 }

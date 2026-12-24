@@ -42,7 +42,14 @@
     "reorderFailed": "No se pudieron reordenar los proyectos: {error}"
   },
   "rail": {
-    "agents": "Agentes"
+    "agents": "Agentes",
+    "more": "Más pantallas",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "hide": "Ocultar",
+    "reset": "Restablecer orden",
+    "hidden": "Elementos ocultos",
+    "saveFailed": "No se pudo guardar la barra de pantallas: {error}"
   },
   "mainMenu": {
     "guides": "Guías",

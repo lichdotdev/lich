@@ -45,6 +45,9 @@ func (wiredSessions) SessionBranch(string) string { return "" }
 // Nobody here was opened as a subagent.
 func (wiredSessions) SessionSubagentDepth(string) int { return 0 }
 
+// Nobody here works for a bot.
+func (wiredSessions) BotSession(string) (bool, error) { return false, nil }
+
 type wiredTerminal struct {
 	mu    sync.Mutex
 	typed string
@@ -315,6 +318,8 @@ func (s *spawnStore) SetSessionSubagentDepth(string, int) error {
 	s.subagent = true
 	return nil
 }
+
+func (*spawnStore) BotSession(string) (bool, error) { return false, nil }
 
 func (s *spawnStore) SessionSubagentDepth(string) int {
 	return 0

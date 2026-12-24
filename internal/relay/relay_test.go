@@ -40,6 +40,9 @@ func (fakeSessions) PutCut(string) (bool, error) { return false, nil }
 // Nobody here was opened as a subagent.
 func (fakeSessions) SessionSubagentDepth(string) int { return 0 }
 
+// Nobody here works for a bot.
+func (fakeSessions) BotSession(string) (bool, error) { return false, nil }
+
 func (f fakeSessions) SetLichSchedule(sessionID string, at int64, prompt string) error {
 	return f.SetSessionSchedule(sessionID, at, prompt)
 }

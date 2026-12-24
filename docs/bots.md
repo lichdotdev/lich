@@ -34,6 +34,15 @@ Removing the role removes the bot's routines with it and takes it out of its cha
 home is left on disk for you to delete. Asked in a channel, a bot changes its own role but does not remove it, which
 would close the conversation it is answering from: ask in its own chat, or use the Bot tab.
 
+## Where its sessions go
+
+A bot's session is the bot, its channel seats and routine sessions, and everything any of those opens, at any
+depth. lich files none of what they open in a sidebar folder, by `open_session`, `lich open`, a subagent card,
+a fork or a handoff: it stays under the bot. No folder is created for a bot's subagents, and the bot is not
+moved. A `folder` sent anyway, or a `file_session` on a bot's session, is answered with a line saying it was
+ignored, not with an error. Their tool list has no folder tools and an `open_session` without `folder`. You can
+still drag any of them into a folder in the window, and a bot moved to another agent keeps the folder it was in.
+
 ## Skills
 
 A bot keeps its own skills in its home's `skills/` folder, one folder each holding a `SKILL.md` that opens with
@@ -255,7 +264,16 @@ failed one with why.
 A channel is a thread of one project: its members are bots of that project, and you are in
 every channel. A session that is no bot cannot join one: give it a role first. A bot whose role is removed leaves
 every channel it is in, and has to be added again if it gets a role back. What it wrote stays, and so does a
-channel left with no member, where nothing answers until you add one. A channel is a room where every member reads every message, but not every message wakes
+channel left with no member, where nothing answers until you add one.
+
+A channel's name is any one line of up to 40 characters: spaces, accents, capitals and punctuation count, while
+a line break, a tab or another control character is refused. Spaces at the ends go, a run of them becomes one and
+a leading `#` is dropped. Each member keeps its notes on the channel in `CHANNEL-<name>.md`, where
+`/ \ : * ? " < > |` are written as `-`; two names of a project that would share that file, ignoring case, are one
+name. Renaming a channel moves every member's notes, never over a file the new name already has (both stay then),
+renames the seats, and the next wake of each says the new path.
+
+A channel is a room where every member reads every message, but not every message wakes
 everyone: yours wakes every member, one at a time, and each reads the new messages and decides whether to
 answer, while a member's (a post, the final message posted for it, a handoff) wakes only the members it
 addresses, at once. The rest read it with their next wake or notice, which carries what they have unread. The
@@ -363,7 +381,7 @@ case, and refuse a label two bots share, a bot of another project and a session 
 offers none of them. A new channel holds the agent that opened it, after the bots it named, unless it says
 `stay_out`, which an agent that is no bot has to say, and its First is the first bot it named; taking First out of the channel makes the next
 member First.
-A name another channel of the project has is refused, as in the window.
+A name another channel of the project has, or one that would share its notes file, is refused, as in the window.
 
 Two members of a channel work at once, the member in its turn of your message's round and one a member
 named; a third one named waits for one of them to finish. One request of yours

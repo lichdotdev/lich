@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 
+	"gioui.org/io/event"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -45,75 +46,105 @@ type railEntry struct {
 	ink, dot color.NRGBA
 }
 
-// rail draws the app rail under the strip, into the strip's action.
+// rail draws the app rail under the strip, into the strip's action: two groups
+// of the person's arranging, and the ⋯ menu for what the height cannot hold.
 func (t *topbar) rail(gtx C, th *ui.Theme, f topbarFrame, act *topbarAction) {
 	defer op.Offset(image.Pt(0, gtx.Dp(topbarHeight))).Push(gtx.Ops).Pop()
 	height := gtx.Constraints.Max.Y - gtx.Dp(topbarHeight) - gtx.Dp(gutter)
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(appRailWidth), max(height, 0)))
 	on := th.On(th.Canvas)
-	t.railClicks(gtx, act)
-	button := func(e railEntry) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D { return t.railButton(gtx, on, e) })
+	a := &t.arrange
+	items, ext := t.railScreens(on, f)
+	// In memory alone: a window writes the order only when the person arranges
+	// it, never over what another window has stored since.
+	a.layout, _ = a.layout.adopt(ext)
+	t.railInput(gtx, items, ext, act)
+
+	size := gtx.Constraints.Max
+	top, foot, menu := t.railSplit(gtx, items, ext)
+	pad, row, step := gtx.Dp(appRailPad), gtx.Dp(ui.RowHeight), gtx.Dp(ui.RowHeight)+gtx.Dp(appRailGap)
+	left, width := gtx.Dp(gutter), gtx.Dp(appRailButtonW)
+
+	// Read ahead of the ⋯ menu, which would take the Escape meant for the
+	// right-click menu over it, and drawn after, over it.
+	m := op.Record(gtx.Ops)
+	t.railContextMenu(gtx, th, items, ext, act)
+	context := m.Stop()
+
+	area := clip.Rect{Max: size}.Push(gtx.Ops)
+	event.Op(gtx.Ops, &a.tag)
+	at := func(y int, w layout.Widget) {
+		defer op.Offset(image.Pt(left, y)).Push(gtx.Ops).Pop()
+		w(gtx)
 	}
-	gap := layout.Rigid(layout.Spacer{Height: appRailGap}.Layout)
-	pulls := i18n.T(forgeKey(f.forge, "tabs.projectTabs.pullRequests", "tabs.projectTabs.mergeRequests"))
-	top := []layout.FlexChild{
-		button(railEntry{click: &t.agents, icon: icRailAgents, hint: i18n.T("tabs.rail.agents"), on: f.agents}),
-		gap,
-		layout.Rigid(func(gtx C) D {
-			return t.tour.Anchor(gtx, tourPullsButton, func(gtx C) D {
-				return t.railButton(gtx, on, railEntry{click: &t.pulls, icon: icRailPulls, hint: pulls, on: f.pulls})
-			})
-		}),
+	place := func(id string, y int) {
+		a.spots = append(a.spots, railSpot{id: id, box: image.Rect(left, y, left+width, y+row)})
+		at(y, func(gtx C) D { return t.railSlot(gtx, th, f, items[id], act) })
 	}
-	if f.project {
-		services := railEntry{click: &t.services, icon: icRailServer, hint: servicesHint(f.services), on: f.servicesOpen}
-		if f.services.failed > 0 || f.services.up > 0 {
-			services.ink = servicesInk(on, f.services)
-		}
-		top = append(top, gap, button(services))
+	for i, id := range top {
+		place(id, pad+i*step)
 	}
-	top = append(top, gap, button(railEntry{click: &t.usage, icon: icRailUsage, hint: i18n.T("usage.title"), on: f.usage}))
-	extensions := railEntry{click: &t.extensions, icon: icExtension, hint: i18n.T("settings.settings.section.extensions"), on: f.extensionsOpen}
-	if f.extensionUpdates {
-		extensions.dot = on.Destructive
+	if len(menu) > 0 {
+		y := a.topEnd
+		a.more = image.Rect(left, y, left+width, y+row)
+		a.topEnd += step
+		at(y, func(gtx C) D { return t.moreButton(gtx, th, f, items, menu, act) })
 	}
-	top = append(top, layout.Flexed(1, func(gtx C) D { return t.extensionList(gtx, on, f, act) }))
-	foot := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return t.bellButton(gtx, th, f.pending, act) }),
-		gap,
-		button(extensions),
-		gap,
-		layout.Rigid(func(gtx C) D { return t.guidesButton(gtx, th, f.guides, act) }),
-		gap,
-		button(railEntry{click: &t.settings, icon: icSettings, hint: i18n.T("tabs.projectTabs.settings"), on: f.settings}),
+	for j, id := range foot {
+		place(id, a.footStart+j*step)
 	}
-	column := layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}
-	layout.Inset{Top: appRailPad, Bottom: appRailPad, Left: gutter}.Layout(gtx, func(gtx C) D {
-		// The foot takes its room first and the rest is cut at it, so a low
-		// window never covers it.
-		return column.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
-				defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
-				column.Layout(gtx, top...)
-				return D{Size: gtx.Constraints.Max}
-			}),
-			gap,
-			layout.Rigid(func(gtx C) D { return column.Layout(gtx, foot...) }),
-		)
-	})
+	area.Pop()
+
+	context.Add(gtx.Ops)
+	t.railGhost(gtx, on, items)
 }
 
-// railClicks reads the screens' buttons into the strip's action.
-func (t *topbar) railClicks(gtx C, act *topbarAction) {
-	for _, c := range []struct {
-		click *ui.Clickable
-		did   *bool
-	}{{&t.agents, &act.agents}, {&t.pulls, &act.pulls}, {&t.services, &act.services}, {&t.usage, &act.usage}, {&t.extensions, &act.extensions}, {&t.settings, &act.settings}} {
-		if c.click.Clicked(gtx) {
-			*c.did = true
-		}
+// railSplit is what a rail this tall shows of each group and what its menu
+// lists, kept for the reading of the next frame's input.
+func (t *topbar) railSplit(gtx C, items map[string]railScreen, ext []string) (top, foot, menu []string) {
+	a := &t.arrange
+	size := gtx.Constraints.Max
+	pad, step := gtx.Dp(appRailPad), gtx.Dp(ui.RowHeight)+gtx.Dp(appRailGap)
+	pin, slots := t.tourPin(), (size.Y-2*pad+gtx.Dp(appRailGap))/step
+	top, foot = a.current().shown(ext, t.railKeeps(items, pin))
+	top, foot, menu = railFit(top, foot, slots, pin)
+	a.rows, a.ext, a.spots, a.more, a.size, a.slots = menu, ext, a.spots[:0], image.Rectangle{}, size, slots
+	a.topEnd, a.footStart = pad+len(top)*step, size.Y-pad-len(foot)*step+gtx.Dp(appRailGap)
+	if len(menu) == 0 {
+		a.panel.Close()
 	}
+	// A closed menu opens with no row lit, however it is opened.
+	if !a.panel.Opened() {
+		a.highlight, a.hovered = -1, ""
+	}
+	return top, foot, menu
+}
+
+// railSlot is one screen's place on the rail: its button, or the dashed slot
+// it would land in while it is dragged.
+func (t *topbar) railSlot(gtx C, th *ui.Theme, f topbarFrame, it railScreen, act *topbarAction) D {
+	size := image.Pt(gtx.Dp(appRailButtonW), gtx.Dp(ui.RowHeight))
+	gtx.Constraints = layout.Exact(size)
+	on := th.On(th.Canvas)
+	if t.arrange.dragging(it.id) {
+		ui.DashedBorder(gtx, size, gtx.Dp(ui.RadiusMenu), on.Dim(), railDash, railDash)
+		return D{Size: size}
+	}
+	switch it.id {
+	case railBell:
+		return t.bellButton(gtx, th, f.pending, act)
+	case railGuides:
+		return t.guidesButton(gtx, th, f.guides, act)
+	}
+	button := func(gtx C) D {
+		e := it.railEntry
+		e.click = t.railClick(it.id)
+		return t.railButton(gtx, on, e)
+	}
+	if it.id == railPulls {
+		return t.tour.Anchor(gtx, tourPullsButton, button)
+	}
+	return button(gtx)
 }
 
 func (t *topbar) railButton(gtx C, th *ui.Theme, e railEntry) D {
@@ -153,18 +184,23 @@ func railFace(gtx C, th *ui.Theme, e railEntry) D {
 	return D{Size: size}
 }
 
-// guidesButton is the rail's menu of the guides, after the Welcome.
+// guidesButton is the rail's button for the guides' menu.
 func (t *topbar) guidesButton(gtx C, th *ui.Theme, guides []guideItem, act *topbarAction) D {
+	on := th.On(th.Canvas)
+	return t.tour.Anchor(gtx, tourMenu, func(gtx C) D {
+		return t.guidesMenu(gtx, th, guides, act, func(gtx C) D {
+			return t.railButton(gtx, on, railEntry{click: &t.menuOpen, icon: icWelcome, hint: i18n.T("tabs.mainMenu.guides"), on: t.menu.Opened()})
+		})
+	})
+}
+
+// guidesMenu is the guides, after the Welcome, opened from trigger.
+func (t *topbar) guidesMenu(gtx C, th *ui.Theme, guides []guideItem, act *topbarAction, trigger layout.Widget) D {
 	entries := append([]ui.MenuEntry{
 		{Label: i18n.T("tabs.mainMenu.welcome"), Icon: icWelcome, OnClick: func() { act.welcome = true }},
 		{Kind: ui.MenuSeparator},
 	}, guideEntries(guides, act)...)
-	on := th.On(th.Canvas)
-	return t.tour.Anchor(gtx, tourMenu, func(gtx C) D {
-		menu := th.DropdownMenu(t.root, &t.menu, entries)
-		menu.MinWidth = mainMenuMinWidth
-		return menu.Layout(gtx, func(gtx C) D {
-			return t.railButton(gtx, on, railEntry{click: &t.menuOpen, icon: icWelcome, hint: i18n.T("tabs.mainMenu.guides"), on: t.menu.Opened()})
-		})
-	})
+	menu := th.DropdownMenu(t.root, &t.menu, entries)
+	menu.MinWidth = mainMenuMinWidth
+	return menu.Layout(gtx, trigger)
 }

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"gioui.org/f32"
-	"gioui.org/io/pointer"
+	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/extension"
@@ -106,7 +106,7 @@ func TestARailButtonOfAnExtensionWearsItsStateAndPicture(t *testing.T) {
 }
 
 // The foot's buttons keep their place however many extensions there are and
-// however low the window is; the extensions scroll in what is left.
+// however low the window is; the extensions that do not fit go to the menu.
 func TestTheRailsFootStandsUnderAnyNumberOfExtensions(t *testing.T) {
 	f := topbarFrame{project: true, extensions: screens(20, api.ExtensionRunning)}
 	for _, height := range []int{900, 400, 330, 240} {
@@ -127,21 +127,24 @@ func TestTheRailsFootStandsUnderAnyNumberOfExtensions(t *testing.T) {
 	}
 }
 
-func TestTheRailsExtensionsScrollToTheLast(t *testing.T) {
-	r, act := extensionRailRig(500, topbarFrame{extensions: screens(20, api.ExtensionRunning)})
-	r.frame()
-	r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: railButtonAt(afterUsage), Scroll: f32.Pt(0, 5000)})
-	r.frames(2)
-	// The last one ends a gap over the foot's four buttons.
-	foot := 4*float32(ui.RowHeight) + 4*float32(appRailGap)
-	r.click(t, f32.Pt(railButtonAt(0).X, 500-float32(gutter+appRailPad)-foot-float32(ui.RowHeight)/2))
-	if want := (extensionKey{"x19", "main"}); act.extension != want {
-		t.Errorf("the row over the foot is %v, want %v", act.extension, want)
+func TestTheRailsMenuReachesTheLastExtension(t *testing.T) {
+	// Short enough for the menu to scroll.
+	a := newArrangeRig(330, topbarFrame{extensions: screens(20, api.ExtensionRunning)})
+	a.openMore(t)
+	a.press(key.NameEnd)
+	a.frames(2)
+	arranged := &a.bar.arrange
+	if end := len(arranged.rows)*int(railRowHeight) - arranged.menuBox.Dy(); arranged.scroll != end {
+		t.Errorf("End scrolled the menu %d of %d, leaving its last row cut", arranged.scroll, end)
 	}
-	*act = topbarAction{}
-	r.click(t, railButtonAt(0))
-	if !act.agents {
-		t.Error("Agents scrolled away with the extensions")
+	a.press(key.NameReturn)
+	if want := (extensionKey{"x19", "main"}); a.act.extension != want {
+		t.Errorf("the menu's last row is %v, want %v", a.act.extension, want)
+	}
+	*a.act = topbarAction{}
+	a.click(t, a.spot(t, "agents"))
+	if !a.act.agents {
+		t.Error("Agents left the rail with the extensions")
 	}
 }
 

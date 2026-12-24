@@ -188,6 +188,7 @@ type Catalog struct {
 	OpenedProject          string
 	OpenedWorktree         string
 	OpenedConfined         string
+	FolderIgnored          string
 	OpenedSession          string
 	OpenedSessionLabelOnly string
 	ClosedRemoved          string

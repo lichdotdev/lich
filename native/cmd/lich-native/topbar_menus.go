@@ -231,6 +231,25 @@ type bellMenu struct {
 
 func (t *topbar) bellButton(gtx C, th *ui.Theme, items []notification, act *topbarAction) D {
 	b := &t.bell
+	tip := th.Tooltip(t.root, t.hint("bell"), i18n.T("tabs.notificationsButton.title"))
+	tip.Side = ui.SideRight
+	on := th.On(th.Canvas)
+	return tip.Layout(gtx, func(gtx C) D {
+		return t.bellPopup(gtx, th, items, act, func(gtx C) D {
+			return b.trigger.Layout(gtx, func(gtx C) D {
+				e := railEntry{click: &b.trigger, icon: icBell, on: b.popover.Opened()}
+				if len(items) > 0 {
+					e.dot = on.ToneWait
+				}
+				return railFace(gtx, on, e)
+			})
+		})
+	})
+}
+
+// bellPopup is the queue, opened from trigger, and what its rows asked for.
+func (t *topbar) bellPopup(gtx C, th *ui.Theme, items []notification, act *topbarAction, trigger layout.Widget) D {
+	b := &t.bell
 	if b.rows == nil {
 		b.rows, b.dismiss = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}
 	}
@@ -244,21 +263,8 @@ func (t *topbar) bellButton(gtx C, th *ui.Theme, items []notification, act *topb
 			b.popover.Close()
 		}
 	}
-	tip := th.Tooltip(t.root, t.hint("bell"), i18n.T("tabs.notificationsButton.title"))
-	tip.Side = ui.SideRight
 	pop := th.DropdownPanel(t.root, &b.popover, bellWidth, func(gtx C, th *ui.Theme) D { return b.content(gtx, th, items) }).Beside()
-	on := th.On(th.Canvas)
-	return tip.Layout(gtx, func(gtx C) D {
-		return pop.Layout(gtx, func(gtx C) D {
-			return b.trigger.Layout(gtx, func(gtx C) D {
-				e := railEntry{click: &b.trigger, icon: icBell, on: b.popover.Opened()}
-				if len(items) > 0 {
-					e.dot = on.ToneWait
-				}
-				return railFace(gtx, on, e)
-			})
-		})
-	})
+	return pop.Layout(gtx, trigger)
 }
 
 // bellHeader is the panel's title and how many sessions wait, in ToneWait,

@@ -2231,6 +2231,7 @@ Peer {
 	reason,omitempty string
 	focused,omitempty bool
 	subagent,omitempty int
+	underBot,omitempty bool
 	role,omitempty string
 }
 
@@ -2456,6 +2457,7 @@ FiledSession {
 	label string
 	folder string
 	previous string
+	folderIgnored,omitempty bool
 }
 
 FoldersOptions {
@@ -2490,6 +2492,7 @@ OpenedSession {
 	confined bool
 	folder string
 	profileDropped,omitempty string
+	folderIgnored,omitempty bool
 }
 
 OpenSessionOptions {

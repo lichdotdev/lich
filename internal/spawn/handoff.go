@@ -13,7 +13,7 @@ import (
 type HandoffOptions = api.HandoffSessionOptions
 
 // Handoff opens the successor of the session From runs in: a fresh session in
-// the caller's checkout and folder, on the caller's provider, model and effort
+// the caller's checkout and folder (none when the caller works for a bot), on the caller's provider, model and effort
 // unless opts names others, with the caller's ultracode and profile on that
 // provider, so an agent at a clean break can pass its work on instead of
 // carrying a degraded context. The caller is left open; closing it is the
