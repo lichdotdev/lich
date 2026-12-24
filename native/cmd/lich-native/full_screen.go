@@ -12,12 +12,19 @@ import (
 
 // fullScreen is whether a screen of the app rail has the window under the
 // tabs to itself, the sidebar off it. Changes keeps the sidebar, being the
-// session's, and Pulls keeps it until its own layout takes the window.
+// session's.
 func (u *window) fullScreen() bool {
 	if u.git != nil && u.git.open {
 		return false
 	}
 	_, project := u.model.project()
+	// A dropped server's cover takes Pulls' place, with the sidebar beside it
+	// as over the sessions.
+	if project && u.pulls != nil && u.pulls.open {
+		if _, away := detachedTab(u.model.projectTabs()); !away {
+			return true
+		}
+	}
 	// Home shows no Services, left on as the last project closed.
 	services := project && u.model.servicesShown() && !u.pulls.open
 	return u.settings.open || u.extension.open || u.usageView.open || services
@@ -27,7 +34,7 @@ func (u *window) fullScreen() bool {
 func (u *window) hasSidebar() bool { return !u.fullScreen() }
 
 // leaveFullScreen brings the sessions back for an action that leads to one.
-// Pulls and Changes, which keep the sidebar, stay.
+// Changes, which keeps the sidebar, stays.
 func (u *window) leaveFullScreen() {
 	if u.fullScreen() {
 		u.showAgents()

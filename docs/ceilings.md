@@ -3368,7 +3368,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   strip does not zoom; neither was looked at on a Mac.
 - **A held Escape still repeats through the window's other fields.** Menus, popovers, dialogs and a chat's or a
   channel's own readers take the repeats (`OverlayCount.Took`). These do not, so a repeat reaches what is under
-  them: the dock (comment, file search, conflict resolver), the sidebar filter, Pulls (its keys, the job log
+  them: the dock (comment, file search, conflict resolver), the sidebar filter, Pulls (the job log
   search, linking a pull request), the git ref and worktree base searches, Settings (search, recording a
   shortcut), the screens Escape closes (Settings, Services, Usage, an extension's, a theme trial, Welcome), a
   bot's routine form, the browser (address, page dialog, notes), inline rename, drag reorder and a markdown

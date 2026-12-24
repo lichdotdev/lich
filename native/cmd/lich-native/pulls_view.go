@@ -36,6 +36,7 @@ var pullsTitleMinWidth = unit.Dp(300)
 
 // pullsAction is what the screen asks of the window this frame.
 type pullsAction struct {
+	close    bool                // leave the screen for the sessions
 	session  *backend.PRDetail   // open (or go to) a session on its branch
 	handoff  *api.RequestOptions // ... and hand it this request
 	merge    string              // a method to merge with
@@ -69,7 +70,7 @@ type pullView struct {
 	moreMenu                    ui.MenuState
 	mergeClick                  ui.Clickable
 	mergeMenu                   ui.MenuState
-	back, prev, next            ui.Clickable
+	back                        ui.Clickable
 	tips                        map[string]*ui.Tooltip
 	tabs                        ui.TabsState
 	panel                       widget.List
@@ -193,26 +194,24 @@ func (v *pullView) layout(gtx C, th *ui.Theme, p *pullsScreen, act *pullsAction)
 		v.edit.openForShot(v.shotEdit, d)
 		v.shotEdit = ""
 	}
-	heading := func(gtx C, island int, below layout.Widget) D { return v.titleRow(gtx, th, p, d, act, island, below) }
+	heading := func(gtx C, island int) D { return v.titleRow(gtx, th, p, d, act, island) }
 	tabs := func(gtx C) D { return v.tabStrip(gtx, th, p, d) }
 	return v.withToolbar(gtx, th, p, heading, tabs, func(gtx C) D { return v.panelLayout(gtx, th, p, d, act) })
 }
 
 // loadingLayout is the pull request while it is read.
 func (v *pullView) loadingLayout(gtx C, th *ui.Theme, p *pullsScreen) D {
-	heading := func(gtx C, island int, below layout.Widget) D { return skeletonHeading(gtx, th, island, below) }
+	heading := func(gtx C, island int) D { return skeletonHeading(gtx, th, island) }
 	return v.withToolbar(gtx, th, p, heading,
 		func(gtx C) D { return v.skeletonTabs(gtx, th) }, func(gtx C) D { return v.skeletonTab(gtx, th, p) })
 }
 
-// pullHeading is the title row over the tabs, on an island that wide; below is
-// the place in the index when the tabs' line has no room for it, nil while it
-// has.
-type pullHeading func(gtx C, island int, below layout.Widget) D
+// pullHeading is the title row over the tabs, on an island that wide.
+type pullHeading func(gtx C, island int) D
 
-// withToolbar lays the pull request's head over w: back beside heading, the
-// title row or its skeleton, then the tabs beside the place in the index.
-// Both are nil when there is nothing to show of the pull request.
+// withToolbar lays the pull request's head over w: heading, the title row or
+// its skeleton, behind a way back where the list is out of sight, then the
+// tabs. Both are nil when there is nothing to show of the pull request.
 func (v *pullView) withToolbar(gtx C, th *ui.Theme, p *pullsScreen, heading pullHeading, tabs, w layout.Widget) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
@@ -226,43 +225,25 @@ func (v *pullView) withToolbar(gtx C, th *ui.Theme, p *pullsScreen, heading pull
 }
 
 func (v *pullView) toolbar(gtx C, th *ui.Theme, p *pullsScreen, heading pullHeading, tabs layout.Widget) D {
-	place := func(gtx C) D { return v.stepper(gtx, th, p) }
 	island := gtx.Constraints.Max.X + 2*gtx.Dp(pullsToolbarPad)
-	// The tabs neither shrink nor cut: the place moves off their line instead.
-	var below layout.Widget
-	if tabs != nil && naturalWidth(gtx, tabs)+naturalWidth(gtx, place) > gtx.Constraints.Max.X {
-		below = place
-	}
 	lines := []layout.FlexChild{layout.Rigid(func(gtx C) D {
-		return layout.Flex{}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return v.backButton(gtx, th, p) }),
-			ui.Gap(1.5),
-			layout.Flexed(1, func(gtx C) D {
-				if heading == nil {
-					return D{}
-				}
-				return heading(gtx, island, below)
-			}),
-		)
+		// With no back button the title still starts 16 from the island's edge.
+		lead := []layout.FlexChild{ui.Gap(2)}
+		if p.single {
+			lead = []layout.FlexChild{layout.Rigid(func(gtx C) D { return v.backButton(gtx, th, p) }), ui.Gap(1.5)}
+		}
+		return layout.Flex{}.Layout(gtx, append(lead, layout.Flexed(1, func(gtx C) D {
+			if heading == nil {
+				return D{Size: image.Pt(gtx.Constraints.Max.X, 0)}
+			}
+			return heading(gtx, island)
+		}))...)
 	})}
 	if tabs != nil {
 		lines = append(lines, ui.VGap(2), layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D {
-					full := gtx.Constraints.Max.X
-					// The tabs share out any width they must fill.
-					gtx.Constraints.Min.X = 0
-					d := tabs(gtx)
-					d.Size.X = full
-					return d
-				}),
-				layout.Rigid(func(gtx C) D {
-					if below != nil {
-						return D{}
-					}
-					return place(gtx)
-				}),
-			)
+			// The tabs share out any width they must fill.
+			gtx.Constraints.Min.X = 0
+			return tabs(gtx)
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, lines...)
@@ -275,7 +256,7 @@ func (v *pullView) backButton(gtx C, th *ui.Theme, p *pullsScreen) D {
 }
 
 // titleRow is the pull request's title and actions, as pullHead places them.
-func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, island int, below layout.Widget) D {
+func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDetail, act *pullsAction, island int) D {
 	v.editClicks(gtx, d, act)
 	title := func(gtx C) D { return v.heading(gtx, th, p, d, act) }
 	actions := func(gtx C) D { return v.actions(gtx, th, p, d, act) }
@@ -283,16 +264,15 @@ func (v *pullView) titleRow(gtx C, th *ui.Theme, p *pullsScreen, d backend.PRDet
 	if !v.edit.editing(d) {
 		more = func(gtx C) D { return v.moreButton(gtx, th, p, d, act) }
 	}
-	return pullHead(gtx, island, title, actions, more, below)
+	return pullHead(gtx, island, title, actions, more)
 }
 
 // pullHead is the title beside the actions, or over them where both do not
 // fit, with more, when there is one, at the right end of the title's line
-// either way; below, when there is one, stands under the title at the left.
-// The loading head is laid out by it too. On a narrow island, the whole one
-// island wide, the actions are always under: the loading head cannot know how
-// many there will be.
-func pullHead(gtx C, island int, title, actions, more, below layout.Widget) D {
+// either way. The loading head is laid out by it too. On a narrow island, the
+// whole one island wide, the actions are always under: the loading head cannot
+// know how many there will be.
+func pullHead(gtx C, island int, title, actions, more layout.Widget) D {
 	heading := func(gtx C) D {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 		return layout.W.Layout(gtx, title)
@@ -311,84 +291,20 @@ func pullHead(gtx C, island int, title, actions, more, below layout.Widget) D {
 				return layout.Flex{}.Layout(gtx, append([]layout.FlexChild{layout.Flexed(1, heading)}, end...)...)
 			}),
 			ui.VGap(1),
-			layout.Rigid(func(gtx C) D { return actionsLine(gtx, actions, size.Y, below) }),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return actions(gtx)
+			}),
 		)
 	}
-	beside := func(gtx C) D {
-		return layout.Flex{}.Layout(gtx, append([]layout.FlexChild{
-			layout.Flexed(1, heading),
-			ui.Gap(4),
-			layout.Rigid(func(gtx C) D {
-				line.Add(gtx.Ops)
-				return D{Size: size}
-			}),
-		}, end...)...)
-	}
-	if below == nil {
-		return beside(gtx)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(beside), ui.VGap(1), layout.Rigid(below))
-}
-
-// actionsLine is the actions on their own line, with below in the room at
-// their left when that wraps them no further than height, or under them.
-func actionsLine(gtx C, actions layout.Widget, height int, below layout.Widget) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	if below == nil {
-		return actions(gtx)
-	}
-	room := gtx
-	room.Constraints.Max.X -= naturalWidth(gtx, below) + gtx.Dp(ui.Space(2))
-	room.Constraints.Min.X = room.Constraints.Max.X
-	if _, narrowed := recordActions(room, actions); narrowed.Y > height {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(actions), ui.VGap(1), layout.Rigid(below))
-	}
-	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(below),
-		ui.Gap(2),
-		layout.Flexed(1, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return actions(gtx)
+	return layout.Flex{}.Layout(gtx, append([]layout.FlexChild{
+		layout.Flexed(1, heading),
+		ui.Gap(4),
+		layout.Rigid(func(gtx C) D {
+			line.Add(gtx.Ops)
+			return D{Size: size}
 		}),
-	)
-}
-
-// navClicks carries out the head's navigation before the frame draws the pull
-// request, so the frame that took a click already draws where it leads.
-func (v *pullView) navClicks(gtx C, p *pullsScreen, rows []backend.PRSummary) {
-	if v.back.Clicked(gtx) {
-		p.backToIndex()
-	}
-	if v.prev.Clicked(gtx) {
-		p.stepPR(rows, -1)
-	}
-	if v.next.Clicked(gtx) {
-		p.stepPR(rows, 1)
-	}
-}
-
-// stepper is "N of M" between previous and next, along the index as it is
-// filtered; nothing for a pull request the index does not show.
-func (v *pullView) stepper(gtx C, th *ui.Theme, p *pullsScreen) D {
-	rows := p.visible(p.store.list(p.project.Path, p.state).val)
-	at, total := position(rows, p.selected), len(rows)
-	if at < 0 {
-		return D{}
-	}
-	arrow := func(click *ui.Clickable, ic *icons.Icon, key, tip string, disabled bool) layout.Widget {
-		return func(gtx C) D {
-			b := th.Button(click, "")
-			b.Icon, b.Variant, b.Size, b.Disabled = ic, ui.VariantGhost, ui.SizeIconSM, disabled
-			return v.withTip(gtx, th, p, key, tip, b.Layout)
-		}
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(arrow(&v.prev, icPullBack, "prev", i18n.T(forgeKey(v.forge, "pulls.pullsNav.previous", "pulls.pullsNav.previousGitLab")), at == 0)),
-		ui.Gap(1),
-		layout.Rigid(th.Text(ui.TextXS, i18n.T("pulls.pullsNav.position", i18n.Args{"index": at + 1, "total": total})).Mono().Muted().Layout),
-		ui.Gap(1),
-		layout.Rigid(arrow(&v.next, icPullRight, "next", i18n.T(forgeKey(v.forge, "pulls.pullsNav.next", "pulls.pullsNav.nextGitLab")), at == total-1)),
-	)
+	}, end...)...)
 }
 
 // recordActions lays the actions at the width they want on one line, for

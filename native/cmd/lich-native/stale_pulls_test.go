@@ -10,6 +10,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -78,7 +79,10 @@ func pullsFramesHeld(t *testing.T, hold chan struct{}) (*window, *frameRig) {
 	return u, r
 }
 
-// pullsDetailShown opens pull request 7 from the index and waits for its
+// onePane is a window too narrow for the list and the pull request at once.
+var onePane = image.Pt(800, 800)
+
+// pullsDetailShown opens pull request 7 from the list and waits for its
 // conversation.
 func pullsDetailShown(t *testing.T) (*window, *frameRig) {
 	t.Helper()
@@ -276,6 +280,7 @@ func TestPullsEditEnterGoesToTheDescriptionAndEscapeStays(t *testing.T) {
 func TestPullsDetailSkeletonKeepsTheTabsWhereTheyLand(t *testing.T) {
 	hold := make(chan struct{})
 	_, r := pullsFramesHeld(t, hold)
+	r.size = onePane
 	// The stub's server waits on its handlers when the test ends.
 	release := sync.OnceFunc(func() { close(hold) })
 	t.Cleanup(release)
@@ -314,10 +319,14 @@ func TestPullsViewedTickCountsInTheFrameThatTookTheClick(t *testing.T) {
 	}
 }
 
-// The index opens on the screen, a row opens its pull request, and the head's
-// back button returns to the index with the cursor on that row.
+// In a narrow window the list shows alone, a row opens its pull request, and
+// the head's back button returns to the list with the cursor on that row.
 func TestPullsBackReturnsToTheIndexOnTheRowItLeft(t *testing.T) {
-	u, r := pullsDetailShown(t)
+	u, r := pullsFrames(t)
+	r.size = onePane
+	r.waitFor(t, "Fix the thing")
+	r.clickLabel(t, "Fix the thing")
+	r.waitFor(t, "fix → main")
 	if u.pulls.selected != 7 {
 		t.Fatalf("the click on the row opened #%d", u.pulls.selected)
 	}
@@ -327,11 +336,12 @@ func TestPullsBackReturnsToTheIndexOnTheRowItLeft(t *testing.T) {
 	}
 }
 
-// j moves the index's cursor, Enter opens its row and Escape on the pull
-// request goes back with the cursor where it was. Enter waits for the pull
-// request to arrive: its skeleton animates until it does.
+// In a narrow window j moves the list's cursor, Enter opens its row and Escape
+// on the pull request goes back with the cursor where it was. Enter waits for
+// the pull request to arrive: its skeleton animates until it does.
 func TestPullsKeysWalkTheIndexAndEscapeGoesBack(t *testing.T) {
 	u, r := pullsFrames(t)
+	r.size = onePane
 	r.waitFor(t, "Fix the thing")
 	press := func(name key.Name) {
 		r.router.Queue(key.Event{Name: name, State: key.Press})
@@ -352,5 +362,156 @@ func TestPullsKeysWalkTheIndexAndEscapeGoesBack(t *testing.T) {
 	press(key.NameEscape)
 	if u.pulls.selected != 0 || u.pulls.cursor != 8 {
 		t.Fatalf("Escape left #%d open, cursor on #%d", u.pulls.selected, u.pulls.cursor)
+	}
+}
+
+// Wide enough for both, the screen opens on the first of the list beside it,
+// with no way back to draw; filtering never closes the pull request being
+// read, and Escape leaves the screen.
+func TestPullsReadsOneBesideTheListAndEscapeLeaves(t *testing.T) {
+	u, r := pullsFrames(t)
+	r.waitFor(t, "fix → main")
+	if u.pulls.selected != 7 || !r.shows("Draft work") {
+		t.Fatalf("opened on #%d without the list beside it:\n%s", u.pulls.selected, r.drawn())
+	}
+	if r.shows(i18n.T("pulls.pullsNav.back")) {
+		t.Error("a way back with the list in sight")
+	}
+	// The field's own × is inside it, not a button beside Open.
+	r.allowMixed = true
+	u.pulls.query.SetText("draft")
+	r.settle(t)
+	if u.pulls.selected != 7 {
+		t.Errorf("the filter left #%d in view", u.pulls.selected)
+	}
+	u.pulls.openPR(8)
+	u.pulls.hide()
+	u.pulls.selected = 0
+	u.pulls.show(u.pulls.project, "main", 0)
+	r.settle(t)
+	if u.pulls.selected != 7 {
+		t.Errorf("reopened on #%d, want the one last drawn", u.pulls.selected)
+	}
+	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	r.frames(2)
+	if u.pulls.open {
+		t.Error("Escape left the screen up")
+	}
+}
+
+// A held Escape closes one thing (native/DESIGN.md): its repeats neither leave
+// the screen after the log, nor reach the chat under it.
+func TestPullsHeldEscapeClosesOneThing(t *testing.T) {
+	u, r := pullsFrames(t)
+	r.theme.Overlays = new(ui.OverlayCount)
+	r.waitFor(t, "fix → main")
+	u.pulls.view.log.show("https://github.com/o/r/actions/runs/1/job/2")
+	press := key.Event{Name: key.NameEscape, State: key.Press}
+	r.router.Queue(press, press, press)
+	r.frame()
+	r.frame()
+	if !u.pulls.open || u.pulls.view.log.url != "" {
+		t.Errorf("held Escape left the screen open=%v, log %q", u.pulls.open, u.pulls.view.log.url)
+	}
+}
+
+// pullsFilesShown is the Files tab of pull request 7 in a window width wide.
+func pullsFilesShown(t *testing.T, width int) (*window, *frameRig) {
+	t.Helper()
+	u, r := pullsFrames(t)
+	r.size.X = width
+	r.waitFor(t, "fix → main")
+	openPullsTab(t, r, tabFiles.label(), i18n.T("diff.fileDiff.viewed"))
+	return u, r
+}
+
+// The list takes its width off the diff: the drawing's window still offers the
+// split, and the tree at its drawn width leaves room for it.
+func TestPullsFilesStillOfferTheSplitBesideTheList(t *testing.T) {
+	const drawingIsland = 1390
+	u, _ := pullsFilesShown(t, drawingIsland)
+	if !u.pulls.view.files.splitOK {
+		t.Error("no split beside the list in a 1440 window")
+	}
+}
+
+// The tree starts hidden where it would leave the diff under 480, until the
+// person says otherwise about the pull request in view.
+func TestPullsFilesTreeStartsHiddenOnACrampedDiff(t *testing.T) {
+	// list 320 + rule 1 + tree 240 + rule 1 + diff 480
+	const fits = 1042
+	for width, hidden := range map[int]bool{fits: false, fits - 1: true} {
+		u, _ := pullsFilesShown(t, width)
+		if got := u.pulls.view.tree.hidden; got != hidden {
+			t.Errorf("%d wide: tree hidden=%v, want %v", width, got, hidden)
+		}
+	}
+	u, r := pullsFilesShown(t, fits-1)
+	u.pulls.view.tree.toggle.Click.Click()
+	r.settle(t)
+	if u.pulls.view.tree.hidden {
+		t.Fatal("the toggle did not show the tree")
+	}
+	r.size.X = fits - 100
+	r.settle(t)
+	if u.pulls.view.tree.hidden {
+		t.Error("a narrower window undid the person's choice")
+	}
+	u.pulls.openPR(8)
+	u.pulls.openPR(7)
+	r.settle(t)
+	if !u.pulls.view.tree.hidden {
+		t.Error("the choice outlived the pull request it was made on")
+	}
+}
+
+// Widening the tree is a choice about it: the drag must not take the diff under
+// 480 and have the tree hide under the hand.
+func TestPullsFilesTreeStaysWhileDragged(t *testing.T) {
+	const width = 1100
+	u, r := pullsFilesShown(t, width)
+	tree := &u.pulls.view.tree
+	// past the list, its rule, the tree at 240 and its rule
+	from := f32.Pt(320+1+240+1+3, 500)
+	drag := func(k pointer.Kind, b pointer.Buttons, dx float32) {
+		r.router.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: b, Position: from.Add(f32.Pt(dx, 0))})
+		r.frame()
+		r.frame()
+	}
+	drag(pointer.Press, pointer.ButtonPrimary, 0)
+	for dx := float32(20); dx <= 120; dx += 20 {
+		drag(pointer.Move, pointer.ButtonPrimary, dx)
+	}
+	drag(pointer.Release, 0, 120)
+	if tree.hidden {
+		t.Error("the tree hid under the drag")
+	}
+	if tree.width() <= treeDefaultRem {
+		t.Errorf("tree width=%v rem, want it dragged past %v", tree.width(), treeDefaultRem)
+	}
+}
+
+// The screen lands on another pull request without openPR too: by the session's
+// branch and by another project.
+func TestPullsTreeChoiceEndsWhenTheScreenShowsAnotherPR(t *testing.T) {
+	u, r := pullsFilesShown(t, 1041)
+	tree, project := &u.pulls.view.tree, u.pulls.project
+	choose := func() {
+		u.pulls.openPR(7)
+		tree.toggle.Click.Click()
+		r.settle(t)
+		if !tree.chosen {
+			t.Fatal("the toggle was not taken as a choice")
+		}
+	}
+	choose()
+	u.pulls.show(project, "b", 8)
+	if tree.chosen {
+		t.Error("the choice followed to the branch's pull request")
+	}
+	choose()
+	u.pulls.show(backend.Project{ID: "q", Path: "/other"}, "b", 7)
+	if tree.chosen {
+		t.Error("the choice followed to another project's pull request")
 	}
 }
