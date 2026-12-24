@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Settings' sidebar is shorter, and a project's lists only what that project can change.** The scope is one line with the search beside it, and picking a project or server no longer shows who is working there. A search result a project cannot change opens in Global.
 - **The button on an empty screen is easier to see.** It stands on a stronger fill in both themes, so Restart, New session and the others no longer fade into the panel behind them.
 - **lich has a new look, dark and light.** Darker islands, tighter rows and one spacing scale run through every screen, and the light theme has a new palette. A theme can now name its own `canvas` color.
 - **A rail at the window's left opens lich's screens and your extensions', in the order you arrange.** Agents, Pull requests, Services, Usage, Notifications, Extensions, Guides and Settings left the top bar and its menu, and Agents leaves any screen. Drag one to move it or right-click to hide it; in a short window the rest are under ⋯.

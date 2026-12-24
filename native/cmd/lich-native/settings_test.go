@@ -68,9 +68,6 @@ func TestBadgesCountOverridesNotProjectOnlyRows(t *testing.T) {
 	if got := projectChanges("ij", values); got != 2 {
 		t.Errorf("lich-intellij changes = %d, want 2", got)
 	}
-	if changesCount(1, false) != "1" || changesCount(2, true) != "· 2" || changesCount(0, true) != "" {
-		t.Errorf("counts: %q %q %q, want the number, a dot after the agents, nothing for none", changesCount(1, false), changesCount(2, true), changesCount(0, true))
-	}
 }
 
 func TestOnlyProjectScopedSectionsStayLitInAProject(t *testing.T) {

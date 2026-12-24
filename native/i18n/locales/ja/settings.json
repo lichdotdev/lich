@@ -524,10 +524,11 @@
   "settingsNav": {
     "scopeLabel": "スコープ",
     "scopeGlobal": "グローバル",
-    "everyProject": "すべてのプロジェクト",
-    "thisComputer": "このコンピューター",
-    "scopeProjects": "プロジェクト",
-    "scopeNote": "プロジェクトで変更できる設定だけが有効になっています。それ以外はどこでも共通です。",
+    "thisComputer": "このPC",
+    "changed": {
+      "one": "{count} 件を変更",
+      "other": "{count} 件を変更"
+    },
     "groupAgents": "エージェント",
     "groupWorkspace": "ワークスペース"
   },

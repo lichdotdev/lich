@@ -145,7 +145,7 @@ var settingsSections = []settingsSection{
 	}},
 	{id: sectionProviders, labelKey: "settings.settings.section.providers", icon: icons.Lucide("blocks"), navGroupKey: navGroupAgents,
 		rows: providerEntries(), unported: append(providerBinEntries(), providerChatPrefEntries()...)},
-	{id: sectionSubagents, labelKey: "settings.settings.section.subagents", icon: icons.Lucide("bot"), navGroupKey: navGroupAgents, rows: []settingEntry{
+	{id: sectionSubagents, labelKey: "settings.settings.section.subagents", icon: icons.Lucide("workflow"), navGroupKey: navGroupAgents, rows: []settingEntry{
 		{titleKey: "settings.subagentsSettings.cardsSwitch", alsoKey: "settings.subagentsSettings.searchWords", key: subagentsKey},
 	}},
 	{id: sectionSkills, labelKey: "settings.settings.section.skills", icon: icons.Lucide("sparkles"), navGroupKey: navGroupAgents, rows: []settingEntry{
@@ -182,7 +182,7 @@ var settingsSections = []settingsSection{
 		{titleKey: "settings.extensionsSettings.installRow", alsoKey: "settings.extensionsSettings.installSearchWords", key: extensionsInstallKey},
 		{titleKey: "settings.extensionsSettings.listRow", alsoKey: "settings.extensionsSettings.listSearchWords", key: extensionsListKey},
 	}},
-	{id: sectionServers, labelKey: "settings.settings.section.servers", icon: icServer, navGroupKey: navGroupWorkspace, rows: []settingEntry{
+	{id: sectionServers, labelKey: "settings.settings.section.servers", icon: icons.Lucide("hard-drive"), navGroupKey: navGroupWorkspace, rows: []settingEntry{
 		{titleKey: "settings.settings.section.servers", alsoKey: "settings.serversSettings.searchWords", key: serversKey},
 	}},
 	{id: sectionUpdates, labelKey: "settings.settings.section.updates", icon: icons.Lucide("download"), footer: true, rows: []settingEntry{
@@ -223,7 +223,7 @@ func parseSettingsSection(raw string) string {
 func (s settingsSection) entries() []settingEntry { return append(slices.Clone(s.rows), s.unported...) }
 
 // projectScoped reports whether a project can change anything in the
-// section, which is what keeps it lit in a project's scope.
+// section, which is what puts it in a project's nav.
 func (s settingsSection) projectScoped() bool {
 	return slices.ContainsFunc(s.entries(), func(e settingEntry) bool { return e.scope != scopeGlobalOnly })
 }

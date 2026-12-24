@@ -520,10 +520,11 @@
   "settingsNav": {
     "scopeLabel": "범위",
     "scopeGlobal": "전역",
-    "everyProject": "모든 프로젝트",
     "thisComputer": "이 컴퓨터",
-    "scopeProjects": "프로젝트",
-    "scopeNote": "프로젝트가 바꿀 수 있는 설정만 켜져 있습니다. 나머지는 어디서나 같습니다.",
+    "changed": {
+      "one": "{count}개 변경",
+      "other": "{count}개 변경"
+    },
     "groupAgents": "에이전트",
     "groupWorkspace": "작업 공간"
   },

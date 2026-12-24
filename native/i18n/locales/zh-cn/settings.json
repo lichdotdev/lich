@@ -524,10 +524,11 @@
   "settingsNav": {
     "scopeLabel": "范围",
     "scopeGlobal": "全局",
-    "everyProject": "所有项目",
     "thisComputer": "这台电脑",
-    "scopeProjects": "项目",
-    "scopeNote": "只有项目可以单独更改的设置可用，其余设置全局统一。",
+    "changed": {
+      "one": "已改 {count} 项",
+      "other": "已改 {count} 项"
+    },
     "groupAgents": "智能体",
     "groupWorkspace": "工作区"
   },

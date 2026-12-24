@@ -46,9 +46,13 @@ var windowSections = []string{
 	sectionServices, sectionExtensions, sectionServers, sectionUpdates, sectionHelp,
 }
 
-// shownIn reports whether section id has a page in scope.
+// shownIn reports whether section id has a page in scope: a project has the
+// ones it can change.
 func shownIn(id, scope string) bool {
-	return backend.ServerOf(scope) == "" || !globalScope(scope) || !slices.Contains(windowSections, id)
+	if !globalScope(scope) {
+		return sectionByID(id).projectScoped()
+	}
+	return backend.ServerOf(scope) == "" || !slices.Contains(windowSections, id)
 }
 
 // showMachine follows a scope that moved to another lich: its books in place

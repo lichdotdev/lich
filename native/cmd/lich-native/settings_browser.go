@@ -74,15 +74,18 @@ func (s *settingsScreen) shows(id, scope string) bool {
 	return l.Supported
 }
 
-// leaveBrowser takes Settings off the Browser page in a scope without one. A
-// project whose answer is on its way keeps it.
-func (s *settingsScreen) leaveBrowser() {
-	if s.section != sectionBrowser || s.shows(sectionBrowser, s.scope) {
+// leaveHiddenPage takes Settings off a page the scope does not have. A project
+// whose answer about its Browser page is on its way keeps it.
+func (s *settingsScreen) leaveHiddenPage() {
+	if s.section == sectionExtensions || s.shows(s.section, s.scope) {
 		return
 	}
-	if _, known := s.browser.store.of(s.scope); known || !s.inProject() || s.shownServer != "" {
-		s.section, s.page = defaultSection, ""
+	if s.section == sectionBrowser && s.inProject() && s.shownServer == "" {
+		if _, known := s.browser.store.of(s.scope); !known {
+			return
+		}
 	}
+	s.section, s.page = defaultSection, ""
 }
 
 // searchHits are the search's results this scope has a page for.

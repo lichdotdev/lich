@@ -266,9 +266,13 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	if server := backend.ServerOf(s.scope); server != s.shownServer {
 		s.showMachine(server)
 	}
-	s.leaveBrowser()
+	s.leaveHiddenPage()
 	if !s.escapeTaken(th) && escapePressed(gtx) {
-		s.open = false
+		if s.nav.searching() && s.section != sectionExtensions {
+			s.nav.closeSearch(gtx)
+		} else {
+			s.open = false
+		}
 		s.invalidate() // the window read open before laying Settings out
 	}
 	s.navClicks(gtx)
@@ -371,7 +375,7 @@ func (s *settingsScreen) onDetailPage(sec settingsSection) bool {
 	case sectionPlugins:
 		return s.library.open[api.LibraryPluginKind] != ""
 	case sectionSubagents:
-		return !s.inProject() && s.subagents.open != ""
+		return s.subagents.open != ""
 	}
 	return false
 }
@@ -574,7 +578,7 @@ func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
 func settingsProjectsOf(tabs []projectTab) []settingsProject {
 	projects := make([]settingsProject, len(tabs))
 	for i, t := range tabs {
-		projects[i] = settingsProject{id: t.ID, name: t.Name, path: t.Path, server: t.host, agents: t.agents, working: t.working}
+		projects[i] = settingsProject{id: t.ID, name: t.Name, path: t.Path, server: t.host}
 	}
 	return projects
 }

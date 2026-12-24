@@ -63,9 +63,6 @@ func (u *subagentSettings) tipOf(id string) *ui.Tooltip {
 func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []layout.Widget {
 	u := &s.subagents
 	u.init()
-	if s.inProject() {
-		return []layout.Widget{s.globalElsewhere(th, true)}
-	}
 	if u.store == nil {
 		return nil
 	}

@@ -8,12 +8,9 @@ import (
 )
 
 // settingsProject is an open project as the scope selector lists it: its
-// path, the server it lives on by name ("" for this computer), the providers
-// its sessions run and whether one of them works.
+// path and the server it lives on by name ("" for this computer).
 type settingsProject struct {
 	id, name, path, server string
-	agents                 []string
-	working                bool
 }
 
 // scopedValues is what the open projects set: key, then project id, to a
