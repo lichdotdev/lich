@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The button on an empty screen is easier to see.** It stands on a stronger fill in both themes, so Restart, New session and the others no longer fade into the panel behind them.
 - **lich has a new look, dark and light.** Darker islands, tighter rows and one spacing scale run through every screen, and the light theme has a new palette. A theme can now name its own `canvas` color.
 - **A rail at the window's left opens Agents, Pull requests, Services, Usage, Notifications, Extensions, Guides and Settings.** These buttons left the top bar and its menu, extensions' own screens open from it too, and Extensions is no longer inside Settings. To leave a screen, click Agents in the rail; Escape also closes Usage, Services, Extensions and Settings.
 - **The chat and its message box are redrawn.** The box has no outline and lines up with your messages, and the files a turn changed sit together in one card.
