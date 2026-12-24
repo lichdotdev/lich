@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
@@ -23,31 +24,55 @@ func (u *window) layoutToasts(gtx C) {
 	toasts := u.theme.Toaster(&u.toaster)
 	toasts.Position = ui.ToastBottomRight
 	toasts.Covered = u.toastCovered
-	// the toast stands high enough that its shadow ends where the footer's
-	// balloons begin, never darkening them
-	toasts.Bottom = u.toastFloor + gtx.Dp(ui.ElevationMid.Reach())
 	toasts.Expand = *flagToastsExpanded
 	// a composer that fills the window would stand them over the tab strip
 	toasts.Top = gtx.Dp(topbarHeight)
-	right := u.toastRight
+	// the toast stands high enough that its shadow ends where the footer's
+	// balloons begin, never darkening them
+	reach := gtx.Dp(ui.ElevationMid.Reach())
+	floor, right := u.toastFloor, u.toastRight
+	if foot, ok := u.toastsAtFoot(gtx, toasts, reach); ok {
+		floor, right = foot.Y, foot.X
+	}
+	toasts.Bottom = floor + reach
 	if u.toastLeft > 0 {
-		toasts.Width, right = u.inStage(gtx)
+		toasts.Width, right = u.inStage(gtx, right)
 	}
 	if right > 0 {
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, right)
 		gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
 	}
 	toasts.Layout(gtx)
+	if u.toaster.Empty() {
+		u.toastLifted = false
+	}
+}
+
+// toastsAtFoot is where the stack stands under a start screen's composer, and
+// whether it does. It leaves once it no longer fits, never from under the
+// pointer, and does not come back while it has a toast, so a toast arriving,
+// clicked or running out moves none from under a click.
+func (u *window) toastsAtFoot(gtx C, toasts ui.ToasterStyle, reach int) (image.Point, bool) {
+	if u.toastRoom == 0 {
+		u.toastLifted = false
+		return image.Point{}, false
+	}
+	if u.toastLeft > 0 {
+		toasts.Width, _ = u.inStage(gtx, u.toastFoot.X)
+	}
+	if !u.toastLifted && !u.toaster.Hovered() {
+		u.toastLifted = u.toastFoot.Y+reach+toasts.Height(gtx) > u.toastRoom
+	}
+	return u.toastFoot, !u.toastLifted
 }
 
 // inStage is the width of a stack over a composer and the edge to give it: the
 // composer's while the stack fits the stage on its left, further right where
 // it does not, and narrower on a stage narrower than a toast.
-func (u *window) inStage(gtx C) (width, edge int) {
+func (u *window) inStage(gtx C, right int) (width, edge int) {
 	left := u.toastLeft + gtx.Dp(balloonInset)
 	limit := gtx.Constraints.Max.X - gtx.Dp(gutter) - gtx.Dp(balloonInset)
 	side := gtx.Dp(ui.ToastSide())
-	right := u.toastRight
 	if right == 0 {
 		right = gtx.Constraints.Max.X
 	}
@@ -58,20 +83,22 @@ func (u *window) inStage(gtx C) (width, edge int) {
 // liftToasts stands the toasts over a composer h tall at the foot of gtx's
 // area, ending on the right edge of its column. While that composer, p, has a
 // list or a picker open, the stack steps aside instead of drawing around it.
-func (u *window) liftToasts(gtx C, h int, p *chatPane) {
+// False leaves the stack where it was: p is not the composer they stand over.
+func (u *window) liftToasts(gtx C, h int, p *chatPane) bool {
 	// a composer's screen keeps the stack in the stage, lifted or not
 	u.toastLeft = u.islandAt.X
 	full := gtx.Constraints.Max.X
 	width := chatColumnWidth(gtx, full, u.chatWidth)
 	// a dock as wide as a narrow stage leaves the column nothing
 	if u.composerAside || width == 0 {
-		return
+		return false
 	}
 	u.toastCovered = p.listOpen()
 	side := (full - width) / 2
 	u.toastFloor = u.composerUnder + h
 	// the stack keeps its side offset from the edge it is given
 	u.toastRight = u.composerX + full - side + gtx.Dp(ui.ToastSide())
+	return true
 }
 
 // listOpen is whether the composer has a list or a picker open over it. The

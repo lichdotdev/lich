@@ -165,17 +165,13 @@ func (u *window) chatStartScreen(gtx C, th *ui.Theme, p *chatPane, sv sessionVie
 		list(lg)
 	}
 	top := h - cd.Size.Y - below
-	p.start.top, p.start.composerH = top, cd.Size.Y
 	heroAt := image.Pt((w-hd.Size.X)/2, top-hd.Size.Y)
-	p.start.mark = heroAt.Add(image.Pt((hd.Size.X-chatStartSlot(gtx).Size.X)/2, 0))
-	p.start.centre = image.Pt(w/2, top-hd.Size.Y+(hd.Size.Y+cd.Size.Y)/2)
-	column := chatColumnWidth(gtx, w, u.chatWidth)
-	p.start.line = image.Rect((w-column)/2, top+cd.Size.Y-p.start.lineH, (w+column)/2, top+cd.Size.Y)
-	p.start.markFade = 0
-	if shown {
-		p.start.markFade = fade
+	if !shown {
+		fade = 0
 	}
-	if shown && fade > 0 {
+	p.start.stand(gtx, heroAt, hd.Size, cd.Size, w, u.chatWidth)
+	p.start.markFade = fade
+	if fade > 0 {
 		off := op.Offset(heroAt).Push(gtx.Ops)
 		chatStartFaded(gtx, hero, fade)
 		off.Pop()
@@ -183,6 +179,28 @@ func (u *window) chatStartScreen(gtx C, th *ui.Theme, p *chatPane, sv sessionVie
 	off := op.Offset(image.Pt(0, top)).Push(gtx.Ops)
 	composed.Add(gtx.Ops)
 	off.Pop()
+	u.standToasts(gtx, p, cd.Size.Y, below)
+}
+
+// standToasts places the stack on a start screen whose composer, composerH
+// tall, stands below over the pane's foot. Running down, the composer takes
+// the stack with it; at rest the stack may stay at the foot, under it.
+func (u *window) standToasts(gtx C, p *chatPane, composerH, below int) {
+	if u.liftToasts(gtx, composerH+below-gtx.Dp(chatComposerGap), p) && p.start.empty {
+		u.toastRoom = u.composerUnder + below
+	}
+}
+
+// stand keeps where the block was drawn, the hero at heroAt over a composer
+// as wide as the chat of width w, for the backdrop to paint around and the
+// lists over the composer to fit above.
+func (s *chatStart) stand(gtx C, heroAt, hero, composer image.Point, w int, chatWidth string) {
+	top := heroAt.Y + hero.Y
+	s.top, s.composerH = top, composer.Y
+	s.mark = heroAt.Add(image.Pt((hero.X-chatStartSlot(gtx).Size.X)/2, 0))
+	s.centre = image.Pt(w/2, heroAt.Y+(hero.Y+composer.Y)/2)
+	column := chatColumnWidth(gtx, w, chatWidth)
+	s.line = image.Rect((w-column)/2, top+composer.Y-s.lineH, (w+column)/2, top+composer.Y)
 }
 
 // chatStartFaded adds call at opacity a, with no layer when it is whole.

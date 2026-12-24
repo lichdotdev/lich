@@ -97,9 +97,10 @@ func (u *window) drawBalloons(gtx C, v stageView, inset int) {
 		u.footer.layoutBalloons(gtx, u.theme.Grounded(u.islandColor(v)), inset)
 	}
 	// a layout's chat pane may already stand them higher, over its composer
-	u.toastFloor = max(u.toastFloor, gtx.Dp(gutter)+inset+gtx.Dp(footItemHeight))
+	u.toastFoot = image.Pt(u.islandAt.X+gtx.Constraints.Max.X-inset, gtx.Dp(gutter)+inset+gtx.Dp(footItemHeight))
+	u.toastFloor = max(u.toastFloor, u.toastFoot.Y)
 	if u.toastRight == 0 { // a chat pane's composer already set its edge
-		u.toastRight = u.islandAt.X + gtx.Constraints.Max.X - inset
+		u.toastRight = u.toastFoot.X
 	}
 }
 

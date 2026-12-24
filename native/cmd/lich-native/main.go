@@ -168,6 +168,15 @@ type window struct {
 	// toastLeft is the stage's left edge on a composer's screen, which they
 	// stay right of; 0 on the others.
 	toastLeft int
+	// toastFoot is where they stand with no composer lifting them, X as
+	// toastRight and Y as toastFloor. toastRoom is how far above the window's
+	// bottom a start screen's composer ends, which leaves them there while
+	// they fit under it; 0 with no such composer.
+	toastFoot image.Point
+	toastRoom int
+	// toastLifted is a stack that left that foot for the top of the composer:
+	// it stays up until it empties or the start screen goes.
+	toastLifted bool
 	// toastCovered holds the stack back, unseen, while the composer under it
 	// has a list or a picker open.
 	toastCovered bool
@@ -965,6 +974,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	var err error
 	u.toastFloor, u.toastRight, u.toastLeft = gtx.Dp(gutter), 0, 0
 	u.composerAside, u.toastCovered = false, false
+	u.toastFoot, u.toastRoom = image.Pt(0, u.toastFloor), 0
 	u.footer.frame(gtx, v.in)
 	// Before the sidebar: Changes opening takes a full screen down.
 	u.actGit(gtx, v)
