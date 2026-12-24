@@ -75,8 +75,8 @@ func threadLines(t backend.PRReviewThread) string {
 // its checkout has none, as the PR handoffs do, and, once the session took the
 // prompt, has the backend keep each for its agent to mark fixed.
 func (u *window) sendThreads(project backend.Project, d backend.PRDetail, threads []backend.PRReviewThread) {
-	u.pulls.view.setBusy("threads")
-	defer u.pulls.view.setBusy("")
+	u.pulls.view.setBusy(project.Path, "threads")
+	defer u.pulls.view.setBusy(project.Path, "")
 	id, err := u.prSession(project, d)
 	if err != nil {
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("pulls.pulls.openSessionFailed", i18n.Args{"error": backend.ErrorText(err)})})

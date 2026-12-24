@@ -81,7 +81,9 @@ type pullsScreen struct {
 	rows       widget.List
 	rowClicks  map[int]*ui.Clickable
 
-	view    pullView
+	view pullView
+	// drafts is the other projects' unsent boxes, by path.
+	drafts  map[string]*pullDrafts
 	account accountPicker
 	confirm removeConfirm
 	// files is what the Files tab draws with and sends through.
@@ -144,7 +146,7 @@ func (p *pullsScreen) prCheckout(d backend.PRDetail) string {
 }
 
 func newPullsScreen(store *pullsStore, root *ui.Root) *pullsScreen {
-	p := &pullsScreen{store: store, root: root, state: pullsOpen, rowClicks: map[int]*ui.Clickable{}, tour: new(driver.Tour)}
+	p := &pullsScreen{store: store, root: root, state: pullsOpen, rowClicks: map[int]*ui.Clickable{}, drafts: map[string]*pullDrafts{}, tour: new(driver.Tour)}
 	p.rows.Axis = layout.Vertical
 	p.view.init()
 	p.view.root = root
@@ -154,10 +156,7 @@ func newPullsScreen(store *pullsStore, root *ui.Root) *pullsScreen {
 // show opens the screen on project, at its checkout's PR when it has one.
 func (p *pullsScreen) show(project backend.Project, branch string, branchPR int) {
 	if p.project.ID != project.ID {
-		p.selected = 0
-		p.account.mu.Lock()
-		p.account.pick, p.account.saveErr = "", ""
-		p.account.mu.Unlock()
+		p.startOn(project)
 	}
 	p.open, p.project, p.branch, p.branchPR = true, project, branch, branchPR
 	if branchPR != 0 {

@@ -245,8 +245,13 @@ func (u *window) applyEdit(path string, number int, act pullsAction) {
 	}
 	v := &u.pulls.view
 	// Set before the write starts, so the next frame already shows Save busy.
-	v.setBusy(editBusy)
-	title, body := act.title, act.body
+	v.setBusy(path, editBusy)
+	title, body, url := act.title, act.body, v.edit.url
+	// The edit this save left, which a project switch stows.
+	sent := func() *editState {
+		_, _, edit := u.pulls.draftsOf(path)
+		return edit
+	}
 	failedBody := false
 	failed := func(err error) string {
 		if failedBody {
@@ -254,12 +259,12 @@ func (u *window) applyEdit(path string, number int, act pullsAction) {
 		}
 		return i18n.T("pulls.pullRequestView.renameFailed", i18n.Args{"error": backend.ErrorText(err)})
 	}
-	go u.prWrite(editBusy, failed, func() error {
+	go u.prWrite(path, editBusy, failed, func() error {
 		if title != "" {
 			if err := u.client.For(path).EditPullRequestTitle(u.ctx, path, number, title); err != nil {
-				v.onFrame(v.edit.heldTitle.release)
+				v.onFrame(func() { sent().heldTitle.release() })
 				if body != nil {
-					v.onFrame(v.edit.heldBody.release)
+					v.onFrame(func() { sent().heldBody.release() })
 				}
 				return err
 			}
@@ -267,11 +272,15 @@ func (u *window) applyEdit(path string, number int, act pullsAction) {
 		if body != nil {
 			if err := u.client.For(path).EditPullRequestBody(u.ctx, path, number, *body); err != nil {
 				failedBody = true
-				v.onFrame(v.edit.heldBody.release)
+				v.onFrame(func() { sent().heldBody.release() })
 				return err
 			}
 		}
-		v.onFrame(v.edit.close)
+		v.onFrame(func() {
+			if edit := sent(); edit.url == url {
+				edit.close()
+			}
+		})
 		return nil
 	})
 }
