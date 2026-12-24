@@ -317,8 +317,38 @@ func TestNoPermissionsDrawsNoList(t *testing.T) {
 	}
 }
 
-// The contract changed: the status tooltip is gone, its permissions are on the
-// extension's page.
+func TestTheStatusTooltipListsThePermissions(t *testing.T) {
+	th := shapingTheme()
+	height := func(e backend.Extension) int {
+		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(600, 2000)}}
+		return statusTip(gtx, th, e).Size.Y
+	}
+	errOnly := height(backend.Extension{Error: "exit 1"})
+	both := height(backend.Extension{Error: "exit 1", Permissions: []string{"sessions:read"}})
+	permsOnly := height(backend.Extension{Permissions: []string{"sessions:read"}})
+	if !(errOnly < both && permsOnly < both && permsOnly > 0) {
+		t.Errorf("heights error %d, permissions %d, both %d: want the list under the error", errOnly, permsOnly, both)
+	}
+}
+
+func TestTheStatusTooltipStartsWithWhereItCameFrom(t *testing.T) {
+	th := shapingTheme()
+	height := func(e backend.Extension) int {
+		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(600, 2000)}}
+		return statusTip(gtx, th, e).Size.Y
+	}
+	perms := []string{"sessions:read"}
+	if height(backend.Extension{Source: "https://github.com/o/r", Permissions: perms}) <= height(backend.Extension{Permissions: perms}) {
+		t.Error("the tooltip leaves the source out")
+	}
+	revoked := backend.Extension{Revoked: "x", Error: "removed from the lich catalog: x", Permissions: perms}
+	if height(revoked) != height(backend.Extension{Permissions: perms}) {
+		t.Error("a revoked extension's tooltip repeats the reason its row shows")
+	}
+}
+
+// A running extension's row has no state word to hover, so its permissions are
+// on its page.
 func TestTheExtensionsPageListsThePermissions(t *testing.T) {
 	s := extensionsScreen(t, &extensionBackend{})
 	s.extensions.store.setStatus(backend.Extension{ID: "a", Name: "A", Status: api.ExtensionRunning, Permissions: []string{"sessions:write"}})

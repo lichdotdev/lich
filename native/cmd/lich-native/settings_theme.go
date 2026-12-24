@@ -68,12 +68,18 @@ func (p *themePicker) lookOf(e themeEntry) themeLook {
 	return l
 }
 
-// use wears the theme id at once, and the toast that says so switches back.
-func (p *themePicker) use(id, name string) {
-	before := p.look.view().selected
-	p.look.choose(id)
+// use wears a pack's theme id at once, Auto light/dark left as it is.
+func (p *themePicker) use(id, name string) { p.wear(p.look.choose, id, name) }
+
+// useNamed wears the theme picked by name, turning Auto off if it has to.
+func (p *themePicker) useNamed(id, name string) { p.wear(p.look.chooseNamed, id, name) }
+
+// wear chooses id, and the toast that says so switches back.
+func (p *themePicker) wear(choose func(string), id, name string) {
+	before := p.look.view()
+	choose(id)
 	p.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("settings.themesPage.nowUsing", i18n.Args{"name": name}),
-		Action: &ui.ToastButton{Label: i18n.T("settings.themesPage.switchBack"), OnClick: func() { p.look.choose(before) }}})
+		Action: &ui.ToastButton{Label: i18n.T("settings.themesPage.switchBack"), OnClick: func() { p.look.restore(before.selected, before.followSystem) }}})
 }
 
 // followSwitch turns following the OS to the chosen theme's pair on and off.
@@ -148,10 +154,16 @@ func (s *settingsScreen) themeControl(gtx C, th *ui.Theme) D {
 	}
 	browse := th.Button(&p.browse, i18n.T("settings.themesPage.browse"))
 	browse.Variant, browse.Size = ui.VariantSecondary, ui.SizeMD
-	choices, current := themeChoices(p.look.view())
+	v := p.look.view()
+	choices, current := themeChoices(v)
 	entries := make([]ui.MenuEntry, len(choices))
 	for i, c := range choices {
-		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: c.name, Checked: c.name == current, OnClick: func() { p.look.choose(c.id) }}
+		choose := p.look.chooseNamed
+		// With Auto on the dark entry is lich itself, which names no scheme.
+		if c.id == themeDark && v.followSystem {
+			choose = p.look.choose
+		}
+		entries[i] = ui.MenuEntry{Kind: ui.MenuRadioItem, Label: c.name, Checked: c.name == current, OnClick: func() { choose(c.id) }}
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(browse.Layout),

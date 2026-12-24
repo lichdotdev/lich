@@ -14,8 +14,8 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// A pack's page, from gockup's "Marketplace, a theme": its variants side by
-// side, as many to a line as stay variantMin wide, three at most.
+// A pack's page, from gockup's "Marketplace, a theme": as many variants to
+// a line as stay variantMin wide, three at most.
 var (
 	variantMin  = unit.Dp(300)
 	variantGap  = ui.Space(4)
@@ -119,7 +119,7 @@ func (s *settingsScreen) variantAction(gtx C, th *ui.Theme, v appearanceView, m 
 	trial, trying := p.look.trying()
 	if click.Clicked(gtx) {
 		if m.installed {
-			p.use(t.def.ID, m.name)
+			p.useNamed(t.def.ID, m.name)
 		} else {
 			p.bar.packID = m.listed.def.ID
 			p.look.try(t.themeEntry)

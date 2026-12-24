@@ -158,6 +158,21 @@ func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 	if gtx.Constraints.Max.X < gtx.Dp(marketNarrow) {
 		pad = marketNarrowPad
 	}
+	// The pane moves here, between frames of the list: a click lands while the
+	// list is laid out, which writes the position back.
+	detail := s.marketDetail()
+	if detail != s.drawnDetail {
+		s.pane.Position = layout.Position{}
+		if detail == "" {
+			s.pane.Position = s.listAt
+		}
+		s.drawnDetail = detail
+	}
+	defer func() {
+		if detail == "" && s.marketDetail() == "" {
+			s.listAt = s.pane.Position
+		}
+	}()
 	return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
 		full := gtx.Constraints.Max.X
 		width := max(0, min(full-2*gtx.Dp(pad), gtx.Dp(marketColumn)))
@@ -174,6 +189,17 @@ func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 		d.Size.X = full
 		return d
 	})
+}
+
+// marketDetail is the open page's detail, "" for its list.
+func (s *settingsScreen) marketDetail() string {
+	if s.section == sectionThemes {
+		if s.theme == nil {
+			return ""
+		}
+		return s.theme.page.detail
+	}
+	return s.extensions.page.detail
 }
 
 // marketTitle is a page's name over its search.
@@ -267,7 +293,7 @@ type marketRowState struct {
 }
 
 // marketRow is one listing: its cover, its name over its lines, and what can
-// be done with it. click and hover are nil for a row that opens nothing.
+// be done with it. state is nil for a row that opens nothing.
 type marketRow struct {
 	state      *marketRowState
 	cover      func(gtx C, th *ui.Theme) D

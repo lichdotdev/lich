@@ -52,7 +52,6 @@ func (g *extensionsPage) listing(id string) *listingState {
 
 func (s *settingsScreen) showExtension(id string) {
 	s.extensions.page.detail = id
-	s.pane.Position = layout.Position{}
 }
 
 // extensionsAttention is whether an installed extension has something to

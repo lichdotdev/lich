@@ -104,7 +104,7 @@ func (s *settingsScreen) coverWithMarket(section string) {
 	if s.theme != nil {
 		s.theme.page.detail = ""
 	}
-	s.pane.Position = layout.Position{}
+	s.pane.Position, s.listAt, s.drawnDetail = layout.Position{}, layout.Position{}, ""
 }
 
 // leaveMarket puts Settings back on the page the Marketplace covered.

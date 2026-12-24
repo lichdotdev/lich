@@ -84,9 +84,13 @@ type settingsScreen struct {
 	mu     sync.Mutex
 	values scopedValues
 
-	nav    settingsNav
-	pane   widget.List
-	resets map[string]*ui.Clickable
+	nav  settingsNav
+	pane widget.List
+	// listAt is where the Marketplace's list was left, and drawnDetail the
+	// detail page the last frame drew, "" for the list.
+	listAt      layout.Position
+	drawnDetail string
+	resets      map[string]*ui.Clickable
 	// openGlobal is the pane foot's way to the rows a project cannot change.
 	openGlobal ui.Clickable
 	// lit is the row the search sent the user to, lit until litUntil.

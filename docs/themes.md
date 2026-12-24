@@ -288,9 +288,13 @@ A lich that predates `syntax` ignores the key, so a pack can add it without a
 `pair` is optional and names the theme's variant for the other scheme, by id:
 `"pair": "everforest-light"` in Everforest Dark, `"pair": "everforest-dark"` in
 Everforest Light. In the native window, with Auto light/dark turned on (Settings ›
-Appearance › Theme, beside the theme list), the window draws the pair while the
-OS asks for the pair's scheme and goes back when it stops; the theme chosen
-stays the one in use. The bundled Light and Dark pair each other.
+Appearance › Interface), the window draws the pair while the OS asks for the
+pair's scheme and goes back when it stops; the theme chosen stays the one in use.
+The bundled Light and Dark pair each other.
+
+Picking a theme by name (a variant's Use, Keep after Try, or the list in Settings)
+always shows that theme: where Auto light/dark would show its pair instead, the
+choice turns it off. A pack's Use, which names no variant, leaves it on.
 
 A pair can be any installed theme, bundled or custom, and need not point back:
 Rosé Pine and Rosé Pine Moon can both pair with Rosé Pine Dawn, and Dawn with

@@ -86,7 +86,6 @@ func themesAttention(v appearanceView) bool {
 
 func (s *settingsScreen) showPack(key string) {
 	s.theme.page.detail = key
-	s.pane.Position = layout.Position{}
 }
 
 // themePacks is what the page holds: the installed packs and, once the catalog

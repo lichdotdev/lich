@@ -115,7 +115,7 @@ func trialBar(gtx C, th *ui.Theme, b *themeTrialBar, name string, busy bool) {
 func (p *themePicker) keep(packID, themeID string) {
 	use := func() {
 		e, _ := themeByID(p.look.view().themes, themeID)
-		p.use(themeID, e.def.Name)
+		p.useNamed(themeID, e.def.Name)
 	}
 	if _, ok := themeByID(p.look.view().themes, themeID); ok {
 		use()

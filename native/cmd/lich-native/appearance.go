@@ -110,20 +110,44 @@ func (a *appearance) update(change func()) {
 	a.invalidate()
 }
 
-// choose selects id and stores it. Picked over a selection that reads as lich
-// following the OS, id keeps following it.
+// choose selects id and stores it, leaving Auto light/dark as it is. Picked
+// over a selection that reads as lich following the OS, id keeps following it.
 func (a *appearance) choose(id string) {
-	var startsFollowing bool
+	a.selectTheme(id, func() bool { return true })
+}
+
+// chooseNamed is choose for a theme picked by its name, which has to be the one
+// on screen: Auto goes off when it would wear the pair instead.
+func (a *appearance) chooseNamed(id string) {
+	a.selectTheme(id, func() bool { return resolveTheme(id, a.themes, a.systemDark, true).def.ID == id })
+}
+
+// selectTheme selects id and stores it. keepsAuto, called under the lock, is
+// whether id stays on screen with Auto on.
+func (a *appearance) selectTheme(id string, keepsAuto func() bool) {
+	var store, follow bool
 	a.update(func() {
+		before := a.followSystem
 		if _, ok := themeByID(a.themes, a.selected); !ok && id != themeSystem {
-			startsFollowing, a.followSystem = true, true
+			store, a.followSystem = true, true
 		}
+		a.followSystem = a.followSystem && keepsAuto()
 		a.selected, a.trial = id, nil
+		store, follow = store || a.followSystem != before, a.followSystem
 	})
 	go func() {
-		if startsFollowing {
-			a.storeFollowSystem(true)
+		if store {
+			a.storeFollowSystem(follow)
 		}
+		a.storeSelection(id)
+	}()
+}
+
+// restore puts a selection the screens showed back, theme and Auto.
+func (a *appearance) restore(id string, follow bool) {
+	a.update(func() { a.selected, a.followSystem, a.trial = id, follow, nil })
+	go func() {
+		a.storeFollowSystem(follow)
 		a.storeSelection(id)
 	}()
 }

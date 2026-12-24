@@ -395,6 +395,15 @@ func TestRemovingThePackInUseFallsBackToSystem(t *testing.T) {
 	}
 	s.theme.look.choose("rose-test")
 	waitForSetting(t, f, themeSettingKey+"@", "rose-test")
+	// The success toast is the last thing a removal does.
+	done := make(chan struct{}, 1)
+	s.theme.toaster.Invalidate = func() { done <- struct{}{} }
+	s.theme.removeThemes(themeRemoval{name: "Other", ids: []string{"other"}})
+	<-done
+	if got := s.theme.look.view().selected; got != "rose-test" {
+		t.Errorf("removing another theme chose %q", got)
+	}
+	s.theme.toaster.Invalidate = nil
 	s.theme.removeThemes(themeRemoval{name: "Rose Test", ids: []string{"rose-test"}})
 	waitForSetting(t, f, themeSettingKey+"@", themeSystem)
 }

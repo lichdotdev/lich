@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/io/input"
 	"gioui.org/io/pointer"
+	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -175,5 +177,71 @@ func TestAFolderErrorWrapsInsteadOfBeingCut(t *testing.T) {
 	long := "open folder: exec: \"xdg-open\": executable file not found in $PATH, install xdg-utils and try again"
 	if one, two := tall("open folder"), tall(long); two <= one {
 		t.Errorf("a long error is %d tall, a short one %d: cut, not wrapped", two, one)
+	}
+}
+
+// Back from a detail page leaves the list where it was.
+func TestBackFromADetailPageKeepsThePlaceInTheList(t *testing.T) {
+	names := []string{"a1", "b2", "c3", "d4", "e5", "f6", "g7", "h8", "i9"}
+	pages := map[string]func(t *testing.T) (*settingsScreen, *frameRig, string){
+		"extensions": func(t *testing.T) (*settingsScreen, *frameRig, string) {
+			s, r := settingsFrames(t, sectionExtensions)
+			s.extensions.store = new(extensionStore)
+			for _, id := range names {
+				s.extensions.store.setStatus(backend.Extension{ID: id, Name: id, Status: api.ExtensionRunning})
+			}
+			return s, r, i18n.T("settings.settings.section.extensions")
+		},
+		"themes": func(t *testing.T) (*settingsScreen, *frameRig, string) {
+			s, r, f := themesFrames(t)
+			for _, id := range names {
+				f.themes = append(f.themes, customTheme(id, id))
+			}
+			if err := s.theme.look.load(); err != nil {
+				t.Fatal(err)
+			}
+			return s, r, i18n.T("settings.themesPage.title")
+		},
+	}
+	for name, page := range pages {
+		t.Run(name, func(t *testing.T) {
+			s, r, back := page(t)
+			r.size = image.Pt(900, 300)
+			r.settle(t)
+			r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(400, 250), Scroll: f32.Pt(0, 250)})
+			r.settle(t)
+			was := s.pane.Position
+			if was.First == 0 && was.Offset == 0 {
+				t.Fatalf("nothing to scroll:\n%s", r.drawn())
+			}
+			var row string
+			for _, id := range names {
+				if i := slices.IndexFunc(r.nodes(), func(n input.SemanticNode) bool {
+					b := n.Desc.Bounds
+					return n.Desc.Label == id && b.Min.Y > 60 && b.Min.Y < 270
+				}); i >= 0 {
+					row = id
+					break
+				}
+			}
+			if row == "" {
+				t.Fatalf("no row in view:\n%s", r.drawn())
+			}
+			r.clickLabel(t, row)
+			r.settle(t)
+			if p := s.pane.Position; p.First != 0 || p.Offset != 0 {
+				t.Errorf("the detail opened at row %d, %d down, want its top", p.First, p.Offset)
+			}
+			// The way back, not the menu's entry of the same name.
+			i := slices.IndexFunc(r.nodes(), func(n input.SemanticNode) bool { return n.Desc.Label == back && n.Desc.Bounds.Min.X > 250 })
+			if i < 0 {
+				t.Fatalf("no way back:\n%s", r.drawn())
+			}
+			r.click(t, layout.FPt(r.nodes()[i].Desc.Bounds.Min.Add(image.Pt(2, 2))))
+			r.settle(t)
+			if p := s.pane.Position; p.First != was.First || p.Offset != was.Offset {
+				t.Errorf("back at row %d, %d down, want row %d, %d down", p.First, p.Offset, was.First, was.Offset)
+			}
+		})
 	}
 }

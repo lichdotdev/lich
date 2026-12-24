@@ -2066,7 +2066,10 @@ listing is found by the search, and the listed ones come newest first.
 - **A row is a pack.** Its picture is painted from the colors of its theme in use, else its first
   (`themeThumb`), never fetched. Update and Remove act on every variant; an imported file is a pack of one and
   the bundled two are the pack "lich", with no ⋯. The variants line wraps before it is cut.
-- **Use** wears a theme at once, and its toast offers Switch back.
+- **Use** wears a theme at once, and its toast offers Switch back, which restores the theme and Auto
+  light/dark. A theme picked by name (a variant's Use, Keep, Settings' select) is the one on screen: when Auto
+  would wear its pair, the choice turns Auto off. A row's Use and the one "lich" option name no variant and
+  leave Auto alone.
 - **Try** paints the window in a theme not yet installed and stores nothing: a bar on `Popover` at the
   window's foot, on `ui.ElevationMid` with the floating ring, says "Trying <name>" with Revert and Keep
   (Primary). Keep installs the pack if it must and chooses the theme; everything else gives the window its
