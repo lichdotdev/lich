@@ -747,7 +747,7 @@ func TestChatPrefsAreReadPerProjectAndCounted(t *testing.T) {
 		}
 	}
 	values := scopedValues{providerPrefKey(claudeKind, api.OptionModel): {"pg": "haiku"}}
-	if got := sectionBadge(sectionByID(sectionProviders), "pg", openTabs, values); got != 1 {
+	if got := sectionBadge(sectionByID(sectionProviders), "pg", values); got != 1 {
 		t.Errorf("Providers badge = %d, want the project's model", got)
 	}
 }

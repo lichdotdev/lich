@@ -184,7 +184,8 @@ func (u *window) channelHead(gtx C, th *ui.Theme, c api.Channel) D {
 	topic := func(gtx C) D {
 		if s.topic.Active() {
 			field := th.InlineEdit(&s.topic, ui.TextXS)
-			field.Empty, field.Bleed = true, ui.Space(1)
+			// Its line is 4 under the rename field's, which the ring makes up.
+			field.Empty, field.Bleed, field.BleedY = true, ui.Space(1), ui.Space(0.5)
 			d, res := field.Layout(gtx)
 			if res.Outcome == ui.InlineEditCommitted {
 				u.editChannel(api.EditChannelOptions{ID: c.ID, Topic: &res.Value})

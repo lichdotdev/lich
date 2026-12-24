@@ -68,9 +68,13 @@ type browserTabsUI struct {
 	// tileTip is a tab's behind the front one; pausedTip a DevTools tab's glyph
 	// while its page is paused.
 	tileTip, pausedTip map[string]*ui.Tooltip
-	at, closeAt        map[string]image.Rectangle
-	newAt              image.Rectangle
-	front              string
+	menu               map[string]*ui.MenuState
+	// session and listed are what a tab's menu acts on, as of this frame.
+	session     string
+	listed      []api.BrowserTab
+	at, closeAt map[string]image.Rectangle
+	newAt       image.Rectangle
+	front       string
 	// more is the counter of the pages with no tile, list what it opens.
 	more    ui.Clickable
 	list    ui.DropdownPanelState
@@ -82,10 +86,12 @@ func (t *browserTabsUI) widgets(id string) (pick, closer *ui.Clickable, tip *ui.
 		t.pick, t.close, t.closeTip = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}, map[string]*ui.Tooltip{}
 		t.tileTip, t.pausedTip = map[string]*ui.Tooltip{}, map[string]*ui.Tooltip{}
 		t.at, t.closeAt = map[string]image.Rectangle{}, map[string]image.Rectangle{}
+		t.menu = map[string]*ui.MenuState{}
 	}
 	if t.pick[id] == nil {
 		t.pick[id], t.close[id], t.closeTip[id] = new(ui.Clickable), new(ui.Clickable), new(ui.Tooltip)
 		t.tileTip[id], t.pausedTip[id] = new(ui.Tooltip), new(ui.Tooltip)
+		t.menu[id] = new(ui.MenuState)
 	}
 	return t.pick[id], t.close[id], t.closeTip[id]
 }
@@ -135,7 +141,7 @@ func (u *window) browserTabs(gtx C, p *browserPaneUI, tabs []api.BrowserTab, ori
 		} else {
 			pick, _, _ := t.widgets(tab.ID)
 			t.at[tab.ID], t.closeAt[tab.ID] = at.Add(origin), at.Add(origin)
-			u.tabTile(tgtx, p, tab, pick)
+			u.tabArea(tgtx, p, tab, func(gtx C) D { return u.tabTile(gtx, p, tab, pick) })
 		}
 		off.Pop()
 		x += w + gap
@@ -185,6 +191,8 @@ func (t *browserTabsUI) hide(tabs []api.BrowserTab, at image.Rectangle) {
 	for _, tab := range tabs {
 		t.widgets(tab.ID)
 		t.at[tab.ID], t.closeAt[tab.ID] = at, at
+		// Its menu would come back with the tile.
+		t.menu[tab.ID].Close()
 	}
 }
 
@@ -201,15 +209,15 @@ func (u *window) frontCapsule(gtx C, p *browserPaneUI, tab api.BrowserTab, at im
 
 // tabTile draws a tab behind the front one: its icon over a raised square, its
 // name in a tooltip.
-func (u *window) tabTile(gtx C, p *browserPaneUI, tab api.BrowserTab, pick *ui.Clickable) {
+func (u *window) tabTile(gtx C, p *browserPaneUI, tab api.BrowserTab, pick *ui.Clickable) D {
 	th := u.theme.On(u.theme.Sidebar)
 	label := tabLabel(tab)
 	if tab.Paused {
 		label = i18n.T("layouts.browser.paused")
 	}
-	th.Tooltip(&u.root, p.tabs.tileTip[tab.ID], label).Layout(gtx, func(gtx C) D {
+	return th.Tooltip(&u.root, p.tabs.tileTip[tab.ID], label).Layout(gtx, func(gtx C) D {
 		bg := th.Raised()
-		if pick.Hovered() || p.tabFlash(gtx, tab.ID) {
+		if pick.Hovered() || p.tabs.menu[tab.ID].Opened() || p.tabFlash(gtx, tab.ID) {
 			bg = th.Accent
 		}
 		ui.Fill(gtx, bg, ui.RadiusLG)
@@ -256,18 +264,28 @@ func (u *window) tabCapsule(gtx C, p *browserPaneUI, tab api.BrowserTab, pick, c
 		u.addressField(gtx, p, th.Over(ui.Alpha(tone, siteFocusEdge)))
 		return image.Rectangle{}
 	}
-	bg := ui.Over(base, ui.Alpha(tone, siteFill))
-	if p.tabFlash(gtx, tab.ID) {
-		bg = th.Accent
+	var closeAt image.Rectangle
+	draw := func(gtx C) D {
+		bg := ui.Over(base, ui.Alpha(tone, siteFill))
+		if p.tabFlash(gtx, tab.ID) {
+			bg = th.Accent
+		}
+		shape := clip.UniformRRect(image.Rectangle{Max: size}, radius)
+		paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
+		ui.InsetBorder(gtx, size, radius, ui.Over(base, ui.Alpha(tone, siteEdge)))
+		pick.Layout(gtx, func(gtx C) D { return D{Size: size} })
+		closeAt = u.capsuleLine(gtx, p, th.On(bg), tab, closer, closeTip, focused)
+		if tab.Loading {
+			defer shape.Push(gtx.Ops).Pop()
+			paintLoading(gtx, th, ui.MixOKLab(tone, th.Foreground, 0.3))
+		}
+		return D{Size: size}
 	}
-	shape := clip.UniformRRect(image.Rectangle{Max: size}, radius)
-	paint.FillShape(gtx.Ops, bg, shape.Op(gtx.Ops))
-	ui.InsetBorder(gtx, size, radius, ui.Over(base, ui.Alpha(tone, siteEdge)))
-	pick.Layout(gtx, func(gtx C) D { return D{Size: size} })
-	closeAt := u.capsuleLine(gtx, p, th.On(bg), tab, closer, closeTip, focused)
-	if tab.Loading {
-		defer shape.Push(gtx.Ops).Pop()
-		paintLoading(gtx, th, ui.MixOKLab(tone, th.Foreground, 0.3))
+	// A browser still opening lists no tab to close.
+	if tab.ID == "" {
+		draw(gtx)
+	} else {
+		u.tabArea(gtx, p, tab, draw)
 	}
 	return closeAt
 }
@@ -417,21 +435,71 @@ func tabLabel(tab api.BrowserTab) string {
 	return i18n.T("layouts.browser.blankTab")
 }
 
+// tabArea lays w, a tab on the bar, under its middle press and the menu of a
+// right click on it.
+func (u *window) tabArea(gtx C, p *browserPaneUI, tab api.BrowserTab, w layout.Widget) D {
+	pick, _, _ := p.tabs.widgets(tab.ID)
+	th := u.theme.On(u.theme.Sidebar)
+	menu := th.ContextMenuLazy(&u.root, p.tabs.menu[tab.ID], func() []ui.MenuEntry { return u.tabMenu(&p.tabs, tab) })
+	return menu.Layout(gtx, func(gtx C) D { return middleArea(gtx, pick, w) })
+}
+
+func (u *window) tabMenu(t *browserTabsUI, tab api.BrowserTab) []ui.MenuEntry {
+	entries := []ui.MenuEntry{{Label: i18n.T("layouts.browser.closeTab"), OnClick: func() { u.closeTab(t.session, t.listed, tab) }}}
+	if len(t.listed) > 1 {
+		entries = append(entries, ui.MenuEntry{Label: i18n.T("layouts.browser.closeOthers"), OnClick: func() { u.closeOtherTabs(t.session, t.listed, tab.ID) }})
+	}
+	return entries
+}
+
+func (u *window) tabNav(session, action, tab string) {
+	u.sendBrowser(session, "tab", func(ctx context.Context) error { return u.client.For(session).BrowserTabNav(ctx, session, action, tab) })
+}
+
+// closeTab closes tab. The last page takes the browser with it, its DevTools
+// included: the backend refuses to close it alone.
+func (u *window) closeTab(session string, tabs []api.BrowserTab, tab api.BrowserTab) {
+	if !tab.DevTools && !slices.ContainsFunc(tabs, func(t api.BrowserTab) bool { return t.ID != tab.ID && !t.DevTools }) {
+		u.applyBrowser(sidebarAction{browserClose: session})
+		return
+	}
+	u.tabNav(session, api.TabClose, tab.ID)
+}
+
+// closeOtherTabs brings the tab id to the front and closes the rest. DevTools
+// keeps the page listed before it, the one it inspects.
+func (u *window) closeOtherTabs(session string, tabs []api.BrowserTab, id string) {
+	keep := slices.IndexFunc(tabs, func(t api.BrowserTab) bool { return t.ID == id })
+	if keep < 0 {
+		return
+	}
+	if !tabs[keep].Front {
+		u.tabNav(session, api.TabSelect, id)
+	}
+	// Back to front: DevTools goes before its page takes it along.
+	for i, tab := range slices.Backward(tabs) {
+		if i != keep && (!tabs[keep].DevTools || i != keep-1) {
+			u.tabNav(session, api.TabClose, tab.ID)
+		}
+	}
+}
+
 // tabClicks runs the tab clicks of the last frame. A new tab puts the focus
 // in the address field, to type where it goes.
 func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.BrowserTab) {
-	nav := func(action, tab string) {
-		u.sendBrowser(session, "tab", func(ctx context.Context) error { return u.client.For(session).BrowserTabNav(ctx, session, action, tab) })
-	}
+	p.tabs.session, p.tabs.listed = session, tabs
 	if p.tabs.newTab.Click.Clicked(gtx) {
 		p.menu.panel.Close()
-		nav(api.TabNew, "")
+		u.tabNav(session, api.TabNew, "")
 		p.wantAddress = true
 	}
 	for _, tab := range tabs {
 		pick, closer, _ := p.tabs.widgets(tab.ID)
-		if closer.Clicked(gtx) {
-			nav(api.TabClose, tab.ID)
+		// Read on every frame, clicked or not: gio drops the events of a
+		// filter a frame did not ask for.
+		middle := middlePressed(gtx, pick)
+		if closer.Clicked(gtx) || middle {
+			u.closeTab(session, tabs, tab)
 			continue
 		}
 		if !pick.Clicked(gtx) {
@@ -442,7 +510,7 @@ func (u *window) tabClicks(gtx C, p *browserPaneUI, session string, tabs []api.B
 		} else {
 			p.menu.panel.Close()
 			p.tabs.list.Close()
-			nav(api.TabSelect, tab.ID)
+			u.tabNav(session, api.TabSelect, tab.ID)
 		}
 	}
 }
@@ -489,7 +557,10 @@ func (u *window) tabCounter(gtx C, p *browserPaneUI, hidden []api.BrowserTab) D 
 func (u *window) pageRows(th *ui.Theme, p *browserPaneUI, tabs []api.BrowserTab) []layout.FlexChild {
 	rows := make([]layout.FlexChild, len(tabs))
 	for i, tab := range tabs {
-		rows[i] = layout.Rigid(func(gtx C) D { return u.pageRow(gtx, th, p, tab) })
+		rows[i] = layout.Rigid(func(gtx C) D {
+			pick, _, _ := p.tabs.widgets(tab.ID)
+			return middleArea(gtx, pick, func(gtx C) D { return u.pageRow(gtx, th, p, tab) })
+		})
 	}
 	return rows
 }

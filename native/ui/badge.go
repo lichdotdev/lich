@@ -27,17 +27,26 @@ const (
 // CountBadge is a count in the wait tone on its own 20% tint, a pill that is a
 // circle up to two digits. It draws nothing for none.
 func (th *Theme) CountBadge(gtx C, n int) D {
+	return th.countBadge(gtx, n, th.ToneWait, th.Over(Alpha(th.ToneWait, countBadgeFill)))
+}
+
+// TallyBadge is CountBadge in gray, for a count nobody is waiting on.
+func (th *Theme) TallyBadge(gtx C, n int) D {
+	return th.countBadge(gtx, n, th.Foreground, th.Strong())
+}
+
+func (th *Theme) countBadge(gtx C, n int, ink, fill color.NRGBA) D {
 	if n == 0 {
 		return D{}
 	}
-	label := th.Text(Text2XS, strconv.Itoa(n)).In(th.ToneWait).Weight(font.SemiBold)
+	label := th.Text(Text2XS, strconv.Itoa(n)).In(ink).Weight(font.SemiBold)
 	gtx.Constraints.Min = image.Point{}
-	ink := inkBounds(gtx, th, label)
-	size := image.Pt(max(ink.Dx()+gtx.Dp(countBadgePadX)*2, gtx.Dp(countBadgeSize)), gtx.Dp(countBadgeSize))
+	bounds := inkBounds(gtx, th, label)
+	size := image.Pt(max(bounds.Dx()+gtx.Dp(countBadgePadX)*2, gtx.Dp(countBadgeSize)), gtx.Dp(countBadgeSize))
 	box := gtx
 	box.Constraints = layout.Exact(size)
-	Fill(box, th.Over(Alpha(th.ToneWait, countBadgeFill)), countBadgeSize/2)
-	center := ink.Min.Add(ink.Max).Div(2)
+	Fill(box, fill, countBadgeSize/2)
+	center := bounds.Min.Add(bounds.Max).Div(2)
 	defer op.Offset(size.Div(2).Sub(center)).Push(gtx.Ops).Pop()
 	label.Layout(gtx)
 	return D{Size: size}

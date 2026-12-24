@@ -344,6 +344,13 @@ func (p *webkitPage) StopScreencast(ctx context.Context) error {
 	return p.do(ctx, browserwire.StopScreencast, browserwire.PageParams{Page: p.id}, nil)
 }
 
+func (p *webkitPage) Rest(ctx context.Context) error {
+	if !p.conn.rests {
+		return nil
+	}
+	return p.do(ctx, browserwire.Rest, browserwire.PageParams{Page: p.id}, nil)
+}
+
 // Still is a PNG of the front tab, never its inspector's: a still of the
 // page while the pane shows the inspector names another tab than the
 // frames, and the pane keeps them.

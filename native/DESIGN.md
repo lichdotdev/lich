@@ -1373,6 +1373,11 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
   number and a `chevron-down` ("{count} more" in its tooltip), `Accent` while open. It is `Space(9)` wide whatever it
   counts, so a second digit moves nothing and the capsule keeps its 120. Its list is a menu of 26 rows,
   icon and title, the × on the row the pointer or the keyboard is on.
+- **Closing a page.** A middle click closes any page: the capsule, a square, a row of the counter's list or of `⋯`.
+  A right click on the capsule or a square opens a context menu with Close tab and Close others (Close tab alone
+  with one page), the square lit `Accent` while it is up. Close others brings the clicked page to the front. Closing
+  a page behind leaves the front one where it is. Closing the last page, by the menu, the middle click or its ×,
+  closes the browser, its DevTools with it. The squares carry no ×.
 - **The capsule's color** is its page's icon averaged over its colorful pixels (`iconTone`), held between 3:1 and
   8:1 against the island (`siteTone`), at 0.14 on `Raised` for the fill and 0.30 for the 1px edge, in dark and
   light alike; the text takes the theme's colors. A page with no icon is gray under a globe; a DevTools tab wears
@@ -1806,8 +1811,13 @@ the composer's column, centred or not (`liftToasts`). While that composer has a 
 the model and mode pickers), the stack is not drawn and takes no click, and its time is held as out of focus
 (`ToasterStyle.Covered`); it shows whole once that shuts, and a toast raised meanwhile waits. The window's order of
 drawing does not change for it. The tools panels stay open for long, so the stack stands over them and takes the
-clicks there. In a layout only the bottom-right pane's composer lifts it, and a chat's start screen, its composer
-mid-pane, leaves it at the foot. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on
+clicks there. In a layout only the bottom-right pane's composer lifts it. A chat's start screen, its composer
+mid-pane, leaves the stack at the foot while it fits under the composer expanded, and lifts it over the composer
+otherwise. A lifted stack stays up until it empties or the start screen goes, and a stack under the pointer does not
+change places, even over the composer, until the pointer leaves: a toast arriving, clicked or running out moves none
+from under a click. Once the first message comes the stack rides that composer down. One taller than the room over
+the composer (three toasts in a window some 590 tall) still comes down over it, to stay under the tab bar, and so
+may move as a hover expands it. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on
 `ui.ElevationMid`, `Space(2)` from the next. Its content is a 14 glyph (info muted, success `TonePass`, warning
 `ToneWait`, error `Destructive`), the title `TextSM` medium, the description `TextXS` muted, and under the text,
 starting where it starts, the buttons at 28: secondary ones lifted, the action strong. The stack grows upward, and a
@@ -1823,7 +1833,7 @@ rows, never on them. Every screen body follows its rows (see the
 island's edge), Settings included: the pane insets `settingsPanePadX` (8px) and a row, a heading, a note or a
 card another `rowPadX` (8px, `bodyInset`), so the header's title, every label and every provider mark start at
 16 from the pane's edge. Escape closes Settings, once no dialog, menu, hotkey recording or theme trial takes
-it, and from the search once it is empty.
+it; while the search is open it closes the search first.
 
 ### Settings
 
@@ -1835,7 +1845,8 @@ A section whose rows fall into groups gives each group an entry and a page of it
 General is Language, Window and Notifications; Appearance is Interface, Themes, Terminal (its font, its size
 and Copy on select) and Footer. The entry is named after the group, the page's title is that name, and the page draws no
 group heading under it. A section with a structure of its own (Providers, Sandbox, Extensions, Services, Version
-Control, Hotkeys, Updates, Help) stays one entry. A search result's path names the section and the group.
+Control, Hotkeys, Updates, Help) stays one entry. A search result's path is its nav group and its page
+("Appearance › Editor"); a provider's block names Providers and the provider, Updates and Help stand alone.
 
 The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
 they start on the title's line; the
@@ -1860,24 +1871,41 @@ A project's scope draws only what that project can change. A row only Global set
 Open Global (outline, `SizeSM`) at its right (`globalElsewhere`). A page with nothing a project sets is that line
 alone. The pane has no intro sentence under its title in a project; the scope lines say it.
 
-Ctrl+F (Cmd+F on macOS) focuses the search field while Settings is open, and its key cap sits at the field's
-right end while the field is empty. It is Settings' own key, not a window hotkey, and not in the Hotkeys table.
+Ctrl+F (Cmd+F on macOS) opens the search while Settings is open. It is Settings' own key, not a window hotkey,
+and not in the Hotkeys table.
 
 #### The scope selector
 
-The nav's top is the scope being edited, as one line of two (`settings_scope_menu.go`): the name over a muted
-mono line, then what runs there and the chevrons, on the nav's hover fill while hovered or open, with no border.
-Global's line is "Every project", or "This computer" once a server is listed, since without it Global and a
-server would read alike; a project's is its path, its last parts behind "…" (`shortPath`); a server's is its ssh
-destination, in full. What runs is
-the pixel mark of each provider its sessions run, once each and at most four, at the sidebar's 1dp a cell, led
-by the sidebar's souls while one of them is mid-turn. The menu, on `Popover` and as wide as the trigger, holds
-Global, then each server the window reaches now (a reconnecting one is left out) in that shape, space, a
-"Projects" heading in the nav's label style only when both servers and projects are listed, then every open
-project in that same shape, with how many settings it changed as a muted mono number after its marks ("· 1") and
-the check on the scope being edited. A remote project carries its server's name in mono before its own. A project
-has no color here or anywhere: the pane names the scope in a pill of its name alone (`scopePill`), a server's as
-well.
+The nav's top is the scope being edited, one line of 28 on the raised fill (`settings_scope_menu.go`): the
+kind's icon (`globe`, `server`, `folder`) on the rows' icon column, the name in medium and the chevrons, the
+active fill while pointed at or open. Beside it a 28 square opens the search, its shortcut in the tooltip. No
+path and nothing about what runs there: the line picks where a setting applies.
+
+The search takes that line: the icon on the icon column, the text where a row's label starts and × at the end.
+Escape or × gives the scope back and clears the text, whether or not anything was typed; the next Escape closes
+Settings. With text, the results take the whole column, the foot's entries gone: each hit's title over its muted path,
+the first 8 under the field, with no count.
+
+The menu, on `Popover` and as wide as the nav's inside, holds Global and each server the window reaches now (a
+reconnecting one is left out), a menu line, then every open project: rows of 26, radius 6, the active fill on
+the scope being edited and under the pointer, a check on the former. At its right end a row says only what
+helps to choose: "This computer" on Global once a server is listed, a remote project's server, or how many
+settings a project of this computer changed (a remote one shows its server, which tells it from a namesake; its
+nav counts the changes). The row's tooltip is where the scope is: a project's path, under its server's name for
+a remote one, or a server's ssh destination. The scope's line has the same tooltip, "Scope" on this computer's
+Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
+name alone (`scopePill`), a server's as well. The menu keeps to the window and scrolls, opening with the current
+scope in view. The note at a row's end is muted, on the active row too.
+
+The nav's count is a gray pill (`TallyBadge`): amber is for someone waiting. Only a project's nav counts
+settings, the ones it changed; a Global's page already says who overrides each row. In a Global, Skills, MCP
+servers and Plugins count what appeared on the machine since the last visit.
+
+A project's nav has only the pages it can change (Providers, MCP servers, Plugins, Sandbox, Browser, Version
+Control, Services), and no note under them. A scope that lacks the open page shows Providers' list; a search result it
+cannot show, a page or a row it lacks, opens in the Global of its machine, or this computer's where the server
+has no such page. While a project's server is out of reach, a result that would open that server's Global is not
+listed and the page's last line has no Open Global: neither ever falls back to this computer's.
 
 A server's scope is that machine's own Global, and it draws what a lich holds: Providers (with profiles and
 sign-in), Subagents, Skills, MCP servers, Plugins, Sandbox and Version control. What belongs to this window
@@ -2140,8 +2168,7 @@ neighbor of its own list while there is one. Next waiting session walks the list
 
 A session's row is one line, 28 (`ui.RowHeight`), as a group header's is; a row under an item (a browser, an
 editor) is 24 (`childRow`); a bot's and a channel's is 48 (`botRow`), two lines beside a 36 picture
-(`botTile`). In a layout's sidebar a bot's row is still one line of 32 (`layoutBotRow`), its 24 face over the
-node's column and the role after the name. Rows stand flush, 8 from their edges, a session's mark in an 18px column 16 from the island's edge
+(`botTile`). Rows stand flush, 8 from their edges, a session's mark in an 18px column 16 from the island's edge
 and its name at 42. Only the active row is filled; a name is `th.Soft` at regular weight, `Foreground` on the
 active one.
 
@@ -2177,7 +2204,9 @@ active one.
   surface, `RadiusLG`: one fills it, two stand on the diagonal, three as a triangle, four as a grid, and past
   four the last place counts the rest.
 - **A rename or topic field on a channel** keeps `Space(1)` between text and ring, outside its box
-  (`InlineEditStyle.Bleed`), so the text does not move when it opens.
+  (`InlineEditStyle.Bleed`), so the text does not move when it opens. Both are 22 tall: the topic's smaller line
+  takes 2 more above and below (`BleedY`). A bot's rename field keeps the same room and, as a channel's,
+  covers the time.
 - **A row's date** is in the interface language (`usage.date`, `usage.dateYear` for another year).
 - **A child row**: a 12px glyph under its session's name and the label in muted `TextXS`, `Foreground` while on
   the stage.
@@ -2200,7 +2229,9 @@ active one.
 - **A layout's sidebar**: the layout's name where New stands, then its sessions under each
   project's name in `TextXS` `MutedForeground`, in the same list of session, browser and editor rows, with their motion. The
   focused pane's session wears the active fill, which follows the focus, and its header names it in
-  `Foreground`, the others' in `MutedForeground`. A bot's pane header has its role after the name, muted, giving way before it. A pane wears no frame for focus, only its 1px hairline.
+  `Foreground`, the others' in `MutedForeground`. A session is its 28 row and a bot its 48 one,
+  both under the project, and the rail lights Sessions or Bots as the focused pane's kind. A bot's pane header
+  has its role after the name, muted, giving way before it. A pane wears no frame for focus, only its 1px hairline.
 - **A pane's motion**: a pane new to the stage grows out of the edge it was split on in 200ms ease-out, and
   one that leaves shrinks back into it in 180ms ease-in, the neighbours giving and taking the room over the
   same time. A zoom, a divider and a change of tab move at once.
@@ -2508,9 +2539,13 @@ the top, and one that left keeps its place.
   there and at the end of the ⋯ menu only while something is hidden; the empty rail offers it too. A hidden
   screen shows no dot, and hiding the open one goes back to the sessions. Sessions and Bots wear an amber dot
   while something in their list waits on the person. Otherwise, and only while their list is out of sight (the
-  other list up, or a full screen over it), a 5dp `Foreground` dot with no count says it holds something not seen:
-  a turn that ended unread on a row, or for Bots an unread channel too. It goes when that was read, not when the
-  list opens. One dot a button.
+  other list up, or a full screen or a layout's sidebar in its place), a 5dp `Foreground` dot with no count says
+  it holds something not seen: a turn that ended unread on a row, or for Bots an unread channel too. A pane of
+  the layout on screen has its row there and lights nothing. It goes when that was read, not when the list
+  opens. One dot a button.
+- **Sessions or Bots with a layout on screen** leaves it for that list, the focused pane's included; the layout
+  stays in its tab. The stage takes what the list had there last outside every layout, else its first such row,
+  else nothing, so a list whose rows are all panes opens over an empty stage.
 - The guided tour keeps the button it points at on the rail, hidden or not.
 
 ### The collapsed sidebar

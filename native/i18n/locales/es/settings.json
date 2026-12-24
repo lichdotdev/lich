@@ -16,10 +16,6 @@
   },
   "settings": {
     "search": "Buscar ajustes",
-    "resultCount": {
-      "one": "{count} ajuste",
-      "other": "{count} ajustes"
-    },
     "noMatch": "Nada coincide con {query}. La búsqueda mira el nombre de cada ajuste, no su valor.",
     "section": {
       "appearance": "Apariencia",
@@ -524,10 +520,11 @@
   "settingsNav": {
     "scopeLabel": "Ámbito",
     "scopeGlobal": "Global",
-    "everyProject": "Todos los proyectos",
     "thisComputer": "Este equipo",
-    "scopeProjects": "Proyectos",
-    "scopeNote": "Solo están activos los ajustes que un proyecto puede cambiar. El resto es igual en todas partes.",
+    "changed": {
+      "one": "{count} cambiado",
+      "other": "{count} cambiados"
+    },
     "groupAgents": "Agentes",
     "groupWorkspace": "Espacio de trabajo"
   },

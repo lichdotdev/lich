@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Close a browser tab without opening it first.** Middle-click it, or right-click it for Close tab and Close others. Closing the last tab now closes the browser.
 - **Rename a channel and change its topic where they stand.** Rename is in the channel's menu in the sidebar, and the topic is edited in the channel's header.
 - **Go back to one of your messages in a chat and write it again.** Right-click the message and pick Edit from here: it and everything after it leave the conversation, and its text returns to the message box, unsent. Only on Claude Code, which can put back the files its own tools edited since too.
 - **See which sessions left something running in the background.** Once you have read its last answer, a session whose agent left a server, a long command or a subagent running keeps a mark on its card until that work stops. Only in Claude Code's chat.
@@ -60,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Settings' sidebar is shorter, and a project's lists only what that project can change.** The scope is one line with the search beside it, and picking a project or server no longer shows who is working there. A search result a project cannot change opens in Global.
 - **The button on an empty screen is easier to see.** It stands on a stronger fill in both themes, so Restart, New session and the others no longer fade into the panel behind them.
 - **lich has a new look, dark and light.** Darker islands, tighter rows and one spacing scale run through every screen, and the light theme has a new palette. A theme can now name its own `canvas` color.
 - **A rail at the window's left opens lich's screens and your extensions', in the order you arrange.** Sessions, Bots, Pull requests, Services, Usage, Notifications, Extensions, Guides and Settings left the top bar and its menu, and Sessions or Bots leaves any screen. Drag one to move it or right-click to hide it; in a short window the rest are under ⋯.
@@ -87,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An image you open from the chat fills the window.** A screenshot is shown as large as the window allows instead of at a fixed small width, and an icon-sized image is enlarged with its pixels kept sharp.
 - **The dialog that adds or edits a service is easier to read.** The name sits over the command, each the whole width, the dialog names the folder the command runs in, and Delete stands apart from Save.
 - **The sidebar has two lists, Sessions and Bots, picked on the app rail, and leaves the branch out.** Bots holds bots and channels, latest activity first, with the sessions each bot opened under it, and a dot on either button says its list waits on you or has something new. A session's branch, changes and pull request are in its row's tooltip.
+- **A layout's sidebar draws its bots as the Bots list does.** The rail lights Sessions or Bots as you move between the layout's panes. Click either one to leave the layout for that list.
 - **A bot's pane in a layout says its role.** It stands after the bot's name in the pane's header.
 - **The backdrop behind a session reaches further down and fades out with no edge.** It stays whole over the top of the pane and eases out past the middle.
 - **The background shells of a Claude Code chat stand in the message box.** Each one is a line over your text with what it is for, its last line of output and how long it has run; click it for its output and Stop. A failed one stays until you dismiss it with its ×.
@@ -114,6 +117,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A disconnected server's project can no longer change this computer's settings.** While the server is out of reach, Settings leaves out Open Global and the search results that live in that server's Global.
+- **A name being edited in the sidebar closes when its row is hidden.** The field used to stay open out of sight and keep your typing.
+- **On macOS, browser pages you are not looking at stop using the machine at full speed.** A page minimized, or opened by an agent and never shown, slows down after a minute without use, as a background tab does; it wakes when you or the agent goes back to it.
 - **Notices no longer cover the message box of a chat or a channel.** They stand above it, rising as it grows, and step aside, timer paused, while a list opened from it is up.
 - **A pull request that cannot merge no longer stands under Ready to merge.** In the Pulls list, one with conflicts now sits under Needs work and names the base branch, and a GitLab merge request also says when a rebase, an open discussion, its pipeline or another rule holds it.
 - **What you type into a pull request stays on that pull request.** A comment, a review summary or a pending comment being reworded no longer shows under the next one you open, where sending it posted it there.

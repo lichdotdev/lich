@@ -56,20 +56,17 @@ func TestBadgesCountOverridesNotProjectOnlyRows(t *testing.T) {
 		"vcs.account":       {"pg": "omartelo"},
 	}
 	sandbox, vcs := sectionByID(sectionSandbox), sectionByID(sectionVersionControl)
-	if got := sectionBadge(sandbox, "", openTabs, values); got != 2 {
-		t.Errorf("Sandbox from Global = %d, want 2 rows overridden somewhere", got)
+	if got := sectionBadge(sandbox, "", values); got != 0 {
+		t.Errorf("Sandbox from Global = %d, want no count: only a project's nav has one", got)
 	}
-	if got := sectionBadge(sandbox, "pg", openTabs, values); got != 1 {
+	if got := sectionBadge(sandbox, "pg", values); got != 1 {
 		t.Errorf("Sandbox from lich-playground = %d, want its 1 change", got)
 	}
-	if got := sectionBadge(vcs, "pg", openTabs, values); got != 0 {
+	if got := sectionBadge(vcs, "pg", values); got != 0 {
 		t.Errorf("Version Control = %d: a project-only value overrides nothing", got)
 	}
 	if got := projectChanges("ij", values); got != 2 {
 		t.Errorf("lich-intellij changes = %d, want 2", got)
-	}
-	if changesCount(1, false) != "1" || changesCount(2, true) != "· 2" || changesCount(0, true) != "" {
-		t.Errorf("counts: %q %q %q, want the number, a dot after the agents, nothing for none", changesCount(1, false), changesCount(2, true), changesCount(0, true))
 	}
 }
 
@@ -102,7 +99,7 @@ func TestSearchRanksPrefixThenContainsThenAlso(t *testing.T) {
 	if got := searchSettings("sand"); len(got) != 1 || got[0].section != sectionSandbox || got[0].path() != "" {
 		t.Errorf("sand: %+v; a section is its own result, with no path", got)
 	}
-	if got := searchSettings("whitespace"); len(got) != 1 || got[0].path() != "Editor" {
+	if got := searchSettings("whitespace"); len(got) != 1 || got[0].path() != "Appearance › Editor" {
 		t.Errorf("whitespace: %+v", got)
 	}
 	if got := searchSettings("finishes"); len(got) != 1 || got[0].path() != "General › Notifications" {
@@ -195,7 +192,7 @@ func TestSearchAndLabelsFollowTheInterfaceLanguage(t *testing.T) {
 	i18n.SetCurrent(i18n.PtBR)
 	defer i18n.SetCurrent(i18n.EN)
 	hits := searchSettings("indentação")
-	if len(hits) != 1 || hits[0].title != "Ocultar espaços em branco nos diffs" || hits[0].path() != "Editor" {
+	if len(hits) != 1 || hits[0].title != "Ocultar espaços em branco nos diffs" || hits[0].path() != "Aparência › Editor" {
 		t.Errorf("indentação: %+v; the also words are read in the interface language", hits)
 	}
 	if got := searchSettings("notificações"); len(got) != 2 || got[0].path() != "Geral › Notificações" {

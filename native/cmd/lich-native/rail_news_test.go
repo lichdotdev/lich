@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -31,7 +32,7 @@ func TestEachUnseenThingIsItsListsNews(t *testing.T) {
 			if c.done != "" {
 				reportStatus(m, c.done, statusDone)
 			}
-			sessions, bots := m.listMarks()
+			sessions, bots := m.listMarks(nil)
 			if sessions.news != c.sessions || bots.news != c.bots {
 				t.Errorf("news: Sessions %v, Bots %v; want %v, %v", sessions.news, bots.news, c.sessions, c.bots)
 			}
@@ -87,5 +88,53 @@ func TestAWaitBeatsTheNewsDot(t *testing.T) {
 		if !pixelIs(t, a.frameRig, at, want) {
 			t.Errorf("%s: the corner is %v, want %v", name, renderRig(t, a.frameRig).RGBAAt(at.X, at.Y), want)
 		}
+	}
+}
+
+// A layout's sidebar stands in for both lists and has a row for its panes
+// alone, so what ends off it is news and what ends in a pane is not.
+func TestUnderALayoutOnlyWhatIsOffItIsNews(t *testing.T) {
+	type want struct{ sessions, bots bool }
+	for name, c := range map[string]struct {
+		done                 string
+		unread               int
+		collapsed, set, bots bool
+		want
+	}{
+		"a pane":                                {done: "s2"},
+		"a session off the layout":              {done: "s3", want: want{sessions: true}},
+		"a bot off the layout":                  {done: "bot", want: want{bots: true}},
+		"a bot off the layout, a bot focused":   {done: "bot", bots: true, want: want{bots: true}},
+		"an unread channel":                     {unread: 2, want: want{bots: true}},
+		"a pane under a full screen":            {done: "s2", set: true, want: want{sessions: true}},
+		"off the layout, collapsed to the rail": {done: "s3", collapsed: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u, _, _ := bodyRig(t)
+			u.caption.Store(&captionLayout{})
+			m := u.model
+			m.focused, m.client = true, u.client
+			m.projects[0].Sessions = append(m.projects[0].Sessions,
+				backend.Session{ID: "s2", Label: "s2"}, backend.Session{ID: "s3", Label: "s3"}, backend.Session{ID: "bot", Label: "bot"})
+			bots := []api.Bot{{SessionID: "bot", Label: "bot", Role: "r", ProjectID: "p"}}
+			if c.bots {
+				bots = append(bots, api.Bot{SessionID: "s1", Label: "s1", Role: "r", ProjectID: "p"})
+			}
+			m.bots.set("", bots)
+			m.channels.set("", []api.Channel{{ID: "c", ProjectID: "p", Name: "launch", Unread: c.unread}})
+			m.splitBeside(t.Context(), "s2", "s1", edgeRight, false)
+			m.setActive(t.Context(), "s1")
+			u.sidebar.open, u.settings.open = !c.collapsed, c.set
+			if _, _, _, ok := m.splitSidebar(time.Now()); !ok {
+				t.Fatal("no layout on screen")
+			}
+			if c.done != "" {
+				reportStatus(m, c.done, statusDone)
+			}
+			f := u.topbarFrame(C{}, stageView{hasConsole: true}, 0)
+			if got := (want{f.sessionsNews, f.botsNews}); got != c.want {
+				t.Errorf("news %+v, want %+v", got, c.want)
+			}
+		})
 	}
 }

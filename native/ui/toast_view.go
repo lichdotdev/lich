@@ -179,6 +179,26 @@ func (s ToasterStyle) comedown(y int) int {
 	return max(s.Top-(y+highest), 0)
 }
 
+// Height is how tall the stack stands expanded, the most it takes: what a
+// window asks before it picks Bottom. Set Width first.
+func (s ToasterStyle) Height(gtx C) int {
+	s.State.mu.Lock()
+	defer s.State.mu.Unlock()
+	inset := gtx.Dp(toastBorder) + gtx.Dp(toastPadding)
+	height := 0
+	for i, e := range s.State.stack.entries {
+		if !visible(i) {
+			break
+		}
+		if i > 0 {
+			height += gtx.Dp(toastGap)
+		}
+		s.measure(gtx, e, s.width(gtx)-2*inset)
+		height += e.view.bodySize.Y + 2*inset
+	}
+	return height
+}
+
 // Toaster is sonner's Toaster over state.
 func (th *Theme) Toaster(state *Toaster) ToasterStyle {
 	return ToasterStyle{State: state, theme: th}
@@ -206,7 +226,7 @@ func (s ToasterStyle) frame(gtx C) []func() {
 		gtx.Execute(op.InvalidateCmd{At: wake})
 	}
 	if len(t.stack.entries) == 0 || s.Covered {
-		t.hovered, t.pressed, t.covers = false, false, t.covers[:0]
+		t.hovered, t.pressed, t.over, t.covers = false, false, false, t.covers[:0]
 		return clicked
 	}
 	s.place(gtx)
@@ -247,16 +267,17 @@ func (t *Toaster) readHover(gtx C) {
 		}
 		switch e.Kind {
 		case pointer.Enter, pointer.Move:
-			t.hovered = true
+			t.hovered, t.over = true, true
 		case pointer.Leave:
+			t.over = false
 			// A swipe dragged out of the stack keeps it open.
 			t.hovered = t.pressed
 		case pointer.Press:
 			t.pressed = true
 		case pointer.Release:
-			t.pressed = false
+			t.pressed, t.hovered = false, t.over
 		case pointer.Cancel:
-			t.hovered, t.pressed = false, false
+			t.hovered, t.pressed, t.over = false, false, false
 		}
 	}
 }

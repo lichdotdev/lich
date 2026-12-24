@@ -16,10 +16,6 @@
   },
   "settings": {
     "search": "設定を検索",
-    "resultCount": {
-      "one": "{count} 件の設定",
-      "other": "{count} 件の設定"
-    },
     "noMatch": "{query} に一致する項目はありません。検索対象は設定の名前だけで、値は含まれません。",
     "section": {
       "appearance": "外観",
@@ -524,10 +520,11 @@
   "settingsNav": {
     "scopeLabel": "スコープ",
     "scopeGlobal": "グローバル",
-    "everyProject": "すべてのプロジェクト",
-    "thisComputer": "このコンピューター",
-    "scopeProjects": "プロジェクト",
-    "scopeNote": "プロジェクトで変更できる設定だけが有効になっています。それ以外はどこでも共通です。",
+    "thisComputer": "このPC",
+    "changed": {
+      "one": "{count} 件を変更",
+      "other": "{count} 件を変更"
+    },
     "groupAgents": "エージェント",
     "groupWorkspace": "ワークスペース"
   },

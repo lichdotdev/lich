@@ -16,10 +16,6 @@
   },
   "settings": {
     "search": "Search settings",
-    "resultCount": {
-      "one": "{count} setting",
-      "other": "{count} settings"
-    },
     "noMatch": "Nothing matches {query}. The search reads the name of every setting, not their values.",
     "section": {
       "appearance": "Appearance",
@@ -524,10 +520,11 @@
   "settingsNav": {
     "scopeLabel": "Scope",
     "scopeGlobal": "Global",
-    "everyProject": "Every project",
     "thisComputer": "This computer",
-    "scopeProjects": "Projects",
-    "scopeNote": "Only the settings a project can change are on. The rest are the same everywhere.",
+    "changed": {
+      "one": "{count} changed",
+      "other": "{count} changed"
+    },
     "groupAgents": "Agents",
     "groupWorkspace": "Workspace"
   },

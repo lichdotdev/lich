@@ -132,7 +132,7 @@ func TestToastsStandOverTheCornerPanesComposer(t *testing.T) {
 			m.chat.history(tc.chat, []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
 			panes := r.draw
 			r.draw = func(gtx C, th *ui.Theme) {
-				u.toastFloor, u.composerUnder = 0, 0
+				u.toastFloor, u.composerUnder, u.toastRoom = 0, 0, 0
 				panes(gtx, th)
 				lt, _ := m.shownLayoutTab()
 				u.drawBalloons(gtx, stageView{hasLayout: true, layout: lt, panes: m.viewsOf(lt.sessions(), gtx.Now)}, 0)
@@ -164,6 +164,269 @@ func TestToastsStandOverTheCornerPanesComposer(t *testing.T) {
 			box := composerAround(t, r, labelBox(t, r, i18n.T("chat.composer.placeholder", i18n.Args{"provider": "claude"})))
 			if at, want := toast.Max, image.Pt(box.Max.X, box.Min.Y-int(ui.ElevationMid.Reach())); at != want {
 				t.Errorf("the toast ends at %v, want %v over the composer %v", at, want, box)
+			}
+		})
+	}
+}
+
+// An empty chat's start screen lifts the stack only off a composer it would
+// cover: a low pane's, not one with room for the stack under it.
+func TestToastsNeverCoverTheStartScreensComposer(t *testing.T) {
+	field := i18n.T("chat.composer.placeholder", i18n.Args{"provider": "claude"})
+	t.Run("low pane of a layout", func(t *testing.T) {
+		u, r, m := besideFrames(t, image.Pt(900, 660), func(m *model) {
+			for i, s := range m.projects[0].Sessions {
+				m.projects[0].Sessions[i].Kind = "claude"
+				if s.ID == "notes" {
+					m.projects[0].Sessions[i].View = api.ViewChat
+				}
+			}
+			m.splitBeside(t.Context(), "orch", "notes", edgeBottom, false)
+		})
+		m.refs = newRefStore(u.client, r.invalidate)
+		m.chat.history("notes", nil)
+		panes := r.draw
+		r.draw = func(gtx C, th *ui.Theme) {
+			u.toastFloor, u.composerUnder, u.toastRoom = 0, 0, 0
+			panes(gtx, th)
+			lt, _ := m.shownLayoutTab()
+			u.drawBalloons(gtx, stageView{hasLayout: true, layout: lt, panes: m.viewsOf(lt.sessions(), gtx.Now)}, 0)
+			u.layoutToasts(gtx)
+		}
+		u.toaster.Show(ui.Toast{Title: "Saved", Description: "x", Duration: ui.ToastForever})
+		r.frames(3)
+		toast := u.toaster.Covers()[0].Box
+		box := composerAround(t, r, labelBox(t, r, field))
+		if over := toast.Intersect(box); !over.Empty() {
+			t.Errorf("the toast %v covers the composer %v", toast, box)
+		}
+	})
+	for _, tc := range []struct {
+		name   string
+		height int
+		lifted bool
+	}{{"low window", 420, true}, {"tall window", 900, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			u, r := toastStartFrames(t, image.Pt(1200, tc.height))
+			u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
+			if tc.lifted {
+				overField(t, u, r, field)
+				return
+			}
+			r.frames(3)
+			toast := u.toaster.Covers()[0].Box
+			if foot := tc.height - int(gutter) - int(ui.ElevationMid.Reach()); toast.Max.Y != foot {
+				t.Errorf("the toast %v ends at %d, want the foot, %d", toast, toast.Max.Y, foot)
+			}
+			if box := composerAround(t, r, labelBox(t, r, field)); box.Max.Y > toast.Min.Y {
+				t.Errorf("the composer %v reaches the toast %v", box, toast)
+			}
+			// its list hides the stack even down at the foot
+			u.model.chat.setCommands("s1", []backend.ChatCommand{{Text: "/review", Description: "d"}})
+			typeIn(r, u.chats.pane("s1"), "/")
+			r.frames(2)
+			if !r.shows("/review") || len(u.toaster.Covers()) != 0 {
+				t.Errorf("with the list open the toast is drawn at %v:\n%s", u.toaster.Covers(), r.drawn())
+			}
+		})
+	}
+}
+
+// toastStartFrames is windowFrames over a chat with nothing in it.
+func toastStartFrames(t *testing.T, size image.Point) (*window, *frameRig) {
+	t.Helper()
+	u, r, _ := chatFrames(t, api.ViewChat)
+	u.model.chat.history("s1", nil)
+	u.model.active = "s1"
+	r.size = size
+	windowFrames(t, u, r)
+	return u, r
+}
+
+// As the first message comes in the composer runs down to the foot: the stack
+// takes its place over it once, and only ever comes down with it after.
+func TestToastsRideTheStartScreensComposerDown(t *testing.T) {
+	field := i18n.T("chat.composer.placeholder", i18n.Args{"provider": "claude"})
+	u, r := toastStartFrames(t, image.Pt(1200, 900))
+	r.now = time.Now()
+	u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever})
+	r.frames(3)
+	u.model.chat.history("s1", []backend.ChatItem{{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "go"}})
+	last := 0
+	for range 20 {
+		r.now = r.now.Add(chatStartRun / 10)
+		r.frame()
+		toast := u.toaster.Covers()[0].Box
+		box := composerAround(t, r, labelBox(t, r, field))
+		if gap := box.Min.Y - toast.Max.Y; gap != int(ui.ElevationMid.Reach()) {
+			t.Fatalf("the toast %v stands %dpx over the running composer %v", toast, gap, box)
+		}
+		if toast.Max.Y < last {
+			t.Fatalf("the toast went back up, from %d to %d", last, toast.Max.Y)
+		}
+		last = toast.Max.Y
+	}
+}
+
+// oneFits is a window whose start screen has room under its composer for one
+// toast with a button and not for two.
+var oneFits = image.Pt(1200, 600)
+
+// stackBox is what the toasts cover together.
+func stackBox(u *window) image.Rectangle {
+	var box image.Rectangle
+	for _, c := range u.toaster.Covers() {
+		box = box.Union(c.Box)
+	}
+	return box
+}
+
+func hover(r *frameRig, at image.Point) {
+	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(at)})
+	r.frames(3)
+}
+
+// The stack changes sides under nobody's pointer, and once over the composer
+// it stays there while it has a toast.
+func TestToastsDoNotRunFromThePointer(t *testing.T) {
+	field := i18n.T("chat.composer.placeholder", i18n.Args{"provider": "claude"})
+	foot := oneFits.Y - int(gutter) - int(ui.ElevationMid.Reach())
+	toast := func(label string, d time.Duration) ui.Toast {
+		return ui.Toast{Title: label, Duration: d, Action: &ui.ToastButton{Label: label + "!"}}
+	}
+	over := func(t *testing.T, u *window, r *frameRig) int {
+		t.Helper()
+		return composerAround(t, r, labelBox(t, r, field)).Min.Y - int(ui.ElevationMid.Reach())
+	}
+	start := func(t *testing.T) (*window, *frameRig) {
+		u, r := toastStartFrames(t, oneFits)
+		r.now = time.Now()
+		return u, r
+	}
+	// lifted raises two toasts, the first one living for d.
+	lifted := func(t *testing.T, d time.Duration) (*window, *frameRig) {
+		t.Helper()
+		u, r := start(t)
+		u.toaster.Show(toast("First", d))
+		u.toaster.Show(toast("Second", ui.ToastForever))
+		r.frames(3)
+		if at, want := stackBox(u).Max.Y, over(t, u, r); at != want {
+			t.Fatalf("two toasts end at %d, want over the composer, %d", at, want)
+		}
+		return u, r
+	}
+	stays := func(t *testing.T, u *window, r *frameRig) {
+		t.Helper()
+		r.settle(t)
+		if len(u.toaster.Covers()) != 1 {
+			t.Fatalf("toaster covers %v, want one toast left", u.toaster.Covers())
+		}
+		if at, want := stackBox(u).Max.Y, over(t, u, r); at != want {
+			t.Errorf("the toast left ends at %d, want it still over the composer, %d", at, want)
+		}
+	}
+	t.Run("a click on one of two", func(t *testing.T) {
+		u, r := lifted(t, ui.ToastForever)
+		box := stackBox(u)
+		hover(r, box.Max.Sub(image.Pt(30, 10)))
+		r.click(t, layout.FPt(labelBox(t, r, "First!").Min.Add(image.Pt(8, 8))))
+		r.now = r.now.Add(time.Second)
+		r.frames(3)
+		stays(t, u, r)
+	})
+	t.Run("one of two running out", func(t *testing.T) {
+		u, r := lifted(t, time.Minute)
+		r.now = r.now.Add(2 * time.Minute)
+		r.frames(3)
+		r.now = r.now.Add(time.Second)
+		r.frames(3)
+		stays(t, u, r)
+		// with the stack empty the next one is back where it fits
+		r.click(t, layout.FPt(labelBox(t, r, "Second!").Min.Add(image.Pt(8, 8))))
+		r.now = r.now.Add(time.Second)
+		r.frames(3)
+		u.toaster.Show(toast("Third", ui.ToastForever))
+		r.frames(3)
+		if at := stackBox(u).Max.Y; at != foot {
+			t.Errorf("a toast after the stack emptied ends at %d, want the foot, %d", at, foot)
+		}
+	})
+	t.Run("a second arriving under the pointer", func(t *testing.T) {
+		u, r := start(t)
+		u.toaster.Show(toast("First", ui.ToastForever))
+		r.frames(3)
+		if at := stackBox(u).Max.Y; at != foot {
+			t.Fatalf("one toast ends at %d, want the foot, %d", at, foot)
+		}
+		hover(r, labelBox(t, r, "First!").Min.Add(image.Pt(8, 8)))
+		u.toaster.Show(toast("Second", ui.ToastForever))
+		for range 3 {
+			r.now = r.now.Add(time.Second)
+			r.frames(2)
+			if at := stackBox(u).Max.Y; at != foot {
+				t.Fatalf("the stack left the pointer: it ends at %d, was %d", at, foot)
+			}
+		}
+		hover(r, image.Pt(1, 1))
+		r.settle(t)
+		if at, want := stackBox(u).Max.Y, over(t, u, r); at != want {
+			t.Errorf("with the pointer gone the stack ends at %d, want over the composer, %d", at, want)
+		}
+	})
+}
+
+// A drag that leaves the stack and ends there holds it in place no longer:
+// the next toasts lift it off the composer.
+func TestToastsLiftAfterADragLeavesTheStack(t *testing.T) {
+	field := i18n.T("chat.composer.placeholder", i18n.Args{"provider": "claude"})
+	toast := func(label string) ui.Toast {
+		return ui.Toast{Title: label, Duration: ui.ToastForever, Action: &ui.ToastButton{Label: label + "!"}}
+	}
+	for _, tc := range []struct {
+		name   string
+		height int
+		raised []string
+		// to is where the drag ends, from where it grabbed the front toast
+		to   image.Point
+		more []string
+	}{
+		{"one of two swiped away", 720, []string{"First", "Second"}, image.Pt(360, 0), []string{"Third", "Fourth"}},
+		{"dragged out and given up", oneFits.Y, []string{"First"}, image.Pt(-500, 0), []string{"Second"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u, r := toastStartFrames(t, image.Pt(oneFits.X, tc.height))
+			r.now = time.Now()
+			for _, l := range tc.raised {
+				u.toaster.Show(toast(l))
+			}
+			r.frames(3)
+			if at, foot := stackBox(u).Max.Y, tc.height-int(gutter)-int(ui.ElevationMid.Reach()); at != foot {
+				t.Fatalf("the stack ends at %d, want the foot, %d", at, foot)
+			}
+			// above the front toast's button
+			grab := stackBox(u).Max.Sub(image.Pt(300, 60))
+			hover(r, grab)
+			send := func(kind pointer.Kind, at image.Point) {
+				e := pointer.Event{Kind: kind, Source: pointer.Mouse, Position: layout.FPt(at)}
+				if kind != pointer.Release {
+					e.Buttons = pointer.ButtonPrimary
+				}
+				r.router.Queue(e)
+				r.now = r.now.Add(time.Second)
+				r.frames(2)
+			}
+			send(pointer.Press, grab)
+			send(pointer.Move, grab.Add(tc.to))
+			send(pointer.Release, grab.Add(tc.to))
+			hover(r, image.Pt(1, 1))
+			for _, l := range tc.more {
+				u.toaster.Show(toast(l))
+			}
+			r.now = r.now.Add(time.Second)
+			r.settle(t)
+			box := composerAround(t, r, labelBox(t, r, field))
+			if at, want := stackBox(u).Max.Y, box.Min.Y-int(ui.ElevationMid.Reach()); at != want {
+				t.Errorf("the stack ends at %d, want over the composer, %d", at, want)
 			}
 		})
 	}

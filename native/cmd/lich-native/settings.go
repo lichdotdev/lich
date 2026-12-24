@@ -208,13 +208,22 @@ func (s *settingsScreen) snapshot() scopedValues {
 	return values
 }
 
+// leaves reports whether h is nothing the open scope can show.
+func (s *settingsScreen) leaves(h settingHit) bool {
+	return !s.shows(h.section, s.scope) || s.inProject() && h.globalOnly
+}
+
 func (s *settingsScreen) openSection(id string) { s.openPage(id, "") }
 
-// choose opens a search result's section on the page that holds its row, in
-// this computer's Global when the scope has no such page, and lights the row.
+// choose opens a search result's section on the page that holds its row, in a
+// Global when the scope cannot show it, and lights the row.
 func (s *settingsScreen) choose(gtx C, h settingHit) {
-	if !s.shows(h.section, s.scope) {
-		s.scope = ""
+	if s.leaves(h) {
+		global := s.globalFor(h.section)
+		if !s.reachable(backend.ServerOf(global)) {
+			return
+		}
+		s.scope = global
 	}
 	s.openPage(h.section, sectionByID(h.section).pageOfRow(h.title))
 	if h.section == sectionExtensions {
@@ -266,9 +275,13 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	if server := backend.ServerOf(s.scope); server != s.shownServer {
 		s.showMachine(server)
 	}
-	s.leaveBrowser()
+	s.leaveHiddenPage()
 	if !s.escapeTaken(th) && escapePressed(gtx) {
-		s.open = false
+		if s.nav.searching() && s.section != sectionExtensions {
+			s.nav.closeSearch(gtx)
+		} else {
+			s.open = false
+		}
 		s.invalidate() // the window read open before laying Settings out
 	}
 	s.navClicks(gtx)
@@ -371,7 +384,7 @@ func (s *settingsScreen) onDetailPage(sec settingsSection) bool {
 	case sectionPlugins:
 		return s.library.open[api.LibraryPluginKind] != ""
 	case sectionSubagents:
-		return !s.inProject() && s.subagents.open != ""
+		return s.subagents.open != ""
 	}
 	return false
 }
@@ -482,7 +495,8 @@ func (s *settingsScreen) globalElsewhere(th *ui.Theme, all bool) layout.Widget {
 		note = i18n.T("settings.settingsRow.allGlobal")
 	}
 	return func(gtx C) D {
-		if s.openGlobal.Clicked(gtx) {
+		reachable := s.reachable(backend.ServerOf(s.scope))
+		if reachable && s.openGlobal.Clicked(gtx) {
 			s.scope = serverScope(backend.ServerOf(s.scope))
 			s.invalidate() // the rows above were laid out in the project's scope
 		}
@@ -490,15 +504,15 @@ func (s *settingsScreen) globalElsewhere(th *ui.Theme, all bool) layout.Widget {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
 					return layout.Inset{Left: rowPadX, Right: rowPadX}.Layout(gtx, func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Flexed(1, th.Text(ui.TextXS, note).Muted().Wrapped().Layout),
-							layout.Rigid(layout.Spacer{Width: rowGap}.Layout),
-							layout.Rigid(func(gtx C) D {
+						children := []layout.FlexChild{layout.Flexed(1, th.Text(ui.TextXS, note).Muted().Wrapped().Layout)}
+						if reachable {
+							children = append(children, layout.Rigid(layout.Spacer{Width: rowGap}.Layout), layout.Rigid(func(gtx C) D {
 								b := th.Button(&s.openGlobal, i18n.T("settings.settingsRow.openGlobal"))
 								b.Variant, b.Size = ui.VariantOutline, ui.SizeSM
 								return b.Layout(gtx)
-							}),
-						)
+							}))
+						}
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 					})
 				}),
 			)
@@ -574,7 +588,7 @@ func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
 func settingsProjectsOf(tabs []projectTab) []settingsProject {
 	projects := make([]settingsProject, len(tabs))
 	for i, t := range tabs {
-		projects[i] = settingsProject{id: t.ID, name: t.Name, path: t.Path, server: t.host, agents: t.agents, working: t.working}
+		projects[i] = settingsProject{id: t.ID, name: t.Name, path: t.Path, server: t.host}
 	}
 	return projects
 }

@@ -77,7 +77,7 @@ func TestEveryProviderRungIsScopedAndCounted(t *testing.T) {
 		t.Error("a terminal rung or the ladder's row is read as a setting")
 	}
 	values := scopedValues{"provider.codex.sandbox": {"pg": rungEverywhere}, sshAgentKey: {"pg": "true"}}
-	if got := sectionBadge(sectionByID(sectionSandbox), "pg", openTabs, values); got != 2 {
+	if got := sectionBadge(sectionByID(sectionSandbox), "pg", values); got != 2 {
 		t.Errorf("Sandbox badge in pg = %d, want the rung and the grant", got)
 	}
 }
