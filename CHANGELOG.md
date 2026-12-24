@@ -63,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **lich has a new look, dark and light.** Darker islands, tighter rows and one spacing scale run through every screen, and the light theme has a new palette. A theme can now name its own `canvas` color.
 - **A rail at the window's left opens Agents, Pull requests, Services, Usage, Notifications, Extensions, Guides and Settings.** These buttons left the top bar and its menu, extensions' own screens open from it too, and Extensions is no longer inside Settings. To leave a screen, click Agents in the rail; Escape also closes Usage, Services, Extensions and Settings.
 - **Settings, Extensions, Services, Pull requests and Usage now take the whole window, without the sessions sidebar.** So do the screens your extensions add. Click Agents in the rail or press Esc to get the sidebar back as you left it.
-- **Pull requests shows the list and the pull request you are reading side by side.** Rest the pointer on a row for its reason, branch, author and age. A narrow window shows one at a time.
+- **Pull requests keeps the list in view while you read one.** Rest the pointer on a row for its reason, branch, author and age. A narrow window shows one at a time.
 - **The chat and its message box are redrawn.** The box has no outline and lines up with your messages, and the files a turn changed sit together in one card.
 - **The terminal, layouts and channels are redrawn.** The terminal, its header and its footer share one background, each pane of a layout has a footer of its own, and channels line up with the chat.
 - **In the light theme, a split's pane out of focus stays easy to read.** It fades only a little beside the one that takes your keys, a chat next to its browser included.

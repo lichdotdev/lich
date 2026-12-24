@@ -276,7 +276,7 @@ func (p *pullsScreen) readOn(list []backend.PRSummary) {
 	}
 }
 
-// panes is the list and the pull request side by side, or whichever of them a
+// panes is the list beside the pull request, or whichever of them a
 // narrow island has room for. page draws the pull request.
 func (p *pullsScreen) panes(gtx C, th *ui.Theme, rows pullsRead[[]backend.PRSummary], act *pullsAction, page layout.Widget) D {
 	list := func(gtx C) D { return p.indexLayout(gtx, th, rows, act) }
