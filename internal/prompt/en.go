@@ -196,6 +196,7 @@ This session has a browser of its own (browser_* tools). It runs headless inside
 	LargeTargetCLI:        "The %[1]q session's context holds about %[2]dk tokens, and every model call it makes reads all of them again. A task that does not need what that session already knows costs less in a new session (`lich open`).\n",
 	OpenedProject:         "project %q",
 	OpenedWorktree:        "%[1]s, in worktree %[2]s",
+	FolderIgnored:         " The folder was ignored: a bot's sessions stay under the bot in the sidebar, and lich does not file them.",
 	OpenedConfined: " It runs confined: an empty home holding only its agent's own state, the " +
 		"machine read-only, and writes only inside its checkout.",
 	OpenedSession: "Opened session %[1]q (%[2]s) in %[3]s.%[4]s\n" +

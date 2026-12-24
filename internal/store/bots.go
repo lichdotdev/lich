@@ -54,6 +54,29 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) (bool, error) {
 	return moved, nil
 }
 
+// BotSession is whether session id works for a bot: it is one, a channel seat
+// or routine session of one, or descends from any of those by origin, at any
+// depth. git_bot keeps the chain past a session in the middle that was deleted;
+// the walk covers what was opened before its opener became a bot.
+func (s *Service) BotSession(id string) (bool, error) {
+	var works bool
+	err := s.db.QueryRow(
+		`WITH RECURSIVE up(id) AS (
+		   SELECT ?
+		   UNION SELECT s.origin_session_id FROM sessions s JOIN up ON s.id = up.id WHERE s.origin_session_id != ''
+		 )
+		 SELECT EXISTS (
+		   SELECT 1 FROM up LEFT JOIN sessions me ON me.id = up.id
+		    WHERE up.id IN (SELECT session_id FROM bots)
+		       OR me.git_bot IN (SELECT session_id FROM bots)
+		       OR up.id IN (SELECT seat FROM channel_members WHERE seat != '')
+		       OR up.id IN (SELECT seat FROM routines WHERE seat != ''))`, id).Scan(&works)
+	if err != nil {
+		return false, fmt.Errorf("read whether %q works for a bot: %w", id, err)
+	}
+	return works, nil
+}
+
 // Bots returns every bot, its session open or closed, without routines.
 func (s *Service) Bots() ([]api.Bot, error) {
 	rows, err := s.db.Query(

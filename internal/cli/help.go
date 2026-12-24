@@ -94,7 +94,8 @@ var commands = []command{
 			"and roots the session in it. --model runs the provider on that model, and\n" +
 			"--effort at that reasoning effort, both in the provider's own spelling.\n" +
 			"--ultracode turns Claude Code's ultracode on, at whatever effort it runs.\n" +
-			"--folder files it under that sidebar folder from its first frame.\n" +
+			"--folder files it under that sidebar folder from its first frame; a bot's\n" +
+			"session is filed in none.\n" +
 			"--fork branches this session's conversation into the new one, in this\n" +
 			"session's checkout unless --worktree names one (Claude Code, Codex and\n" +
 			"opencode only).\n" +

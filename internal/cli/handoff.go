@@ -151,7 +151,7 @@ var handoffTools = []mcpTool{
 		Name: "handoff_session",
 		Description: "Hand your work off to a fresh session of yourself, at a clean break (just " +
 			"committed, tests green, the next step clear) instead of carrying on in a context " +
-			"that has grown long. lich opens the successor in your checkout and folder, on your " +
+			"that has grown long. lich opens the successor in your checkout and folder (none for a bot's session), on your " +
 			"provider, model and effort unless you name others and in your profile, and types " +
 			"your note at its prompt. The note is capped at 8 KB, like send_to_session: name what " +
 			"to read, do not paste it. Your session stays open: the user closes it. Stop working " +

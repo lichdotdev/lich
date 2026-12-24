@@ -121,6 +121,7 @@ type OpenedSession struct {
 	Confined        bool   `json:"confined"`
 	Folder          string `json:"folder"`
 	ProfileDropped  string `json:"profileDropped,omitempty"`
+	FolderIgnored   bool   `json:"folderIgnored,omitempty"`
 }
 
 // CloseSessionOptions is one Close call, an object for the reason OpenOptions is one:
@@ -243,11 +244,12 @@ type FileSessionOptions struct {
 // FiledSession is what a caller is told about the session it filed. Previous is the
 // folder it left, "" when it was in none.
 type FiledSession struct {
-	ID       string `json:"id"`
-	Project  string `json:"project"`
-	Label    string `json:"label"`
-	Folder   string `json:"folder"`
-	Previous string `json:"previous"`
+	ID            string `json:"id"`
+	Project       string `json:"project"`
+	Label         string `json:"label"`
+	Folder        string `json:"folder"`
+	Previous      string `json:"previous"`
+	FolderIgnored bool   `json:"folderIgnored,omitempty"`
 }
 
 // RenameFolderOptions is one RenameFolder call, an object for the reason

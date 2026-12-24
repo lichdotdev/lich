@@ -187,6 +187,8 @@ type Sessions interface {
 	// SessionSubagentDepth is how deep a session runs as a subagent card, 0
 	// for one nobody opened as a subagent (Peer.Subagent).
 	SessionSubagentDepth(sessionID string) int
+	// BotSession is whether the session works for a bot (store.BotSession).
+	BotSession(sessionID string) (bool, error)
 }
 
 // Events is where the relay announces a request in flight. The app's event hub

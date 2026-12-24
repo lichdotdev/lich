@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/spawn"
 )
 
@@ -237,7 +238,7 @@ func TestFiledTextSaysWhereTheSessionIsNow(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := filedText(tc.filed); !strings.Contains(got, tc.want) {
+			if got := filedText(prompt.English, tc.filed); !strings.Contains(got, tc.want) {
 				t.Errorf("filedText = %q, want %q", got, tc.want)
 			}
 		})
