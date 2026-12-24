@@ -314,7 +314,7 @@ func (t *topbar) railContextEntries(gtx C, th *ui.Theme, items map[string]railSc
 			return ui.MenuEntry{Label: label, Icon: icon, Disabled: !can, OnClick: func() { a.commit(gtx, next) }}
 		}
 		entries = append(entries, move(i18n.T("tabs.rail.moveUp"), icRailUp, -1), move(i18n.T("tabs.rail.moveDown"), icRailDown, 1))
-		if id != railAgents {
+		if !railLists(id) {
 			entries = append(entries, ui.MenuEntry{Label: i18n.T("tabs.rail.hide"), Icon: icRailHide, OnClick: func() {
 				a.commit(gtx, a.layout.hide(id))
 				// The open screen has no button left to say where one is.

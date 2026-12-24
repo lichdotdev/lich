@@ -36,6 +36,7 @@ type Store interface {
 	RenameSession(context.Context, api.LabelSessionOptions) (api.None, error)
 
 	Bots() ([]api.Bot, error)
+	TouchBot(sessionID string) (bool, error)
 	Bot(sessionID string) (api.Bot, bool, error)
 	SetBotRole(sessionID, role string, dailyLimit int) (bool, error)
 	SetBotPause(sessionID string, until int64, reason string) error
@@ -198,6 +199,8 @@ type Service struct {
 	looks map[string]look
 	// wakes is the channel wake in flight per channel and member (wakeKey).
 	wakes map[string]*wake
+	// states is the last state each session reported (noteActive).
+	states map[string]string
 	// delivering is the wake deliveries running (deliverWake), and the runs
 	// waiting for their turn's end on record (finish). Shutdown does
 	// not wait for them: one may sit on a seat's spawn or the relay's wait
@@ -258,7 +261,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
 		briefed: map[string]bool{}, followAfterTurn: map[string]string{}, retuneAfterTurn: map[string]bool{}, waits: map[string]*channelWait{},
-		refs: checkoutRefs{}, releases: map[string]string{}, memory: map[string]string{},
+		refs: checkoutRefs{}, releases: map[string]string{}, memory: map[string]string{}, states: map[string]string{},
 	}
 }
 
@@ -284,8 +287,29 @@ func (s *Service) Observe(sessionID, state string) {
 	s.followAfter(sessionID, state)
 	s.retuneAfter(sessionID, state)
 	s.noteRelease(sessionID)
+	s.noteActive(sessionID, state)
 	if state == stateDone {
 		s.noteMemory(sessionID)
+	}
+}
+
+// noteActive stamps the bot session id works as when its state changes, a
+// repeat of the state it was in being no news.
+func (s *Service) noteActive(sessionID, state string) {
+	s.mu.Lock()
+	same := s.states[sessionID] == state
+	s.states[sessionID] = state
+	s.mu.Unlock()
+	if same {
+		return
+	}
+	bot, err := s.store.TouchBot(sessionID)
+	if err != nil {
+		slog.Warn("bots: record activity", "session", sessionID, "err", err)
+		return
+	}
+	if bot {
+		s.emitBots()
 	}
 }
 

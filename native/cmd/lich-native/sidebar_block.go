@@ -5,8 +5,10 @@ import (
 	"slices"
 	"time"
 
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget/material"
 	"github.com/lichdotdev/lich/native/ui"
@@ -52,23 +54,25 @@ type blockFrame struct {
 	act     *sidebarAction
 }
 
-// blockList is the sidebar's scrolling list: the no-match Notice, the pinned
-// block, fixed first, then every other block in one sortable list dragged by
-// their headers. Each block opens and closes in its own motion, which holds
-// the gap below it, so a block closing takes its gap along.
+// blockList is the sidebar's scrolling list. Sessions is the no-match Notice,
+// the pinned block, fixed first, then every other block in one sortable list
+// dragged by their headers, each opening and closing in its own motion, which
+// holds the gap below it, so a block closing takes its gap along. Bots is
+// botsList.
 func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string, act *sidebarAction) D {
-	f := blockFrame{view: view, active: active, filtering: s.header.filter().narrows(), act: act,
-		settled: s.motion.last != nil && s.motion.project == view.project}
-	var pinned, bots *blockView
+	f := blockFrame{view: view, active: active, filtering: s.header.filter().narrows(), act: act}
+	if view.bots {
+		return s.botsList(gtx, th, f)
+	}
+	s.botsSettled = ""
+	f.settled = s.motion.last != nil && s.motion.project == view.project
+	var pinned *blockView
 	var movable []blockView
 	shown := s.motion.shown(gtx.Now, view.project, view.blocks)
 	for i := range shown {
-		switch shown[i].kind {
-		case blockPinned:
+		if shown[i].kind == blockPinned {
 			pinned = &shown[i]
-		case blockBots:
-			bots = &shown[i]
-		default:
+		} else {
 			movable = append(movable, shown[i])
 		}
 	}
@@ -90,72 +94,111 @@ func (s *sidebar) blockList(gtx C, th *ui.Theme, view sidebarView, active string
 			return layout.Inset{Bottom: ui.Space(1.5) * unit.Dp(head.height)}.Layout(gtx, func(gtx C) D { return s.block(gtx, th, b, f) })
 		}
 		return s.motion.motion.Layout(gtx, b.key, func(gtx C) D {
-			// The Sessions label under the bots carries its own room over it.
-			foot := ui.Space(1.5)
-			if b.kind == blockBots {
-				foot = 0
-			}
-			return layout.Inset{Bottom: foot}.Layout(gtx, func(gtx C) D { return s.block(gtx, th, b, f) })
+			return layout.Inset{Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D { return s.block(gtx, th, b, f) })
 		})
 	}
 	var children []layout.FlexChild
 	if view.notice != "" {
 		children = append(children, layout.Rigid(func(gtx C) D { return noticeText(gtx, th, view.notice) }), ui.VGap(1.5))
 	}
-	// The sections take headings only beside another: a project of sessions
-	// alone reads as it always did.
-	headed := len(view.channels) > 0 || bots != nil
-	if len(view.channels) > 0 {
-		h := channelsHead(th, view)
-		children = append(children, s.sectionHeading(th, h, act))
-		if !h.folded {
-			children = append(children, s.channelRows(th, view.channels, act)...)
-		}
+	if pinned != nil {
+		children = append(children, layout.Rigid(func(gtx C) D { return item(gtx, *pinned) }))
 	}
-	if bots != nil {
-		children = append(children, s.sectionHeading(th, botsHead(th, *bots), act),
-			layout.Rigid(func(gtx C) D { return item(gtx, *bots) }))
+	children = append(children, layout.Rigid(func(gtx C) D {
+		return s.sort.List(gtx, ui.SortList{Within: true}, keys, func(gtx C, i int) D { return item(gtx, movable[i]) })
+	}))
+	trail := unit.Dp(0)
+	if len(shown) > 0 {
+		trail = ui.Space(1.5)
 	}
-	sessions := pinned != nil || len(movable) > 0
-	if headed && sessions {
-		children = append(children, s.sectionHeading(th, sessionsHead(th, view, sessionCount(pinned, movable)), act))
-	}
-	if !headed || !view.sessionsFolded {
-		if pinned != nil {
-			children = append(children, layout.Rigid(func(gtx C) D { return item(gtx, *pinned) }))
-		}
-		children = append(children, layout.Rigid(func(gtx C) D {
-			return s.sort.List(gtx, ui.SortList{Within: true}, keys, func(gtx C, i int) D { return item(gtx, movable[i]) })
-		}))
-	}
-	d := s.scrollColumn(gtx, th).Layout(gtx, 1, func(gtx C, _ int) D {
+	d := s.listColumn(gtx, th, children, trail)
+	s.pruneBlocks()
+	return d
+}
+
+// listColumn is the list's rows in its scroll area, less the trail the last
+// block leaves under itself.
+func (s *sidebar) listColumn(gtx C, th *ui.Theme, children []layout.FlexChild, trail unit.Dp) D {
+	return s.scrollColumn(gtx, th).Layout(gtx, 1, func(gtx C, _ int) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		// The column reaches into the panel's padding up to the resize strip
 		// (panel); the rows give that reach back, so they end on the island's
 		// 8px edge as they start on it.
 		return layout.Inset{Right: ui.Space(2) - ui.ResizeWidth}.Layout(gtx, func(gtx C) D {
 			d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-			if len(shown) > 0 {
-				d.Size.Y = max(d.Size.Y-gtx.Dp(ui.Space(1.5)), 0)
-			}
+			d.Size.Y = max(d.Size.Y-gtx.Dp(trail), 0)
 			return d
 		})
 	})
+}
+
+// botsList is the Bots list: a block per bot, its sessions under it, and a row
+// per channel, the latest active first, with no headings. The order holds
+// while the person is on the list (holdsOrder) and catches up once when they
+// leave it.
+func (s *sidebar) botsList(gtx C, th *ui.Theme, f blockFrame) D {
+	view := f.view
+	f.settled = s.botsSettled == view.project
+	s.botsSettled = view.project
+	blocks := map[string]blockView{}
+	for _, b := range view.blocks {
+		blocks[b.key] = b
+	}
+	channels := map[string]channelView{}
+	for _, c := range view.channels {
+		channels[channelRowPrefix+c.ID] = c
+	}
+	order := view.order
+	s.holding = s.holdsOrder(gtx, view)
+	if s.holding {
+		order = heldOrder(s.held, order)
+	}
+	s.held = order
+	for _, st := range s.blocks {
+		st.drawn = false
+	}
+	var children []layout.FlexChild
+	if view.notice != "" {
+		children = append(children, layout.Rigid(func(gtx C) D { return noticeText(gtx, th, view.notice) }), ui.VGap(1.5))
+	}
+	for _, key := range order {
+		if c, ok := channels[key]; ok {
+			r := sessionRow{kind: rowChannel, key: key, channel: c}
+			children = append(children, layout.Rigid(func(gtx C) D { return s.channelRow(gtx, th, r, f.act, view.named) }))
+		} else if b, ok := blocks[key]; ok {
+			children = append(children, layout.Rigid(func(gtx C) D { return s.block(gtx, th, b, f) }))
+		}
+	}
+	d := s.listColumn(gtx, th, children, 0)
 	s.pruneBlocks()
+	// The whole column, under the last row too, is the list to the pointer.
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
+	s.listHover.Add(gtx.Ops)
 	return d
 }
 
-// sessionCount is the root sessions of the Sessions section, what its heading
-// counts folded.
-func sessionCount(pinned *blockView, movable []blockView) int {
-	n := 0
-	if pinned != nil {
-		n += rootCount(pinned.sessions)
+// holdsOrder is whether the Bots list may not move under the person: the
+// pointer is over it, a row's menu is open or the keyboard is on a row.
+func (s *sidebar) holdsOrder(gtx C, view sidebarView) bool {
+	held := s.listHover.Update(gtx.Source)
+	row := func(key string) bool {
+		menu, more, click, rename := s.menus[key], s.moreMenus[key], s.cards[key], s.renames[key]
+		if click == nil {
+			click = s.checkoutRows[key]
+		}
+		return menu != nil && menu.Opened() || more != nil && more.Opened() || rename != nil && rename.Active() ||
+			click != nil && gtx.Focused(&click.Clickable)
 	}
-	for _, b := range movable {
-		n += rootCount(b.sessions)
+	for _, c := range view.channels {
+		held = row(channelRowPrefix+c.ID) || held
 	}
-	return n
+	for _, b := range view.blocks {
+		for _, sv := range b.sessions {
+			held = row(sv.ID) || held
+		}
+	}
+	return held
 }
 
 // dropBlocks reads the block drag, a reorder by their headers, which only
@@ -215,8 +258,8 @@ func (s *sidebar) block(gtx C, th *ui.Theme, b blockView, f blockFrame) D {
 	body := func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				// The sessions filed nowhere are a list with no header, and the
-				// bots' heading is their section's.
+				// The sessions filed nowhere are a list with no header, and a
+				// bot's row heads its own sessions.
 				if b.kind == blockLoose || b.kind == blockBots {
 					return D{}
 				}
@@ -258,7 +301,7 @@ func (s *sidebar) block(gtx C, th *ui.Theme, b blockView, f blockFrame) D {
 func (s *sidebar) dropCards(gtx C, st *blockState, b blockView, f blockFrame) bool {
 	st.cards.Disabled = f.filtering
 	st.cards.Carry = &s.carry
-	if b.kind == blockPinned || b.kind == blockBots {
+	if b.kind == blockPinned {
 		st.cards.Carry = nil
 	}
 	before := st.cards.Dragging()

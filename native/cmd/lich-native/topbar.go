@@ -83,7 +83,9 @@ type topbarAction struct {
 	reopen     *backend.RecentProject
 	server     string // a server's row: open a folder there
 	addServer  bool
-	agents     bool // the rail's Agents: back to the sessions
+	agents     bool // back to the stage from whatever screen covers it
+	sessions   bool // the rail's Sessions
+	bots       bool // the rail's Bots
 	extensions bool // the rail's Extensions
 	// settings is the rail's Settings; projectSettings a tab's "Project
 	// settings…", by project id. tour is the menu's Basics guide.
@@ -117,8 +119,11 @@ type topbarFrame struct {
 	pulls    bool   // the Pulls screen is open
 	usage    bool   // the Usage screen is open
 	forge    string // the active project's forge, which names the Pulls button
-	// agents is that no screen covers the sessions; extensionsOpen and
-	// extensionUpdates are the rail's Extensions button and its dot.
+	// agents is that no screen covers the sessions, and bots that the list up
+	// is Bots; sessionsWait and botsWait that someone in each waits on the
+	// person.
+	bots, sessionsWait, botsWait bool
+	// extensionsOpen and extensionUpdates are the rail's Extensions button and its dot.
 	agents, extensionsOpen, extensionUpdates bool
 	// project is whether a project is on screen, whose services the Services
 	// button tallies; servicesOpen is whether their screen is.

@@ -4,11 +4,13 @@ import (
 	"image"
 	"time"
 
+	"gioui.org/gesture"
 	"gioui.org/layout"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	driver "github.com/lichdotdev/gio-driver"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
@@ -69,6 +71,13 @@ type sidebar struct {
 	// away is how far a full screen has slid the sidebar out.
 	away    dockSlide
 	profile profileFooter
+	// listHover is the pointer over the Bots list, held its order as last
+	// drawn and holding that it may not move (botsList). botsSettled is the
+	// project whose Bots list was drawn last frame.
+	listHover   gesture.Hover
+	held        []string
+	holding     bool
+	botsSettled string
 	// launchProviders is this frame's m.launchProviders(), what every launch
 	// menu lists.
 	launchProviders []launchProvider
@@ -161,14 +170,15 @@ type sidebarAction struct {
 	worktree                               bool // the + menu asked for a worktree session
 	// The session to fork, in its own checkout or into a new worktree.
 	forkHere, forkWorktree string
-	resume                 string // the session whose Continue was picked
-	schedule               string // the session whose Schedule prompt… was picked
-	bot                    string // the session whose Bot tab was picked
-	channel                string // the channel row picked
-	channelDelete          string // the channel whose Delete was picked
-	newChannel             bool   // New › Channel
-	newBot                 bool   // New › Bot
-	linkPR                 string // the session whose Link pull request… was picked
+	resume                 string                 // the session whose Continue was picked
+	schedule               string                 // the session whose Schedule prompt… was picked
+	bot                    string                 // the session whose Bot tab was picked
+	channel                string                 // the channel row picked
+	channelDelete          string                 // the channel whose Delete was picked
+	channelEdit            api.EditChannelOptions // a channel renamed in its row, ID "" for none
+	newChannel             bool                   // New › Channel
+	newBot                 bool                   // New › Bot
+	linkPR                 string                 // the session whose Link pull request… was picked
 	unlinkPR               prUnlink
 	service                serviceRequest
 	copyText               string // text the card menu asked to put on the clipboard
@@ -341,10 +351,7 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 				return s.headerRow(gtx, on, m, &act)
 			}),
 		}
-		// A section's label carries its own room over it (sectionLine).
-		if split || s.header.open || !view.headed() {
-			children = append(children, ui.VGap(1))
-		}
+		children = append(children, ui.VGap(1))
 		if s.header.open && !split {
 			children = append(children, layout.Rigid(func(gtx C) D { return s.filterRow(gtx, on, view) }), ui.VGap(2))
 		}

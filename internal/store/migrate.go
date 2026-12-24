@@ -55,6 +55,22 @@ var migrations = []func(*sql.Tx) error{
 	addBotSpendLimit,
 	addRoutineOff,
 	ownNoClockRuns,
+	addSidebarActivity,
+}
+
+// addSidebarActivity is version 39: when a bot was last active and when a
+// channel was made, what the sidebar's Bots list is ordered by. Zero for the
+// rows already there.
+func addSidebarActivity(tx *sql.Tx) error {
+	for _, stmt := range []string{
+		`ALTER TABLE bots ADD COLUMN active_at INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE channels ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0`,
+	} {
+		if _, err := tx.Exec(stmt); err != nil && !migrationApplied(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 // ownNoClockRuns is version 38: active hours stopped bounding a clock time, so

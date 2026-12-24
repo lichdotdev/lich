@@ -145,15 +145,12 @@
     "agent": "エージェント"
   },
   "channels": {
-    "section": "チャンネル",
-    "sessionsSection": "セッション",
-    "botsSection": "ボット",
     "newItem": "チャンネル",
     "open": "開く",
     "delete": "チャンネルを削除",
     "paused": "連鎖が長くなりすぎたため、メンバーを起こすのを止めました。書き込むと再開します。",
     "waiting": "{name} があなたを待っています",
-    "composer": "#{name} へのメッセージ。@ でメンバーに返事を頼みます",
+    "composer": "{name} へのメッセージ。@ でメンバーに返事を頼みます",
     "members": "メンバー",
     "first": "最初",
     "worked": "{name} が自分のセッションで {duration} 作業しました",
@@ -162,8 +159,8 @@
     "waitingOn": {
       "other": "{count} 個のセッションを待っています"
     },
-    "seatTitle": "#{channel} の {name}",
-    "seatComposer": "#{channel} の {name} にメッセージ",
+    "seatTitle": "{channel} の {name}",
+    "seatComposer": "{channel} の {name} にメッセージ",
     "addMember": "メンバーを追加",
     "work": "作業",
     "noWork": "このチャンネルから開いたセッションはありません",
@@ -176,11 +173,15 @@
     "noBots": "チャンネルのメンバーはボットだけです。このプロジェクトにはまだボットがいません。",
     "name": "名前",
     "namePlaceholder": "launch",
-    "nameTaken": "このプロジェクトにはすでに #{name} があります。",
+    "nameTaken": "このプロジェクトにはすでに {name} があります。",
     "topic": "トピック",
     "topicPlaceholder": "金曜日のリリース",
     "picked": "{count} / {total}",
-    "firstHint": "誰も呼ばないあなたのメッセージに答えます。"
+    "firstHint": "誰も呼ばないあなたのメッセージに答えます。",
+    "you": "あなた",
+    "lastLine": "{name}：{text}",
+    "taken": "この名前はすでに使われています",
+    "addTopic": "トピックを追加"
   },
   "kind": {
     "pr_opened": {
@@ -233,5 +234,9 @@
     "left": "{bot} は {provider} で動くようになりました。このチャットは {old} のままです。",
     "handOff": "引き継ぐ",
     "openNew": "新しいチャットを開く"
+  },
+  "empty": {
+    "title": "ボットはまだありません",
+    "description": "ボットは役割を持つセッションです。記憶を持ち、自分で作業できます。"
   }
 }

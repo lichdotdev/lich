@@ -89,7 +89,7 @@ func TestAFootScreenDroppedOnTheMoreButtonGoesIntoTheMenu(t *testing.T) {
 
 func TestTheRightButtonDuringADragChangesNothing(t *testing.T) {
 	a := newArrangeRig(700, topbarFrame{})
-	to := a.spot(t, "agents")
+	to := a.spot(t, "sessions")
 	a.pointerAt(pointer.Press, pointer.ButtonPrimary, a.spot(t, "usage"))
 	a.pointerAt(pointer.Move, pointer.ButtonPrimary, to)
 	a.pointerAt(pointer.Press, pointer.ButtonPrimary|pointer.ButtonSecondary, to)
@@ -117,7 +117,7 @@ func TestEndBringsHiddenItemsWholeIntoAScrollingMenu(t *testing.T) {
 
 func TestADragHeldStillAsksForNoFrame(t *testing.T) {
 	a := newArrangeRig(700, topbarFrame{})
-	to := a.spot(t, "agents")
+	to := a.spot(t, "sessions")
 	a.pointerAt(pointer.Press, pointer.ButtonPrimary, a.spot(t, "usage"))
 	a.pointerAt(pointer.Move, pointer.ButtonPrimary, to)
 	a.frames(3)
@@ -136,7 +136,7 @@ func TestADragHeldStillAsksForNoFrame(t *testing.T) {
 // Press, move and release in one frame is still a drag: Guides opens nothing.
 func TestAGuidesDragInOneFrameLeavesNoMenu(t *testing.T) {
 	a := newArrangeRig(700, topbarFrame{})
-	from, to := a.spot(t, "guides"), a.spot(t, "agents")
+	from, to := a.spot(t, "guides"), a.spot(t, "sessions")
 	a.router.Queue(
 		pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: from},
 		pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: to},
@@ -167,7 +167,7 @@ func TestADragBackToItsMenuRowIsNoClick(t *testing.T) {
 func TestACancelledPointerEndsTheDrag(t *testing.T) {
 	a := newArrangeRig(700, topbarFrame{})
 	a.pointerAt(pointer.Press, pointer.ButtonPrimary, a.spot(t, "usage"))
-	a.pointerAt(pointer.Move, pointer.ButtonPrimary, a.spot(t, "agents"))
+	a.pointerAt(pointer.Move, pointer.ButtonPrimary, a.spot(t, "sessions"))
 	a.pointerAt(pointer.Cancel, 0, f32.Point{})
 	a.wantRail(t, "cancelled", defaultRail...)
 	if a.bar.arrange.drag != nil || a.bar.arrange.layout.arranged() {
@@ -179,7 +179,7 @@ func TestACancelledPointerEndsTheDrag(t *testing.T) {
 func TestADragEndsWhenTheRailIsNotDrawn(t *testing.T) {
 	a := newArrangeRig(700, topbarFrame{})
 	a.pointerAt(pointer.Press, pointer.ButtonPrimary, a.spot(t, "usage"))
-	a.pointerAt(pointer.Move, pointer.ButtonPrimary, a.spot(t, "agents"))
+	a.pointerAt(pointer.Move, pointer.ButtonPrimary, a.spot(t, "sessions"))
 	draw := a.draw
 	a.draw = func(C, *ui.Theme) {}
 	a.frames(2)
@@ -267,7 +267,7 @@ func TestTheTourBringsItsButtonOutOfTheMenu(t *testing.T) {
 // Another window may have stored an order since this one read its own.
 func TestAnExtensionInstalledWritesNothing(t *testing.T) {
 	a := newArrangeRig(700, topbarFrame{})
-	a.bar.arrange.layout = a.bar.arrange.layout.move(nil, railUsage, false, railAgents)
+	a.bar.arrange.layout = a.bar.arrange.layout.move(nil, railUsage, false, railSessions)
 	saved := make(chan railLayout, 1)
 	a.bar.arrange.save = func(l railLayout) { saved <- l }
 	a.f.extensions = screens(1, api.ExtensionRunning)
@@ -293,14 +293,14 @@ func TestADragFollowsAScrolledMenu(t *testing.T) {
 	}
 	a.dragAcross(a.rowAt(t, "x19"), a.spot(t, "pulls"))
 	a.frames(2)
-	if got := a.ids(); got[1] != "ext:x19/main" {
+	if got := a.ids(); got[2] != "ext:x19/main" {
 		t.Errorf("dragged the row drawn as x19, the rail holds %v", got)
 	}
 	// A press outside the open menu closes it: the rail's screen is taken to
 	// the ⋯, which opens it under the drag, still scrolled.
 	a.press(key.NameEscape)
 	a.frames(2)
-	a.pointerAt(pointer.Press, pointer.ButtonPrimary, a.spot(t, "agents"))
+	a.pointerAt(pointer.Press, pointer.ButtonPrimary, a.spot(t, "sessions"))
 	a.pointerAt(pointer.Move, pointer.ButtonPrimary, a.more())
 	a.frames(2)
 	at := a.rowAt(t, "x17")
@@ -310,7 +310,7 @@ func TestADragFollowsAScrolledMenu(t *testing.T) {
 	a.openMore(t)
 	a.frames(2)
 	rows := a.bar.arrange.rows
-	if i := slices.Index(rows, railAgents); i < 0 || i+1 >= len(rows) || (rows[i-1] != "ext:x17/main" && rows[i+1] != "ext:x17/main") {
+	if i := slices.Index(rows, railSessions); i < 0 || i+1 >= len(rows) || (rows[i-1] != "ext:x17/main" && rows[i+1] != "ext:x17/main") {
 		t.Errorf("Agents dropped on x17's row: the menu lists %v", rows)
 	}
 }
@@ -318,7 +318,7 @@ func TestADragFollowsAScrolledMenu(t *testing.T) {
 // One pixel is what a screen more or less than the rail holds comes to.
 func TestTheMoreButtonShowsOnlyPastTheLastSlot(t *testing.T) {
 	const height = 460 // twelve buttons and their gaps, to the pixel
-	f := topbarFrame{extensions: screens(5, api.ExtensionRunning)}
+	f := topbarFrame{extensions: screens(4, api.ExtensionRunning)}
 	if a := newArrangeRig(height, f); !a.bar.arrange.more.Empty() || len(a.ids()) != 12 {
 		t.Errorf("%d tall: %d on the rail, ⋯ %v", height, len(a.ids()), a.bar.arrange.more)
 	}

@@ -556,6 +556,15 @@ func (s *Service) answerOrder(o api.SaveChannelOptions) []string {
 	return order
 }
 
+// EditChannel renames a channel or changes its topic.
+func (s *Service) EditChannel(_ context.Context, o api.EditChannelOptions) (api.Channel, error) {
+	c, err := s.channel(o.ID)
+	if err != nil {
+		return api.Channel{}, err
+	}
+	return s.editChannel(c.ProjectID, store.ChannelEdit{ID: c.ID, Name: o.Name, Topic: o.Topic})
+}
+
 // EditChannelMembers brings members in and takes members out of a channel.
 func (s *Service) EditChannelMembers(_ context.Context, o api.EditChannelMembersOptions) (api.Channel, error) {
 	c, err := s.channel(o.ID)

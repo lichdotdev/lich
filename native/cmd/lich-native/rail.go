@@ -28,10 +28,10 @@ var (
 )
 
 var (
-	icRailAgents = icons.Lucide("messages-square")
-	icRailPulls  = icons.Lucide("git-pull-request")
-	icRailServer = icons.Lucide("server")
-	icRailUsage  = icons.Lucide("activity")
+	icRailSessions = icons.Lucide("square-terminal")
+	icRailPulls    = icons.Lucide("git-pull-request")
+	icRailServer   = icons.Lucide("server")
+	icRailUsage    = icons.Lucide("activity")
 )
 
 // railEntry is one rail button: what it shows, whether its screen is open,

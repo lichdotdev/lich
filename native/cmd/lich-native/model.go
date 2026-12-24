@@ -69,7 +69,14 @@ type model struct {
 	// pinned out of the strip and never closed.
 	homeID string
 	active string // session id on screen
-	lost   bool   // the window gave the backend up
+	// listBots is the sidebar's list, Bots or Sessions, following followed, what
+	// was last on the stage; listEmpty that the rail picked a list with
+	// nothing to stand there, and lastOn what each project's list showed last
+	// (sidebar_lists.go).
+	listBots, listEmpty bool
+	followed            stageSeen
+	lastOn              map[stageSeen]string
+	lost                bool // the window gave the backend up
 	// reconnecting is a drop the window is attaching again after.
 	reconnecting bool
 	focused      bool            // the window has the user's focus
@@ -312,7 +319,8 @@ func (m *model) reload(ctx context.Context) error {
 // settleProjects follows the projects just read: the active session, the
 // layouts of sessions gone. It unlocks m.mu, which the caller holds.
 func (m *model) settleProjects() {
-	if p := m.shownProject(); p != nil && !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
+	// An empty Bots list leaves the stage empty on purpose.
+	if p := m.shownProject(); p != nil && !(m.listEmpty && m.listBots && m.active == "") && !slices.ContainsFunc(p.Sessions, func(s backend.Session) bool { return s.ID == m.active }) {
 		m.active = p.ActiveSessionID
 	}
 	m.aloneLocked()
@@ -916,6 +924,10 @@ type sessionView struct {
 	// look is the bot's character, quietAt when its latest quiet run ended.
 	look    string
 	quietAt time.Time
+	// lastAt is a bot's last activity (api.Bot.LastAt), and ofBot that the row
+	// is in the Bots list, where no folder files it.
+	lastAt int64
+	ofBot  bool
 }
 
 // pose is what a bot's look plays at now.
@@ -940,7 +952,7 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 	}
 	bot, _ := m.bots.of(s.ID)
 	return sessionView{
-		role: bot.Role, paused: bot.PausedUntil > now.Unix(), look: bot.Look, quietAt: m.bots.quietAt(s.ID),
+		role: bot.Role, paused: bot.PausedUntil > now.Unix(), look: bot.Look, lastAt: bot.LastAt, quietAt: m.bots.quietAt(s.ID),
 		Session: s, projectID: p.ID, path: sessionPath(p, s), shown: shown, host: m.cwd[s.ID].Host, web: web,
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],

@@ -39,7 +39,8 @@
     "reorderFailed": "프로젝트 순서를 바꿀 수 없습니다: {error}"
   },
   "rail": {
-    "agents": "에이전트",
+    "sessions": "세션",
+    "bots": "봇",
     "more": "화면 더 보기",
     "moveUp": "위로 이동",
     "moveDown": "아래로 이동",

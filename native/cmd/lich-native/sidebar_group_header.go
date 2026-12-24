@@ -48,9 +48,6 @@ var (
 	icGroupMore       = icons.Lucide("ellipsis")
 )
 
-// botFolderLook is the size of the look that leads a bot's folder.
-var botFolderLook = 2 * sessionTreeRingR
-
 // folderGlyph is a folder's glyph, open over its rows and closed without them.
 func folderGlyph(b blockView) *icons.Icon {
 	if b.collapsed {
@@ -222,11 +219,6 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 			})
 		})
 	})
-	if b.look != "" {
-		// The bot's face leads its folder in the glyph's place, a little
-		// taller than the line's text, so it is not squeezed into the ring's box.
-		lead = layout.Rigid(lookWidget(b.look, botPose{name: poseIdle, still: true}, botFolderLook))
-	}
 	kids := []layout.FlexChild{lead, ui.Gap(2)}
 	kids = append(kids, headerWords(th, b, hovered, fade)...)
 	// The line is a row's height already (headerLine); the content centres in it.

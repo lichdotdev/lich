@@ -149,15 +149,12 @@
     "agent": "Agent"
   },
   "channels": {
-    "section": "Channels",
-    "sessionsSection": "Sessions",
-    "botsSection": "Bots",
     "newItem": "Channel",
     "open": "Open",
     "delete": "Delete channel",
     "paused": "Stopped waking members: the chain ran too long. Write to pick it up.",
     "waiting": "{name} is waiting for you",
-    "composer": "Message #{name}, @ asks a member to answer",
+    "composer": "Message {name}, @ asks a member to answer",
     "members": "Members",
     "first": "First",
     "worked": "{name} worked {duration} in its session",
@@ -167,8 +164,8 @@
       "one": "Waiting on {count} session",
       "other": "Waiting on {count} sessions"
     },
-    "seatTitle": "{name} in #{channel}",
-    "seatComposer": "Message {name} in #{channel}",
+    "seatTitle": "{name} in {channel}",
+    "seatComposer": "Message {name} in {channel}",
     "addMember": "Add member",
     "work": "Work",
     "noWork": "No sessions opened from this channel",
@@ -181,11 +178,15 @@
     "noBots": "A channel's members are bots, and this project has none yet.",
     "name": "Name",
     "namePlaceholder": "launch",
-    "nameTaken": "This project already has #{name}.",
+    "nameTaken": "This project already has {name}.",
     "topic": "Topic",
     "topicPlaceholder": "Friday launch",
     "picked": "{count} of {total}",
-    "firstHint": "Answers your messages that name nobody."
+    "firstHint": "Answers your messages that name nobody.",
+    "you": "You",
+    "lastLine": "{name}: {text}",
+    "taken": "Name already taken",
+    "addTopic": "Add topic"
   },
   "kind": {
     "pr_opened": {
@@ -238,5 +239,9 @@
     "left": "{bot} now runs on {provider}. This chat stays on {old}.",
     "handOff": "Hand off",
     "openNew": "Open new chat"
+  },
+  "empty": {
+    "title": "No bots yet",
+    "description": "A bot is a session with a role, that remembers and can work on its own."
   }
 }

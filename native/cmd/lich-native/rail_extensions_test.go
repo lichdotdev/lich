@@ -43,8 +43,8 @@ func railButtonAt(n int) f32.Point {
 }
 
 // afterUsage is the row of the first extension with no project on screen:
-// Agents, Pull requests and Usage come before it.
-const afterUsage = 3
+// Sessions, Bots, Pull requests and Usage come before it.
+const afterUsage = 4
 
 func TestAnExtensionsScreenOpensFromTheRailAfterUsage(t *testing.T) {
 	r, act := extensionRailRig(700, topbarFrame{extensions: screens(2, api.ExtensionRunning)})
@@ -142,8 +142,8 @@ func TestTheRailsMenuReachesTheLastExtension(t *testing.T) {
 		t.Errorf("the menu's last row is %v, want %v", a.act.extension, want)
 	}
 	*a.act = topbarAction{}
-	a.click(t, a.spot(t, "agents"))
-	if !a.act.agents {
+	a.click(t, a.spot(t, "sessions"))
+	if !a.act.sessions {
 		t.Error("Agents left the rail with the extensions")
 	}
 }
@@ -154,7 +154,7 @@ func TestOneRailButtonIsLitAroundAnExtensionsScreen(t *testing.T) {
 	board, other := extensionKey{"x0", "main"}, extensionKey{"x1", "main"}
 	actions := map[string]topbarAction{
 		"board": {extension: board}, "other": {extension: other}, "pulls": {pulls: true}, "services": {services: true},
-		"usage": {usage: true}, "extensions": {extensions: true}, "settings": {settings: true}, "agents": {agents: true},
+		"usage": {usage: true}, "extensions": {extensions: true}, "settings": {settings: true}, "sessions": {sessions: true}, "bots": {bots: true},
 	}
 	for name, action := range actions {
 		if name == "board" {
@@ -172,7 +172,7 @@ func TestOneRailButtonIsLitAroundAnExtensionsScreen(t *testing.T) {
 			t.Helper()
 			f := u.topbarFrame(C{}, stageView{hasConsole: u.model.projectScreenShown()}, 0)
 			var on []string
-			for button, is := range map[string]bool{"agents": f.agents, "pulls": f.pulls, "services": f.servicesOpen, "usage": f.usage,
+			for button, is := range map[string]bool{"sessions": f.agents && !f.bots, "bots": f.agents && f.bots, "pulls": f.pulls, "services": f.servicesOpen, "usage": f.usage,
 				"extensions": f.extensionsOpen, "settings": f.settings, "board": f.extension == board, "other": f.extension == other} {
 				if is {
 					on = append(on, button)

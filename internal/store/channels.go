@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -17,8 +19,12 @@ func (s *Service) Channels() ([]api.Channel, error) {
 	rows, err := s.db.Query(
 		`SELECT c.id, c.project_id, c.name, c.topic,
 		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = c.id AND m.id > c.person_read AND m.author != '' AND m.kind NOT IN ('worked', 'joined', 'left')),
-		        COALESCE((SELECT MAX(at) FROM channel_messages m WHERE m.channel_id = c.id), 0)
+		        COALESCE((SELECT MAX(at) FROM channel_messages m WHERE m.channel_id = c.id), c.created_at),
+		        COALESCE(last.text, ''), COALESCE(last.files, ''),
+		        CASE WHEN COALESCE(last.author, '') = '' THEN '' ELSE last.author_label END
 		   FROM channels c JOIN projects p ON p.id = c.project_id
+		   LEFT JOIN channel_messages last ON last.id =
+		        (SELECT MAX(id) FROM channel_messages m WHERE m.channel_id = c.id AND m.kind IN ('post', 'handoff'))
 		  WHERE p.is_open = 1 ORDER BY c.name`)
 	if err != nil {
 		return nil, fmt.Errorf("query channels: %w", err)
@@ -26,10 +32,13 @@ func (s *Service) Channels() ([]api.Channel, error) {
 	var out []api.Channel
 	for rows.Next() {
 		var c api.Channel
-		if err := rows.Scan(&c.ID, &c.ProjectID, &c.Name, &c.Topic, &c.Unread, &c.LastAt); err != nil {
+		var text, files string
+		var author sql.NullString
+		if err := rows.Scan(&c.ID, &c.ProjectID, &c.Name, &c.Topic, &c.Unread, &c.LastAt, &text, &files, &author); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan channel: %w", err)
 		}
+		c.LastText, c.LastAuthor = lastLine(text, files), author.String
 		out = append(out, c)
 	}
 	rows.Close()
@@ -47,6 +56,23 @@ func (s *Service) Channels() ([]api.Channel, error) {
 		}
 	}
 	return out, nil
+}
+
+// lastTextRunes is more than a sidebar row ever shows of a channel's last
+// message, so no row carries the whole of one.
+const lastTextRunes = 160
+
+// lastLine is a message as one short line: its text, else its first file's name.
+func lastLine(text, files string) string {
+	line := strings.Join(strings.Fields(text), " ")
+	var paths []string
+	if line == "" && json.Unmarshal([]byte(files), &paths) == nil && len(paths) > 0 {
+		line = filepath.Base(paths[0])
+	}
+	if runes := []rune(line); len(runes) > lastTextRunes {
+		return string(runes[:lastTextRunes])
+	}
+	return line
 }
 
 func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) {
@@ -95,7 +121,7 @@ func (s *Service) SaveChannel(c api.SaveChannelOptions) (MemberChange, error) {
 			return fmt.Errorf("read channel %q: %w", c.Name, err)
 		}
 		if _, err := tx.Exec(
-			`INSERT INTO channels (id, project_id, name, topic) VALUES (?, ?, ?, ?)
+			`INSERT INTO channels (id, project_id, name, topic, created_at) VALUES (?, ?, ?, ?, unixepoch())
 			 ON CONFLICT (id) DO UPDATE SET name = excluded.name, topic = excluded.topic`,
 			c.ID, c.ProjectID, c.Name, c.Topic); err != nil {
 			return fmt.Errorf("save channel %q: %w", c.Name, err)

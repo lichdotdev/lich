@@ -82,13 +82,13 @@ func (a arrangeRig) openMore(t *testing.T) {
 	}
 }
 
-var defaultRail = []string{"agents", "pulls", "usage", "bell", "extensions", "guides", "settings"}
+var defaultRail = []string{"sessions", "bots", "pulls", "usage", "bell", "extensions", "guides", "settings"}
 
 func TestTheRailListsInItsMenuWhatTheHeightCannotHold(t *testing.T) {
 	f := topbarFrame{project: true, extensions: screens(9, api.ExtensionRunning)}
 	for height, fits := range map[int]int{480: 7, 330: 3} {
 		a := newArrangeRig(height, f)
-		top := []string{"agents", "pulls", "services", "usage"}
+		top := []string{"sessions", "bots", "pulls", "services", "usage"}
 		for _, e := range f.extensions {
 			top = append(top, extensionItemID(extensionKey{e.ID, "main"}))
 		}
@@ -151,23 +151,23 @@ func TestTheMoreButtonWearsTheWorstDotInItsMenuAndLightsForItsScreen(t *testing.
 
 func TestDraggingReordersTheRailAndCountsNoClick(t *testing.T) {
 	a := newArrangeRig(700, topbarFrame{})
-	a.dragAcross(a.spot(t, "usage"), a.spot(t, "agents"))
-	a.wantRail(t, "usage over agents", "usage", "agents", "pulls", "bell", "extensions", "guides", "settings")
+	a.dragAcross(a.spot(t, "usage"), a.spot(t, "sessions"))
+	a.wantRail(t, "usage over agents", "usage", "sessions", "bots", "pulls", "bell", "extensions", "guides", "settings")
 	if a.act.usage || a.act.agents {
 		t.Errorf("the drop asked for %+v", *a.act)
 	}
-	a.dragAcross(a.spot(t, "guides"), a.spot(t, "agents"))
-	a.wantRail(t, "foot to top", "usage", "guides", "agents", "pulls", "bell", "extensions", "settings")
+	a.dragAcross(a.spot(t, "guides"), a.spot(t, "sessions"))
+	a.wantRail(t, "foot to top", "usage", "guides", "sessions", "bots", "pulls", "bell", "extensions", "settings")
 	if a.bar.menu.Opened() {
 		t.Error("dragging Guides left its menu open")
 	}
 	a.dragAcross(a.spot(t, "guides"), a.spot(t, "settings"))
-	a.wantRail(t, "back to the foot", "usage", "agents", "pulls", "bell", "extensions", "settings", "guides")
+	a.wantRail(t, "back to the foot", "usage", "sessions", "bots", "pulls", "bell", "extensions", "settings", "guides")
 }
 
 func TestEscAndADropOutsideLeaveTheOrder(t *testing.T) {
 	a := newArrangeRig(700, topbarFrame{})
-	from, to := a.spot(t, "usage"), a.spot(t, "agents")
+	from, to := a.spot(t, "usage"), a.spot(t, "sessions")
 	press := pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: from}
 	move := pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: to}
 	a.router.Queue(press)
@@ -204,7 +204,7 @@ func TestAScreenDragsIntoTheMenuAndOutOfIt(t *testing.T) {
 	row := a.glyph(t, "x8")
 	a.dragAcross(f32.Pt(float32(row.X), float32(row.Y)), a.spot(t, "pulls"))
 	a.frames(2)
-	if got := a.ids(); got[1] != last {
+	if got := a.ids(); got[2] != last {
 		t.Errorf("dragged out of the menu onto Pull requests: the rail holds %v", got)
 	}
 	if a.act.extension != (extensionKey{}) {
@@ -244,11 +244,11 @@ func TestTheRightClickMovesHidesAndBringsBack(t *testing.T) {
 		t.Errorf("an untouched rail offers Reset or Hidden items:\n%s", a.drawn())
 	}
 	a.clickMenu(t, i18n.T("tabs.rail.moveUp"))
-	a.wantRail(t, "Move up", "agents", "usage", "pulls", "bell", "extensions", "guides", "settings")
+	a.wantRail(t, "Move up", "sessions", "bots", "usage", "pulls", "bell", "extensions", "guides", "settings")
 
 	menu("usage")
 	a.clickMenu(t, i18n.T("tabs.rail.hide"))
-	a.wantRail(t, "Hide", "agents", "pulls", "bell", "extensions", "guides", "settings")
+	a.wantRail(t, "Hide", "sessions", "bots", "pulls", "bell", "extensions", "guides", "settings")
 	if !a.act.agents {
 		t.Error("hiding the open screen did not go to Agents")
 	}
@@ -262,13 +262,13 @@ func TestTheRightClickMovesHidesAndBringsBack(t *testing.T) {
 	a.press(key.NameDownArrow)
 	a.press(key.NameRightArrow)
 	a.press(key.NameReturn)
-	a.wantRail(t, "brought back", "agents", "usage", "pulls", "bell", "extensions", "guides", "settings")
+	a.wantRail(t, "brought back", "sessions", "bots", "usage", "pulls", "bell", "extensions", "guides", "settings")
 
 	menu("usage")
 	a.clickMenu(t, i18n.T("tabs.rail.reset"))
 	a.wantRail(t, "Reset order", defaultRail...)
 
-	menu("agents")
+	menu("sessions")
 	if a.shows(i18n.T("tabs.rail.hide")) {
 		t.Error("Agents offers Hide")
 	}
@@ -280,7 +280,7 @@ func TestAHiddenScreenShowsNoDotAndAllHiddenNeverRaisesTheMore(t *testing.T) {
 	for i := range 9 {
 		a.bar.arrange.layout = a.bar.arrange.layout.hide(extensionItemID(extensionKey{a.f.extensions[i].ID, "main"}))
 	}
-	a.wantRail(t, "hidden", "agents", "pulls", "bell", "extensions", "guides", "settings")
+	a.wantRail(t, "hidden", "sessions", "bots", "pulls", "bell", "extensions", "guides", "settings")
 	if !a.bar.arrange.more.Empty() {
 		t.Error("hiding raised the ⋯")
 	}
@@ -296,7 +296,7 @@ func TestTheKeyboardReachesTheRightClickMenu(t *testing.T) {
 	}
 	a.press(key.NameDownArrow)
 	a.press(key.NameReturn)
-	a.wantRail(t, "Move up from the keys", "agents", "usage", "pulls", "bell", "extensions", "guides", "settings")
+	a.wantRail(t, "Move up from the keys", "sessions", "bots", "usage", "pulls", "bell", "extensions", "guides", "settings")
 
 	short := newArrangeRig(480, topbarFrame{extensions: screens(9, api.ExtensionRunning)})
 	short.openMore(t)
@@ -355,14 +355,14 @@ func TestTheRailsOrderOutlivesARestart(t *testing.T) {
 	}
 	u := start()
 	var gtx C
-	u.topbar.arrange.commit(gtx, u.topbar.arrange.layout.take(nil, "usage", "agents").hide("pulls"))
+	u.topbar.arrange.commit(gtx, u.topbar.arrange.layout.take(nil, "usage", "sessions").hide("pulls"))
 	for deadline := time.Now().Add(5 * time.Second); f.get(railLayoutKey) == ""; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("nothing was saved")
 		}
 	}
 	again := start().topbar.arrange.layout
-	wantGroups(t, "after a restart", again, nil, []string{"usage", "agents", "services"}, railDefaultFoot)
+	wantGroups(t, "after a restart", again, nil, []string{"usage", "sessions", "bots", "services"}, railDefaultFoot)
 	f.values["/"+railLayoutKey] = "{broken"
 	wantGroups(t, "broken", start().topbar.arrange.layout, nil, railDefaultTop, railDefaultFoot)
 }

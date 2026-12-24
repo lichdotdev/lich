@@ -204,7 +204,15 @@ func (t *topbar) railScreens(on *ui.Theme, f topbarFrame) (map[string]railScreen
 	screen := func(id, name string, icon icons.Glyph, open bool, asked func(*topbarAction)) railScreen {
 		return railScreen{id: id, name: name, icon: icon, hint: name, on: open, open: asked}
 	}
-	add(screen(railAgents, i18n.T("tabs.rail.agents"), icRailAgents, f.agents, func(a *topbarAction) { a.agents = true }))
+	list := func(id, name string, icon *icons.Icon, open, waits bool, asked func(*topbarAction)) {
+		s := screen(id, name, icon, open, asked)
+		if waits {
+			s.dot = on.ToneWait
+		}
+		add(s)
+	}
+	list(railSessions, i18n.T("tabs.rail.sessions"), icRailSessions, f.agents && !f.bots, f.sessionsWait, func(a *topbarAction) { a.sessions = true })
+	list(railBots, i18n.T("tabs.rail.bots"), icBot, f.agents && f.bots, f.botsWait, func(a *topbarAction) { a.bots = true })
 	pulls := i18n.T(forgeKey(f.forge, "tabs.projectTabs.pullRequests", "tabs.projectTabs.mergeRequests"))
 	add(screen(railPulls, pulls, icRailPulls, f.pulls, func(a *topbarAction) { a.pulls = true }))
 	if f.project {

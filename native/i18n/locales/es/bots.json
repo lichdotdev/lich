@@ -149,15 +149,12 @@
     "agent": "Agente"
   },
   "channels": {
-    "section": "Canales",
-    "sessionsSection": "Sesiones",
-    "botsSection": "Bots",
     "newItem": "Canal",
     "open": "Abrir",
     "delete": "Eliminar canal",
     "paused": "Se dejó de despertar a los miembros: la cadena fue demasiado larga. Escribe para retomarla.",
     "waiting": "{name} te está esperando",
-    "composer": "Mensaje en #{name}, @ pide respuesta a un miembro",
+    "composer": "Mensaje en {name}, @ pide respuesta a un miembro",
     "members": "Miembros",
     "first": "Primero",
     "worked": "{name} trabajó {duration} en su sesión",
@@ -167,8 +164,8 @@
       "one": "Esperando {count} sesión",
       "other": "Esperando {count} sesiones"
     },
-    "seatTitle": "{name} en #{channel}",
-    "seatComposer": "Escribe a {name} en #{channel}",
+    "seatTitle": "{name} en {channel}",
+    "seatComposer": "Escribe a {name} en {channel}",
     "addMember": "Añadir miembro",
     "work": "Trabajo",
     "noWork": "Ninguna sesión abierta desde este canal",
@@ -181,11 +178,15 @@
     "noBots": "Los miembros de un canal son bots, y este proyecto aún no tiene ninguno.",
     "name": "Nombre",
     "namePlaceholder": "lanzamiento",
-    "nameTaken": "Este proyecto ya tiene #{name}.",
+    "nameTaken": "Este proyecto ya tiene {name}.",
     "topic": "Tema",
     "topicPlaceholder": "Lanzamiento del viernes",
     "picked": "{count} de {total}",
-    "firstHint": "Responde tus mensajes que no nombran a nadie."
+    "firstHint": "Responde tus mensajes que no nombran a nadie.",
+    "you": "Tú",
+    "lastLine": "{name}: {text}",
+    "taken": "El nombre ya está en uso",
+    "addTopic": "Añadir tema"
   },
   "kind": {
     "pr_opened": {
@@ -238,5 +239,9 @@
     "left": "{bot} ahora trabaja con {provider}. Este chat sigue con {old}.",
     "handOff": "Traspasar",
     "openNew": "Abrir el chat nuevo"
+  },
+  "empty": {
+    "title": "Todavía no hay bots",
+    "description": "Un bot es una sesión con un rol, que recuerda y puede trabajar solo."
   }
 }

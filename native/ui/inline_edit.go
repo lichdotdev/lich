@@ -26,6 +26,7 @@ type InlineEdit struct {
 	// focused is set once the editor has been seen holding focus; losing it
 	// afterwards is the blur that commits.
 	focused bool
+	empty   bool
 }
 
 // Start begins editing text with all of it selected.
@@ -71,7 +72,14 @@ type InlineEditStyle struct {
 	Size     unit.Sp
 	Font     font.Font
 	PadRight unit.Dp // pr-*: inside the ring
-	theme    *Theme
+	// MaxLen stops the field at that many characters, 0 for no limit.
+	MaxLen int
+	// Refuse reports a value the field may not commit: Enter leaves it open
+	// under a destructive ring, and losing focus drops it. nil refuses none.
+	Refuse func(value string) bool
+	// Empty commits an emptied field as "", to take the value away.
+	Empty bool
+	theme *Theme
 }
 
 // InlineEdit is a field of size over state, in the foreground color.
@@ -90,23 +98,25 @@ func (s InlineEditStyle) Layout(gtx C) (D, InlineEditResult) {
 	if !e.active {
 		return D{}, InlineEditResult{}
 	}
-	e.editor.SingleLine, e.editor.Submit = true, true
+	e.editor.SingleLine, e.editor.Submit, e.editor.MaxLen = true, true, s.MaxLen
+	refused := func() bool { return s.Refuse != nil && s.Refuse(strings.TrimSpace(e.editor.Text())) }
 	// Editor.Layout drains its own events, so the Enter has to be read first.
-	res := e.poll(gtx)
+	e.empty = s.Empty
+	res := e.poll(gtx, refused)
 	d := s.draw(gtx)
 	if res.Outcome == InlineEditPending && e.lostFocus(gtx) {
-		res = e.finish(true)
+		res = e.finish(!refused())
 	}
 	return d, res
 }
 
-func (e *InlineEdit) poll(gtx C) InlineEditResult {
+func (e *InlineEdit) poll(gtx C, refused func() bool) InlineEditResult {
 	for {
 		ev, ok := e.editor.Update(gtx)
 		if !ok {
 			break
 		}
-		if _, submit := ev.(widget.SubmitEvent); submit {
+		if _, submit := ev.(widget.SubmitEvent); submit && !refused() {
 			return e.finish(true)
 		}
 	}
@@ -139,7 +149,7 @@ func (e *InlineEdit) lostFocus(gtx C) bool {
 func (e *InlineEdit) finish(submit bool) InlineEditResult {
 	e.active = false
 	value := strings.TrimSpace(e.editor.Text())
-	if !submit || value == "" || value == e.original {
+	if !submit || value == "" && !e.empty || value == e.original {
 		return InlineEditResult{Outcome: InlineEditCancelled}
 	}
 	return InlineEditResult{Outcome: InlineEditCommitted, Value: value}
@@ -165,6 +175,9 @@ func (s InlineEditStyle) draw(gtx C) D {
 	top := leading / 2
 	size := image.Pt(width, line)
 	ring := th.Over(Alpha(th.AccentForeground, inlineEditRingAlpha))
+	if s.Refuse != nil && s.Refuse(strings.TrimSpace(ed.Text())) {
+		ring = th.Destructive
+	}
 	inputStroke(gtx, size, gtx.Dp(RadiusSM), float32(gtx.Dp(inlineEditRingWidth)), true, ring)
 	inputFocusOnPress(gtx, ed, size)
 	defer op.Offset(image.Pt(0, top)).Push(gtx.Ops).Pop()

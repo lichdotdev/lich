@@ -145,15 +145,12 @@
     "agent": "에이전트"
   },
   "channels": {
-    "section": "채널",
-    "sessionsSection": "세션",
-    "botsSection": "봇",
     "newItem": "채널",
     "open": "열기",
     "delete": "채널 삭제",
     "paused": "연쇄가 너무 길어져 멤버를 깨우지 않습니다. 글을 쓰면 다시 시작합니다.",
     "waiting": "{name}이(가) 당신을 기다립니다",
-    "composer": "#{name}에 메시지, @로 멤버에게 답을 청합니다",
+    "composer": "{name}에 메시지, @로 멤버에게 답을 청합니다",
     "members": "멤버",
     "first": "첫 번째",
     "worked": "{name}이(가) 자기 세션에서 {duration} 작업했습니다",
@@ -162,8 +159,8 @@
     "waitingOn": {
       "other": "세션 {count}개를 기다리는 중"
     },
-    "seatTitle": "#{channel}의 {name}",
-    "seatComposer": "#{channel}의 {name}에게 메시지",
+    "seatTitle": "{channel}의 {name}",
+    "seatComposer": "{channel}의 {name}에게 메시지",
     "addMember": "멤버 추가",
     "work": "작업",
     "noWork": "이 채널에서 연 세션이 없습니다",
@@ -176,11 +173,15 @@
     "noBots": "채널 멤버는 봇만 될 수 있는데, 이 프로젝트에는 아직 봇이 없습니다.",
     "name": "이름",
     "namePlaceholder": "launch",
-    "nameTaken": "이 프로젝트에는 이미 #{name}이(가) 있습니다.",
+    "nameTaken": "이 프로젝트에는 이미 {name}이(가) 있습니다.",
     "topic": "주제",
     "topicPlaceholder": "금요일 출시",
     "picked": "{count} / {total}",
-    "firstHint": "아무도 부르지 않은 메시지에 답합니다."
+    "firstHint": "아무도 부르지 않은 메시지에 답합니다.",
+    "you": "나",
+    "lastLine": "{name}: {text}",
+    "taken": "이미 사용 중인 이름입니다",
+    "addTopic": "주제 추가"
   },
   "kind": {
     "pr_opened": {
@@ -233,5 +234,9 @@
     "left": "{bot}은(는) 이제 {provider}에서 실행됩니다. 이 채팅은 {old}에 남습니다.",
     "handOff": "인계",
     "openNew": "새 채팅 열기"
+  },
+  "empty": {
+    "title": "아직 봇이 없습니다",
+    "description": "봇은 역할이 있는 세션으로, 기억하고 스스로 일할 수 있습니다."
   }
 }
