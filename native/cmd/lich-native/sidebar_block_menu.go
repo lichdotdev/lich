@@ -18,14 +18,14 @@ var (
 // launchEntries is SessionLaunchMenuItems without its Worktree and Run items
 // and its sandbox step: every enabled provider, then a terminal. open gets the
 // kind, "shell" for the terminal.
-func launchEntries(providers []launchProvider, terminal string, open func(kind string)) []ui.MenuEntry {
+func launchEntries(providers []launchProvider, open func(kind string)) []ui.MenuEntry {
 	entries := make([]ui.MenuEntry, 0, len(providers)+2)
 	for _, p := range providers {
-		entries = append(entries, ui.MenuEntry{Label: p.name, Icon: providerIcon(p.id), OnClick: func() { open(p.id) }})
+		entries = append(entries, ui.MenuEntry{Label: p.name, Mark: menuMark(p.id), OnClick: func() { open(p.id) }})
 	}
 	return append(entries,
 		ui.MenuEntry{Kind: ui.MenuSeparator},
-		ui.MenuEntry{Label: terminal, Icon: icLaunchTerminal, OnClick: func() { open("shell") }},
+		ui.MenuEntry{Label: i18n.T("sidebar.sessionLaunchMenuItems.terminal"), Icon: icLaunchTerminal, OnClick: func() { open("shell") }},
 	)
 }
 
@@ -43,7 +43,7 @@ func sessionEntry(providers []launchProvider, defaultKind string, open func(kind
 	}
 	sub := make([]ui.MenuEntry, 0, len(providers))
 	for _, p := range providers {
-		sub = append(sub, ui.MenuEntry{Label: p.name, Icon: providerIcon(p.id), OnClick: func() { open(p.id) }})
+		sub = append(sub, ui.MenuEntry{Label: p.name, Mark: menuMark(p.id), OnClick: func() { open(p.id) }})
 	}
 	return []ui.MenuEntry{{Kind: ui.MenuSubTrigger, Label: label, Icon: icLaunchSession, Sub: sub, OnClick: defaultClick(defaultKind, open)}}
 }
@@ -55,6 +55,17 @@ func defaultClick(kind string, open func(kind string)) func() {
 		return nil
 	}
 	return func() { open(kind) }
+}
+
+// newSessionEntry is New session here: the raised row whose click opens
+// defaultKind, wearing its mark, and whose submenu lists launch. With a nil
+// click it wears none and opens the submenu.
+func newSessionEntry(defaultKind string, click func(), launch []ui.MenuEntry) ui.MenuEntry {
+	e := ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Variant: ui.VariantSecondary, Sub: launch, OnClick: click}
+	if click != nil {
+		e.Mark = menuMark(defaultKind)
+	}
+	return e
 }
 
 // blockDefaultLaunch is where a click on New session here opens the default:
@@ -76,13 +87,13 @@ func folderLaunchEntries(folder string, checkouts []launchCheckout, providers []
 	heading := ui.MenuEntry{Kind: ui.MenuLabel, Label: folderLaunchHeading(folder, checkouts)}
 	if len(checkouts) == 1 {
 		only := checkouts[0]
-		return append([]ui.MenuEntry{heading}, launchEntries(providers, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) { open(kind, only.path) })...)
+		return append([]ui.MenuEntry{heading}, launchEntries(providers, func(kind string) { open(kind, only.path) })...)
 	}
 	entries := []ui.MenuEntry{heading}
 	for _, c := range checkouts {
 		entries = append(entries, ui.MenuEntry{
 			Kind: ui.MenuSubTrigger, Label: c.label, Icon: icCheckout,
-			Sub: launchEntries(providers, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) { open(kind, c.path) }),
+			Sub: launchEntries(providers, func(kind string) { open(kind, c.path) }),
 		})
 	}
 	return entries
@@ -99,7 +110,7 @@ func blockLaunch(b blockView, providers []launchProvider, act *sidebarAction) []
 			act.launch = launchRequest{kind: kind, dir: dir, folder: b.folder}
 		})
 	}
-	return launchEntries(providers, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) { act.launch = launchRequest{kind: kind, dir: b.path} })
+	return launchEntries(providers, func(kind string) { act.launch = launchRequest{kind: kind, dir: b.path} })
 }
 
 // blockMenuHooks are the header's ways to act on its own state rather than

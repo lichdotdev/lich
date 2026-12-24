@@ -15,7 +15,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
-	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -122,11 +121,11 @@ func (s *sidebar) card(gtx C, th *ui.Theme, sv *sessionView, active bool, folder
 // newSessionHere is a card's first menu entry: a session in the checkout the
 // card runs in, filed with it.
 func (s *sidebar) newSessionHere(sv *sessionView, act *sidebarAction) ui.MenuEntry {
-	launch := launchEntries(s.launchProviders, i18n.T("sidebar.sessionLaunchMenuItems.newTerminal"), func(kind string) {
+	launch := launchEntries(s.launchProviders, func(kind string) {
 		act.launch = launchRequest{kind: kind, dir: sv.path, folder: sv.Folder}
 	})
 	click := defaultClick(s.defaultKind, func(kind string) { act.launch = launchRequest{kind: kind, dir: sv.path, folder: sv.Folder} })
-	return ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch, OnClick: click}
+	return newSessionEntry(s.defaultKind, click, launch)
 }
 
 // cardFace is the card itself, under its tooltip.

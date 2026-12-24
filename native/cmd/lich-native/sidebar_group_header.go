@@ -149,7 +149,7 @@ func headerEntries(b blockView, f blockFrame, providers []launchProvider, defaul
 		if at, ok := blockDefaultLaunch(b); ok {
 			click = defaultClick(defaultKind, func(kind string) { at.kind = kind; f.act.launch = at })
 		}
-		entries = append(entries, ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch, OnClick: click})
+		entries = append(entries, newSessionEntry(defaultKind, click, launch))
 	}
 	return append(entries, blockOptions(b, f.view.folders, f.filtering, f.act, hooks)...)
 }

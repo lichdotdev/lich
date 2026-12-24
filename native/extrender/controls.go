@@ -183,7 +183,7 @@ func drawSeparator(_ *Renderer, gtx C, _ *ui.Theme, _ extension.Node, _ string) 
 	return layout.Spacer{Height: separatorRoom}.Layout(gtx)
 }
 
-// separatorRoom is the room a Separator leaves, a menu group's gap.
+// separatorRoom is the room a Separator leaves.
 var separatorRoom = ui.Space(2)
 
 func drawFormLabel(_ *Renderer, gtx C, th *ui.Theme, n extension.Node, _ string) D {
