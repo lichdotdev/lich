@@ -375,8 +375,8 @@ Buttons side by side share one size. A row that mixes 24px and 28px buttons is a
 
 Variants: `VariantPrimary` is the white one, and only the four Color names wear it (New, Send, the Welcome's
 Continue, a permission's Allow). `VariantDefault`, a strong gray, is for the one action a view exists for,
-`VariantSecondary`, the lifted fill, for the next most likely, `VariantRaised`, a barely raised fill, for an
-empty screen's button and the Welcome's per-agent ones, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
+`VariantSecondary`, the lifted fill, for the next most likely and for an empty screen's button, `VariantRaised`,
+a barely raised fill, for the Welcome's per-agent ones, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
 the rest, `VariantDestructive` for what removes or cannot be undone, or `VariantDestructiveGhost`, red words
 filled only on hover and ringed with the keyboard on it, where it stands on a floating surface beside quieter ones
 (the page notes' Clear and Delete). A disabled button says why in a tooltip. A button
@@ -461,7 +461,7 @@ the current tool reads as a button that can switch tools.
   and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields
   `Space(3)` apart. Dismissing is `VariantGhost`, whatever the other button is.
 - **An empty screen** (`th.EmptyState`) is a 20 icon in the faintest gray, the title `TextSM` semibold, one muted
-  `TextXS` line and a `VariantRaised` button, centred, `Space(3)`, `Space(1.5)` and `Space(4)` apart.
+  `TextXS` line and a `VariantSecondary` button, centred, `Space(3)`, `Space(1.5)` and `Space(4)` apart.
 
 ### The command palette
 

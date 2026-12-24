@@ -551,6 +551,36 @@ func (s *Service) answerOrder(o api.SaveChannelOptions) []string {
 	return order
 }
 
+// EditChannelMembers brings members in and takes members out of a channel.
+func (s *Service) EditChannelMembers(_ context.Context, o api.EditChannelMembersOptions) (api.Channel, error) {
+	c, err := s.channel(o.ID)
+	if err != nil {
+		return api.Channel{}, err
+	}
+	return s.editChannel(c.ProjectID, store.ChannelEdit{ID: c.ID, Add: o.Add, Remove: o.Remove})
+}
+
+// editChannel applies e to a channel of project.
+func (s *Service) editChannel(project string, e store.ChannelEdit) (api.Channel, error) {
+	if e.Name != nil {
+		name := strings.TrimPrefix(strings.TrimSpace(*e.Name), "#")
+		if err := validChannelName(name); err != nil {
+			return api.Channel{}, err
+		}
+		e.Name = &name
+	}
+	if err := s.validMembers(project, e.Add); err != nil {
+		return api.Channel{}, err
+	}
+	change, err := s.store.EditChannel(e)
+	if err != nil {
+		return api.Channel{}, err
+	}
+	s.membersChanged(change)
+	s.emitChannels()
+	return s.channel(e.ID)
+}
+
 // ReorderChannel sets the order c's members answer the person in. A turn
 // already going round keeps the order it started with.
 func (s *Service) ReorderChannel(_ context.Context, o api.ReorderChannelOptions) (api.Channel, error) {

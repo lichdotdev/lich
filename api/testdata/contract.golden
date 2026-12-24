@@ -81,6 +81,7 @@ browser.Type(BrowserTypeOptions) None
 browser.Window(BrowserWindowOptions) None
 channels.CreateOwn(CreateOwnChannelOptions) Channel
 channels.Delete(ChannelIDOptions) None
+channels.EditMembers(EditChannelMembersOptions) Channel
 channels.EditOwn(EditOwnChannelOptions) Channel
 channels.Handoff(ChannelHandoffOptions) ChannelPosted
 channels.List(None) []Channel
@@ -1027,6 +1028,12 @@ Channel {
 
 ChannelIDOptions {
 	id string
+}
+
+EditChannelMembersOptions {
+	id string
+	add []string
+	remove []string
 }
 
 EditOwnChannelOptions {

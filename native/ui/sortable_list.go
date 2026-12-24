@@ -448,9 +448,13 @@ func (c *SortCarry) Release() { c.carrying, c.source = "", nil }
 // Hold keeps the drag's source alive for a frame in which the list it was
 // picked up from may not be laid out, as when the screen under the drag
 // changed: Gio forgets a handler nobody asked about in a frame, and a drag
-// whose source it forgot brings the window down. Call it every frame.
+// whose source it forgot reaches no target. Call it every frame.
 func (c *SortCarry) Hold(gtx C) {
 	if c.carrying == "" || c.source == nil {
+		return
+	}
+	c.source.endLost(gtx)
+	if c.source == nil {
 		return
 	}
 	if t := c.source.targets[c.carrying]; t != nil {

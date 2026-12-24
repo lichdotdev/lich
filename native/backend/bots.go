@@ -123,6 +123,11 @@ func (c *Client) SaveChannel(ctx context.Context, o api.SaveChannelOptions) (api
 	return callMethod(ctx, c, api.ChannelsSave, o)
 }
 
+// EditChannelMembers brings members in and takes members out.
+func (c *Client) EditChannelMembers(ctx context.Context, o api.EditChannelMembersOptions) (api.Channel, error) {
+	return callMethod(ctx, c, api.ChannelsEditMembers, o)
+}
+
 // ReorderChannel sets the order a channel's members answer the person in.
 func (c *Client) ReorderChannel(ctx context.Context, o api.ReorderChannelOptions) (api.Channel, error) {
 	return callMethod(ctx, c, api.ChannelsReorder, o)
