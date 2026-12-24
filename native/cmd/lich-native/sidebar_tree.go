@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"maps"
 	"slices"
-	"strings"
 
 	"gioui.org/unit"
 
@@ -150,9 +149,6 @@ const editorRowPrefix = "__editor__:"
 // open files under it.
 func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	folded := func(id string) bool { return b.motherFolds[id] }
-	if b.kind == blockBots && !b.ofLayout {
-		sessions = hungUnder(sessions, strings.TrimPrefix(b.key, botBlockPrefix))
-	}
 	rows := withoutCarriedBrowser(sessionRows(sessions, folded, b.editors), b.carried)
 	if b.kind == blockBots && !b.ofLayout {
 		underBot(rows)
