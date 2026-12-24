@@ -474,6 +474,7 @@ func (s *Service) startReaper() {
 				return
 			case <-tick.C:
 				s.Reap()
+				s.restUnseen()
 			}
 		}
 	}()

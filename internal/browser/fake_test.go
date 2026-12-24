@@ -60,6 +60,7 @@ type fakePage struct {
 	keys      []api.BrowserKeyOptions
 	texts     []string
 	settles   int
+	rests     int
 	selection string
 	evals     []string
 	evalOut   string
@@ -352,6 +353,13 @@ func (p *fakePage) StopScreencast(context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.casting = false
+	return nil
+}
+
+func (p *fakePage) Rest(context.Context) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.rests++
 	return nil
 }
 
