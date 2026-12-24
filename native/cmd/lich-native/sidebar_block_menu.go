@@ -21,7 +21,7 @@ var (
 func launchEntries(providers []launchProvider, terminal string, open func(kind string)) []ui.MenuEntry {
 	entries := make([]ui.MenuEntry, 0, len(providers)+2)
 	for _, p := range providers {
-		entries = append(entries, ui.MenuEntry{Label: p.name, Icon: providerIcon(p.id), OnClick: func() { open(p.id) }})
+		entries = append(entries, ui.MenuEntry{Label: p.name, Mark: menuMark(p.id), OnClick: func() { open(p.id) }})
 	}
 	return append(entries,
 		ui.MenuEntry{Kind: ui.MenuSeparator},
@@ -43,7 +43,7 @@ func sessionEntry(providers []launchProvider, defaultKind string, open func(kind
 	}
 	sub := make([]ui.MenuEntry, 0, len(providers))
 	for _, p := range providers {
-		sub = append(sub, ui.MenuEntry{Label: p.name, Icon: providerIcon(p.id), OnClick: func() { open(p.id) }})
+		sub = append(sub, ui.MenuEntry{Label: p.name, Mark: menuMark(p.id), OnClick: func() { open(p.id) }})
 	}
 	return []ui.MenuEntry{{Kind: ui.MenuSubTrigger, Label: label, Icon: icLaunchSession, Sub: sub, OnClick: defaultClick(defaultKind, open)}}
 }
@@ -55,6 +55,17 @@ func defaultClick(kind string, open func(kind string)) func() {
 		return nil
 	}
 	return func() { open(kind) }
+}
+
+// newSessionEntry is New session here: the raised row whose click opens
+// defaultKind, wearing its mark, and whose submenu lists launch. With a nil
+// click it wears none and opens the submenu.
+func newSessionEntry(defaultKind string, click func(), launch []ui.MenuEntry) ui.MenuEntry {
+	e := ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Variant: ui.VariantSecondary, Sub: launch, OnClick: click}
+	if click != nil {
+		e.Mark = menuMark(defaultKind)
+	}
+	return e
 }
 
 // blockDefaultLaunch is where a click on New session here opens the default:

@@ -126,7 +126,7 @@ func (s *sidebar) newSessionHere(sv *sessionView, act *sidebarAction) ui.MenuEnt
 		act.launch = launchRequest{kind: kind, dir: sv.path, folder: sv.Folder}
 	})
 	click := defaultClick(s.defaultKind, func(kind string) { act.launch = launchRequest{kind: kind, dir: sv.path, folder: sv.Folder} })
-	return ui.MenuEntry{Kind: ui.MenuSubTrigger, Label: i18n.T("sidebar.checkoutRow.newSessionHere"), Icon: icPlus, Sub: launch, OnClick: click}
+	return newSessionEntry(s.defaultKind, click, launch)
 }
 
 // cardFace is the card itself, under its tooltip.

@@ -76,10 +76,11 @@ func (th *Theme) MenuHeader(gtx C, title, count string) D {
 	})
 }
 
-// MenuSeparator is the space between a menu's groups, where a rule stood:
-// they are set apart by space.
+// MenuSeparator is the line between a menu's groups, for a menu laid out by
+// hand: MenuEntry's MenuSeparator draws the same.
 func (th *Theme) MenuSeparator(gtx C) D {
-	return layout.Spacer{Height: Space(2)}.Layout(gtx)
+	width := gtx.Constraints.Max.X
+	return D{Size: image.Pt(width, th.paintMenuLine(gtx, width))}
 }
 
 // RailHairline is the short rule that splits two blocks of the collapsed

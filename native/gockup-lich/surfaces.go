@@ -134,7 +134,7 @@ func (k kit) overlays() {
 	k.add("MenuHeader", "a panel's title, its count at the end",
 		func(c *gockup.Ctx, th *ui.Theme) D { return th.MenuHeader(c.Gtx, c.String("text"), c.String("count")) },
 		str("text", ""), str("count", ""))
-	k.add("MenuSeparator", "the space between a menu's groups",
+	k.add("MenuSeparator", "the line between a menu's groups",
 		func(c *gockup.Ctx, th *ui.Theme) D { return th.MenuSeparator(c.Gtx) })
 
 	k.holder("Dialog", "an open dialog over its scrim: put it last in an Overlay whose base is the screen; children are the body, a DialogActions last",

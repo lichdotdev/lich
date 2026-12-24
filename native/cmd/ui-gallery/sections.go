@@ -344,6 +344,9 @@ func (g *gallery) overlaysSection(gtx C, th *ui.Theme) D {
 	menuTrigger := th.Button(&g.menuTrigger, "Session menu")
 	menuTrigger.Variant, menuTrigger.Icon = ui.VariantOutline, g.icon("ellipsis")
 	entries := []ui.MenuEntry{
+		{Kind: ui.MenuSubTrigger, Label: "New session here", Icon: g.icon("plus"), Variant: ui.VariantSecondary, OnClick: act("New session"), Sub: []ui.MenuEntry{
+			{Label: "Terminal", OnClick: act("New terminal")},
+		}},
 		{Kind: ui.MenuLabel, Label: "Session"},
 		{Label: "Rename", Icon: g.icon("pencil"), Shortcut: "F2", OnClick: act("Rename")},
 		{Label: "Duplicate", Icon: g.icon("copy"), OnClick: act("Duplicate")},

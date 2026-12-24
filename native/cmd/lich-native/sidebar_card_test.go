@@ -139,3 +139,16 @@ func TestABotRowCarriesNoProviderMark(t *testing.T) {
 	r.frame()
 	writeShot(t, r, "sidebar-bots-no-provider.png")
 }
+
+// The open sidebar reads the default agent itself: it was only read by the
+// collapsed rail's header, so New session here opened no default.
+func TestTheOpenSidebarReadsTheDefaultAgent(t *testing.T) {
+	m := newModel(nil, func() {})
+	m.providers = &providerBook{machine: providersMachine{list: []providerInfo{{id: "claude", name: "Claude Code", installed: true, enabled: true}}}}
+	s := newSidebar(&ui.Root{})
+	r := newFrameRig(image.Pt(600, 600), func(gtx C, th *ui.Theme) { s.layout(gtx, th, m, "") })
+	r.frame()
+	if want := m.newSessionKind(); want == "" || s.defaultKind != want {
+		t.Fatalf("the sidebar's default agent is %q, want %q", s.defaultKind, want)
+	}
+}
