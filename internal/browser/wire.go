@@ -28,6 +28,8 @@ type wireConn struct {
 	// frames: the process draws its pages off screen, and the window draws
 	// their frames (hello); set before any page opens.
 	frames bool
+	// rests: the process answers browserwire.Rest (hello), set as frames is.
+	rests bool
 
 	mu      sync.Mutex
 	next    int64

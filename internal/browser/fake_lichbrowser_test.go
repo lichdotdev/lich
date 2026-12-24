@@ -26,6 +26,8 @@ type fakeLichBrowser struct {
 	version int
 	// frames: the pages draw off screen, as on Wayland.
 	frames bool
+	// rests: it answers rest, as on macOS.
+	rests bool
 	// eval answers a script the test cares about: its JSON, or the error.
 	eval func(script string) (json, err string, ok bool)
 	// failURL fails its navigation; downloadURL turns its navigation into a
@@ -209,7 +211,7 @@ func (f *fakeLichBrowser) answer(out io.Writer, req browserwire.Request) (any, s
 	_ = json.Unmarshal(req.Params, &pp)
 	switch req.Method {
 	case browserwire.Hello:
-		return browserwire.HelloResult{Version: f.version, Frames: f.frames}, ""
+		return browserwire.HelloResult{Version: f.version, Frames: f.frames, Rests: f.rests}, ""
 	case browserwire.Clock:
 		f.mu.Lock()
 		f.clock += int64(time.Millisecond)

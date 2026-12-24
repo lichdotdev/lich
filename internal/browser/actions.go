@@ -17,6 +17,9 @@ func (s *Service) live(id string) (*session, error) {
 	if sess == nil {
 		return nil, errNoBrowser
 	}
+	// A call is a use from its start, not only once it ends (touch): the page
+	// must not rest under it.
+	sess.lastUsed = s.now()
 	return sess, nil
 }
 
