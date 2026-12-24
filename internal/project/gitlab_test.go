@@ -2,6 +2,7 @@ package project
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -272,7 +273,8 @@ func TestGitLabListMapsEachState(t *testing.T) {
 			t.Fatalf("%s list = %+v, %v", state, list, err)
 		}
 		for _, row := range list {
-			if row.State != tc.want || row.Number == 0 || row.HeadRefName == "" || row.Checks.Total != 0 {
+			if row.State != tc.want || row.Number == 0 || row.HeadRefName == "" || row.BaseRefName == "" ||
+				row.Checks.Total != 0 {
 				t.Errorf("%s row = %+v", state, row)
 			}
 		}
@@ -285,6 +287,54 @@ func TestGitLabListMapsEachState(t *testing.T) {
 	g = newFakeGLab().on("mr list --per-page 50 -F json --all", []byte("[]"))
 	if list, err := (gitlabForge{run: g.run}).listPullRequests("/w", "all"); list != nil || err != nil {
 		t.Errorf("empty list = %v, %v", list, err)
+	}
+}
+
+// The values are GitLab's own list:
+// https://docs.gitlab.com/api/merge_requests/#merge-status
+func TestGitLabListSaysWhatHoldsAMerge(t *testing.T) {
+	t.Parallel()
+	byState := map[string][]string{
+		"":                       {"mergeable", "draft_status", "not_approved", "requested_changes", ""},
+		api.MergeConflicting:     {"conflict"},
+		api.MergeBehind:          {"need_rebase"},
+		api.MergeDiscussions:     {"discussions_not_resolved"},
+		api.MergeNeedsPipeline:   {"ci_must_pass"},
+		api.MergePipelineRunning: {"ci_still_running"},
+		api.MergeBlocked: {"commits_status", "jira_association_missing", "title_regex",
+			"security_policy_violations"},
+		api.MergeWaiting: {"status_checks_must_pass", "security_policy_pipeline_check",
+			"merge_request_blocked", "merge_time", "locked_paths", "locked_lfs_files"},
+		api.MergeUnknown: {"checking", "unchecked", "preparing", "approvals_syncing", "a_status_from_the_future"},
+	}
+	listed := func(state, status string, conflicts bool) PRSummary {
+		out := fmt.Sprintf(`[{"iid":7,"state":%q,"detailed_merge_status":%q,"has_conflicts":%t}]`,
+			state, status, conflicts)
+		g := newFakeGLab().on("mr list --per-page 50 -F json", []byte(out))
+		list, err := gitlabForge{run: g.run}.listPullRequests("/w", "open")
+		if err != nil || len(list) != 1 {
+			t.Fatalf("list = %+v, %v", list, err)
+		}
+		return list[0]
+	}
+	for want, statuses := range byState {
+		for _, status := range statuses {
+			if got := listed("opened", status, false).MergeState; got != want {
+				t.Errorf("%q = %q, want %q", status, got, want)
+			}
+		}
+	}
+	// A conflict outranks whichever blocker GitLab names first.
+	for _, status := range []string{"not_approved", "unchecked", "ci_still_running"} {
+		if got := listed("opened", status, true).MergeState; got != api.MergeConflicting {
+			t.Errorf("%q with conflicts = %q, want CONFLICTING", status, got)
+		}
+	}
+	if got := listed("opened", "requested_changes", false).ReviewDecision; got != "CHANGES_REQUESTED" {
+		t.Errorf("requested_changes review = %q, want CHANGES_REQUESTED", got)
+	}
+	if got := listed("merged", "not_open", true).MergeState; got != "" {
+		t.Errorf("merged = %q, want none", got)
 	}
 }
 

@@ -187,6 +187,12 @@
       "other": "{count}개 실패"
     },
     "threadsResolved": "스레드 해결됨",
+    "needsRebase": "리베이스 필요",
+    "openDiscussions": "미해결 토론 있음",
+    "pipelineMustPass": "파이프라인 통과 필요",
+    "mergeBlocked": "병합 차단됨",
+    "pipelineRunning": "파이프라인 실행 중",
+    "cantMergeYet": "아직 병합할 수 없음",
     "checkedOutIn": "{name}에 체크아웃됨"
   },
   "pullsFiles": {

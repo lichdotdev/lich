@@ -166,7 +166,8 @@ func (p *pullsScreen) row(gtx C, th *ui.Theme, pr backend.PRSummary, now time.Ti
 // and number.
 func rowContent(gtx C, th *ui.Theme, pr backend.PRSummary, forge string, on bool) D {
 	ic, fg, word := rowNeed(th, pr)
-	if word == "" {
+	// A merge still being worked out has no word: the group's name would say ready.
+	if word == "" && (pr.MergeState != api.MergeUnknown || needOf(pr) != needNothing) {
 		word = needOf(pr).group().label()
 	}
 	ink := th.Soft()
@@ -191,7 +192,12 @@ func rowNeed(th *ui.Theme, pr backend.PRSummary) (ic *icons.Icon, fg color.NRGBA
 	case "CLOSED":
 		return icPullX, th.MutedForeground, ""
 	}
-	switch needOf(pr) {
+	need := needOf(pr)
+	switch need {
+	case needConflict, needRebase, needDiscussions, needPipeline, needUnblock:
+		return icPullX, th.Destructive, mergeReason(need, pr.BaseRefName)
+	case needPipelineEnd, needWait:
+		return icPullDashed, th.MutedForeground, mergeReason(need, pr.BaseRefName)
 	case needFix:
 		return icPullX, th.Destructive, i18n.T("pulls.pullsList.checksFailed", i18n.Args{"count": pr.Checks.Failed})
 	case needChanges:
@@ -206,7 +212,29 @@ func rowNeed(th *ui.Theme, pr backend.PRSummary) (ic *icons.Icon, fg color.NRGBA
 	case needReady:
 		return icPullDashed, th.MutedForeground, ""
 	}
+	if pr.MergeState == api.MergeUnknown {
+		return icPullDashed, th.MutedForeground, ""
+	}
 	return icPullCheck, th.TonePass, ""
+}
+
+// mergeReason is a merge need in words; base is the branch a conflict is with.
+func mergeReason(need pullNeed, base string) string {
+	switch need {
+	case needConflict:
+		return i18n.T("pulls.mergeGate.conflicts", i18n.Args{"base": base})
+	case needRebase:
+		return i18n.T("pulls.pullsList.needsRebase")
+	case needDiscussions:
+		return i18n.T("pulls.pullsList.openDiscussions")
+	case needPipeline:
+		return i18n.T("pulls.pullsList.pipelineMustPass")
+	case needPipelineEnd:
+		return i18n.T("pulls.pullsList.pipelineRunning")
+	case needWait:
+		return i18n.T("pulls.pullsList.cantMergeYet")
+	}
+	return i18n.T("pulls.pullsList.mergeBlocked")
 }
 
 // rowTip is what a line has no room for: the whole title, the reason in its
