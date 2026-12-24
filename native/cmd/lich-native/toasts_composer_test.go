@@ -326,7 +326,7 @@ func TestADockOverTheChatLeavesTheToastsAtTheFoot(t *testing.T) {
 	}
 }
 
-// heldList is a composer with a list or a panel to open and shut.
+// heldList is a composer with a list or a picker to open and shut.
 type heldList struct {
 	name   string
 	frames func(t *testing.T) (*window, *frameRig, *chatPane)
@@ -358,9 +358,6 @@ func heldLists() []heldList {
 		{"slash", chat, typed("/", "/review"), erase},
 		{"paths", chat, typed("@", "app.go"), erase},
 		{"refs", chat, typed("#", "Hover shows nothing"), erase},
-		{"tools panel", chat,
-			func(_ *testing.T, r *frameRig, p *chatPane) { p.openPanel(chatSubagentsPanel); r.frames(2) },
-			func(_ *frameRig, p *chatPane) { p.tools.shut() }},
 		{"model picker", chat,
 			func(_ *testing.T, r *frameRig, p *chatPane) { p.picker.panel.OpenFromKeys(); r.frames(2) }, escape},
 		{"mode menu", chat, func(t *testing.T, r *frameRig, _ *chatPane) {
@@ -381,7 +378,8 @@ func heldLists() []heldList {
 const longToast = 10 * time.Minute
 
 // A composer's list leaves the toast undrawn and out of reach, its time held;
-// it comes back whole with what was left, and one raised meanwhile waits.
+// it comes back whole with what was left. One raised meanwhile waits, its time
+// counted from when the list shuts.
 func TestAComposersListHoldsTheToastAside(t *testing.T) {
 	for _, tc := range heldLists() {
 		t.Run(tc.name, func(t *testing.T) {
@@ -426,14 +424,59 @@ func TestAComposersListHoldsTheToastAside(t *testing.T) {
 			}
 
 			tc.open(t, r, p)
-			u.toaster.Show(toast)
+			id = u.toaster.Show(toast)
 			r.frames(2)
 			if covers := u.toaster.Covers(); len(covers) != 0 {
 				t.Fatalf("a toast raised with the list open is drawn at %v", covers)
 			}
+			r.now = r.now.Add(time.Hour)
+			r.frames(2)
+			tc.shut(r, p)
+			r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(image.Pt(0, 0))})
+			r.frames(3)
+			if len(u.toaster.Covers()) != 1 {
+				t.Fatal("the toast raised with the list open never showed")
+			}
+			r.now = r.now.Add(longToast - time.Minute)
+			r.frames(2)
+			if !u.toaster.Live(id) {
+				t.Fatal("the toast raised with the list open had its time counted before it showed")
+			}
+			r.now = r.now.Add(2 * time.Minute)
+			r.frames(3)
+			if u.toaster.Live(id) {
+				t.Fatal("the toast raised with the list open never timed out")
+			}
+
+			// last, as a click outside the composer may shut its list
+			tc.open(t, r, p)
+			u.toaster.Show(toast)
+			r.frames(2)
 			r.click(t, layout.FPt(undo))
 			if undone != 0 {
 				t.Errorf("a toast not drawn took a click")
+			}
+		})
+	}
+}
+
+// A panel of the composer can stay open for long, so a toast stands over it
+// and takes its clicks.
+func TestAComposersPanelLeavesTheToastUp(t *testing.T) {
+	for _, kind := range []string{chatSubagentsPanel, chatChildrenPanel} {
+		t.Run(kind, func(t *testing.T) {
+			u, r, p := heldLists()[0].frames(t)
+			windowFrames(t, u, r)
+			undone := 0
+			u.toaster.Show(ui.Toast{Title: "Saved", Duration: ui.ToastForever, Action: &ui.ToastButton{Label: "Undo", OnClick: func() { undone++ }}})
+			p.openPanel(kind)
+			r.frames(3)
+			if !p.tools.opened() || len(u.toaster.Covers()) != 1 {
+				t.Fatalf("panel open = %v, toast drawn at %v", p.tools.opened(), u.toaster.Covers())
+			}
+			r.click(t, layout.FPt(labelBox(t, r, "Undo").Min.Add(image.Pt(8, 8))))
+			if undone != 1 {
+				t.Errorf("the toast over the panel took %d clicks, want 1", undone)
 			}
 		})
 	}

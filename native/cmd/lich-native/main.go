@@ -169,7 +169,7 @@ type window struct {
 	// stay right of; 0 on the others.
 	toastLeft int
 	// toastCovered holds the stack back, unseen, while the composer under it
-	// has a list open.
+	// has a list or a picker open.
 	toastCovered bool
 	// composerX and composerUnder are where the area being drawn starts and
 	// how far it ends above the window's bottom; composerAside is one the

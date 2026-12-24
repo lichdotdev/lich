@@ -57,7 +57,7 @@ func (u *window) inStage(gtx C) (width, edge int) {
 
 // liftToasts stands the toasts over a composer h tall at the foot of gtx's
 // area, ending on the right edge of its column. While that composer, p, has a
-// list open, the stack steps aside instead of drawing around it.
+// list or a picker open, the stack steps aside instead of drawing around it.
 func (u *window) liftToasts(gtx C, h int, p *chatPane) {
 	// a composer's screen keeps the stack in the stage, lifted or not
 	u.toastLeft = u.islandAt.X
@@ -74,10 +74,12 @@ func (u *window) liftToasts(gtx C, h int, p *chatPane) {
 	u.toastRight = u.composerX + full - side + gtx.Dp(ui.ToastSide())
 }
 
-// listOpen is whether the composer has a list or a panel open over it.
+// listOpen is whether the composer has a list or a picker open over it. The
+// tools panels do not count: they stay open for long, and the toast saying
+// another session waits would never show.
 func (p *chatPane) listOpen() bool {
 	return len(p.slash.shown) > 0 || p.mention.size() > 0 || len(p.refPick.shown) > 0 ||
-		p.tools.opened() || p.picker.panel.Opened() || p.optionMenu(chipMode).Opened()
+		p.picker.panel.Opened() || p.optionMenu(chipMode).Opened()
 }
 
 // failure is an error toast with a formatted title.
