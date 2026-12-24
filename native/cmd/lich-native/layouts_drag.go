@@ -131,8 +131,7 @@ func (u *window) readDragPointer(gtx C) {
 	m := st.metric
 	d.paneW, d.paneH, d.gap = m.Dp(paneMinWidth), m.Dp(paneMinHeight), m.Dp(gutter)
 	// Resting a drag on a strip tab can take the drag's own list off screen,
-	// and Gio dereferences a source nobody asked about in a frame on the next
-	// move.
+	// and a drag whose source nobody asked about in a frame reaches no target.
 	u.sidebar.carry.Hold(gtx)
 	carried := u.sidebar.carry.Carrying()
 	d.released = false
