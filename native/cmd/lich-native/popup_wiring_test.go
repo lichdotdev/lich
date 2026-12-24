@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/app"
 	"gioui.org/io/key"
 	"gioui.org/widget/material"
 
@@ -122,5 +123,23 @@ func TestTheWindowSpendsAHeldEscapeOnOneThing(t *testing.T) {
 	queueEscape(t, r, key.Release, key.Press, key.Release)
 	if u.shortcuts.open {
 		t.Error("Escape after the release was not heard")
+	}
+}
+
+// The release of an Escape held while the window loses the keyboard goes to
+// another window: it must not cost the next one.
+func TestALostFocusLetsAHeldEscapeGo(t *testing.T) {
+	u, r := layoutFrames(t)
+	still(t, r)
+	u.shortcuts.open = true
+	still(t, r)
+	queueEscape(t, r, key.Press)
+	u.configure(app.Config{Focused: false}, r.invalidate)
+	u.configure(app.Config{Focused: true}, r.invalidate)
+	u.shortcuts.open = true
+	still(t, r)
+	queueEscape(t, r, key.Press, key.Release)
+	if u.shortcuts.open {
+		t.Error("the first Escape after the focus came back was lost")
 	}
 }

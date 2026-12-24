@@ -145,9 +145,6 @@ func (c *OverlayCount) Frame() { c.last, c.shown, c.boxes = c.shown, 0, c.boxes[
 // TakeHeldEscape takes the repeats of the Escape that closed a popup or a
 // dialog while the key is held, so they do not reach what was under it; call
 // it once a frame, before everything that reads Escape.
-//
-// shortcut: a release the window never sees costs the next Escape; watch the
-// window's focus if that is ever noticed.
 func (c *OverlayCount) TakeHeldEscape(gtx C) {
 	const mods = key.ModCtrl | key.ModCommand | key.ModShift | key.ModAlt | key.ModSuper
 	for c.escape {
@@ -160,6 +157,10 @@ func (c *OverlayCount) TakeHeldEscape(gtx C) {
 		}
 	}
 }
+
+// ReleaseEscape lets a held Escape go, for a window that lost the keyboard:
+// the release goes to another one.
+func (c *OverlayCount) ReleaseEscape() { c.escape = false }
 
 // took notes a key event a popup or a dialog read; a Theme with no count
 // ignores it. What follows a press is taken at once: a reader under it would

@@ -487,20 +487,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 			return e.Err
 		case app.ConfigEvent:
 			frameLog.Note(framelog.CauseConfig)
-			u.chrome = chromeOf(e.Config)
-			switch was := u.model.isFocused(); {
-			case e.Config.Focused && !was:
-				u.editors.recheckAll()
-			case !e.Config.Focused && was:
-				u.editors.flushAll()
-			}
-			u.model.setFocused(u.ctx, e.Config.Focused)
-			u.pulls.setFocused(e.Config.Focused)
-			u.toaster.SetHidden(!e.Config.Focused)
-			if still := !e.Config.Focused; still != u.theme.Still {
-				u.theme.Still = still
-				invalidate()
-			}
+			u.configure(e.Config, invalidate)
 		case app.ViewEvent:
 			u.setBrowserWindow(webview.SetParent(e))
 		case *app.ClosingEvent:
@@ -749,6 +736,27 @@ func (u *window) connect() error {
 	go u.pollAppUpdate()
 	go u.promptThemeUpdates()
 	return nil
+}
+
+// configure takes what the window manager last said about the window.
+func (u *window) configure(cfg app.Config, invalidate func()) {
+	u.chrome = chromeOf(cfg)
+	switch was := u.model.isFocused(); {
+	case cfg.Focused && !was:
+		u.editors.recheckAll()
+	case !cfg.Focused && was:
+		u.editors.flushAll()
+	}
+	u.model.setFocused(u.ctx, cfg.Focused)
+	u.pulls.setFocused(cfg.Focused)
+	u.toaster.SetHidden(!cfg.Focused)
+	if !cfg.Focused {
+		u.theme.Overlays.ReleaseEscape()
+	}
+	if still := !cfg.Focused; still != u.theme.Still {
+		u.theme.Still = still
+		invalidate()
+	}
 }
 
 func (u *window) layout(gtx C) error {
