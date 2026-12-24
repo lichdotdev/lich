@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -79,6 +81,14 @@ var twoSecrets = []api.BotEnvVar{
 // secretsRig is the settings page of bot s1 over be.
 func secretsRig(t *testing.T, be *envBackend) (*botTab, *frameRig) {
 	t.Helper()
+	return secretsRigAt(t, be, image.Pt(484, 1400))
+}
+
+// dockAt1440x900 is the Bot tab's room in a 1440x900 window.
+var dockAt1440x900 = image.Pt(448, 812)
+
+func secretsRigAt(t *testing.T, be *envBackend, size image.Point) (*botTab, *frameRig) {
+	t.Helper()
 	be.env.SessionID = "s1"
 	c := be.client(t)
 	bots := new(botsStore)
@@ -96,14 +106,14 @@ func secretsRig(t *testing.T, be *envBackend) (*botTab, *frameRig) {
 	}
 	var root ui.Root
 	id := "s1"
-	rig := newFrameRig(image.Pt(484, 1400), func(gtx C, th *ui.Theme) {
+	rig := newFrameRig(size, func(gtx C, th *ui.Theme) {
 		tab.layout(gtx, th, &root, id)
 		tab.endFrame()
 	})
 	tab.invalidate = rig.invalidate
 	rig.frame()
 	tab.openSettings()
-	rig.waitFor(t, "SECRETS")
+	rig.waitFor(t, "Atlas settings")
 	return tab, rig
 }
 
@@ -372,5 +382,105 @@ func TestABotEnvEventReachesTheStore(t *testing.T) {
 	m.follow(t.Context(), events)
 	if env, ok := m.bots.envOf("s1"); !ok || !env.Pending || len(env.Vars) != 2 {
 		t.Errorf("env %+v %v", env, ok)
+	}
+}
+
+// inView is whether what is drawn as label stands whole in the settings'
+// list, between the page's title and its foot. The semantic tree keeps what the
+// list clips, so it is told by where it starts.
+func (r *frameRig) inView(label string) bool {
+	const title, row = 32, 24
+	foot := r.size.Y
+	for _, n := range r.nodes() {
+		if n.Desc.Label == "Remove bot role" {
+			foot = n.Desc.Bounds.Min.Y
+		}
+	}
+	for _, n := range r.nodes() {
+		if n.Desc.Label == label && n.Desc.Bounds.Min.Y >= title && n.Desc.Bounds.Min.Y+row <= foot {
+			return true
+		}
+	}
+	return false
+}
+
+// manySecrets put Add secret at the foot of a 1440x900 window's dock.
+var manySecrets = []api.BotEnvVar{{Name: "A"}, {Name: "B"}, {Name: "C"}, {Name: "D"}, {Name: "E"}, {Name: "F"}, {Name: "G"}, {Name: "H"}, {Name: "I"}, {Name: "J"}}
+
+func scrollToFoot(rig *frameRig, tab *botTab) {
+	tab.settings.list.Position.First, tab.settings.list.Position.BeforeEnd = 1000, true
+	rig.frame()
+	rig.frame()
+}
+
+// Opening the form, and each time it grows, brings it whole into view.
+func TestBotSecretsFormIsRevealed(t *testing.T) {
+	be := &envBackend{env: api.BotEnv{Vars: manySecrets[:8]}, refuse: "the disk is full"}
+	tab, rig := secretsRigAt(t, be, dockAt1440x900)
+	rig.waitFor(t, "Add secret")
+	rig.click(t, rig.at(t, "Add secret"))
+	rig.frame()
+	if !rig.inView("Save") {
+		t.Fatalf("Save is below the fold after Add secret:\n%s", rig.drawn())
+	}
+	rig.typed("PATH")
+	rig.frame()
+	if !rig.inView("Save") {
+		t.Errorf("Save is below the fold once the name is refused")
+	}
+	tab.secrets.form.name.SetText("API_KEY")
+	rig.tab()
+	rig.tab()
+	rig.typed("v")
+	rig.press(key.NameReturn)
+	for deadline := time.Now().Add(5 * time.Second); !rig.shows("the disk is full"); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no reason drawn")
+		}
+		rig.frame()
+	}
+	rig.frame()
+	if !rig.inView("Save") {
+		t.Errorf("Save is below the fold under the reason of a failed save")
+	}
+}
+
+// Editing the last secret reveals its card and Remove's question; after that
+// the person's own scroll stands.
+func TestBotSecretsRevealLeavesTheScrollAlone(t *testing.T) {
+	tab, rig := secretsRigAt(t, &envBackend{env: api.BotEnv{Vars: manySecrets}}, dockAt1440x900)
+	rig.waitFor(t, "J")
+	rig.click(t, rig.at(t, "J"))
+	rig.frame()
+	if !rig.inView("Save") {
+		t.Fatalf("Save is below the fold after opening the last row:\n%s", rig.drawn())
+	}
+	tab.settings.list.Position.First, tab.settings.list.Position.Offset = 0, 0
+	for range 3 {
+		rig.frame()
+	}
+	if at := tab.settings.list.Position; at.First != 0 || at.Offset != 0 {
+		t.Errorf("the list scrolled back to %d+%d", at.First, at.Offset)
+	}
+}
+
+// A form taller than the view shows its start.
+func TestBotSecretsTallFormShowsItsStart(t *testing.T) {
+	_, rig := secretsRigAt(t, &envBackend{env: api.BotEnv{Vars: manySecrets[:6]}}, image.Pt(448, 260))
+	scroll := func(label string) {
+		for range 40 {
+			if rig.inView(label) {
+				return
+			}
+			rig.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(200, 120), Scroll: f32.Pt(0, 60)})
+			rig.frame()
+		}
+		t.Fatalf("%s never scrolled into view", label)
+	}
+	scroll("Add secret")
+	rig.click(t, rig.at(t, "Add secret"))
+	rig.frame()
+	if !rig.inView("Name") {
+		t.Errorf("the start of the form is out of view:\n%s", rig.drawn())
 	}
 }

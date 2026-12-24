@@ -95,14 +95,18 @@ func (t *botTab) settingsPage(gtx C, th *ui.Theme, root *ui.Root, id string, bot
 	}
 	rows = append(rows, t.accessRows(th, id, bot)...)
 	t.secrets.drawn = true
-	rows = append(rows, t.secretRows(th, id, sv.Label)...)
+	secrets, card := t.secretRows(th, id, sv.Label)
+	if card >= 0 {
+		card += len(rows)
+	}
+	rows = append(rows, secrets...)
 	if known := t.homeRows(th, root, id); len(known) > 0 {
 		rows = append(rows, botSection(th, i18n.T("bots.tab.knows"), ""))
 		rows = append(rows, known...)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(botPageHead(th, &t.settings.back, i18n.T("bots.tab.settings", i18n.Args{"name": sv.Label}), nil)),
-		layout.Flexed(1, func(gtx C) D { return scrolled(gtx, th, &t.settings.list, rows) }),
+		layout.Flexed(1, func(gtx C) D { return t.settingsRows(gtx, th, rows, card) }),
 		layout.Rigid(func(gtx C) D {
 			remove := th.Button(&t.settings.removeRole, i18n.T("bots.tab.removeRole"))
 			remove.Variant = ui.VariantDestructiveGhost

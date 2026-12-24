@@ -4,6 +4,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -14,18 +15,19 @@ import (
 
 // secretRows are the bot's secrets under their label: each a row that unfolds
 // to its form, the way to add one, and what the backend says is pending.
-// Nothing before it answered, so no name is taken for free.
-func (t *botTab) secretRows(th *ui.Theme, id, bot string) []layout.Widget {
+// Nothing before it answered, so no name is taken for free. card is the row
+// that holds the form, -1 with none open.
+func (t *botTab) secretRows(th *ui.Theme, id, bot string) (rows []layout.Widget, card int) {
 	env, ok := t.bots.envOf(id)
 	t.mu.Lock()
 	why := t.secrets.readErr
 	t.mu.Unlock()
-	rows := []layout.Widget{botSection(th, i18n.T("bots.tab.secrets"), "")}
+	rows, card = []layout.Widget{botSection(th, i18n.T("bots.tab.secrets"), "")}, -1
 	if !ok {
 		if why == "" {
-			return nil
+			return nil, card
 		}
-		return append(rows, secretLine(th.Text(ui.TextXS, why).Muted().Wrapped()))
+		return append(rows, secretLine(th.Text(ui.TextXS, why).Muted().Wrapped())), card
 	}
 	f := t.secrets.form
 	if len(env.Vars) == 0 && f == nil {
@@ -33,6 +35,7 @@ func (t *botTab) secretRows(th *ui.Theme, id, bot string) []layout.Widget {
 	}
 	for _, v := range env.Vars {
 		if f != nil && f.of == v.Name {
+			card = len(rows)
 			rows = append(rows, func(gtx C) D { return t.secretCard(gtx, th, bot, env, f) })
 			continue
 		}
@@ -40,6 +43,7 @@ func (t *botTab) secretRows(th *ui.Theme, id, bot string) []layout.Widget {
 		rows = append(rows, func(gtx C) D { return secretHead(gtx, th, click, v, icChevronDown) })
 	}
 	if f != nil && f.of == "" {
+		card = len(rows)
 		rows = append(rows, func(gtx C) D { return t.secretCard(gtx, th, bot, env, f) })
 	} else {
 		rows = append(rows, func(gtx C) D {
@@ -51,7 +55,7 @@ func (t *botTab) secretRows(th *ui.Theme, id, bot string) []layout.Widget {
 	if env.Pending {
 		rows = append(rows, secretLine(th.Text(ui.TextXS, i18n.T("bots.tab.secretPending", i18n.Args{"name": bot})).Muted().Wrapped()))
 	}
-	return rows
+	return rows, card
 }
 
 // secretLine is a line of words in the section, at least a row high.
@@ -110,6 +114,7 @@ func (t *botTab) secretCard(gtx C, th *ui.Theme, bot string, env api.BotEnv, f *
 				})
 			})
 	})
+	f.height = d.Size.Y
 	if f.focus != nil {
 		gtx.Execute(key.FocusCmd{Tag: f.focus})
 		f.focus = nil
@@ -205,4 +210,58 @@ func secretActions(gtx C, th *ui.Theme, env api.BotEnv, f *secretForm) D {
 			layout.Rigid(button(&f.save, i18n.T("bots.tab.save"), ui.VariantDefault, !f.canSave(env))))
 	}
 	return secretInset(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...) })(gtx)
+}
+
+// settingsRows is the settings' rows, scrolled once after the secret's form,
+// row card, opened or grew.
+func (t *botTab) settingsRows(gtx C, th *ui.Theme, rows []layout.Widget, card int) D {
+	f := t.secrets.form
+	if f == nil || !f.reveal || card < 0 {
+		return scrolled(gtx, th, &t.settings.list, rows)
+	}
+	view := gtx.Constraints.Max.Y
+	heights := map[int]int{}
+	measured := make([]layout.Widget, len(rows))
+	for i, w := range rows {
+		measured[i] = func(gtx C) D {
+			d := w(gtx)
+			heights[i] = d.Size.Y
+			return d
+		}
+	}
+	d := scrolled(gtx, th, &t.settings.list, measured)
+	before := t.settings.list.Position
+	f.reveal = !revealRow(&t.settings.list, heights, card, f.height, view)
+	if f.reveal || t.settings.list.Position != before {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	return d
+}
+
+// revealRow scrolls list, as little as it takes, for row at to stand whole in a
+// view px tall, or to start at its top when taller. heights are the rows the
+// frame drew; a row not among them, last seen height px tall, is brought near
+// first and reports false, to be placed once drawn.
+func revealRow(list *widget.List, heights map[int]int, at, height, view int) bool {
+	pos := &list.Position
+	h, drawn := heights[at]
+	switch {
+	case at < pos.First:
+		pos.First, pos.Offset = at, 0
+		return true
+	case !drawn:
+		pos.First, pos.Offset, pos.BeforeEnd = at, min(height-view, 0), true
+		return false
+	}
+	top := -pos.Offset
+	for i := pos.First; i < at; i++ {
+		top += heights[i]
+	}
+	switch over := top + h - view; {
+	case top < 0:
+		pos.First, pos.Offset = at, 0
+	case over > 0:
+		pos.Offset, pos.BeforeEnd = pos.Offset+min(over, top), true
+	}
+	return true
 }

@@ -41,13 +41,18 @@ type secretForm struct {
 	// asking is whether Remove waits for its answer.
 	asking bool
 	focus  *widget.Editor
+	// reveal asks for one scroll that brings the card into view: it opened or
+	// grew. height is what it last drew, why the refusal it last had.
+	reveal bool
+	height int
+	why    string
 	// busy is a call in flight; done and err, its answer, are under botTab.mu.
 	busy, done bool
 	err        string
 }
 
 func newSecretForm(of, description string) *secretForm {
-	f := &secretForm{of: of, shown: description}
+	f := &secretForm{of: of, shown: description, reveal: true}
 	for _, e := range f.editors() {
 		e.SingleLine, e.Submit = true, true
 	}
@@ -143,6 +148,9 @@ func (t *botTab) handleSecrets(gtx C, id string) {
 		return
 	}
 	submitted := f.events(gtx)
+	if why := f.refused(env); why != f.why {
+		f.why, f.reveal = why, f.reveal || why != ""
+	}
 	cancel := f.cancel.Clicked(gtx)
 	switch {
 	case cancel && f.asking:
@@ -150,7 +158,7 @@ func (t *botTab) handleSecrets(gtx C, id string) {
 	case cancel:
 		t.secrets.form = nil
 	case f.remove.Clicked(gtx):
-		f.asking = true
+		f.asking, f.reveal = true, true
 	case f.drop.Clicked(gtx) && f.asking && !f.busy:
 		opts := api.BotEnvNameOptions{SessionID: id, Name: f.of}
 		t.callSecret(f, id, func(c *backend.Client) error { return c.DeleteBotEnv(t.ctx, opts) })
@@ -175,6 +183,7 @@ func (t *botTab) answered(f *secretForm) bool {
 		t.secrets.form = nil
 		return false
 	}
+	f.reveal = true
 	return true
 }
 
