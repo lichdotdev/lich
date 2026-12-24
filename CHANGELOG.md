@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Close a browser tab without opening it first.** Middle-click it, or right-click it for Close tab and Close others. Closing the last tab now closes the browser.
 - **Rename a channel and change its topic where they stand.** Rename is in the channel's menu in the sidebar, and the topic is edited in the channel's header.
 - **Go back to one of your messages in a chat and write it again.** Right-click the message and pick Edit from here: it and everything after it leave the conversation, and its text returns to the message box, unsent. Only on Claude Code, which can put back the files its own tools edited since too.
 - **See which sessions left something running in the background.** Once you have read its last answer, a session whose agent left a server, a long command or a subagent running keeps a mark on its card until that work stops. Only in Claude Code's chat.

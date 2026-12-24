@@ -19,6 +19,7 @@
     "minimize": "最小化：ブラウザーは動いたままです",
     "newTab": "新しいタブ",
     "closeTab": "タブを閉じる",
+    "closeOthers": "他のタブを閉じる",
     "blankTab": "新しいタブ",
     "address": "検索またはアドレスを入力",
     "newTabAddress": "アドレスを入力するか、下から選択",

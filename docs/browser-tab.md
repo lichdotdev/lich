@@ -304,7 +304,8 @@ there are more.
   joins the list right after it, in front when its opener was. Closing it,
   from the page's own `window.close()` or a ×, brings its opener back as it
   was, its script's state and login intact; a tab nobody opened gives way to
-  the one beside it. The last tab cannot be closed.
+  the one beside it. `browser.TabNav` refuses to close the last page, so the
+  window closes the browser instead when the person closes it.
 - The + opens the new-tab page in front with the address field focused.
 - The agent lists them with `browser_tabs` (`lich browser tabs`), by index,
   and opens, selects or closes one with `browser_tab` (`lich browser tab new

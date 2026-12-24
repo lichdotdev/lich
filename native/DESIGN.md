@@ -1373,6 +1373,11 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
   number and a `chevron-down` ("{count} more" in its tooltip), `Accent` while open. It is `Space(9)` wide whatever it
   counts, so a second digit moves nothing and the capsule keeps its 120. Its list is a menu of 26 rows,
   icon and title, the × on the row the pointer or the keyboard is on.
+- **Closing a page.** A middle click closes any page: the capsule, a square, a row of the counter's list or of `⋯`.
+  A right click on the capsule or a square opens a context menu with Close tab and Close others (Close tab alone
+  with one page), the square lit `Accent` while it is up. Close others brings the clicked page to the front. Closing
+  a page behind leaves the front one where it is. Closing the last page, by the menu, the middle click or its ×,
+  closes the browser, its DevTools with it. The squares carry no ×.
 - **The capsule's color** is its page's icon averaged over its colorful pixels (`iconTone`), held between 3:1 and
   8:1 against the island (`siteTone`), at 0.14 on `Raised` for the fill and 0.30 for the 1px edge, in dark and
   light alike; the text takes the theme's colors. A page with no icon is gray under a globe; a DevTools tab wears
