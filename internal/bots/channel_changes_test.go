@@ -193,3 +193,39 @@ func TestSplitPatchOfAHugeFileIsLinear(t *testing.T) {
 		t.Errorf("splitting %d bytes allocated %d", len(d), took)
 	}
 }
+
+// A turn stopped after it posted has its line and its files after that message,
+// inside the turn the line times, which is where the window hangs them.
+func TestTurnStoppedAfterPostingKeepsItsFilesUnderTheMessage(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r := newChannelRigOf(t, kind, "ada")
+			c, err := r.SaveChannel(t.Context(), api.SaveChannelOptions{ProjectID: "p1", Name: "launch", Members: []string{"ada"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.post(t, c, "go")
+			seat := r.wokeWith(t, c, "ada", "go")
+			if _, err := r.Send(t.Context(), api.ChannelSendOptions{From: seat, Channel: "launch", Text: "half way"}); err != nil {
+				t.Fatal(err)
+			}
+			r.f.mu.Lock()
+			r.f.dirs[seat], r.f.edits[seat] = t.TempDir(), []api.ChatToolCall{edit("a.go", "@@ -1 +1 @@\n-x\n+y\n")}
+			r.f.stoppedTurns[seat] = true
+			r.f.mu.Unlock()
+			r.turn(seat, "the rest", stateDone)
+
+			th := r.thread(t, c)
+			if len(th) != 3 || th[1].Text != "half way" || th[2].Kind != api.MessageWorked || th[2].Author != th[1].Author {
+				t.Fatalf("thread = %+v, want the post and its worked line", th)
+			}
+			post, worked := th[1], th[2]
+			if len(worked.Changes) != 1 || worked.Changes[0].Path != "a.go" {
+				t.Errorf("changes = %+v, want a.go", worked.Changes)
+			}
+			if post.At < worked.At-worked.Seconds || post.At > worked.At {
+				t.Errorf("posted at %d, outside the turn of %d s ending at %d", post.At, worked.Seconds, worked.At)
+			}
+		})
+	}
+}
