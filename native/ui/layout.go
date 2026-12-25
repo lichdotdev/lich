@@ -72,11 +72,14 @@ func (th *Theme) ThinScrollArea(state *widget.List) ListStyle {
 	return list
 }
 
+// ThinScrollbarWidth is how wide ThinScrollbar's bar draws.
+const ThinScrollbarWidth unit.Dp = 8
+
 // ThinScrollbar is ThinScrollArea's bar alone, over state, for a widget that
 // scrolls itself.
 func (th *Theme) ThinScrollbar(state *widget.Scrollbar) ScrollbarStyle {
 	bar := th.scrollbar(state)
-	bar.Indicator.MinorWidth = Space(2)
+	bar.Indicator.MinorWidth = ThinScrollbarWidth
 	bar.Indicator.CornerRadius = Space(1)
 	bar.Track.MinorPadding = 0
 	return bar

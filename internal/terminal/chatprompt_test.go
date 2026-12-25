@@ -49,8 +49,9 @@ func (*wakeSink) Take(string, string, []api.DropAttachment) (relay.HandedPrompt,
 func (*wakeSink) SteerRunning(string, string) (bool, error)     { return false, nil }
 func (*wakeSink) LastAnswer(string) string                      { return "" }
 func (w *wakeSink) TurnFault(string) TurnFault                  { return w.fault }
-func (*wakeSink) TurnEdits(string) (string, []api.ChatToolCall) { return "", nil }
 func (*wakeSink) BackgroundWork(string) bool                    { return false }
+func (*wakeSink) TurnWasStopped(string) bool                    { return false }
+func (*wakeSink) TurnEdits(string) (string, []api.ChatToolCall) { return "", nil }
 func (*wakeSink) Relaunch(context.Context, string, func() error) error {
 	return nil
 }

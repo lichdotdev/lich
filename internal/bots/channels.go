@@ -809,7 +809,8 @@ func (s *Service) woken(seat string) *wake {
 
 // observeWake ends a woken member's turn in its seat: what it said when it
 // posted nothing there and did not end quiet, and before it how long it
-// worked, unless the turn stayed silent; then the next held wake goes out.
+// worked, unless the turn stayed silent; then the next held wake goes out. A
+// turn the person stopped says how long it ran and none of its words.
 func (s *Service) observeWake(seat, state string) {
 	s.mu.Lock()
 	w := s.woken(seat)
@@ -837,11 +838,15 @@ func (s *Service) observeWake(seat, state string) {
 	delete(s.wakes, wakeKey(w.channelID, w.member))
 	s.idle[seat] = s.now()
 	s.mu.Unlock()
-	final := ""
-	if state == stateDone && !w.posted {
-		final = s.finalOf(w.seat)
+	final, stopped := "", state == stateInterrupted
+	// A chat ends a stopped turn as done, which the relay reads, so it is asked
+	// for apart.
+	if state == stateDone {
+		if stopped = s.term.TurnWasStopped(w.seat); !stopped && !w.posted {
+			final = s.finalOf(w.seat)
+		}
 	}
-	if w.busy && (w.posted || final != "") {
+	if w.busy && (w.posted || stopped || final != "") {
 		s.postWorked(*w)
 	}
 	if final != "" {

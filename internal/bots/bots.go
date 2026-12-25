@@ -116,6 +116,9 @@ type Terminal interface {
 	// TurnEdits are the calls of a session's last turn that changed a file and
 	// the checkout they ran in, none for a session in its terminal.
 	TurnEdits(id string) (dir string, edits []api.ChatToolCall)
+	// TurnWasStopped is whether the person stopped the last turn in its chat,
+	// which reports done like any other.
+	TurnWasStopped(id string) bool
 	// TurnFault is how a session's last turn failed, settled false while its
 	// provider has not recorded that turn's end yet.
 	TurnFault(id string) (fault terminal.TurnFault, settled bool)

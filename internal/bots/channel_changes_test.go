@@ -69,14 +69,14 @@ func TestWorkedLineKeepsTheTurnsFiles(t *testing.T) {
 	}
 }
 
-// An interrupted turn keeps its files on its worked line when it posted, and
-// writes no line at all when it said nothing.
-func TestInterruptedTurnWithoutAMessageShowsNothing(t *testing.T) {
+// A stopped turn that said nothing has its worked line alone, which keeps the
+// files.
+func TestStoppedTurnWithoutAMessageKeepsItsFiles(t *testing.T) {
 	_, _, _, worked := workedTurn(t, "claude", "", stateInterrupted, func(*rig, string) []api.ChatToolCall {
 		return []api.ChatToolCall{edit("a.go", "@@ -1 +1 @@\n-x\n+y\n")}
 	})
-	if worked != nil {
-		t.Errorf("worked = %+v, want none", worked)
+	if worked == nil || len(worked.Changes) != 1 {
+		t.Errorf("worked = %+v, want a line with a.go", worked)
 	}
 }
 

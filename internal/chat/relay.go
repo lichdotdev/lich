@@ -143,6 +143,18 @@ func (s *Service) TurnEdits(id string) (string, []api.ChatToolCall) {
 	return c.cwd, c.edits
 }
 
+// TurnWasStopped is whether the person stopped session id's last turn
+// (terminal.ChatSink).
+func (s *Service) TurnWasStopped(id string) bool {
+	c := s.running(id)
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stopping
+}
+
 // TurnFault is how session id's last turn failed (terminal.ChatSink).
 func (s *Service) TurnFault(id string) terminal.TurnFault {
 	c := s.running(id)

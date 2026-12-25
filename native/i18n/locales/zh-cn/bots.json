@@ -178,6 +178,9 @@
     "waitingOn": {
       "other": "在等 {count} 个会话"
     },
+    "sessionsGoOn": {
+      "other": "它打开的 {count} 个会话会继续运行。"
+    },
     "seatTitle": "{channel} 里的 {name}",
     "seatComposer": "给 {channel} 里的 {name} 发消息",
     "addMember": "添加成员",

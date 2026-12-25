@@ -178,6 +178,9 @@
     "waitingOn": {
       "other": "{count} 個のセッションを待っています"
     },
+    "sessionsGoOn": {
+      "other": "開いたセッション（{count}件）は実行を続けます。"
+    },
     "seatTitle": "{channel} の {name}",
     "seatComposer": "{channel} の {name} にメッセージ",
     "addMember": "メンバーを追加",

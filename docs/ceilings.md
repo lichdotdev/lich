@@ -1823,7 +1823,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   none. A file a shell command changed (`ChatToolCall.Files`) is left out, unlike in the chat's own card, since another
   session in the same checkout may have written it; so is the bot's own home, and whatever the sessions the seat opened
   changed. They are kept when the turn ends, on its `worked` line: a turn that left no message, a lich that quit
-  mid-turn and a turn that ran before the upgrade show nothing, and one the person starts in the seat's chat is no
+  mid-turn and a turn that ran before the upgrade show nothing (a stopped one that posted nothing keeps them on a
+  `worked` line that stands alone and draws none), and one the person starts in the seat's chat is no
   channel turn. A file keeps 64 KiB of diff and a turn 512 KiB, past which the open row says only the start was kept;
   paths and counts are always whole. A file is its path as written, so an edit through a symlink lists it twice.
 - **The channel's rail and Work panel show only what a session reports** (`native/cmd/lich-native/channel_work.go`).
@@ -1840,6 +1841,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   terminal, Antigravity, oh-my-pi, Kiro CLI and Cursor CLI raise no permission event, so one blocked on a
   confirmation reads as working there. In a chat lich reports the wait itself (`internal/chat/session.go`). A
   provider whose subagents stay inside it (Cursor CLI drawn as a chat) lists none of them.
+- **Only a seat drawn as a chat is answered or stopped from its channel** (`native/cmd/lich-native/channel_ask.go`,
+  `memberCard`). Its permission, question or plan shows over the composer, and Stop on the member's card cancels
+  its turn (`chat.Cancel`). A seat in its terminal keeps the row that opens it, where its provider reports the
+  wait (Claude Code, Codex, opencode and Crush from 0.99.0), and has no Stop; Antigravity, oh-my-pi, Kiro CLI and
+  Cursor CLI report none there, so their channel shows nothing. Crush has no chat, so neither reaches it.
+- **A stopped turn posts none of its words in its channel**, only how long it worked, an answer it had all but
+  finished included (`observeWake`, `internal/bots/channels.go`). A chat ends such a turn as `done`, which the
+  relay reads, so `observeWake` asks `TurnWasStopped` apart. Nothing else does: a routine run stopped in its chat
+  is filed as reported with the half sentence, and a task's sender is still handed it.
 - **A member's turn enters a channel's thread only from its first step that is not reading**
   (`native/cmd/lich-native/channel_live.go`, `reads`). Reading is a tool the chat counts as a read or a search
   (`kindOf`), a step that only plans (Claude Code's `ToolSearch` and `TodoWrite`, ACP's `think`), and lich's
