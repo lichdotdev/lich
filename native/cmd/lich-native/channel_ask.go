@@ -84,13 +84,16 @@ func (s *channelAskState) shownAsk(id string, asks []channelAsk) channelAsk {
 	return asks[i]
 }
 
-// channelFoot is the box of what waits, when something does, over the
-// composer. The composer is measured first: a plan scrolls in what it leaves.
+// channelFoot is the usage lines, the box of what waits, when something does,
+// and the composer. The composer is measured first and the lines come before
+// the box, whose height the Flex takes theirs from: a plan scrolls in what
+// both leave.
 func (u *window) channelFoot(gtx C, th *ui.Theme, p *chatPane, c api.Channel) D {
 	macro := op.Record(gtx.Ops)
 	composer := u.channelComposer(gtx, th, p, c)
 	call := macro.Stop()
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return u.channelLimits(gtx, th, c) }),
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Max.Y = max(gtx.Constraints.Max.Y-composer.Size.Y, 0)
 			return u.channelAsking(gtx, th, p, c)

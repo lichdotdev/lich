@@ -626,6 +626,11 @@
     "review": "/hooks 열기"
   },
   "limit": {
+    "titleHours": "{hours}시간 한도",
+    "titleWeekly": "주간 한도",
+    "titleMonthly": "월간 한도",
+    "titleNamed": "{name} 한도",
+    "titlePlan": "플랜 한도",
     "usedHours": "{hours}시간 한도의 {percent} 사용",
     "usedWeekly": "주간 한도의 {percent} 사용",
     "usedMonthly": "월간 한도의 {percent} 사용",

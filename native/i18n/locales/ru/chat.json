@@ -743,6 +743,11 @@
     "review": "Открыть /hooks"
   },
   "limit": {
+    "titleHours": "Лимит на {hours} ч",
+    "titleWeekly": "Недельный лимит",
+    "titleMonthly": "Месячный лимит",
+    "titleNamed": "Лимит {name}",
+    "titlePlan": "Лимит тарифа",
     "usedHours": "Израсходовано {percent} лимита на {hours} ч",
     "usedWeekly": "Израсходовано {percent} недельного лимита",
     "usedMonthly": "Израсходовано {percent} месячного лимита",

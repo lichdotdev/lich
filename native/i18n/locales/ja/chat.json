@@ -626,6 +626,11 @@
     "review": "/hooks を開く"
   },
   "limit": {
+    "titleHours": "{hours} 時間の上限",
+    "titleWeekly": "週間の上限",
+    "titleMonthly": "月間の上限",
+    "titleNamed": "{name} の上限",
+    "titlePlan": "プランの上限",
     "usedHours": "{hours} 時間の上限の {percent} を使用",
     "usedWeekly": "週間の上限の {percent} を使用",
     "usedMonthly": "月間の上限の {percent} を使用",

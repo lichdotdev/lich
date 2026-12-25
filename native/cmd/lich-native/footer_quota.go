@@ -28,7 +28,8 @@ const planQuotaRefresh = time.Minute
 // window's only reader of plan quota. The key is the session the reading is
 // for, "" the machine's own login (which is Personal's), "profile:<slug>"
 // another Claude Code profile's own login and "codex-profile:<slug>" another
-// Codex one: a session can spend another account entirely. A reading outlives
+// Codex one: a session can spend another account entirely. A server's keys are
+// these behind its mark (backend.Key). A reading outlives
 // its watchers: coming back to a card draws the numbers it had while the fresh
 // read is in flight.
 type planQuota struct {
@@ -70,11 +71,12 @@ func quotaReader(c *backend.Client) func(key string) ([]backend.QuotaPlan, error
 		}
 		ctx := context.Background()
 		for _, prov := range []profileProvider{claudeProfileProvider, codexProfileProvider} {
-			slug, isProfile := strings.CutPrefix(key, prov.quotaPrefix)
+			// a server's profile is read by the server, under the same prefix
+			slug, isProfile := strings.CutPrefix(backend.IDOf(key), prov.quotaPrefix)
 			if !isProfile {
 				continue
 			}
-			plan, err := prov.api(c).Plan(ctx, slug)
+			plan, err := prov.api(c.For(key)).Plan(ctx, slug)
 			if err != nil {
 				return nil, err
 			}

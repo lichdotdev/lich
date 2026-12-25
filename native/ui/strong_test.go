@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"math"
 	"testing"
 )
 
@@ -113,6 +114,45 @@ func TestTheDefaultButtonsKeysReadLikeItsLabel(t *testing.T) {
 		}
 		if got := Contrast(letters, face); got < wantTextContrast {
 			t.Errorf("%s: the keys read at %.2f:1", name, got)
+		}
+	}
+}
+
+// onScreen is c over backdrop as Gio composites it, in linear light: Over
+// blends the sRGB values and reads a translucent cap better than it is drawn.
+func onScreen(backdrop, c color.NRGBA) color.NRGBA {
+	a := float64(c.A) / 255
+	blend := func(b, f uint8) uint8 {
+		v := linear(b) + (linear(f)-linear(b))*a
+		if v <= 0.0031308 {
+			return uint8(v*12.92*255 + 0.5)
+		}
+		return uint8((1.055*math.Pow(v, 1/2.4)-0.055)*255 + 0.5)
+	}
+	return color.NRGBA{R: blend(backdrop.R, c.R), G: blend(backdrop.G, c.G), B: blend(backdrop.B, c.B), A: 255}
+}
+
+func TestTheSecondaryButtonsKeysReadOnTheirCap(t *testing.T) {
+	for name, palette := range map[string]Palette{"dark": Dark, "light": Light} {
+		island := &Theme{Palette: palette, Surface: palette.Sidebar}
+		// the waiting box they stand in is a Raised card
+		th := island.On(island.Raised())
+		b := th.Button(new(Clickable), "Deny")
+		b.Variant = VariantSecondary
+		read := func() float64 {
+			col := b.colors(false)
+			k := b.keyCap("Esc", col.fg)
+			face := onScreen(col.bg, Alpha(k.Wash, keyCapInkFill))
+			return Contrast(onScreen(face, k.Ink), face)
+		}
+		enabled := read()
+		t.Logf("%s: %.2f:1", name, enabled)
+		if enabled < wantTextContrast {
+			t.Errorf("%s: the keys read at %.2f:1", name, enabled)
+		}
+		b.Disabled = true
+		if got := read(); got >= enabled {
+			t.Errorf("%s: a disabled button's keys read at %.2f:1, not under %.2f:1", name, got, enabled)
 		}
 	}
 }

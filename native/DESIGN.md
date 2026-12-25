@@ -496,7 +496,8 @@ the current tool reads as a button that can switch tools.
 
 - **A key cap** (`th.KeyCap`) is the whole chord on one cap ("Ctrl+1", Enter reading ↵): mono `Text2XS` muted on
   the lifted fill, `RadiusSM`, 16 tall, no border. Inside a filled button it takes a wash of the button's ink,
-  and on `VariantPrimary` and `VariantDefault` its letters are the button's text color, not faded; in a ghost button it is the standalone cap.
+  and on `VariantPrimary`, `VariantDefault` and `VariantSecondary` its letters are the button's text
+  color, not faded; in a ghost button it is the standalone cap.
 - **A dialog** (`th.Dialog`) is 448 or 576 wide (`DialogWidthMD`, `DialogWidthXL`), no width of its own, over the
   one scrim. Title `TextSM` semibold, description `TextXS` muted `Space(1)` under it, `Space(4)` before the body
   and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields
@@ -1369,6 +1370,12 @@ never makes the Latest pill show.
     resets in muted `TextXS`, then the buttons, `SizeXS`: near the limit Plan usage (secondary) and ×; reached, Plan
     usage and Use reset (ghost) and Continue in (secondary), with no ×. Short of room the reset time goes to the
     row's tooltip, and only then is the title cut with "…"; a button never gives way.
+  - **A channel's usage limit** (`channel_limit.go`): the same tray and row over the channel's box, one row an
+    account its members' seats spend, the fullest first, with the faces of those members (18, `Space(0.5)` apart,
+    their names in the tooltip) before the buttons, `Space(2)` from Plan usage. The lines stand over the box of a
+    member that waits, whose plan scrolls in what they and the composer leave. Short of room the reset goes to the
+    tooltip first, then the faces go, and only then is the title cut. No Continue in: it moves one bot, not the
+    channel.
   - **The tasks** (`chat_plan.go`): the task in progress behind a 14dp 3x3, in semibold `Foreground` and
     shimmering as the live line's verb does, then "2 of 5" in muted `TextXS` and the chevron at the row's end; a click
     unfolds the task before it and the next, with a muted `TextXS` line under them counting the rest ("+2 more ·
@@ -2813,7 +2820,9 @@ the channel it was opened on.
   GitLab keep), with the clock in `ToneWait` while it waits, or else its corner while it works and a faint check
   once done. No session is one `Dim` line where the first row would start.
 - **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it
-  does and for how long, a Work row per session it opened from this channel, scrolling in the room left, and always
+  does and for how long, then `Space(3)` apart its seat's context and, from 80%, its account's limit, each as the
+  context tooltip draws a block (title and share, `GaugeBar`, the limit's reset muted under it) in the bar's own
+  tones, then a Work row per session it opened from this channel, scrolling in the room left, and always
   under them the order line ("Answers first.
   Drag to change the order." on the first alone) and Open conversation (`VariantSecondary`), its seat or, before
   it has one, the bot's own session. While the seat's turn runs in a chat, stopped on a request included, Stop
