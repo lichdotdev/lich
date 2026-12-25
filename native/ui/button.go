@@ -24,7 +24,7 @@ const (
 	VariantDestructive
 	// VariantPrimary is the white fill: New, Send, and a screen's one action.
 	VariantPrimary
-	// VariantRaised is the barely raised fill: the Welcome's per-agent buttons.
+	// VariantRaised is the barely raised fill.
 	VariantRaised
 	// VariantDestructiveGhost is red words with no fill until hovered, as a
 	// menu's destructive item, ringed while it holds the keyboard.
@@ -49,6 +49,9 @@ const (
 
 // Height is the height of a button of size s.
 func (s Size) Height() unit.Dp { return buttonSizes[s].height }
+
+// PadX is the room between a button's edge and its label.
+func (s Size) PadX() unit.Dp { return buttonSizes[s].padX }
 
 type buttonGeometry struct {
 	height, padX, gap, icon, radius unit.Dp

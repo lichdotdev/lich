@@ -65,9 +65,8 @@
     "installGit": "Install git"
   },
   "home": {
-    "title": "No project open",
-    "description": "Open a folder to start a terminal session.",
-    "openProject": "Open project"
+    "title": "Open a project to start",
+    "recent": "Recent"
   },
   "notificationsOptIn": {
     "title": "Notify you when a session needs you?",
@@ -246,6 +245,7 @@
     "title": "Welcome to\n{name}",
     "tagline": "Install your agents and choose the one new sessions start with.",
     "continue": "Continue",
+    "skip": "Skip for now",
     "notInstalled": "Not installed",
     "installing": "Installing…",
     "signedOut": "Signed out",
@@ -255,7 +255,7 @@
     "installPage": "Install page",
     "retry": "Retry",
     "signIn": "Sign in",
-    "signInNeedsProject": "Open a project first: the sign-in runs in its terminal.",
+    "signInWithFirstProject": "Signs in with your first project",
     "default": "Default",
     "chooseHint": "Click a ready agent to make it the default for new sessions."
   }

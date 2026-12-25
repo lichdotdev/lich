@@ -35,7 +35,7 @@ var (
 // layout of chats: a chat's footer stands in its composer.
 func (u *window) balloonsShown(v stageView) bool {
 	switch {
-	case v.home, v.hasConsole, v.hasEditor, u.panelShown(v):
+	case v.noProject, v.hasConsole, v.hasEditor, u.panelShown(v):
 		return false
 	case v.hasLayout:
 		for _, sv := range v.panes {
