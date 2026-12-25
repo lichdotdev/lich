@@ -53,6 +53,8 @@ struct LichTab {
 
 LichStore *lich_store_open(const char *dir, WebKitWebContext **context);
 void lich_store_close(LichStore *store);
+LichStore *lich_store_hold(const char *dir);
+void lich_store_clear(LichStore *store, uintptr_t handle);
 void lich_store_when_ready(LichStore *store, uintptr_t handle);
 
 void lich_browser_invoke(uintptr_t handle);

@@ -1,11 +1,15 @@
 package main
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -174,7 +178,6 @@ func TestABlankedPageLetsGoOfItsStoreAndComesBackWithout(t *testing.T) {
 	c.tabsWhere(from, func(tabs []browserwire.Tab) bool {
 		return len(tabs) == 2 && tabs[0].URL == "about:blank" && tabs[1].URL == "about:blank"
 	})
-	// The network process still writes its cache for a moment.
 	gone(t, store)
 	var kept browserwire.KeptResult
 	c.must(browserwire.Restore, browserwire.RestoreParams{Page: "a", Store: store}, &kept)
@@ -282,6 +285,69 @@ func TestAPageBlankedAgainStillKnowsWhatItShowed(t *testing.T) {
 	<-restored
 	c.must(browserwire.Restore, browserwire.RestoreParams{Page: "a", Store: store}, nil)
 	c.showing("a", site+"/first")
+}
+
+// WebKit's network process writes a store on its own time, last view gone or
+// not: answered before it caught up, a blank has the backend delete a store
+// that then grows back.
+func TestABlankAnswersOnceTheStoreIsDoneWriting(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	c := start(t)
+	c.openOn("a", site+"/login", store)
+	stallNetworkProcess(t, time.Second)
+	c.blank(store, "a")
+	if err := os.RemoveAll(store); err != nil {
+		t.Fatal(err)
+	}
+	// Longer than the network process takes to write what it held.
+	time.Sleep(3 * time.Second)
+	filepath.WalkDir(store, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			t.Errorf("written after the blank answered: %s", strings.TrimPrefix(path, store))
+		}
+		return nil
+	})
+}
+
+// stallNetworkProcess stops this test's WebKit network process for d, as a
+// loaded machine leaves it behind.
+func stallNetworkProcess(t *testing.T, d time.Duration) {
+	t.Helper()
+	stats, _ := filepath.Glob("/proc/[0-9]*/stat")
+	parents, network := map[int]int{}, []int{}
+	for _, path := range stats {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		// "pid (name) state ppid ..."
+		head, tail, _ := strings.Cut(string(raw), ") ")
+		id, name, _ := strings.Cut(head, " (")
+		pid, _ := strconv.Atoi(id)
+		parents[pid], _ = strconv.Atoi(strings.Fields(tail)[1])
+		if strings.HasPrefix(name, "WebKitNetwork") {
+			network = append(network, pid)
+		}
+	}
+	// The person's own lich runs network processes too.
+	network = slices.DeleteFunc(network, func(pid int) bool {
+		for pid > 1 && pid != os.Getpid() {
+			pid = parents[pid]
+		}
+		return pid != os.Getpid()
+	})
+	if len(network) != 1 {
+		t.Fatalf("this test runs %d network processes, want 1", len(network))
+	}
+	if err := syscall.Kill(network[0], syscall.SIGSTOP); err != nil {
+		t.Fatal(err)
+	}
+	resume := time.AfterFunc(d, func() { syscall.Kill(network[0], syscall.SIGCONT) })
+	t.Cleanup(func() {
+		if resume.Stop() {
+			syscall.Kill(network[0], syscall.SIGCONT)
+		}
+	})
 }
 
 // gone removes dir until nothing comes back to it.
