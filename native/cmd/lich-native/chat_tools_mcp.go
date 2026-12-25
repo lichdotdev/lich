@@ -246,7 +246,9 @@ func (u *window) mcpMore(t *chatTools, checkout string, s api.ChatMCPServer, cut
 		} else {
 			text(i18n.T("chat.tools.fact.config"), toolsGroupLabel(toolsGroup(s.Scope)), false)
 		}
-		text(i18n.T("chat.tools.fact.tools"), i18n.T("chat.tools.toolCount", i18n.Args{"count": len(s.Tools)}), false)
+		if s.Status != api.MCPFailed {
+			text(i18n.T("chat.tools.fact.tools"), i18n.T("chat.tools.toolCount", i18n.Args{"count": len(s.Tools)}), false)
+		}
 		if saidWhole(s.Error, *cut) {
 			lines = append(lines, func(gtx C) D {
 				return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D {

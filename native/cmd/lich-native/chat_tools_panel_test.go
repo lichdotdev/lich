@@ -217,3 +217,28 @@ func TestEscapeShutsThePanelAndLeavesTheAgentWorking(t *testing.T) {
 		t.Errorf("Escape stopped the agent (%d calls)", n)
 	}
 }
+
+// A server that failed has no tools to report, so its unfolded row says
+// nothing of them; one connected with none still does, on its line and there.
+func TestOnlyAFailedServerLeavesItsToolsUnsaid(t *testing.T) {
+	u, r, f, _ := toolsFrames(t, "/mcp")
+	f.mu.Lock()
+	f.answers[api.ChatMCP.Name] = api.ChatMCPList{Reported: true, Servers: []api.ChatMCPServer{
+		{Name: "broken", Status: api.MCPFailed, Scope: "user", Error: "boom"},
+		{Name: "empty", Status: api.MCPConnected, Scope: "user"},
+	}}
+	f.mu.Unlock()
+	r.press(key.NameEscape)
+	typeIn(r, u.chats.pane("s1"), "/mcp")
+	r.press(key.NameReturn)
+	r.press(key.NameReturn)
+	toolsSettle(r)
+	r.click(t, r.at(t, "broken"))
+	if n := r.count("0 tools"); n != 1 {
+		t.Errorf("the failed server's card counts tools:\n%s", r.drawn())
+	}
+	r.click(t, r.at(t, "empty"))
+	if n := r.count("0 tools"); n != 2 {
+		t.Errorf("the connected server says 0 tools %d times, want its line and its card:\n%s", n, r.drawn())
+	}
+}

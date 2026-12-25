@@ -399,7 +399,7 @@ func panelName(th *ui.Theme, s string, off bool) ui.LabelStyle {
 // it.
 func panelHeading(th *ui.Theme, label, file string, top unit.Dp) layout.Widget {
 	return func(gtx C) D {
-		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: top + ui.Space(1)}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: top, Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.Y = gtx.Dp(ui.Space(5))
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return layout.SW.Layout(gtx, func(gtx C) D {

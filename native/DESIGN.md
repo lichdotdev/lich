@@ -1197,7 +1197,8 @@ never makes the Latest pill show.
   failure's own error in mono `Destructive`, "Connecting…" muted) and the button that mends it in the row (Sign in,
   Reconnect, Trust). The order holds while the panel is open (`raise`): a mended row never moves under a second
   click. Groups stand under a heading in sentence case, `TextXS` semibold muted, their file in mono beside it,
-  set off what is over it and close to its own rows (`panelHeading`). A file reads short, under the checkout by
+  set off what is over it and close to its own rows: `Space(1)` under it, 28px from its center to its first row's
+  (`panelHeading`). A file reads short, under the checkout by
   its place in it and under a home with `~`, the whole path in its tooltip (`memoryFilePlace`, `pathTip`). A
   subagent's model reads by its name ("Sonnet"), nothing for the session's own. Hooks that do not run are muted,
   and why stands under the title, over the list.
