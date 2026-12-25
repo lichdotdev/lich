@@ -23,3 +23,17 @@ func LichMark() *Icon {
 	}
 	return ic
 }
+
+// botMarkPath is the flame with eyes a lich bot wears, drawn in Lucide's
+// viewBox and stroke.
+const botMarkPath = "M12.5 2.5c.4 3.6 7 6.3 7 12a7.5 7 0 0 1-15 0c0-2.8 1.3-4.7 2.8-6.2.3 1.3.9 2 1.9 2.4C8.9 7.3 10 4.3 12.5 2.5z" +
+	"M9.75 14.2v1.6M14.25 14.2v1.6"
+
+// BotMark returns the lich bot's icon.
+func BotMark() *Icon {
+	var b pathBuilder
+	if err := b.path(botMarkPath); err != nil {
+		panic(fmt.Sprintf("icons: bot mark: %v", err))
+	}
+	return &Icon{shapes: []shape{{segs: b.segs, stroke: true}}}
+}
