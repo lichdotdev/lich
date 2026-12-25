@@ -21,7 +21,7 @@ import (
 )
 
 var (
-	icBot        = icons.Lucide("bot")
+	icBot        = icons.BotMark()
 	icBotPaused  = icons.Lucide("pause")
 	icRoutine    = icons.Lucide("repeat")
 	icRoutineAt  = icons.Lucide("clock")
