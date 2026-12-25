@@ -296,14 +296,32 @@ func TestABlankAnswersOnceTheStoreIsDoneWriting(t *testing.T) {
 	c.openOn("a", site+"/login", store)
 	stallNetworkProcess(t, time.Second)
 	c.blank(store, "a")
-	if err := os.RemoveAll(store); err != nil {
+	staysDeleted(t, store)
+}
+
+// WebKit's clear answers with HTTP cache records still waiting to be written:
+// with the network process behind, one landed after the backend had deleted
+// the store and checked it.
+func TestNoPageIsWrittenToAStoreOnceABlankAnswered(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	c := start(t)
+	c.openOn("a", site+"/login", store)
+	c.blank(store, "a")
+	stallNetworkProcess(t, time.Second)
+	staysDeleted(t, store)
+}
+
+// staysDeleted deletes the store at dir and fails on any file that comes back.
+func staysDeleted(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
 	// Longer than the network process takes to write what it held.
 	time.Sleep(3 * time.Second)
-	filepath.WalkDir(store, func(path string, d fs.DirEntry, err error) error {
+	filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			t.Errorf("written after the blank answered: %s", strings.TrimPrefix(path, store))
+			t.Errorf("written after the blank answered: %s", strings.TrimPrefix(path, dir))
 		}
 		return nil
 	})

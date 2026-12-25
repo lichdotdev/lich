@@ -140,6 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Deleting a project's saved logins no longer leaves pages of its sites on disk.** A page loaded just before could be written back after the deletion was done, its cookies included. If you deleted logins on a beta, turn Keep logins on and off in the project's Settings › Browser to clear what stayed.
 - **The `@` list in a channel shows a bot's own face, not its agent's icon, while its chat is closed.**
 - **The dock's scrollbar no longer covers or pushes what you read.** In the Code tab's tree and search, the comments to send and the Artifacts tab, the bar now stands in the margin beside the content.
 - **The install confirmation of an extension no longer changes under you.** A folder chosen late, with the confirmation already open, is ignored, so Install takes exactly what is on screen.
