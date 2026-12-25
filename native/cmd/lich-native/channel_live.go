@@ -125,7 +125,7 @@ func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember, joined bool) D {
 	}
 	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
 		face := func(gtx C) D { return memberFace(gtx, th, owner.look, playing, gtx.Now, bubbleFace) }
-		box := memberColumn(gtx, th, name, face, func(gtx C) D { return u.liveStepRow(gtx, th.On(th.Accent), l) })
+		box := memberColumn(gtx, th, name, gtx.Dp(bubbleRoom), face, func(gtx C) D { return u.liveStepRow(gtx, th.On(th.Accent), l) })
 		return D{Size: image.Pt(gtx.Constraints.Max.X, box.Max.Y)}
 	})}
 	if len(l.workers) > 0 {
@@ -146,7 +146,8 @@ func (u *window) liveStepRow(gtx C, th *ui.Theme, l liveMember) D {
 	if l.seat.aged {
 		since = gtx.Now.Add(-l.seat.age)
 	}
-	return chatLiveLabel(gtx, th, liveStep(l.seat, len(l.workers)), th.MutedForeground, since)
+	// the step reads as the messages do, only its time smaller
+	return liveLabel(gtx, th, ui.TextSM, liveStep(l.seat, len(l.workers)), th.MutedForeground, since)
 }
 
 // workerLine is a session the member opened: its name, its step, and a click

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"image"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -229,10 +230,10 @@ func bubbleBalloon(gtx C, th *ui.Theme, w layout.Widget) D {
 }
 
 // memberColumn lays out a member's balloon holding w at the column's left,
-// under name when it opens a group and beside face when it ends one, and
-// returns where the balloon stands. The face takes no height, so a row stays
-// as tall when the group's face leaves it for the next.
-func memberColumn(gtx C, th *ui.Theme, name string, face, w layout.Widget) image.Rectangle {
+// room short of its right, under name when it opens a group and beside face
+// when it ends one, and returns where the balloon stands. The face takes no
+// height, so a row stays as tall when the group's face leaves it for the next.
+func memberColumn(gtx C, th *ui.Theme, name string, room int, face, w layout.Widget) image.Rectangle {
 	left, top := gtx.Dp(bubbleColumn), 0
 	if name != "" {
 		g := gtx
@@ -242,7 +243,7 @@ func memberColumn(gtx C, th *ui.Theme, name string, face, w layout.Widget) image
 		off.Pop()
 	}
 	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(max(gtx.Constraints.Max.X-left-gtx.Dp(bubbleRoom), 0), gtx.Constraints.Max.Y)}
+	g.Constraints = layout.Constraints{Max: image.Pt(max(gtx.Constraints.Max.X-left-room, 0), gtx.Constraints.Max.Y)}
 	off := op.Offset(image.Pt(left, top)).Push(gtx.Ops)
 	d := bubbleBalloon(g, th, w)
 	off.Pop()
@@ -278,7 +279,7 @@ func (u *window) memberMessage(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 			if r.joined {
 				name = ""
 			}
-			box := memberColumn(gtx, th, name, face, func(gtx C) D {
+			box := memberColumn(gtx, th, name, details.room(gtx, th), face, func(gtx C) D {
 				p.source = pictureSource{files: m.Files}
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return u.quote(gtx, th.On(th.Accent), c, msgs, m) }),
@@ -291,7 +292,8 @@ func (u *window) memberMessage(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 					layout.Rigid(func(gtx C) D { return u.memberCards(gtx, th.On(th.Accent), p, key, m.Text, m.Files) }),
 				)
 			})
-			details.layout(gtx, th, cp, m.Text, box, false, over)
+			details.layout(gtx, th, cp, m.Text, box, gtx.Constraints.Max.X-box.Max.X, over,
+				func(int) int { return box.Max.X + gtx.Dp(bubbleRunGap) })
 			return D{Size: image.Pt(gtx.Constraints.Max.X, box.Max.Y)}
 		})
 	})
@@ -339,7 +341,8 @@ func (u *window) personMessage(gtx C, th *ui.Theme, p *chatPane, m api.ChannelMe
 			box := image.Rect(width, top, width, top)
 			if m.Text != "" {
 				g := gtx
-				g.Constraints = layout.Constraints{Max: image.Pt(int(float32(width)*chatUserShare), gtx.Constraints.Max.Y)}
+				share := min(int(float32(width)*chatUserShare), width-details.room(gtx, th))
+				g.Constraints = layout.Constraints{Max: image.Pt(max(share, 0), gtx.Constraints.Max.Y)}
 				rec := op.Record(gtx.Ops)
 				d := bubbleBalloon(g, th, func(gtx C) D { return u.userMarkdown(gtx, th.On(th.Accent), p, key, m.Text) })
 				call := rec.Stop()
@@ -348,7 +351,8 @@ func (u *window) personMessage(gtx C, th *ui.Theme, p *chatPane, m api.ChannelMe
 				call.Add(gtx.Ops)
 				off.Pop()
 			}
-			details.layout(gtx, th, cp, m.Text, box, true, over)
+			details.layout(gtx, th, cp, m.Text, box, box.Min.X, over,
+				func(width int) int { return box.Min.X - gtx.Dp(bubbleRunGap) - width })
 			return D{Size: image.Pt(width, box.Max.Y)}
 		})
 	})
@@ -365,16 +369,18 @@ type messageDetails struct {
 	seat   func()
 }
 
+func (d messageDetails) stamp() string { return time.Unix(d.at, 0).Format(chatClock) }
+
 // line is the role and time as one string.
 func (d messageDetails) line() string {
-	stamp := time.Unix(d.at, 0).Format(chatClock)
 	if d.role == "" {
-		return stamp
+		return d.stamp()
 	}
-	return d.role + " · " + stamp
+	return d.role + " · " + d.stamp()
 }
 
-// menu is the details as rows of the message's menu.
+// menu is the details as rows of the message's menu, which holds what the
+// strip beside the balloon has no room for.
 func (d messageDetails) menu() []ui.MenuEntry {
 	entries := []ui.MenuEntry{{Kind: ui.MenuSeparator}, {Kind: ui.MenuLabel, Label: d.line()}}
 	if d.worked != "" {
@@ -383,50 +389,98 @@ func (d messageDetails) menu() []ui.MenuEntry {
 	return entries
 }
 
-// layout floats the details and the copy button beside balloon box, over its
-// corner when the column has no room past it, so showing them moves nothing.
-// They are seen under the pointer or with the keyboard on one of them, and
-// the buttons stay laid out unseen so Tab reaches them.
-func (d messageDetails) layout(gtx C, th *ui.Theme, cp *chatCopy, text string, box image.Rectangle, person, over bool) {
-	if d.seat != nil && d.open.Clicked(gtx) {
+// The strip of a balloon's details: its padding and the space between its
+// items. The copy button's hit reaches 4 past its glyph each side, which makes
+// up the rest of the 8 around it.
+var (
+	detailPad     = ui.Space(2)
+	detailGap     = ui.Space(2)
+	detailCopyPad = ui.Space(1)
+)
+
+// labelWidth is how wide s stands in the strip.
+func labelWidth(gtx C, th *ui.Theme, s string) int {
+	g := gtx
+	g.Constraints = layout.Constraints{Max: image.Pt(math.MaxInt16, gtx.Constraints.Max.Y)}
+	probe := op.Record(gtx.Ops)
+	defer probe.Stop()
+	return th.Text(ui.TextXS, s).Layout(g).Size.X
+}
+
+// least is the width of the strip with the time and the copy button alone.
+func (d messageDetails) least(gtx C, th *ui.Theme) int {
+	return gtx.Dp(detailPad) + labelWidth(gtx, th, d.stamp()) + gtx.Dp(detailCopyPad) + gtx.Dp(chatCopyHit) + gtx.Dp(detailCopyPad)
+}
+
+// room is what the balloon leaves free beside it: the drawing's 80, or what
+// the time and the copy button take where a larger text needs more.
+func (d messageDetails) room(gtx C, th *ui.Theme) int {
+	return max(gtx.Dp(bubbleRoom), gtx.Dp(bubbleRunGap)+d.least(gtx, th))
+}
+
+// fit is which of the worked turn and then the role stand whole in free.
+func (d messageDetails) fit(gtx C, th *ui.Theme, free int) (worked, role bool) {
+	width := d.least(gtx, th)
+	if d.worked != "" {
+		width += labelWidth(gtx, th, d.worked) + gtx.Dp(detailGap)
+		if d.seat != nil {
+			width += gtx.Dp(ui.Space(0.5)) + gtx.Dp(ui.Space(3))
+		}
+		if width > free {
+			return false, false
+		}
+		worked = true
+	}
+	return worked, d.role != "" && width+labelWidth(gtx, th, d.role)+gtx.Dp(detailGap) <= free
+}
+
+// layout floats the strip beside balloon box, in the free width on that side,
+// never over the text, so showing it moves nothing: the time and the copy
+// button, the worked turn and the role where they fit. at places a strip of a
+// width on the free side. It is seen under the pointer or with the keyboard on
+// one of its buttons, which stay laid out unseen so Tab reaches them.
+func (d messageDetails) layout(gtx C, th *ui.Theme, cp *chatCopy, text string, box image.Rectangle, free int, over bool, at func(width int) int) {
+	gap := gtx.Dp(bubbleRunGap)
+	worked, role := d.fit(gtx, th, free-gap)
+	if worked && d.seat != nil && d.open.Clicked(gtx) {
 		d.seat()
 	}
-	seen := over || cp.click.Focused(gtx) || d.seat != nil && d.open.Focused(gtx)
+	seen := over || cp.click.Focused(gtx) || worked && d.seat != nil && d.open.Focused(gtx)
 	rec := op.Record(gtx.Ops)
 	g := gtx
 	g.Constraints = layout.Constraints{Max: gtx.Constraints.Max}
-	size := layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1), Left: ui.Space(2), Right: ui.Space(2)}.Layout(g, func(gtx C) D {
-		var row []layout.FlexChild
-		if seen {
-			if d.role != "" {
-				row = append(row, layout.Rigid(th.Text(ui.TextXS, d.role).Muted().Layout), ui.Gap(2))
-			}
-			row = append(row, layout.Rigid(channelStamp(th, time.Unix(d.at, 0).Format(chatClock))), ui.Gap(2))
-		}
-		if d.worked != "" {
-			row = append(row, layout.Rigid(func(gtx C) D { return headLink(gtx, th, d.open, d.worked, d.seat != nil, icChannelChevr) }), ui.Gap(2))
-		}
-		row = append(row, layout.Rigid(func(gtx C) D { return cp.button(gtx, th, text) }))
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
-	}).Size
+	pad := layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1), Left: detailPad, Right: detailCopyPad}
+	size := pad.Layout(g, func(gtx C) D { return d.items(gtx, th, cp, text, seen, worked, role) }).Size
 	call := rec.Stop()
-	gap := gtx.Dp(bubbleRunGap)
-	x := min(box.Max.X+gap, gtx.Constraints.Max.X-size.X)
-	if person {
-		x = max(box.Min.X-gap-size.X, 0)
-	}
 	y := box.Min.Y + (min(box.Dy(), gtx.Dp(bubbleFace))-size.Y)/2
-	defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt(at(size.X), y)).Push(gtx.Ops).Pop()
 	if !seen {
 		defer paint.PushOpacity(gtx.Ops, 0).Pop()
 	} else {
-		at := gtx
-		at.Constraints = layout.Exact(size)
-		ui.Fill(at, th.Popover, ui.RadiusLG)
-		ui.InsetBorder(at, size, gtx.Dp(ui.RadiusLG), th.FloatEdge())
+		g.Constraints = layout.Exact(size)
+		ui.Fill(g, th.Popover, ui.RadiusLG)
+		ui.InsetBorder(g, size, gtx.Dp(ui.RadiusLG), th.FloatEdge())
 	}
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
+}
+
+// items is the strip's row. Unseen, it lays out its buttons alone.
+func (d messageDetails) items(gtx C, th *ui.Theme, cp *chatCopy, text string, seen, worked, role bool) D {
+	var row []layout.FlexChild
+	gap := layout.Rigid(layout.Spacer{Width: detailGap}.Layout)
+	if seen {
+		if role {
+			row = append(row, layout.Rigid(th.Text(ui.TextXS, d.role).Muted().Layout), gap)
+		}
+		row = append(row, layout.Rigid(th.Text(ui.TextXS, d.stamp()).In(th.Dim()).Layout))
+	}
+	if worked {
+		row = append(row, gap, layout.Rigid(func(gtx C) D { return headLink(gtx, th, d.open, d.worked, d.seat != nil, icChannelChevr) }))
+	}
+	row = append(row, layout.Rigid(layout.Spacer{Width: detailCopyPad}.Layout),
+		layout.Rigid(func(gtx C) D { return cp.button(gtx, th, text) }))
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }
 
 // handedLine says who took the task in the balloon over it: the member's face,

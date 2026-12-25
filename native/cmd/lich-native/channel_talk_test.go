@@ -3,11 +3,14 @@ package main
 import (
 	"encoding/json"
 	"image"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // bubbleAt is a time of the day the talk tests happen on, in seconds.
@@ -226,5 +229,85 @@ func TestAHandoffToAGoneBotDrawsNoLine(t *testing.T) {
 	r.settle(t)
 	if !r.showsAll("Handed to", "Nova") {
 		t.Errorf("a closed bot's task lacks its name:\n%s", r.drawn())
+	}
+}
+
+const bubbleRole = "Reviews lich PRs through review sessions"
+
+// The details under the pointer stand beside the balloon, never over it or
+// outside the column: the time and the copy button always, then the worked
+// turn and the role, each only if it fits whole.
+func TestAMessagesDetailsNeverCoverItsBalloon(t *testing.T) {
+	medium := strings.Repeat("banner ", 13) + "left."
+	for _, tc := range []struct {
+		name, text   string
+		person       bool
+		textScale    float32
+		width        int
+		worked, role bool
+	}{
+		{name: "full width", text: bubbleLong},
+		{name: "some room", text: medium, worked: true},
+		{name: "short", text: "Done.", worked: true, role: true},
+		{name: "the person's", text: bubbleLong, person: true},
+		{name: "narrow, large text", text: bubbleLong, textScale: 1.5, width: 550},
+		{name: "the person's, narrow, large text", text: bubbleLong, person: true, textScale: 1.5, width: 550},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := bubblePost(2, "atlas", "Atlas", tc.text, bubbleAt(11, 2))
+			if tc.person {
+				msg = bubblePost(2, "", "", tc.text, bubbleAt(11, 2))
+			}
+			// the person's balloon ends at the column's right
+			msgs := []api.ChannelMessage{bubblePost(1, "", "", "Plan.", bubbleAt(11, 2)), msg}
+			if !tc.person {
+				msgs = append(msgs, api.ChannelMessage{ID: 3, Kind: api.MessageWorked, Author: "atlas", AuthorLabel: "Atlas", Seconds: 190, At: bubbleAt(11, 4)})
+			}
+			u, r := bubbleFrames(t, msgs...)
+			u.model.bots.set("", []api.Bot{{SessionID: "atlas", Role: bubbleRole, Look: "king"}})
+			if tc.width > 0 {
+				r.size.X = tc.width
+			}
+			if tc.textScale > 0 {
+				draw := r.draw
+				r.draw = func(gtx C, th *ui.Theme) {
+					gtx.Metric.PxPerSp *= tc.textScale
+					draw(gtx, th)
+				}
+			}
+			r.settle(t)
+			text := r.boundsOf(t, tc.text)
+			balloon := image.Rect(text.Min.X-12, text.Min.Y-8, text.Max.X+12, text.Max.Y+8)
+			column := r.boundsOf(t, "Plan.").Max.X + 12
+			r.hover(r.at(t, tc.text))
+			r.frame()
+			if got := r.shows("worked 3m"); got != tc.worked && !tc.person {
+				t.Errorf("worked shown = %v, want %v", got, tc.worked)
+			}
+			if got := r.shows(bubbleRole); got != tc.role {
+				t.Errorf("role shown = %v, want %v", got, tc.role)
+			}
+			stamp := r.glyph(t, "11:02")
+			copies := 0
+			for _, n := range r.nodes() {
+				b := n.Desc.Bounds
+				if b.Size() != image.Pt(20, 20) || b.Max.Y < balloon.Min.Y || b.Min.Y > balloon.Max.Y {
+					continue
+				}
+				copies++
+				switch {
+				case b.Overlaps(balloon):
+					t.Errorf("the copy button %v is over the balloon %v", b, balloon)
+				case b.Max.X > column:
+					t.Errorf("the copy button %v leaves the column at %d", b, column)
+				case tc.person && stamp.X >= balloon.Min.X, !tc.person && stamp.X <= balloon.Max.X:
+					t.Errorf("the time at %v is over the balloon %v", stamp, balloon)
+				}
+			}
+			if copies != 1 {
+				t.Errorf("%d copy buttons beside the balloon", copies)
+			}
+			writeShot(t, r, "channel-talk-details-"+strconv.Itoa(len(tc.name))+".png")
+		})
 	}
 }

@@ -2673,11 +2673,13 @@ shows whole.
 with a centred line under it, "Handed to", the member's face at 18, its name and the time; the line ends the group. A task handed to a bot since deleted has no
 name left and draws no line.
 
-**A balloon's details** are its author's role, its time, "worked *3m* ›" when it ends a turn (`workedOn`; a click
-opens the seat) and the copy button, in a popover-toned strip with the float edge beside the balloon (at its left
-for the person's), over its corner where the column has no room past it, so showing them moves nothing. They show
-under the pointer or while the keyboard is on one of the two buttons, which stay laid out unseen for Tab. The
-message's menu says the role and time as a label and has the worked row.
+**A balloon's details** show beside it, to its right (to its left for the person's), never over its text or past its
+top: a popover-toned strip with the float edge, `TextXS`, 8 between items, that moves nothing. Only what stands whole
+in the free width is in it, nothing cut: the time (the time line's face) and the copy button always, "worked *3m* ›"
+(`workedOn`; a click opens the seat) when it fits, the author's role last. A member's balloon stops 80 short of the
+column's right, or as far as the time and copy button take where a larger text needs more (`messageDetails.room`).
+The strip shows under the pointer or while the keyboard is on one of its buttons, which stay laid out unseen for Tab.
+The message's menu always has the role and time as a label, and the worked row with the same click.
 
 **A reply** draws the message it answers inside its balloon, over its text (`channel_quote.go`): the bar of a quote
 in a message, the author in semibold ("You" for the person) and the text, muted, two lines at most, broken between
@@ -2703,6 +2705,7 @@ the balloons' column, 12 under what is over it: `clock` and "*name* is waiting f
 its agent says, a chevron, the whole row opening the seat. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
 the earliest woken first (`channel_live.go`): a balloon with its step, its look playing its seat's state beside it,
 going on the member's group when the last message is its own. The step is in the chat's running-call words, shimmering,
+at the messages' `TextSM`, its time alone at `TextXS` on the same baseline,
 with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children
 work). Under it a 28dp `NavRow` per session the seat opened that still works or waits, its mark on the balloon's text and its
 fill reaching 8 past it: the name in
