@@ -2445,7 +2445,7 @@ one with no words. The page opens on the newest four, so a busy day does not pus
 the name and, muted, how it ended when not well; model · effort · how long at the right of the line, or under it where the name would be cut (what came from the provider's default left out, with
 its separator), and Open in chat `VariantSecondary` `xs` while the session it ran in is there. One run is open at a time, and it stays shown.
 **Routines** is a 44dp `NavRow` a routine: `repeat`, `clock` or the event's glyph, the name over its schedule as one sentence ("Every 30m, weekdays, 09:00 to 18:00", `routineSentence`) and "added by" muted in `Text2XS`, the next run in muted mono `Text2XS` ("in *12m*", "14:30", "tomorrow *09:00*"; "running" while it runs, "Waiting for you" while that run does, "paused" while the bot is), no button, no switch and no menu; a click opens its page. One switched off reads "off" there, its name in `th.Dim` and its glyph and sentence in `th.Faint`. Add routine ghost `xs` closes the section.
-**Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (`messages-square`, the name in medium, "worked *3m* · *11:06*" from its latest worked
+**Channels**, only while the bot is in any, is a 28dp `NavRow` a channel (its members' faces, the sidebar's channel picture at 24, the name in medium, "worked *3m* · *11:06*" from its latest worked
 line or "asleep" while its seat's process is stopped, the seat's corner, a chevron) that opens its seat.
 
 **Secrets** (`bot_tab_secrets.go`), in the settings between MCP servers and What it knows: a 32dp `NavRow` a secret,

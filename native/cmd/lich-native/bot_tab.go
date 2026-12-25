@@ -52,6 +52,7 @@ type botTab struct {
 	// as read, seatOf the member a seat session answers for, open puts a
 	// session on the stage and corner draws a session's status.
 	channels   func(id string) []api.Channel
+	looks      func(api.Channel) []string
 	thread     func(channelID string) ([]api.ChannelMessage, bool)
 	readThread func(channelID string)
 	seatOf     func(id string) (api.Channel, api.ChannelMember, bool)

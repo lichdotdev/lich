@@ -392,3 +392,17 @@ func TestUntouchedFieldKeepsWhatTheAgentSet(t *testing.T) {
 		t.Fatalf("sent %q, want only %q", got, want)
 	}
 }
+
+// A channel on the Bot tab is named by its members' faces, as in the sidebar.
+func TestASeatRowWearsItsChannelsFaces(t *testing.T) {
+	tab, rig, _ := pageRig(t, image.Pt(484, 1000), api.Bot{SessionID: "s1", Role: "Team lead", Look: "king"})
+	launch := api.Channel{ID: "c1", Name: "launch", Members: []api.ChannelMember{{SessionID: "s1"}, {SessionID: "s2"}}}
+	tab.channels = func(string) []api.Channel { return []api.Channel{launch} }
+	tab.thread = func(string) ([]api.ChannelMessage, bool) { return nil, true }
+	var worn []string
+	tab.looks = func(c api.Channel) []string { worn = append(worn, c.ID); return []string{"king", "smith"} }
+	rig.frame()
+	if !rig.shows("launch") || !slices.Contains(worn, "c1") {
+		t.Errorf("the row asked the faces of %q:\n%s", worn, rig.drawn())
+	}
+}

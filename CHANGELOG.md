@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Group titles read in sentence case.** Settings, pull requests, the palette, sidebar search, the Bot tab, hotkeys, Usage and the new tab page no longer write them in capitals.
+- **Channels in the Bot tab show their members' faces.** They are the same picture the sidebar gives each channel.
 - **Every usage gauge is one continuous bar.** The context balloon, a provider's plan in Settings and the account's usage no longer draw segments, and a chat being compacted shows a stretch running along the bar.
 - **The message box keeps what is running above it in one place, and its menus say more.** The usage limit, tasks, subagents, commands, sessions it opened and queued messages share one panel over the box. The mode menu says what each mode does on your agent, where lich knows or the agent says.
 - **The Welcome puts the agents you already have first.** An agent that signs in through a terminal says when it will, and the button reads Skip for now until one is ready.
