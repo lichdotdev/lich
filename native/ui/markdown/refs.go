@@ -22,6 +22,10 @@ type Refs struct {
 	Open func(number int)
 	Tip  func(gtx C, th *ui.Theme, number int) D
 	Root *ui.Root
+	// Home is the checkout's repository as "owner/repo", "" for one with none
+	// on GitHub, and whether it was read yet. Asked only of a body that writes
+	// an issue's or a pull request's address.
+	Home func() (repo string, known bool)
 	// Version is what Look answers from: a body marks its numbers again when
 	// it changes.
 	Version any

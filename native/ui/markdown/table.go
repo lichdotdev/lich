@@ -11,6 +11,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/text"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/x/richtext"
@@ -34,20 +35,21 @@ type markdownTable struct {
 }
 
 // renderTable renders each cell as Markdown, a short row padded to the
-// header's columns; the header is mdProse's th, font-medium in the
-// foreground.
+// header's columns; the header is muted and smaller, and each column is
+// aligned as the delimiter row says.
 func renderTable(th *ui.Theme, source []byte, table *extast.Table) *markdownTable {
 	t := &markdownTable{}
 	for row := table.FirstChild(); row != nil; row = row.NextSibling() {
 		_, header := row.(*extast.TableHeader)
 		fg := markdownProseColor(th)
 		if header {
-			fg = th.Foreground
+			fg = th.MutedForeground
 		}
 		cells := make([]*markdownCell, 0, len(table.Alignments))
 		for cell := row.FirstChild(); cell != nil; cell = cell.NextSibling() {
 			content := renderNode(th, source, cell, fg)
 			if header {
+				content.resize(smallSize)
 				for i := range content.spans {
 					content.spans[i].Font.Weight = font.Medium
 				}
@@ -59,17 +61,30 @@ func renderTable(th *ui.Theme, source []byte, table *extast.Table) *markdownTabl
 		}
 		for column, cell := range cells {
 			cell.table, cell.row, cell.column = t, len(t.rows), column
+			if column < len(table.Alignments) {
+				cell.align = columnAlignment(table.Alignments[column])
+			}
 		}
 		t.rows = append(t.rows, cells)
 	}
 	return t
 }
 
+func columnAlignment(a extast.Alignment) text.Alignment {
+	switch a {
+	case extast.AlignRight:
+		return text.End
+	case extast.AlignCenter:
+		return text.Middle
+	}
+	return text.Start
+}
+
 // markdownUnbounded is the width a cell is measured at for its natural size.
 const markdownUnbounded = 1 << 20
 
-// layout is mdProse's table: w-max up to the column's width, px-2 py-1
-// cells, a 1px border around each. A table wider than the column shares the
+// layout is the table as wide as its columns up to the body's width, no box
+// around it and a hairline between its rows. A table wider than the column shares the
 // room out by each column's natural width, and its cells wrap; one whose
 // words alone do not fit is clipped to the column and scrolls sideways.
 func (t *markdownTable) layout(gtx C, th *ui.Theme, l Links) D {
@@ -102,59 +117,72 @@ func (t *markdownTable) layout(gtx C, th *ui.Theme, l Links) D {
 	return D{Size: image.Pt(room, view.Y+gtx.Dp(tableBarGap)+d.Size.Y)}
 }
 
-// tableBarGap keeps a scrolling table's bar off its bottom border.
+// tableBarGap keeps a scrolling table's bar off its last row.
 var tableBarGap = ui.Space(1)
+
+// A table's row, at least this tall with this much over and under its text,
+// and the room between two columns.
+var (
+	tableRow       = ui.Space(8)
+	tableRowPad    = ui.Space(1)
+	tableColumnGap = ui.Space(6)
+)
 
 // layoutGrid draws the table at its columns' widths, which may be wider than
 // the column it is in.
 func (t *markdownTable) layoutGrid(gtx C, th *ui.Theme, l Links) D {
-	padX, padY, line := gtx.Dp(ui.Space(2)), gtx.Dp(ui.Space(1)), gtx.Dp(1)
+	gap, padY, line := gtx.Dp(tableColumnGap), gtx.Dp(tableRowPad), gtx.Dp(1)
 	columns := len(t.rows[0])
-	t.measure(gtx, th, padX)
-	widths := fitColumns(t.natural, t.minimum, gtx.Constraints.Max.X-(columns+1)*line)
-	width := (columns + 1) * line
+	t.measure(gtx, th, gap)
+	widths := fitColumns(t.natural, t.minimum, gtx.Constraints.Max.X)
+	width := 0
 	for _, w := range widths {
 		width += w
 	}
-	edges := []int{0}
-	y := line
-	for _, row := range t.rows {
+	var edges []int
+	y := 0
+	for r, row := range t.rows {
 		calls := make([]op.CallOp, len(row))
 		height := 0
 		for c, cell := range row {
 			macro := op.Record(gtx.Ops)
 			g := gtx
-			g.Constraints = layout.Constraints{Max: image.Pt(max(widths[c]-2*padX, 0), markdownUnbounded)}
+			inner := max(widths[c]-columnGap(c, columns, gap), 0)
+			g.Constraints = layout.Constraints{Min: image.Pt(inner, 0), Max: image.Pt(inner, markdownUnbounded)}
 			height = max(height, cell.layout(g, th, l).Size.Y)
 			calls[c] = macro.Stop()
 		}
-		x := line
+		tall := max(height+2*padY, gtx.Dp(tableRow))
+		x := 0
 		for c := range row {
-			stack := op.Offset(image.Pt(x+padX, y+padY)).Push(gtx.Ops)
+			stack := op.Offset(image.Pt(x, y+(tall-height)/2)).Push(gtx.Ops)
 			calls[c].Add(gtx.Ops)
 			stack.Pop()
-			x += widths[c] + line
+			x += widths[c]
 		}
-		y += height + 2*padY
-		edges = append(edges, y)
-		y += line
+		y += tall
+		if r < len(t.rows)-1 {
+			edges = append(edges, y)
+			y += line
+		}
 	}
-	border := th.Over(th.Border)
+	hairline := th.Over(th.Border)
 	for _, e := range edges {
-		paint.FillShape(gtx.Ops, border, clip.Rect(image.Rect(0, e, width, e+line)).Op())
-	}
-	x := 0
-	for c := 0; c <= columns; c++ {
-		paint.FillShape(gtx.Ops, border, clip.Rect(image.Rect(x, 0, x+line, y)).Op())
-		if c < columns {
-			x += line + widths[c]
-		}
+		paint.FillShape(gtx.Ops, hairline, clip.Rect(image.Rect(0, e, width, e+line)).Op())
 	}
 	return D{Size: image.Pt(width, y)}
 }
 
+// columnGap is the room after column c: none after the last.
+func columnGap(c, columns, gap int) int {
+	if c == columns-1 {
+		return 0
+	}
+	return gap
+}
+
 // measure takes the columns' widths again when the metric changed.
-func (t *markdownTable) measure(gtx C, th *ui.Theme, padX int) {
+func (t *markdownTable) measure(gtx C, th *ui.Theme, gap int) {
 	if t.natural != nil && t.metric == gtx.Metric {
 		return
 	}
@@ -162,8 +190,9 @@ func (t *markdownTable) measure(gtx C, th *ui.Theme, padX int) {
 	t.natural, t.minimum, t.metric = make([]int, columns), make([]int, columns), gtx.Metric
 	for _, row := range t.rows {
 		for c, cell := range row {
-			t.natural[c] = max(t.natural[c], measureCell(gtx, th, cell)+2*padX)
-			t.minimum[c] = max(t.minimum[c], longestWord(gtx, th, cell)+2*padX)
+			pad := columnGap(c, columns, gap)
+			t.natural[c] = max(t.natural[c], measureCell(gtx, th, cell)+pad)
+			t.minimum[c] = max(t.minimum[c], longestWord(gtx, th, cell)+pad)
 		}
 	}
 }
@@ -171,6 +200,8 @@ func (t *markdownTable) measure(gtx C, th *ui.Theme, padX int) {
 // measureCell is the cell's width on one line, laid out where nothing sees
 // it.
 func measureCell(gtx C, th *ui.Theme, cell *markdownCell) int {
+	cell.unfit()
+	cell.fitted.width = 0
 	return measureSpans(gtx, th, &cell.state, cell.spans)
 }
 
@@ -179,11 +210,19 @@ func measureCell(gtx C, th *ui.Theme, cell *markdownCell) int {
 func longestWord(gtx C, th *ui.Theme, cell *markdownCell) int {
 	var scratch richtext.InteractiveText
 	widest := 0
-	for _, span := range cell.spans {
+	for i, span := range cell.spans {
+		room := 0
+		if i < len(cell.code) && cell.code[i] {
+			// inline code's ground goes where its word goes
+			room = 2 * gtx.Sp(codePad)
+			if cell.decor[i].icon != nil {
+				room += gtx.Sp(markSize + markGap)
+			}
+		}
 		for word := range strings.FieldsSeq(span.Content) {
 			alone := span.DeepCopy()
 			alone.Content = word
-			widest = max(widest, measureSpans(gtx, th, &scratch, []richtext.SpanStyle{alone}))
+			widest = max(widest, measureSpans(gtx, th, &scratch, []richtext.SpanStyle{alone})+room)
 		}
 	}
 	return widest

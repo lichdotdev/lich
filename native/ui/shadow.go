@@ -57,6 +57,9 @@ func (e Elevation) on(th *Theme) []BoxShadow {
 	return e.dark
 }
 
+// IsLight is isLight for a package that draws its own tint.
+func (th *Theme) IsLight() bool { return isLight(th) }
+
 // isLight reports a theme whose Background reads as light.
 func isLight(th *Theme) bool { return toOKLab(th.Background)[0] > lightGroundL }
 

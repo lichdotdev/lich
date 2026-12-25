@@ -3,6 +3,7 @@ package markdown
 import (
 	"image"
 	"slices"
+	"strings"
 	"testing"
 
 	"gioui.org/gpu/headless"
@@ -88,17 +89,19 @@ func TestEveryWebLinkWearsAMark(t *testing.T) {
 func TestTheMarkHasRoomBeforeItsText(t *testing.T) {
 	blocks := renderBlocks(markdownTheme(), "[repo](https://github.com/a/b) and `x/y.go`")
 	var spans []richtext.SpanStyle = blocks[0].prose.spans
-	var link, code string
+	var link string
+	var lead richtext.SpanStyle
 	for i, d := range blocks[0].prose.decor {
 		if d.icon == icGitHub {
 			link = spans[i].Content
 		}
 		if d.icon == icFile {
-			code = spans[i].Content
+			lead = spans[i-1]
 		}
 	}
-	if link != linkIconRoom+"repo" || code != codeIconRoom+"x/y.go\u00a0\u2060" {
-		t.Errorf("link %q, code %q: want the room before each", link, code)
+	// the room before a path in code is a span of its own, sized in width
+	if link != linkIconRoom+"repo" || strings.Trim(lead.Content, linkIconRoom) != "" || lead.Content == "" {
+		t.Errorf("link %q, code %q: want the room before each", link, lead.Content)
 	}
 }
 
@@ -186,18 +189,18 @@ func codeGround(t *testing.T, src string, w int) []int {
 	t.Helper()
 	th := markdownTheme()
 	cell := renderBlocks(th, src)[0].prose
+	fitMarks(th.Shaper, []markdownBlock{{prose: cell}})
 	gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(w, 400)}}
+	cell.fitStruts(gtx, th.Shaper)
 	var widths []int
-	styledFrom(th, cell).Layout(gtx, func(_ layout.Context, i int, dims layout.Dimensions) {
-		if cell.code[i] && dims.Size.X > 0 {
-			widths = append(widths, dims.Size.X)
-		}
-	})
+	for _, r := range cell.codeGrounds(cell.geometry(gtx, th.Shaper).boxes) {
+		widths = append(widths, r.Dx())
+	}
 	return widths
 }
 
-// The room after inline code is a no-break space, whitespace the wrapper lets
-// hang past the line's end at no width when the code ends a line just short of it.
+// The ground keeps both its rooms wherever the line ends: the code goes down
+// whole rather than leave one behind.
 func TestInlineCodeKeepsItsRoomAtTheEndOfALine(t *testing.T) {
 	const src = "dar checkout na `main`"
 	want := codeGround(t, src, 400)

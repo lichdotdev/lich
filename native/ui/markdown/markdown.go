@@ -82,6 +82,8 @@ type markdownBlock struct {
 	// quote draws the prose behind a bar, a blockquote; panel draws it on a
 	// fill of its own, a code block.
 	quote, panel bool
+	// nowrap is a panel of a named language: its lines scroll sideways.
+	nowrap bool
 	// alert is the kind of GitHub alert a quote is, noAlert for a quote.
 	alert Alert
 	// code is a panel's code as written, and copy its copy button.
@@ -110,6 +112,16 @@ type markdownCell struct {
 	// tips is the tooltip of each span that opens something.
 	tips  []ui.Tooltip
 	state richtext.InteractiveText
+	// align is a table cell's column alignment.
+	align text.Alignment
+	// view is the stretch of the cell a panel scrolled sideways shows, empty
+	// for a cell that shows whole.
+	view struct{ min, max int }
+	// fitted is the room the struts were last placed for.
+	fitted struct {
+		width  int
+		metric unit.Metric
+	}
 	// lineHeight is the line height scale, LineHeightScale when 0.
 	lineHeight float32
 	// sel is the cell's selection, nil for text no selection is made in.
@@ -354,12 +366,13 @@ func (b markdownBlock) layout(gtx C, th *ui.Theme, l Links) D {
 
 func (c *markdownCell) layout(gtx C, th *ui.Theme, l Links) D {
 	c.laid.constraints, c.laid.metric = gtx.Constraints, gtx.Metric
+	c.fitStruts(gtx, th.Shaper)
 	c.selectEvents(gtx, th, l)
 	if c.sel != nil {
 		c.sel.keep = image.Rectangle{}
 	}
 	style := richtext.Text(&c.state, th.Shaper, c.spans...)
-	style.LineHeight, style.LineHeightScale = c.lineSize(), c.lineHeightScale()
+	style.LineHeight, style.LineHeightScale, style.Alignment = c.lineSize(), c.lineHeightScale(), c.align
 	m := op.Record(gtx.Ops)
 	c.decorate(gtx, th, l)
 	c.paintMarks(gtx, th, l)

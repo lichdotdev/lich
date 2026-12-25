@@ -110,6 +110,8 @@ func TestOnlyCodeTheListingFindsWearsAPathMark(t *testing.T) {
 	} {
 		cache := Cache{}
 		c := cache.text(markdownTheme(), "k", src, Links{Paths: paths}, inlineLook).blocks[0].prose
+		// the room of code that wears no mark
+		plainRoom := Cache{}.text(markdownTheme(), "p", "`a b`", Links{}, inlineLook).blocks[0].prose.spans[1].Content
 		got := ""
 		for i, d := range c.decor {
 			switch d.icon {
@@ -118,7 +120,7 @@ func TestOnlyCodeTheListingFindsWearsAPathMark(t *testing.T) {
 			case icFolder:
 				got = "folder"
 			}
-			if d.icon == nil && strings.HasPrefix(c.spans[i].Content, codeIconRoom) {
+			if d.room == roomLead && c.decor[i+1].icon == nil && c.spans[i].Content != plainRoom {
 				t.Errorf("%q: span %d keeps the mark's room with no mark", src, i)
 			}
 		}

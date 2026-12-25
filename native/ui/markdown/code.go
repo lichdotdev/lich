@@ -17,15 +17,30 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-const markdownCodeBackgroundMix = 0.1
+// The share of Foreground over Background that is code's ground. A light
+// theme's is the smaller: at a dark one's, the comments and numbers of a light
+// syntax palette fall under 4.5:1.
+const (
+	markdownCodeBackgroundMix      = 0.1
+	markdownCodeBackgroundMixLight = 0.05
+)
 
 // codeFill is the ground of code, inline or in a block.
 func codeFill(th *ui.Theme) color.NRGBA {
-	return ui.MixOKLab(th.Background, th.Foreground, markdownCodeBackgroundMix)
+	mix := markdownCodeBackgroundMix
+	if th.IsLight() {
+		mix = markdownCodeBackgroundMixLight
+	}
+	return ui.MixOKLab(th.Background, th.Foreground, mix)
 }
 
-// codePanelPad is DESIGN.md's padding of a code block.
-var codePanelPad = ui.Space(2)
+// codePanelPad is DESIGN.md's padding of a code block; codeBarGap and
+// codeBarBelow the room over and under the bar of one that scrolls sideways.
+var (
+	codePanelPad = ui.Space(3)
+	codeBarGap   = ui.Space(1)
+	codeBarBelow = ui.Space(1.5)
+)
 
 // codeShown is the lines a code block shows before its "Show N more lines",
 // as an edit's diff in the chat does.
@@ -44,7 +59,11 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 	fill := codeFill(th)
 	macro := op.Record(gtx.Ops)
 	inner := gtx
-	inner.Constraints.Max.X = max(width-3*pad-side, 0)
+	room := max(width-3*pad-side, 0)
+	inner.Constraints.Max.X = room
+	if b.nowrap {
+		inner.Constraints.Max.X = markdownUnbounded
+	}
 	stack := op.Offset(image.Pt(pad, pad)).Push(gtx.Ops)
 	d := c.layout(inner, th.On(fill), l)
 	stack.Pop()
@@ -61,6 +80,20 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 		view.Max.Y = pad + c.glyphsEnd(inner, th.Shaper, codeShown)
 	}
 	size := image.Pt(width, height+2*pad)
+	// across is how far the lines can scroll sideways
+	across := 0
+	if b.nowrap {
+		across = max(d.Size.X-room, 0)
+	}
+	bar := th.ThinScrollbar(&state.xbar)
+	if across > 0 {
+		size.Y += gtx.Dp(codeBarGap) + gtx.Dp(bar.Width()) + gtx.Dp(codeBarBelow) - pad
+	}
+	x := state.scrollAcross(gtx, across)
+	c.view.min, c.view.max = 0, 0
+	if across > 0 {
+		c.view.min, c.view.max = x, x+width-pad
+	}
 	offset := 0
 	if folded {
 		offset = state.scrollFolded(gtx, d.Size.Y, height)
@@ -73,7 +106,11 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 		c.sel.bounds.Min.Y = max(c.sel.bounds.Min.Y, view.Min.Y-pad+offset)
 		c.sel.bounds.Max.Y = min(c.sel.bounds.Max.Y, view.Max.Y-pad+offset)
 	}
-	panel := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusSM)).Push(gtx.Ops)
+	panel := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops)
+	if across > 0 {
+		// under the text, so a press on it still selects
+		state.across.Add(gtx.Ops)
+	}
 	paint.ColorOp{Color: fill}.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
 	// a folded block's padding shows none of the line under its last, nor,
@@ -81,15 +118,24 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 	shown := clip.Rect(view).Push(gtx.Ops)
 	shift := op.Offset(image.Pt(0, -offset)).Push(gtx.Ops)
 	b.paintDiffRows(gtx, th, fill, tops, pad, width)
+	side2 := op.Offset(image.Pt(-x, 0)).Push(gtx.Ops)
 	text.Add(gtx.Ops)
+	side2.Pop()
 	shift.Pop()
 	shown.Pop()
 	if folded {
-		state.layoutBar(gtx, th, size, pad, d.Size.Y, height)
+		state.layoutBar(gtx, th, image.Pt(width, height+2*pad), pad, d.Size.Y, height)
+	}
+	if across > 0 {
+		state.layoutAcross(gtx, &bar, image.Pt(pad, pad+view.Dy()-2*pad+gtx.Dp(codeBarGap)), width-2*pad, x, across)
 	}
 	panel.Pop()
 	line := int(float32(gtx.Sp(c.lineSize())) * markdownCodeLineHeightScale)
-	state.layout(gtx, th, b.code, size, image.Pt(width-pad-side, pad+(line-side)/2))
+	under := color.NRGBA{}
+	if across > 0 {
+		under = fill
+	}
+	state.layout(gtx, th, b.code, size, image.Pt(width-pad-side, pad+(line-side)/2), under)
 	if hidden <= 0 {
 		return D{Size: size}
 	}
@@ -123,6 +169,26 @@ func (c *codePanel) layoutBar(gtx C, th *ui.Theme, size image.Point, pad, total,
 	start := float32(c.offset) / float32(total)
 	bar.Layout(g, layout.Vertical, start, start+float32(shown)/float32(total))
 	c.offset += int(bar.ScrollDistance() * float32(total))
+}
+
+// scrollAcross moves a block's lines sideways by the wheel, at most across,
+// and reports how far along they are. It takes no vertical wheel, which goes
+// on scrolling the conversation.
+func (c *codePanel) scrollAcross(gtx C, across int) int {
+	c.x += c.across.Update(gtx.Metric, gtx.Source, gtx.Now, gesture.Horizontal,
+		pointer.ScrollRange{Min: -c.x, Max: across - c.x}, pointer.ScrollRange{})
+	c.x = min(max(c.x, 0), across)
+	return c.x
+}
+
+// layoutAcross draws the sideways bar, width long, at at.
+func (c *codePanel) layoutAcross(gtx C, bar *ui.ScrollbarStyle, at image.Point, width, x, across int) {
+	g := gtx
+	g.Constraints = layout.Exact(image.Pt(width, gtx.Dp(bar.Width())))
+	defer op.Offset(at).Push(gtx.Ops).Pop()
+	total := float32(across + width)
+	bar.Layout(g, layout.Horizontal, float32(x)/total, float32(x+width)/total)
+	c.x += int(bar.ScrollDistance() * total)
 }
 
 // paintDiffRows tints the added and removed lines of a diff block across the

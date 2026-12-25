@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"gioui.org/font"
+	"gioui.org/unit"
 	"gioui.org/x/richtext"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -24,7 +25,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-var markdownParser = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Linkify, extension.TaskList)).Parser()
+var markdownParser = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Linkify, extension.TaskList, extension.Strikethrough)).Parser()
 
 // renderBlocks is renderLook for Markdown inside a screen.
 func renderBlocks(th *ui.Theme, src string) []markdownBlock {
@@ -84,7 +85,10 @@ func renderBlock(th *ui.Theme, source []byte, n ast.Node, fg color.NRGBA) (markd
 			cell = renderNode(th, source, n, fg)
 		}
 		cell.lineHeight = markdownCodeLineHeightScale
-		return markdownBlock{prose: cell, panel: true, code: rawCode(source, n), copy: new(codePanel), diff: tones}, len(cell.spans) > 0
+		cell.resize(ui.TextSM)
+		fenced, ok := n.(*ast.FencedCodeBlock)
+		nowrap := ok && len(fenced.Language(source)) > 0
+		return markdownBlock{prose: cell, panel: true, nowrap: nowrap, code: rawCode(source, n), copy: new(codePanel), diff: tones}, len(cell.spans) > 0
 	default:
 		cell := renderNode(th, source, n, fg)
 		return markdownBlock{prose: cell}, len(cell.spans) > 0
@@ -141,6 +145,10 @@ type spanWriter struct {
 	lists         []*ast.List
 	index         []int
 	headingWeight font.Weight
+	// codeIcon is the link's mark held for the inline code being written.
+	codeIcon *icons.Icon
+	// struck counts the ~~ the text stands in.
+	struck int
 	// itemStart holds a list item's marker as the last span, so the item's
 	// first paragraph opens on the marker's line.
 	itemStart bool
@@ -159,9 +167,12 @@ func renderNode(th *ui.Theme, source []byte, n ast.Node, fg color.NRGBA) *markdo
 func (w *spanWriter) emit(s string) {
 	span := w.cur.DeepCopy()
 	span.Content = s
+	d := decoration{struck: w.struck > 0}
+	if d.struck && w.url == "" {
+		span.Color = w.th.MutedForeground
+	}
 	w.spans = append(w.spans, span)
 	w.code = append(w.code, w.inlineCode)
-	var d decoration
 	if w.url != "" {
 		d.url, d.target = w.url, w.targets
 	}
@@ -178,9 +189,35 @@ func (w *spanWriter) endsWith(suffix string) bool {
 	return len(w.spans) == 0 || w.itemStart || strings.HasSuffix(w.spans[len(w.spans)-1].Content, suffix)
 }
 
+// room adds a span of room around inline code, which no copy takes.
+func (w *spanWriter) room(kind roomKind, content string, size unit.Sp) {
+	span := w.cur.DeepCopy()
+	span.Content, span.Size = content, size
+	// the strut in prose's font, so the line keeps prose's baseline
+	code := kind != roomStrut
+	if code {
+		span.Font.Typeface = w.th.Mono
+	} else {
+		span.Font.Typeface = w.th.Sans
+	}
+	d := decoration{room: kind, url: w.url, lead: utf8.RuneCountInString(content)}
+	if kind == roomTrail {
+		d.lead, d.trail = 0, d.lead
+	}
+	if w.url != "" {
+		d.target = w.targets
+	}
+	w.spans, w.code, w.decor = append(w.spans, span), append(w.code, code), append(w.decor, d)
+	w.itemStart = false
+}
+
 // newline ends the line the last span is on.
 func (w *spanWriter) newline() {
-	if !w.endsWith("\n") {
+	switch {
+	case w.endsWith("\n"):
+	case w.decor[len(w.decor)-1].room != roomNone:
+		w.emit("\n")
+	default:
 		w.spans[len(w.spans)-1].Content += "\n"
 	}
 }
@@ -233,7 +270,12 @@ func (w *spanWriter) visit(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		return ast.WalkSkipChildren, nil
 	case *ast.CodeSpan:
 		w.codeSpan(entering)
-		w.monospace(entering)
+	case *extast.Strikethrough:
+		if entering {
+			w.struck++
+		} else {
+			w.struck--
+		}
 	case *ast.Emphasis:
 		w.emphasis(n, entering)
 	case *ast.Link:
@@ -257,33 +299,38 @@ func (w *spanWriter) visit(n ast.Node, entering bool) (ast.WalkStatus, error) {
 	return ast.WalkContinue, nil
 }
 
+// codeSpan writes inline code between two rooms of its ground, the first
+// behind a strut that gives the line prose's height.
 func (w *spanWriter) codeSpan(entering bool) {
 	if entering {
+		// a link that opens on code wears its mark inside the code's ground
+		w.codeIcon, w.linkIcon = w.linkIcon, nil
+		size := codeSpanSize(w.cur.Size)
+		w.room(roomStrut, strut, w.cur.Size)
+		w.room(roomLead, linkIconRoom, size)
 		w.codeStart = len(w.spans)
 		w.inlineCode = true
+		w.cur.Font.Typeface, w.cur.Size = w.th.Mono, size
 		return
 	}
 	if w.codeStart < len(w.spans) {
-		prefix := "\u00a0"
 		var code strings.Builder
 		for _, s := range w.spans[w.codeStart:] {
 			code.WriteString(s.Content)
 		}
+		if d := &w.decor[w.codeStart]; w.codeIcon != nil {
+			d.icon, d.tone = w.codeIcon, iconLink
+		}
 		path, line := splitLine(code.String())
 		if icon := pathIcon(path); icon != nil && w.url == "" {
-			// A path wears the mark of a file or a folder in the room of two
-			// of the mono face's cells.
-			prefix = codeIconRoom
+			// A path wears the mark of a file or a folder in its room.
 			w.targets++
 			d := &w.decor[w.codeStart]
 			d.icon, d.tone, d.path, d.line, d.target = icon, iconMuted, path, line, w.targets
 		}
-		w.spans[w.codeStart].Content = prefix + w.spans[w.codeStart].Content
-		w.decor[w.codeStart].lead += utf8.RuneCountInString(prefix)
-		last := len(w.spans) - 1
-		w.spans[last].Content += codeTrailRoom
-		w.decor[last].trail += utf8.RuneCountInString(codeTrailRoom)
+		w.room(roomTrail, linkIconRoom, w.cur.Size)
 	}
+	w.cur.Font.Typeface, w.cur.Size = w.th.Sans, w.cur.Size*BodySize/smallSize
 	w.inlineCode = false
 }
 

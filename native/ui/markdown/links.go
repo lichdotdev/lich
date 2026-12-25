@@ -128,7 +128,11 @@ func nameLinks(th *ui.Theme, blocks []markdownBlock, l Links) {
 	if l.Paths != nil {
 		namePaths(th, blocks, l.Paths)
 	}
-	eachCell(blocks, func(c *markdownCell) { c.nameAddresses(l.Root != nil) })
+	var home func() (string, bool)
+	if l.Refs != nil {
+		home = l.Refs.Home
+	}
+	eachCell(blocks, func(c *markdownCell) { c.nameAddresses(l.Root != nil, home) })
 }
 
 // namedPath is a linked path as it is drawn.
@@ -149,9 +153,7 @@ func namePaths(th *ui.Theme, blocks []markdownBlock, paths *Paths) {
 				continue
 			}
 			if !paths.Link(d.path) {
-				c.spans[i].Content = "\u00a0" + strings.TrimPrefix(c.spans[i].Content, codeIconRoom)
 				d.icon, d.path, d.line, d.target = nil, "", "", 0
-				d.lead--
 				continue
 			}
 			p := namedPath{full: strings.TrimSuffix(d.path, "/"), dir: strings.HasSuffix(d.path, "/")}
@@ -168,9 +170,10 @@ func namePaths(th *ui.Theme, blocks []markdownBlock, paths *Paths) {
 		}
 	})
 	eachCell(blocks, func(c *markdownCell) {
-		for i, v := range slices.Backward(c.decor) {
+		for i := len(c.decor) - 1; i >= 0; i-- {
+			v := c.decor[i]
 			p, ok := found[v.path]
-			if !ok {
+			if !ok || !c.code[i] {
 				continue
 			}
 			label := p.full
@@ -180,9 +183,20 @@ func namePaths(th *ui.Theme, blocks []markdownBlock, paths *Paths) {
 					label = path.Join(path.Base(path.Dir(p.full)), base)
 				}
 			}
+			// the name takes no ground: the rest of its code and its rooms go
+			c.drop(i+1, c.trailOf(i)+1)
+			c.drop(i-2, i)
+			i -= 2
 			c.namePath(th, i, label, p.dir)
 		}
 	})
+}
+
+// drop takes spans from to to out of the cell.
+func (c *markdownCell) drop(from, to int) {
+	c.spans = slices.Delete(c.spans, from, to)
+	c.code = slices.Delete(c.code, from, to)
+	c.decor = slices.Delete(c.decor, from, to)
 }
 
 // namePath draws span i, a linked path, as label in the text's own font with
@@ -190,7 +204,7 @@ func namePaths(th *ui.Theme, blocks []markdownBlock, paths *Paths) {
 func (c *markdownCell) namePath(th *ui.Theme, i int, label string, dir bool) {
 	d := &c.decor[i]
 	s := &c.spans[i]
-	s.Content = linkIconRoom + label
+	s.Content, s.Size = linkIconRoom+label, s.Size*BodySize/smallSize
 	s.Font = font.Font{Typeface: th.Sans, Style: s.Font.Style, Weight: font.Medium}
 	s.Color = th.Foreground
 	c.code[i] = false
@@ -213,7 +227,7 @@ func (c *markdownCell) namePath(th *ui.Theme, i int, label string, dir bool) {
 // nameAddresses draws each link whose text is itself an address as
 // addressText: of the text where it names the link's own page, of the link
 // where it names another, so what is read is where a click goes.
-func (c *markdownCell) nameAddresses(cut bool) {
+func (c *markdownCell) nameAddresses(cut bool, home func() (string, bool)) {
 	for i := 0; i < len(c.decor); i++ {
 		d := c.decor[i]
 		if d.url == "" {
@@ -235,15 +249,60 @@ func (c *markdownCell) nameAddresses(cut bool) {
 		case strings.HasPrefix(d.url, "http"):
 			shown = addressText(d.url, cut)
 		}
+		if cut {
+			if short := otherRepo(d.url, home); short != "" && (sameAddress(text, d.url) || strings.HasPrefix(d.url, "http")) {
+				shown = short
+			}
+		}
 		if shown == text {
 			continue
 		}
-		c.spans[i].Content = string([]rune(c.spans[i].Content)[:d.lead]) + shown
-		c.decor[i].written, c.decor[i].trail = written.String(), 0
-		c.spans = slices.Delete(c.spans, i+1, end)
-		c.code = slices.Delete(c.code, i+1, end)
-		c.decor = slices.Delete(c.decor, i+1, end)
+		i = c.rename(i, end, shown, written.String())
 	}
+}
+
+// rename draws the link of spans from to end as shown, copying as written,
+// and answers its last span. A link that is one run of code stays code between
+// its rooms. Any other becomes words, in the style of span from, which is
+// words or the strut of the code that opens the link: a room left without the
+// rest of its run would be laid out as one.
+func (c *markdownCell) rename(from, end int, shown, written string) int {
+	if c.decor[from].room == roomStrut && c.trailOf(from) == end-1 {
+		code := from + 2
+		c.spans[code].Content, c.decor[code].written = shown, written
+		c.drop(code+1, end-1)
+		return code + 1
+	}
+	d := c.decor[from]
+	if d.room == roomStrut {
+		d = c.decor[from+2] // the code's first span holds the link's mark
+	}
+	d.lead, d.written = 0, written
+	if d.icon != nil {
+		d.lead = utf8.RuneCountInString(linkIconRoom)
+		shown = linkIconRoom + shown
+	}
+	c.spans[from].Content, c.code[from], c.decor[from] = shown, false, d
+	c.drop(from+1, end)
+	return from
+}
+
+var githubThread = regexp.MustCompile(`^https?://(?:www\.)?github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/([1-9]\d*)/?$`)
+
+// otherRepo is raw as "owner/repo #N" when it is the address of an issue or a
+// pull request of a repository that is not the checkout's, "" for any other.
+// home is nil with no checkout, and unknown until its repository is read.
+func otherRepo(raw string, home func() (string, bool)) string {
+	m := githubThread.FindStringSubmatch(raw)
+	if m == nil {
+		return ""
+	}
+	if home != nil {
+		if repo, known := home(); !known || strings.EqualFold(repo, m[1]) {
+			return ""
+		}
+	}
+	return m[1] + " #" + m[2]
 }
 
 // drawnText is span's text without the room the renderer added.
