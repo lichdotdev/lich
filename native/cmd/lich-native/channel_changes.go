@@ -41,7 +41,8 @@ type channelDiffs struct {
 	// landed are reads not drawn yet, taken in at the start of a frame so the
 	// thread can be held before one grows a row.
 	landed map[channelFileKey]api.ChannelDiff
-	asked  map[channelFileKey]bool
+	// asked is every read started, true once it failed
+	asked map[channelFileKey]bool
 }
 
 // take moves in the reads that landed, and reports whether any did.
@@ -52,6 +53,15 @@ func (d *channelDiffs) take() bool {
 	maps.Copy(d.read, d.landed)
 	clear(d.landed)
 	return took
+}
+
+// retry lets the next frame that wants k ask again for a read that failed.
+func (d *channelDiffs) retry(k channelFileKey) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.asked[k] {
+		delete(d.asked, k)
+	}
 }
 
 func (d *channelDiffs) get(k channelFileKey) (api.ChannelDiff, bool) {
@@ -66,16 +76,16 @@ func (u *window) readChannelDiff(k channelFileKey) {
 	d := u.channels.diffs
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.asked[k] {
+	if _, asked := d.asked[k]; asked {
 		return
 	}
-	d.asked[k] = true
+	d.asked[k] = false
 	client := u.client.For(k.channel)
 	go func() {
 		diff, err := client.ChannelDiff(u.ctx, api.ChannelDiffOptions{ID: k.channel, MessageID: k.message, Path: k.path})
 		d.mu.Lock()
 		if err != nil {
-			delete(d.asked, k)
+			d.asked[k] = true
 		} else {
 			d.landed[k] = diff
 		}
@@ -100,7 +110,8 @@ func (u *window) channelChanges(gtx C, th *ui.Theme, c api.Channel, p *chatPane,
 		card = p.fold("changed:" + id + "#" + worked.Changes[0].Path)
 	}
 	opener := u.changesSession(c, worked.Author)
-	if card.click.Clicked(gtx) {
+	// open, a lone file's line takes its own click, and its arrow's
+	if !(one && card.open) && card.click.Clicked(gtx) {
 		if one && u.terms.linkKeyHeld {
 			u.followCodeRef(opener, gioterm.CodeRef{Path: worked.Changes[0].Path})
 		} else {
@@ -242,6 +253,7 @@ func (u *window) channelFile(gtx C, th *ui.Theme, c api.Channel, p *chatPane, f 
 	if arrow || clicked && u.terms.linkKeyHeld {
 		u.followCodeRef(opener, gioterm.CodeRef{Path: ch.Path})
 	} else if clicked {
+		u.channels.diffs.retry(k)
 		p.turnFold(gtx, f)
 	}
 	if f.open {

@@ -163,3 +163,65 @@ func TestAChannelCardOpensUnderTheClickAtTheThreadsEnd(t *testing.T) {
 		})
 	}
 }
+
+// loneChange is a thread whose turn changed one file, its line not yet opened.
+func loneChange(t *testing.T) (*window, *frameRig, *chatBackend) {
+	t.Helper()
+	u, r, f := channelFrames(t,
+		api.ChannelMessage{ID: 1, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessagePost, Text: "Done.", At: 100},
+		api.ChannelMessage{ID: 2, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessageWorked, Seconds: 30, At: 100,
+			Changes: []api.ChannelChange{{Path: "a.css", Added: 1, Removed: 1}}},
+	)
+	f.answers = map[string]any{api.ChannelsDiff.Name: api.ChannelDiff{Diffs: []string{"--- a/a.css\n+++ b/a.css\n@@ -1 +1 @@\n-x\n+y\n"}}}
+	r.settle(t)
+	return u, r, f
+}
+
+func TestAFailedDiffReadIsAskedAgainOnAClickNotEveryFrame(t *testing.T) {
+	u, r, f := loneChange(t)
+	f.fails = map[string]bool{api.ChannelsDiff.Name: true}
+	r.click(t, r.at(t, "a.css"))
+	for range 30 {
+		time.Sleep(10 * time.Millisecond)
+		r.frame()
+	}
+	if n := f.countCalls(api.ChannelsDiff.Name); n != 1 {
+		t.Fatalf("one click asked %d times", n)
+	}
+	f.mu.Lock()
+	f.fails = nil
+	f.mu.Unlock()
+	r.clickLabel(t, "a.css") // shuts it
+	r.clickLabel(t, "a.css")
+	r.until(t, "the diff read", func() bool {
+		r.frame()
+		_, ok := u.channels.diffs.get(channelFileKey{"c1", 2, "a.css"})
+		return ok
+	})
+}
+
+func TestOpeningALoneFileLeavesItsDiffOpen(t *testing.T) {
+	for name, open := range map[string]func(*testing.T, *window, *frameRig){
+		"arrow": func(t *testing.T, _ *window, r *frameRig) {
+			r.hover(r.at(t, "a.css"))
+			r.settle(t)
+			r.click(t, r.at(t, "Open"))
+		},
+		"ctrl click": func(t *testing.T, u *window, r *frameRig) {
+			u.terms.linkKeyHeld = true
+			r.clickLabel(t, "a.css")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u, r, f := loneChange(t)
+			r.clickLabel(t, "a.css")
+			r.settle(t)
+			open(t, u, r)
+			r.until(t, "the file looked up", func() bool { return f.countCalls(api.ProjectTree.Name) > 0 })
+			r.settle(t)
+			if !u.channels.pane("c1").fold("changed:2#a.css").open {
+				t.Error("opening the file shut its diff")
+			}
+		})
+	}
+}
