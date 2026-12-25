@@ -258,3 +258,24 @@ func TestRefShots(t *testing.T) {
 	}
 	writeShot(t, r, "refs-picker.png")
 }
+
+func TestRefStoreNamesTheCheckoutsRepository(t *testing.T) {
+	s := newRefStore(nil, func() {})
+	s.list = func(context.Context, string) ([]api.Ref, error) {
+		return []api.Ref{{Number: 3, URL: "https://github.com/lichdotdev/lich/pull/3"}}, nil
+	}
+	before := s.version("/repo")
+	if _, known := s.home("/repo"); known {
+		t.Fatal("known before its list was read")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for s.version("/repo") == before {
+		if time.Now().After(deadline) {
+			t.Fatal("the list never landed")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if repo, known := s.home("/repo"); repo != "lichdotdev/lich" || !known {
+		t.Errorf("home = %q, %v", repo, known)
+	}
+}

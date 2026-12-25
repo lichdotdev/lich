@@ -27,7 +27,7 @@ type look struct {
 }
 
 var (
-	inlineLook   = look{headings: [3]unit.Sp{20, 18, ui.TextBase}, above: 3, below: 1}
+	inlineLook   = look{headings: [3]unit.Sp{20, 18, ui.TextBase}, above: 6, below: 2}
 	documentLook = look{headings: [3]unit.Sp{26, 20, ui.TextBase}, above: 7, below: 2, column: 680, frontmatter: true}
 )
 
@@ -36,7 +36,7 @@ var messageLook = look{headings: inlineLook.headings, above: inlineLook.above, b
 var compactLook = look{headings: inlineLook.headings, above: inlineLook.above, below: inlineLook.below, text: ui.TextXS}
 
 // listItemGap is the room, in ui.Space steps, between a list's items.
-const listItemGap = 1.5
+const listItemGap = 1
 
 func (lk look) headingSize(level int) unit.Sp {
 	return lk.headings[min(level, len(lk.headings))-1]
@@ -69,10 +69,19 @@ func (lk look) gapBefore(blocks []markdownBlock, i int) float32 {
 	return BlockGap
 }
 
-// resize sets every span of a heading's cell to size.
+// smallSize is inline code and a table's header beside BodySize prose.
+const smallSize unit.Sp = 13
+
+// codeSpanSize is inline code among text of size.
+func codeSpanSize(size unit.Sp) unit.Sp { return size * smallSize / BodySize }
+
+// resize sets the text of a cell to size.
 func (c *markdownCell) resize(size unit.Sp) {
 	for i := range c.spans {
 		c.spans[i].Size = size
+		if i < len(c.code) && c.code[i] {
+			c.spans[i].Size = codeSpanSize(size)
+		}
 	}
 }
 

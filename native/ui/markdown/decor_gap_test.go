@@ -2,8 +2,10 @@ package markdown
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"testing"
+	"unicode/utf8"
 
 	"gioui.org/font"
 	"gioui.org/gpu/headless"
@@ -68,7 +70,15 @@ func TestAMarkStandsFourBeforeItsNameInAnyFont(t *testing.T) {
 				metric := unit.Metric{PxPerDp: scale, PxPerSp: scale}
 				var c *markdownCell
 				eachCell(Cache{}.text(th, "k", tc.src, links, inlineLook).blocks, func(cell *markdownCell) { c = cell })
-				d := c.decor[0]
+				var d decoration
+				before := 0
+				for i, e := range c.decor {
+					if e.icon != nil {
+						d = e
+						break
+					}
+					before += utf8.RuneCountInString(c.spans[i].Content)
+				}
 				side := layout.Context{Metric: metric}.Sp(markSize)
 				mark := func(gtx C) {
 					if d.icon == icFile {
@@ -78,10 +88,11 @@ func TestAMarkStandsFourBeforeItsNameInAnyFont(t *testing.T) {
 					d.icon.Layout(gtx, metric.PxToDp(side), th.Foreground)
 				}
 				blank := side - inkRight(t, metric, mark)
-				c.code[0] = false // its ground is drawn with the mark
-				end := blank + inkRight(t, metric, func(gtx C) { c.decorate(gtx, th, Links{}) })
+				flat := *th
+				flat.Background, flat.Foreground = color.NRGBA{}, color.NRGBA{} // no ground, which would be measured for the mark
+				end := blank + inkRight(t, metric, func(gtx C) { c.decorate(gtx, &flat, Links{}) })
 				gtx := layout.Context{Ops: new(op.Ops), Metric: metric, Constraints: layout.Constraints{Max: image.Pt(800, 120)}}
-				start := c.geometry(gtx, th.Shaper).boxes[d.lead].x0
+				start := c.geometry(gtx, th.Shaper).boxes[before+d.lead].x0
 				if gap, want := float64(start-end), 4*float64(scale); math.Abs(gap-want) > 1 {
 					t.Errorf("%s, font %q at %gx: %g px from the mark to the name, want %g", name, face, scale, gap, want)
 				}

@@ -67,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Answers in a chat are easier to read.** Tables lose their box and follow your column alignment, code with a language scrolls sideways instead of wrapping, struck text is drawn struck, and another repository's issue or pull request address reads as `owner/repo #N`. Headings, lists and inline code also get new spacing.
 - **A collapsed sidebar leaves the window, and its lists come out from the rail.** Rest the pointer on Sessions or
   Bots to see one over your session; click the one you are on to keep it open. An amber dot on either button says
   someone in it is waiting for you.

@@ -23,9 +23,16 @@ type markdownListItem struct {
 	marker markdownCell
 	// task is a task list item's box, drawn in the marker's place; nil
 	// for any other item.
-	task   *ui.Bool
-	blocks []markdownBlock
+	task    *ui.Bool
+	ordered bool
+	blocks  []markdownBlock
 }
+
+// The column a list's marker takes, the room before the item's text included.
+var (
+	orderedColumn = ui.Space(6)
+	bulletColumn  = ui.Space(4)
+)
 
 func renderList(th *ui.Theme, source []byte, list *ast.List, fg color.NRGBA) *markdownList {
 	out := &markdownList{}
@@ -36,7 +43,7 @@ func renderList(th *ui.Theme, source []byte, list *ast.List, fg color.NRGBA) *ma
 			marker = fmt.Sprintf("%d.", index)
 			index++
 		}
-		entry := markdownListItem{marker: markdownCell{spans: []richtext.SpanStyle{{
+		entry := markdownListItem{ordered: list.IsOrdered(), marker: markdownCell{spans: []richtext.SpanStyle{{
 			Font: font.Font{Typeface: th.Sans}, Size: BodySize, Color: th.MutedForeground, Content: marker,
 		}}}}
 		if box := taskCheckBox(item); box != nil {
@@ -82,6 +89,15 @@ func (l *markdownList) layout(gtx C, th *ui.Theme, links Links) D {
 }
 
 func (item *markdownListItem) layout(gtx C, th *ui.Theme, l Links, markerWidth int) D {
+	// the text starts on the marker's column, a wider marker pushing it
+	gap := gtx.Dp(ui.Space(2))
+	switch {
+	case item.task != nil:
+	case item.ordered:
+		gap = max(gap, gtx.Dp(orderedColumn)-markerWidth)
+	default:
+		gap = max(gap, gtx.Dp(bulletColumn)-markerWidth)
+	}
 	return layout.Flex{Alignment: layout.Start}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.X, gtx.Constraints.Max.X = markerWidth, markerWidth
@@ -90,7 +106,7 @@ func (item *markdownListItem) layout(gtx C, th *ui.Theme, l Links, markerWidth i
 			}
 			return layout.E.Layout(gtx, func(gtx C) D { return item.marker.layout(gtx, th, Links{}) })
 		}),
-		layout.Rigid(layout.Spacer{Width: ui.Space(2)}.Layout),
+		layout.Rigid(func(C) D { return D{Size: image.Pt(gap, 0)} }),
 		layout.Flexed(1, func(gtx C) D { return item.layoutBody(gtx, th, l) }),
 	)
 }
@@ -124,7 +140,21 @@ func (item *markdownListItem) layoutTask(gtx C, th *ui.Theme) D {
 }
 
 func (item *markdownListItem) layoutBody(gtx C, th *ui.Theme, l Links) D {
-	return layoutBlocks(gtx, th, l, item.blocks, 2)
+	children := make([]layout.FlexChild, 0, len(item.blocks)*2)
+	for i, block := range item.blocks {
+		if i > 0 {
+			gap := float32(2)
+			if block.list != nil {
+				gap = listItemGap
+			}
+			children = append(children, ui.VGap(gap))
+		}
+		children = append(children, layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min = image.Point{}
+			return block.layout(gtx, th, l)
+		}))
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
 // layoutBlocks stacks blocks, gap between them, as an item or a quote holds

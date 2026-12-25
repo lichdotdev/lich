@@ -145,8 +145,9 @@ func TestMarkdownUpdatesWhenInterfaceAndEditorFontsChange(t *testing.T) {
 		}
 	}
 	cell := updated.blocks[2].table.rows[1][0]
-	if cell.spans[0].Font.Typeface != th.Mono {
-		t.Errorf("table code uses %s, want %s", cell.spans[0].Font.Typeface, th.Mono)
+	// after the room that stands before inline code
+	if code := cell.spans[2]; code.Content != "cell" || code.Font.Typeface != th.Mono {
+		t.Errorf("table code %q uses %s, want %s", code.Content, code.Font.Typeface, th.Mono)
 	}
 	updated.heights[0] = 42
 	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))

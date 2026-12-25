@@ -40,7 +40,7 @@ func drawn(t *testing.T, src string, paths *Paths) string {
 	for _, c := range cellsOf(blocks) {
 		b.WriteString(c.cellText())
 	}
-	return strings.NewReplacer(codeTrailRoom, "", linkIconRoom, "").Replace(b.String())
+	return strings.NewReplacer(linkIconRoom, "", strut, "").Replace(b.String())
 }
 
 // listing is Paths over the files it is given, a written path matching the
