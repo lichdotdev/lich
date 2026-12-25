@@ -181,6 +181,7 @@
     "members": "Участники",
     "first": "Первый",
     "worked": "{name} работал {duration} в своей сессии",
+    "workedShort": "работал {duration}",
     "joined": "{name} теперь в канале",
     "left": "{name} больше не в канале",
     "waitingOn": {

@@ -1796,6 +1796,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`docs/hooks/subagent-cards.md`): Cursor CLI drawn as a chat runs no hooks, so its subagents stay inside it and
   the block lists none, and a subagent type kept native is not listed on any provider. Who it asked is read off
   its `channel_handoff` lines since the seat went busy.
+- **"worked 3m" finds its message by clocks, and a bot's own chat says it only for a turn that folded something**
+  (`native/cmd/lich-native/channel_worked.go`, `bot_chat.go`). A channel's messages carry no turn, so the line
+  joins the author's last message inside the turn's time, else one posted within 2s after the line; a final message
+  posted later than that, or left outside the loaded list, leaves the line on its own. In a bot's chat a turn of
+  text alone has no time beside its name, and one that ran no work has nothing to open, on every provider. A 48dp
+  face is 1.5 times its 32px frame, uneven on a 1x screen.
 - **The channel's rail and Work panel show only what a session reports** (`native/cmd/lich-native/channel_work.go`).
   Work lists the open sessions whose `OriginSessionID` is a member's seat in this channel: one closed leaves it,
   there is no history, and a session a member opened from its own chat is not there. An open pull request's

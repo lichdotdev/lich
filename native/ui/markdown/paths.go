@@ -16,6 +16,8 @@ type Links struct {
 	Paths *Paths
 	// Refs, when set, marks the #numbers written in prose.
 	Refs *Refs
+	// Mentions, when set, marks the @names written in prose.
+	Mentions *Mentions
 	// Root, when set, is the window the whole address of a link or a path
 	// stands over in a tooltip, and only then is a long address cut.
 	Root *ui.Root
