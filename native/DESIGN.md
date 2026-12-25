@@ -1179,7 +1179,7 @@ never makes the Latest pill show.
   right end, Send, a `Primary` icon button (arrow up), or Stop, an outline one (square), each named by a
   tooltip and no word; while the agent works the chips take no click and a tooltip says why. A chip that
   does not fit whole is not drawn, never cut nor under Send or Stop (`fitWhole`): the model's goes first, so the mode
-  outlasts it, and then the mode's and the attach. The rest of the footer stays out of a chat. Under
+  outlasts it, then the attach (a file still pastes or drops in), then the context ring, and the mode's last. The rest of the footer stays out of a chat. Under
   the box, outside it with no fill (on the start screen on a patch of the island's own fill, `RadiusLG`, so the line never
   stands on the dots), one line, `Space(1.5)` (`chatCrumbsPad`) under the box and `Space(3)` clear
   of the island's bottom edge, its left on the composer's text, in a lone session and in each pane of a split, its items `chatCrumbGap` (`Space(3)`) apart, one rhythm
@@ -2881,7 +2881,11 @@ While the dock is off the stage, collapsed or for room, the header of the sessio
 (a browser pane in an island of its own at the bar's end) ends on a `panel-right-open` button that brings it over
 the stage on the tab it was on, raised (`Popover`). Opened by that button or the hotkey it stays until the dock's
 own button, Esc or a press on the stage; by the window's edge it goes as the pointer leaves. A file opened from it
-takes the stage and the dock goes. A plain terminal and a screen with no session have no header, so only the edge
+takes the stage and the dock goes.
+
+Over the stage the dock keeps the person's width, but leaves at least 64 (`dockOverStrip`) of the stage in sight,
+even under the dock's own narrowest; the width cut to is never stored. A press on what stays in sight sends the dock
+back and reaches nothing under it, and while the dock is out the pointer does not scroll or hover there. A plain terminal and a screen with no session have no header, so only the edge
 and the hotkey bring it there. In a narrow window the dock's own button only closes it.
 
 ## Motion

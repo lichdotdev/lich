@@ -182,8 +182,10 @@ func (f *footer) fit(gtx C, slots []footerSlot, room, gap, itemH int, draw func(
 }
 
 // fitWhole is fit for the composer's chips, which are never cut: while they do
-// not all fit on the line, one is left out, in the order of yield.
-func (f *footer) fitWhole(gtx C, slots []footerSlot, yield []string, room, gap, itemH int, draw func(gtx C, s footerSlot) D) []fitted {
+// not all fit on the line, one is left out, in the order of yield. aside is the
+// width of the reading at the line's right, which goes before the last of yield
+// does; it answers whether that still fits.
+func (f *footer) fitWhole(gtx C, slots []footerSlot, yield []string, room, aside, gap, itemH int, draw func(gtx C, s footerSlot) D) ([]fitted, bool) {
 	calls, sizes := make([]op.CallOp, len(slots)), make([]image.Point, len(slots))
 	total := -gap
 	for i, s := range slots {
@@ -193,8 +195,12 @@ func (f *footer) fitWhole(gtx C, slots []footerSlot, yield []string, room, gap, 
 		total += w + gap
 	}
 	out := make([]bool, len(slots))
-	for _, id := range yield {
-		if i := slices.IndexFunc(slots, func(s footerSlot) bool { return s.ID == id }); i >= 0 && total > room {
+	budget := room - aside
+	for n, id := range yield {
+		if n == len(yield)-1 && total > budget {
+			budget = room
+		}
+		if i := slices.IndexFunc(slots, func(s footerSlot) bool { return s.ID == id }); i >= 0 && total > budget {
 			out[i], total = true, total-sizes[i].X-gap
 		}
 	}
@@ -206,7 +212,7 @@ func (f *footer) fitWhole(gtx C, slots []footerSlot, yield []string, room, gap, 
 			x += sizes[i].X + gap
 		}
 	}
-	return items
+	return items, total <= room-aside
 }
 
 // recordWhole draws s unbounded: an item measured in the room left squeezes

@@ -274,3 +274,60 @@ func TestADockShrunkForTheChatIsDraggedFromTheWidthOnScreen(t *testing.T) {
 		t.Errorf("dragged 30 in from %d, the dock is %d", shown, got)
 	}
 }
+
+// Out over the stage the dock keeps the person's width but for a strip of the
+// conversation left in sight, which wins over the dock's own narrowest, and
+// nothing it does stores the width it was cut to.
+func TestTheDockOverTheChatLeavesAStripOfItInSight(t *testing.T) {
+	for _, width := range []int{740, 660} {
+		u, r := narrowFrames(t, width)
+		f, client := newChatBackend(t)
+		u.client = client
+		openOver(t, u, r)
+		box := u.dock.peek.box
+		stage := r.size.X - int(gutter) - u.termWidth
+		if strip := box.Min.X - stage; strip != int(dockOverStrip) {
+			t.Errorf("%d wide: the dock leaves %d of the chat in sight, want %d", width, strip, int(dockOverStrip))
+		}
+		r.click(t, f32.Pt(float32(box.Min.X-3), 300))
+		still(t, r)
+		if u.dock.visible() {
+			t.Errorf("%d wide: a press on the strip left the dock out", width)
+		}
+		openOver(t, u, r)
+		resize(t, r, roomyRig)
+		resize(t, r, width)
+		f.mu.Lock()
+		stored := slices.ContainsFunc(f.calls, func(c string) bool { return strings.Contains(c, dockWidthKey) })
+		f.mu.Unlock()
+		if u.dock.widthRem != dockDefaultRem || stored {
+			t.Errorf("%d wide: the width is %v rem, stored %v: want the person's left alone", width, u.dock.widthRem, stored)
+		}
+	}
+}
+
+// The press on the strip only sends the dock back: what it lands on in the
+// conversation hears nothing.
+func TestAPressOnTheStripDoesNotReachTheChat(t *testing.T) {
+	u, r := narrowFrames(t, tightRig-160)
+	plus := &u.chats.pane("s1").attachPick
+	var at f32.Point
+	for _, n := range r.nodes() {
+		stage := r.size.X - int(gutter) - u.termWidth
+		if b := n.Desc.Bounds; n.Desc.Gestures&input.ClickGesture != 0 && b.Dx() == b.Dy() && b.Min.Y > 400 && b.Min.X >= stage && b.Max.X <= stage+int(dockOverStrip) {
+			at = centre(b)
+		}
+	}
+	if at == (f32.Point{}) {
+		t.Fatalf("no button of the chat's in the strip:\n%s", r.drawn())
+	}
+	openOver(t, u, r)
+	r.click(t, at)
+	still(t, r)
+	if u.dock.visible() {
+		t.Error("the press left the dock out")
+	}
+	if len(plus.History()) != 0 {
+		t.Error("the press reached the chat's button under it")
+	}
+}

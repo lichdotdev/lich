@@ -36,7 +36,8 @@ type dockPeek struct {
 	// pinned is a dock brought out by the header's button or the hotkey: the
 	// pointer leaving it does not send it back.
 	pinned bool
-	// press is the tag of the presses on the stage, which let a pinned dock go.
+	// press is the tag of the presses on the stage under the dock, which let it
+	// go.
 	press bool
 	// file is the file on the stage last frame: one opened takes the dock out
 	// of its way.
@@ -49,9 +50,9 @@ func (p *dockPeek) close() {
 	p.pinned = false
 }
 
-// watchPresses lays the stage's press area over r, passing every event on.
-func (p *dockPeek) watchPresses(gtx C, r image.Rectangle) {
-	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+// takePresses lays over r, the stage under a dock that is out, an area that
+// keeps the pointer from it: a press there only sends the dock back.
+func (p *dockPeek) takePresses(gtx C, r image.Rectangle) {
 	defer clip.Rect(r).Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, &p.press)
 }
@@ -142,15 +143,16 @@ func (d *dock) toggle() {
 	}
 }
 
-// letGo reads what sends a pinned dock back, before the stage can take it: a
-// press on the stage, or Escape unless a field or a menu of the dock's has it.
+// letGo reads what sends a dock out over the stage back, before the stage can
+// take it: a press on what it leaves in sight, or, pinned, Escape unless a
+// field or a menu of the dock's has it.
 func (d *dock) letGo(gtx C, th *ui.Theme, root *ui.Root) {
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: &d.peek.press, Kinds: pointer.Press})
 		if !ok {
 			break
 		}
-		if _, press := ev.(pointer.Event); press && d.peek.pinned {
+		if _, press := ev.(pointer.Event); press && d.peek.shown {
 			d.peek.close()
 		}
 	}
@@ -245,8 +247,11 @@ func (u *window) dockPeek(gtx C, v stageView) error {
 		gtx.Execute(op.InvalidateCmd{At: wake})
 	}
 	size := gtx.Constraints.Max
+	if p.shown {
+		// under the stage's and the edge's watches, which pass on to it
+		p.takePresses(gtx, image.Rectangle{Max: size})
+	}
 	p.stage.watch(gtx, image.Rectangle{Max: size})
-	p.watchPresses(gtx, image.Rectangle{Max: size})
 	// The edge is the gutter between the stage and the window's right edge,
 	// where the pointer lands when it is thrown to the side.
 	p.edge.watch(gtx, image.Rect(size.X, 0, size.X+gtx.Dp(gutter), size.Y))
@@ -256,7 +261,8 @@ func (u *window) dockPeek(gtx C, v stageView) error {
 	}
 	// It slides in as the expanded dock does (stageRow), over the stage
 	// rather than beside it.
-	w := min(d.width(gtx), size.X)
+	// the strip left in sight wins over the dock's own narrowest
+	w := max(min(d.width(gtx), size.X-gtx.Dp(dockOverStrip)), 0)
 	x := size.X - int(share*float32(w+gtx.Dp(gutter))) + gtx.Dp(gutter)
 	p.box = image.Rectangle{Min: image.Pt(x, 0), Max: image.Pt(max(min(x+w, size.X), x), size.Y)}.Add(u.islandAt)
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
@@ -292,3 +298,7 @@ func (u *window) layoutDock(gtx C, v stageView) error {
 	}
 	return err
 }
+
+// dockOverStrip is the least of the conversation a dock out over the stage
+// leaves in sight, to see where it is and press to send the dock back.
+const dockOverStrip = unit.Dp(64)

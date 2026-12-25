@@ -39,9 +39,10 @@ const (
 	chipMode   = "option:mode"
 )
 
-// chipYield is the order the composer's chips are left out in for room: the
-// mode, what the agent may do unasked, outlasts the model.
-var chipYield = []string{chipModel, chipMode, chipAttach}
+// chipYield is the order the composer's chips are left out in for room. The
+// mode goes last, saying what the agent may do unasked; a file still comes in
+// pasted or dropped without the "+".
+var chipYield = []string{chipModel, chipAttach, chipMode}
 
 var (
 	// chatFootPad is the room right of and under the composer's tools, where
@@ -146,12 +147,12 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 		if aside.Size.X > 0 {
 			aside.Size.X += gtx.Dp(chatAsideGap)
 		}
-		room := width - left - pad - action.Size.X - gap - aside.Size.X
+		room := width - left - pad - action.Size.X - gap
 		// the action sets the row (Send as far from foot as side); chips center on it
 		h := action.Size.Y
 		lead := u.chatLead(th, p, shell)
 		if lead != nil {
-			w := max(room, 0)
+			w := max(room-aside.Size.X, 0)
 			g := gtx
 			g.Constraints = layout.Constraints{Min: image.Pt(w, 0), Max: image.Pt(w, h)}
 			m = op.Record(gtx.Ops)
@@ -162,7 +163,8 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 			t.Pop()
 			chips = nil
 		}
-		for _, it := range f.fitWhole(gtx, chips, chipYield, room, gap, itemH, draw) {
+		items, asideFits := f.fitWhole(gtx, chips, chipYield, room, aside.Size.X, gap, itemH, draw)
+		for _, it := range items {
 			t := op.Offset(it.at.Add(image.Pt(left, (h-itemH)/2))).Push(gtx.Ops)
 			it.call.Add(gtx.Ops)
 			t.Pop()
@@ -170,7 +172,7 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 		t := op.Offset(image.Pt(width-pad-action.Size.X, (h-action.Size.Y)/2)).Push(gtx.Ops)
 		actionCall.Add(gtx.Ops)
 		t.Pop()
-		if aside.Size.X > 0 {
+		if aside.Size.X > 0 && asideFits {
 			t = op.Offset(image.Pt(width-pad-action.Size.X-aside.Size.X, (h-aside.Size.Y)/2)).Push(gtx.Ops)
 			asideCall.Add(gtx.Ops)
 			t.Pop()
