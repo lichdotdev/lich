@@ -213,7 +213,7 @@ func binAlsoOnPathLine(gtx C, th *ui.Theme, others []backend.ProviderBinary) D {
 func (s *settingsScreen) binField(gtx C, th *ui.Theme, p providerInfo) D {
 	b := &s.providers.bin
 	field := th.Input(&b.editor, p.binary)
-	field.Mono, field.Height, field.TextSize = true, ui.Space(8), ui.TextXS
+	field.Mono, field.Height, field.TextSize = true, settingsControlH, ui.TextXS
 	if s.shownServer != "" {
 		// The file dialog browses this computer, not the server.
 		return field.Layout(gtx)
@@ -264,10 +264,10 @@ func binVerdict(gtx C, th *ui.Theme, check backend.BinaryCheck, known bool, aske
 		layout.Rigid(th.Text(ui.TextXS, path).Mono().Layout),
 	)
 	if version != "" && known && check.Status == backend.CheckOK {
-		children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, version).Mono().Muted().Layout))
+		children = append(children, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, version).Mono().Muted().Layout))
 	}
 	children = append(children,
-		ui.Gap(2),
+		ui.Gap(1.5),
 		layout.Flexed(1, th.Text(ui.TextXS, "· "+source).Muted().Layout),
 	)
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)

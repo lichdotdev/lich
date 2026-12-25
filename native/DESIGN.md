@@ -2017,25 +2017,42 @@ Control, Hotkeys, Updates, Help) stays one entry. A search result's path is its 
 ("Appearance › Editor"); a provider's block names Providers and the provider, Updates and Help stand alone.
 
 The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
-they start on the title's line. A page
+they start on the title's line. Every control ends on one right edge, 8 inside that column.
+
+Every page has one header line of 28, 8 over and under it, kept to the same column, so what stands at its end
+(Restore default, Add server, a switch) ends where the rows' controls do. A detail page keeps its way back on
+that line: the chevron alone, the list's name in its tooltip ("All providers", "Subagents", "Skills"), then the
+mark, the name and the rest (`detailHeader`). In a project's or a server's scope the scope pill stands right
+after the title or name, its name cut past 240 and said whole in its tooltip. The documentation link of a provider goes under the line only when it does not fit.
+
+A page
 may carry a subtitle: one muted `TextXS` line under the header saying what the page decides, for a page whose rows
 cannot say it alone, because the idea is new to the reader or the list starts in a state worth naming
 (everything off). It never repeats the title or the rows; a page whose rows read plainly has none. The Footer's line, first in
 its body, says how to use the editor; Restore default sits at the end of the header line. A count beside the title, in muted mono, appears only on Notifications (switches on) and Footer (items shown).
 
+The measures of a row live once, in `settings_row.go`: 8 over and under, so a row with one line of description
+is about 52 and one with none 44; the title in medium, the description muted extra small, at most 520 wide and
+24 from the control; the description, the line under it and the scope line 2 apart. A block, whose control
+stands under its text, runs its description to 600. Every control in a row is 28 tall (`settingsControlH`):
+segmented controls, steppers, buttons, fields, and selects, which are 224 wide on every page (`settingsSelect`),
+with the provider's mark when they pick one. A stepper has no border. A field of several lines is the exception.
+
 Every row keeps its control at its right, a segmented control included; what the chosen answer does is a line
 under the description (`settingRow.detail`), never under the control. The control drops under the text only
 when the row is too narrow for both. Rows stand apart by space, as the Welcome's cells do. A group of rows inside
-a page is headed by the nav's own label, set apart by the gap above it (`groupHeading`).
+a page is headed by the nav's own label (`groupHeading`), 24 over it and 4 under, the first one 8 under the
+header.
 
-A row a project changed says so in its scope line ("Global: Claude Code · Use Global") and nothing else: no side
-bar, no tint. The search's flash is the one fill a row takes. A row whose unchanged value comes from somewhere
+A row a project changed says so in its scope line and nothing else: "Global: Claude Code" muted, then Use Global
+as plain text with its glyph, no border (`resetButton`). No scope line is amber, "Overridden in lich" included:
+amber is for what waits on someone. No side bar, no tint. The search's flash is the one fill a row takes. A row whose unchanged value comes from somewhere
 other than Global names it: a new chat's model in a project follows the profile its chats are born in ("Follows
 Work: Sonnet", changed "Work: Sonnet · Use Work's").
 
 A project's scope draws only what that project can change. A row only Global sets is left out, never dimmed with a
 "Global only" pill, and the page ends on one line, set apart by space: the rest are the same in every project, muted, with
-Open Global (outline, `SizeSM`) at its right (`globalElsewhere`). A page with nothing a project sets is that line
+Open Global (secondary, `SizeSM`) at its right (`globalElsewhere`). A page with nothing a project sets is that line
 alone. The pane has no intro sentence under its title in a project; the scope lines say it.
 
 Ctrl+F (Cmd+F on macOS) opens the search while Settings is open. It is Settings' own key, not a window hotkey,
@@ -2060,7 +2077,7 @@ helps to choose: "This computer" on Global once a server is listed, a remote pro
 settings a project of this computer changed (a remote one shows its server, which tells it from a namesake; its
 nav counts the changes). The row's tooltip is where the scope is: a project's path, under its server's name for
 a remote one, or a server's ssh destination. The scope's line has the same tooltip, "Scope" on this computer's
-Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
+Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane's header names the scope in a pill of its
 name alone (`scopePill`), a server's as well. The menu keeps to the window and scrolls, opening with the current
 scope in view. The note at a row's end is muted, on the active row too.
 
@@ -2090,8 +2107,10 @@ image) it is not drawn, and plan usage is not shown, since a plan reading names 
 
 A provider is its book's pixel mark wherever Settings names it, never the vector logo (`providerGlyph`): at the
 sidebar's 1dp a cell in a box of 16, the room of Cursor's fifteen cells, so every name after one starts on the
-same line. A provider with no book keeps its vector mark in that box. A list row is 36 tall, its chevron
-`Faint`. Its sign-in state or plan reading is never cut: the warning of other versions on `$PATH` shows only
+same line. A provider with no book keeps its vector mark in that box. A list row is 36 tall
+(`settingsListRowH`), its parts 8 apart and its chevron muted. The name has a column of 120 (`listName`), so what
+follows starts on one line in every row; a longer name takes the room it needs and pushes the rest. Every list of
+Settings with a name and something after it uses that column. Its sign-in state or plan reading is never cut: the warning of other versions on `$PATH` shows only
 where that stays whole (`providerFacts`).
 An installed provider in Add provider is its mark, its name and its switch on one line, the mark saying it is
 there with no word; a custom path or "not found" stays on that line, muted. A provider's screen says whether it is
@@ -2109,14 +2128,18 @@ A provider's screen sorts its blocks under group headings: Accounts (Profile, Pr
 (Model, Effort), Sessions (the skip ladder, restored sessions, ultracode, pastes) and Advanced (Binary), each
 present only where the provider has it, the groups set apart by space. Binary is a plain block, not a fold.
 
-Plan usage is one line a window, not the usage menu's blocks: the window's name in a fixed column, the `GaugeBar`
-taking the rest, the share in mono right-aligned, then when it resets, so every window's bar
-starts and ends together (`planLine`). A lock takes the reset's place in `Destructive`, a pace that empties the
-window first in `ToneWait`. The resets are one line, "Resets" then the grants joined by " · " (`resetsLine`).
+Plan usage is one line of 24 a window, not the usage menu's blocks: the window's name in a column of 128, the
+`GaugeBar` taking the rest, the share in mono right-aligned in 48, then when it resets in 128, so every window's bar
+starts and ends together (`planLine`). The name's column and the reset's grow to their longest text and the bar
+gives up the room. Extra usage is one more such line, with no share and its money in the reset's column. The plan's
+name is muted on the title's line, and Reset credits puts its value in the reset's column. A lock takes the reset's
+place in `Destructive`, a pace that empties the
+window first in `ToneWait`. The resets are one line, "Resets" then,
+from the bars' column, the grants joined by " · " (`resetsLine`).
 The account is on the profile's row, never repeated under the bars.
 
 In a project's scope, Profile has no list of profiles to log in from: when the profile its new sessions are born
-in has no login, the row offers the list's outline `SizeSM` Log in left of the picker, which logs that profile in
+in has no login, the row offers the list's secondary `SizeSM` Log in left of the picker, which logs that profile in
 on the scope's machine. Global offers it on the list's rows alone.
 
 From Global, a profile's row names the model and the effort its new chats start on at the end of its account
@@ -2124,6 +2147,10 @@ line, in the same muted text; a value left to the provider is not named. They ar
 the first item of the row's `⋯`, in a dialog with one select each and Cancel and Save; nothing is stored before
 Save. Effort shows once a chat offered one. The line saying terminals keep the provider's own setting is the
 dialog's description, not the block's.
+
+A profile's row is 48 tall, its mark 8 from its name. When the open scope's sessions spawn from a binary of
+their own, the Profile row says so under its description, muted with a warning glyph, over secondary `SizeSM`
+Show binary and Use the default binary.
 
 A profile's row shows its `⋯` under the pointer and while its menu is open, its room kept at rest so nothing on
 the line moves. A settings row's title wraps, never cut. A hotkey's row ends on its chord; under the pointer, with the menu open or the keyboard on a
@@ -2133,21 +2160,21 @@ pointer again, every frame, and the cursor flickers with no click landing.
 
 #### Appearance, Hotkeys and the rest
 
-- **Theme.** Interface opens on two rows. Theme is Browse themes (secondary, `SizeMD`, level with the select
+- **Theme.** Interface opens on two rows. Theme is Browse themes (secondary, `SizeSM`, level with the select
   beside it) and a select of the installed themes, the bundled two named "lich Dark" and "lich Light", or one "lich"
   while the OS picks between them. Auto light/dark is a switch; a theme with no pair leaves it off and disabled,
   and only then does the row carry a description, saying which variant is missing.
 - **Interface** then holds Zoom, the interface font and Chat width, a segmented control of Comfortable (the chat's
   960px column), Wide (1280px) and Full (the pane less its edges), which the chat's messages, its composer and
   its start screen follow (`chatColumnWidth`).
-- **Version Control.** A tool is a row (`settings_vcs_setup.go`): its brand mark on a `Muted` square of 36px
+- **Version Control.** A tool is a row of 52 (`settings_vcs_setup.go`): its brand mark on a `Muted` square of 36px
   at `RadiusMD`, the name in semibold with its version in muted mono, and one detail line: who commits land as,
   or the account the CLI is signed in as, muted; what is left to set up (no account, no name or email) in
   `ToneWait`; a missing tool in `Destructive`. A ready tool ends on a `TonePass` check and a `⋯` (Edit identity,
   or Sign in with another account, then Open website); one with something left ends on its one Primary action:
   Install, which runs the package manager's command in a shell card with Website beside it as a ghost, or Sign
   in, which runs its auth login there. The path is the name's tooltip. Git's identity form opens under its row,
-  inset to the text. The rows stand apart by space.
+  inset to the text. The rows follow one another with no gap.
 - **Footer.** The preview is a stage on `Background` with the two sides at its foot, each one's items read
   with example values and left out past the room, as on a session (`previewBalloon`). The editor's zones and
   chips stay as they are, a chip resting on its fill with no edge (the ring marks the keyboard's): dragging is
@@ -2156,7 +2183,12 @@ pointer again, every frame, and the cursor flickers with no click landing.
   ring. Reset is a ghost icon button only while the chord is not the default, and the row's `⋯` holds Record a
   new shortcut and Unassign.
 - **Sandbox.** The machine's answer is a line, not a box: a shield in `TonePass` (a crossed one muted when it
-  cannot confine), the sentence in medium and the backend in muted mono.
+  cannot confine), the sentence in medium and the backend in muted mono. A provider is a list row of 44
+  (`layoutList`): mark, name in its column, the scope line beside it, the segmented control at the end. The
+  scope line goes under the name when it does not fit beside it; the control drops under only when the name
+  itself leaves it no room.
+- **Skills, MCP servers and Plugins.** A row is 36 (`libraryLine`); a provider's switch inside one, its heading
+  and the line saying why it cannot are 32 (`settingsSwitchRowH`). Move in and Move in all are secondary.
 - **Help.** Open log folder stands at its row's right, the log's path as the row's detail; Repository is a link
   with the external glyph, as a provider's Documentation.
 - **Servers** (Workspace group, this computer's Global only) is a list of rows, not cards
@@ -2164,7 +2196,7 @@ pointer again, every frame, and the cursor flickers with no click landing.
   `TextXS` mono, and at the end where the connection stands as the glyph says it: a `TonePass` dot once connected,
   a spinner on its way, "Failed" in `Destructive` with ssh's error in its tooltip, "Outdated" in `ToneWait` with
   what Update would end in its tooltip, nothing while disconnected. The name's tooltip reads the lich version
-  there and when it was last reached, for a server reached once. Add server is an outline `SizeSM` button with a
+  there and when it was last reached, for a server reached once. Add server is a secondary `SizeSM` button with a
   plus at the title's right, disabled with its reason in the tooltip where ssh cannot do it (`serversOff`). The
   row's `⋯` shows under the pointer and while its menu is open, its room kept at rest: Connect (opens Open
   folder on, see Remote servers) while the connection is down or Disconnect while it is held, Edit…, space, then

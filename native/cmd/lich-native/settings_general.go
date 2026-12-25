@@ -49,13 +49,12 @@ func (s *settingsScreen) notifyRow(gtx C, key string) (string, func(gtx C, th *u
 	return desc, func(gtx C, th *ui.Theme) D { return th.Switch(sw).Layout(gtx) }, true
 }
 
-// groupHeading is a group's label, set apart by the gap above it, dropped
-// for the section's first group.
+// groupHeading is a group's label, set apart by the gap above it.
 func groupHeading(th *ui.Theme, label string, first bool) layout.Widget {
 	h := th.SectionHeading(label)
-	h.Inset = layout.Inset{Left: rowPadX, Top: groupGapAbove, Bottom: groupGapBelow}
+	h.Inset = layout.Inset{Left: rowPadX, Top: groupAbove, Bottom: groupBelow}
 	if first {
-		h.Inset.Top = 0
+		h.Inset.Top = groupAboveFirst
 	}
 	return h.Layout
 }

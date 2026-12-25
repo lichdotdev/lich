@@ -268,8 +268,8 @@ func (s *settingsScreen) prefFields(th *ui.Theme, f *profileFlow, d flowData) []
 		pick := func(id string) { f.set(func(d *flowData) { d.prefs[col.category] = id }) }
 		children = append(children, layout.Rigid(th.Label(i18n.T(col.titleKey)).Layout), ui.VGap(1.5), layout.Rigid(func(gtx C) D {
 			label := chatPrefLabel(col.choices, current, c.provider.label)
-			return s.chatPrefSelect(gtx, th, c.prefPicker(d.target.Slug, col.category), col.choices, current, label,
-				chatPrefLabel(col.choices, "", c.provider.label), profilePickerW, pick)
+			return s.chatPrefSelect(gtx, th, c.prefPicker(d.target.Slug, col.category), col.choices, current,
+				chatPrefLabel(col.choices, "", c.provider.label), th.SelectTrigger(label, profilePickerW), pick)
 		}))
 	}
 	return children

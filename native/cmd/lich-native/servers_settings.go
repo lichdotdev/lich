@@ -85,7 +85,7 @@ func (u *window) serverSettingsTitle(gtx C, th *ui.Theme) D {
 // a system that cannot connect to one.
 func addServerButton(gtx C, th *ui.Theme, root *ui.Root, p *serverSettings, off string) D {
 	b := th.Button(&p.add, i18n.T("servers.add.title"))
-	b.Variant, b.Size, b.Icon, b.Disabled = ui.VariantOutline, ui.SizeSM, icPlus, off != ""
+	b.Variant, b.Size, b.Icon, b.Disabled = ui.VariantSecondary, ui.SizeSM, icPlus, off != ""
 	if off == "" {
 		return b.Layout(gtx)
 	}

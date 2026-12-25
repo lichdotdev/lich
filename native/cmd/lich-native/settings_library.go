@@ -41,7 +41,6 @@ var (
 	// libraryProfileIndent puts a profile's row under its provider's name.
 	libraryProfileIndent = providerMarkBox + ui.Space(2)
 
-	icLibraryBack = icons.Lucide("chevron-left")
 	icLibraryLock = icons.Lucide("lock")
 )
 
@@ -55,6 +54,7 @@ type librarySettings struct {
 	rows, moves map[string]*ui.Clickable
 	switches    map[string]*ui.SwitchState
 	back        ui.Clickable
+	backTip     ui.Tooltip
 	moveAll     ui.Clickable
 	lockTip     ui.Tooltip
 
@@ -121,7 +121,7 @@ func (s *settingsScreen) libraryPaneRows(th *ui.Theme, sec settingsSection) []la
 			found = append(found, f)
 		}
 	}
-	gap := func(gtx C) D { return layout.Spacer{Height: groupGapAbove}.Layout(gtx) }
+	gap := func(gtx C) D { return layout.Spacer{Height: groupAbove}.Layout(gtx) }
 	if len(found) > 0 {
 		rows = append(rows, s.foundHeading(th, found))
 		for _, f := range found {
@@ -160,12 +160,20 @@ func (s *settingsScreen) scopePath() string {
 	return ""
 }
 
+// libraryLine is a library page's row: content across it, at least h tall.
+func libraryLine(gtx C, h unit.Dp, left unit.Dp, content layout.Widget) D {
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	return layout.Inset{Left: rowPadX + left, Right: rowPadX}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.Y = gtx.Dp(h)
+		return content(gtx)
+	})
+}
+
 // projectServerRow is one MCP server the project's own files declare: its
 // name, what it is, the marks of the providers that load it and the files it
 // is in, with nothing to press, since lich never edits them.
 func projectServerRow(gtx C, th *ui.Theme, f backend.LibraryFound) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Inset{Left: rowPadX, Right: rowPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return libraryLine(gtx, settingsListRowH, 0, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(th.Text(ui.TextSM, f.Name).Weight(font.Medium).Layout),
 			ui.Gap(2),
@@ -215,7 +223,7 @@ func (s *settingsScreen) foundHeading(th *ui.Theme, found []backend.LibraryFound
 			go s.moveIn(found...)
 		}
 		all := th.Button(&l.moveAll, i18n.T("settings.librarySettings.moveInAll"))
-		all.Size, all.Variant, all.Disabled = ui.SizeSM, ui.VariantOutline, l.isMoving()
+		all.Size, all.Variant, all.Disabled = ui.SizeSM, ui.VariantSecondary, l.isMoving()
 		return all.Layout(gtx)
 	})
 }
@@ -229,7 +237,7 @@ func libraryHeading(th *ui.Theme, label string, action layout.Widget) layout.Wid
 		if action != nil {
 			children = append(children, layout.Rigid(action))
 		}
-		return bodyInset(groupGapBelow).Layout(gtx, func(gtx C) D {
+		return bodyInset(groupBelow).Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 		})
 	}
@@ -253,7 +261,7 @@ func (s *settingsScreen) foundRow(gtx C, th *ui.Theme, f backend.LibraryFound) D
 			layout.Rigid(func(gtx C) D { return libraryMarks(gtx, th, f.Providers) }))
 		if row.Hovered() || move.Hovered() {
 			b := th.Button(move, i18n.T("settings.librarySettings.moveIn"))
-			b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantOutline, l.isMoving()
+			b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantSecondary, l.isMoving()
 			children = append(children, ui.Gap(2), layout.Rigid(b.Layout))
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
@@ -287,7 +295,7 @@ func (s *settingsScreen) libraryRow(gtx C, th *ui.Theme, it backend.LibraryItem)
 }
 
 // libraryRowFrame is a list row: no fill at rest, the hover fill on hover. It
-// holds a button's height, so the one a hover brings does not move the list.
+// is taller than a button, so the one a hover brings does not move the list.
 func libraryRowFrame(gtx C, th *ui.Theme, click *ui.Clickable, content layout.Widget) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return click.Layout(gtx, func(gtx C) D {
@@ -298,12 +306,7 @@ func libraryRowFrame(gtx C, th *ui.Theme, click *ui.Clickable, content layout.Wi
 				}
 				return ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
 			},
-			func(gtx C) D {
-				return layout.Inset{Left: rowPadX, Right: rowPadX, Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-					gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
-					return content(gtx)
-				})
-			},
+			func(gtx C) D { return libraryLine(gtx, settingsListRowH, 0, content) },
 		)
 	})
 }
@@ -352,34 +355,21 @@ func (s *settingsScreen) libraryDetail(th *ui.Theme, sec settingsSection, it bac
 	return rows
 }
 
-// libraryDetailHead is the top of an item's page: back to the list, its name
-// and what it is.
+// libraryDetailHead sets an item's page header, back to the list and its name,
+// and returns the line saying what it is.
 func (s *settingsScreen) libraryDetailHead(th *ui.Theme, sec settingsSection, it backend.LibraryItem) []layout.Widget {
 	l := &s.library
-	rows := []layout.Widget{
-		func(gtx C) D {
-			if l.back.Clicked(gtx) {
-				l.open[it.Kind] = ""
-				s.invalidate()
-			}
-			return bodyInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
-				return l.back.Layout(gtx, func(gtx C) D {
-					ink := th.MutedForeground
-					if l.back.Hovered() {
-						ink = th.Foreground
-					}
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return icLibraryBack.Layout(gtx, ui.Space(3.5), ink) }),
-						ui.Gap(1),
-						layout.Rigid(th.Text(ui.TextXS, sec.label()).In(ink).Layout),
-					)
-				})
-			})
-		},
-		func(gtx C) D {
-			return bodyInset(ui.Space(1)).Layout(gtx, th.Text(ui.TextSM, it.Name).Weight(font.SemiBold).Layout)
-		},
+	s.detailHead = func(gtx C) D {
+		if l.back.Clicked(gtx) {
+			l.open[it.Kind] = ""
+			s.invalidate()
+		}
+		return s.detailHeader(gtx, th, &l.back, &l.backTip, sec.label(), append([]layout.FlexChild{
+			layout.Rigid(th.Text(ui.TextSM, it.Name).Weight(font.SemiBold).Layout),
+			ui.Gap(2),
+		}, s.headerScope(th)...)...)
 	}
+	var rows []layout.Widget
 	about := it.Description
 	mono := false
 	switch it.Kind {
@@ -394,7 +384,7 @@ func (s *settingsScreen) libraryDetailHead(th *ui.Theme, sec settingsSection, it
 			if mono {
 				t = t.Mono()
 			}
-			return bodyInset(ui.Space(3)).Layout(gtx, t.Layout)
+			return bodyInset(rowPadY).Layout(gtx, t.Layout)
 		})
 	}
 	return rows
@@ -428,8 +418,7 @@ func librarySharedReason(p backend.LibraryProvider, kind string) string {
 // libraryProviderHeading is a provider whose profiles each have a switch: its
 // mark and name, with nothing to press.
 func libraryProviderHeading(gtx C, th *ui.Theme, p backend.LibraryProvider) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Inset{Left: rowPadX, Right: rowPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return libraryLine(gtx, settingsSwitchRowH, 0, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.ID, providerMarkBox, markPixel) }),
 			ui.Gap(2),
@@ -461,15 +450,18 @@ func (s *settingsScreen) librarySwitchRow(gtx C, th *ui.Theme, it backend.Librar
 			st.Value = sw.On
 		}
 	}
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Inset{Left: rowPadX + indent, Right: rowPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return libraryLine(gtx, settingsSwitchRowH, indent, func(gtx C) D {
 		children := []layout.FlexChild{}
 		if profile == "" {
 			children = append(children,
 				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, provider, providerMarkBox, markPixel) }),
 				ui.Gap(2))
 		}
-		children = append(children, layout.Rigid(th.Text(ui.TextSM, label).Layout))
+		name := th.Text(ui.TextSM, label)
+		if profile != "" {
+			name = name.Muted()
+		}
+		children = append(children, layout.Rigid(name.Layout))
 		if note != "" {
 			children = append(children, ui.Gap(2),
 				layout.Flexed(1, func(gtx C) D { return layout.E.Layout(gtx, th.Text(ui.TextXS, note).Muted().Layout) }),
@@ -484,9 +476,8 @@ func (s *settingsScreen) librarySwitchRow(gtx C, th *ui.Theme, it backend.Librar
 
 // libraryCannotRow is a provider that cannot take the item, faded, with why.
 func libraryCannotRow(gtx C, th *ui.Theme, p backend.LibraryProvider, reason string) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	defer paint.PushOpacity(gtx.Ops, libraryOffOpacity).Pop()
-	return layout.Inset{Left: rowPadX, Right: rowPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return libraryLine(gtx, settingsSwitchRowH, 0, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.ID, providerMarkBox, markPixel) }),
 			ui.Gap(2),

@@ -157,7 +157,7 @@ func (u *updatesSettings) appControl(gtx C, th *ui.Theme) D {
 	checking, result := u.checkingApp, u.appResult
 	u.mu.Unlock()
 	b := th.Button(&u.checkApp, i18n.T("settings.updatesSettings.checkForUpdates"))
-	b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantOutline, checking
+	b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantSecondary, checking
 	children := []layout.FlexChild{layout.Rigid(func(gtx C) D {
 		if checking {
 			return th.SpinnerBeside(gtx, b.Layout)

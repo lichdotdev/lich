@@ -89,9 +89,10 @@ var disabledAtRest = map[string]bool{
 	// the font stepper's minus, at its minimum (contract changed: an icon
 	// button is 28px, so the track is narrower; then the screen header took
 	// the title and the × column left the pane; then the reading column stopped
-	// being centred and the group gap shrank)
-	"settings editor(869,123)-(897,151)": true,
-	"settings editor(869,121)-(897,149)": true, // same button, as CI rounds the text
+	// being centred and the group gap shrank; then the stepper lost its track
+	// and a row's padding shrank)
+	"settings editor(873,107)-(901,135)": true,
+	"settings editor(873,105)-(901,133)": true, // same button, as CI rounds the text
 }
 
 // trackWidth is the widest a scrollbar's track or a resize edge is, in px.

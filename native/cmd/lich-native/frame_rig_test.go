@@ -199,7 +199,7 @@ func (r *frameRig) controlOf(t *testing.T, label string) f32.Point {
 
 // rowReach is how far above a row's title its control may start: a control
 // is centred on a row that is taller than the title's line.
-const rowReach = 20
+const rowReach = 24
 
 func centre(b image.Rectangle) f32.Point {
 	c := b.Min.Add(b.Max).Div(2)
