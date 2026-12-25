@@ -1215,8 +1215,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   up to that old, and nothing on it says so. A failed one replaces the numbers: a provider that was not reached (no
   connection, a 5xx) is asked again after a minute, and any other failure, a rate limit included, waits out the
   five. Antigravity always waits the five, since asking it starts its CLI. The reason is in `lich.log` alone.
+- **A mode's line in the chat's menu is lich's only where the behaviour was sourced**
+  (`native/cmd/lich-native/chat_modes.go` `modeDetails`): Claude Code, Codex, Antigravity's default, oh-my-pi's
+  default and opencode's Plan. Cursor CLI, Kiro CLI, opencode's Build and the other Antigravity and oh-my-pi modes
+  show the provider's own description, or no line; what opencode's Build may do follows the person's own config.
+  Crush has no chat. A line states the provider's behaviour as documented or measured when written, and nothing
+  checks it against a newer release.
 - **The usage limit notice is a chat's alone, follows only a plan lich reads, and forgets a dismissal on restart**
-  (`native/cmd/lich-native/chat_limit.go`): the balloon in the composer's head reads the session's own plan quota,
+  (`native/cmd/lich-native/chat_limit.go`): its row over the composer reads the session's own plan quota,
   so it shows on the providers the plan gauge reads (above) and in no terminal, where the agent's own TUI holds the
   prompt. It shows at 80%, comes back at 95% and at the limit, and reads the window that binds (a locked one, else
   the provider's active verdict, else the fullest), so a weekly cap past 80% shows over a session window that is not.

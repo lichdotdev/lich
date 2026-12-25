@@ -153,7 +153,7 @@ func modelColumns(book *providerBook, kind string, pk *modelPicker, th *ui.Theme
 	}
 	if info.takesEffort && len(effort.Choices) > 0 {
 		pick := func(id string) { held.effort = id; set(held) }
-		out = append(out, pickerColumn{pickerEffortW, func(gtx C) D { return effortColumn(gtx, th, pk, effort, model, pick) }})
+		out = append(out, pickerColumn{pickerEffortW, func(gtx C) D { return effortColumn(gtx, th, pk, effort, pick) }})
 	}
 	return out
 }
@@ -181,7 +181,7 @@ func (pk *runtimePick) agentColumn(gtx C, th *ui.Theme, book *providerBook) D {
 	if pk.kinds == nil {
 		pk.kinds = map[string]*ui.Clickable{}
 	}
-	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return pickerHead(gtx, th, i18n.T("bots.runtime.agent"), "") }), ui.VGap(1)}
+	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return pickerHead(gtx, th, i18n.T("bots.runtime.agent")) }), ui.VGap(1)}
 	for _, p := range runtimeRows(book, pk.logins) {
 		click := clickable(pk.kinds, p.kind+"/"+p.profile)
 		if click.Clicked(gtx) {

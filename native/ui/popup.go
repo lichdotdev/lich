@@ -118,6 +118,8 @@ type popupPlace struct {
 	side                    Side
 	align                   align
 	sideOffset, alignOffset unit.Dp
+	// stay keeps the popup on side and cuts it to the room there.
+	stay bool
 }
 
 // box places a popup of size around anchor, both in window's coordinates,
@@ -178,6 +180,8 @@ func mainSize(side Side, size image.Point) int {
 func (p popupPlace) choose(gtx C, anchor image.Rectangle, size image.Point, inside image.Rectangle) Side {
 	want := mainSize(p.side, size)
 	switch {
+	case p.stay:
+		return p.side
 	case p.room(gtx, p.side, anchor, inside) >= want:
 		return p.side
 	case p.room(gtx, p.side.opposite(), anchor, inside) >= want:
@@ -233,6 +237,22 @@ func fits(side Side, box, inside image.Rectangle) bool {
 // [lo, hi]; lo wins when it cannot fit.
 func shift(start, length, lo, hi int) int {
 	return max(min(start, hi-length), lo) - start
+}
+
+// overBox is the gap a popup opened over a box keeps from it.
+var overBox = Space(2)
+
+// over is place and anchor for a popup standing over the box whose top left
+// corner holds box, never flipped under it, and where that corner is.
+func (p popupPlace) over(gtx C, box event.Tag, anchor image.Rectangle) (popupPlace, image.Rectangle, image.Point) {
+	corner, ok := gtx.Source.Origin(box)
+	if !ok {
+		return p, anchor, anchor.Min
+	}
+	at := corner.Round()
+	anchor.Min.Y = at.Y
+	p.side, p.sideOffset, p.stay = SideTop, overBox, true
+	return p, anchor, at
 }
 
 // popupBackdrop is a modal layer over the whole window. Laid out above the

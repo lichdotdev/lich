@@ -38,8 +38,11 @@ const (
 // VariantDefault, VariantDestructive, or VariantSecondary for the raised row
 // of a menu's main action.
 type MenuEntry struct {
-	Kind     MenuEntryKind
-	Label    string
+	Kind  MenuEntryKind
+	Label string
+	// Detail says more about an item, muted, in a column of its own past the
+	// widest label of the panel that has one.
+	Detail   string
 	Icon     *icons.Icon
 	Shortcut string
 	// ShortcutDestructive draws the shortcut in the destructive color, for a
@@ -183,6 +186,8 @@ type menuGeometry struct {
 	minWidth, subMinWidth unit.Dp
 	itemPadX, shortcutPL  unit.Dp
 	root, sub             popupPlace
+	// over, when set, is what the root panel opens over (DropdownMenu.OverBox).
+	over event.Tag
 }
 
 const (
@@ -213,8 +218,10 @@ var (
 	menuLinePadX   = Space(2)
 	menuLinePadY   = Space(1)
 	menuGap        = Space(2)
-	menuIconSize   = Space(4)
-	menuInsetPL    = Space(8)
+	// menuDetailGap is the room between the labels and their details.
+	menuDetailGap = Space(6)
+	menuIconSize  = Space(4)
+	menuInsetPL   = Space(8)
 	// menuRaisedMinWidth is a row of the drawing's 224 panel.
 	menuRaisedMinWidth = unit.Dp(214)
 	menuIndicatorRight = Space(2)
@@ -251,6 +258,8 @@ type menuCore struct {
 	geo     *menuGeometry
 	// panel is th on the popover, for what the panels hold.
 	panel *Theme
+	// detailAt is where the panel being laid out starts its details.
+	detailAt int
 }
 
 // menuLayoutTrigger lays out the trigger under an area of its own, the parent
@@ -527,6 +536,9 @@ func (m menuCore) drawOverlay(gtx C) {
 	if m.s.under {
 		place = popupPlace{side: SideBottom, align: alignStart, sideOffset: menuSubGap}
 	}
+	if m.geo.over != nil {
+		place, anchor, _ = place.over(gtx, m.geo.over, anchor)
+	}
 	for _, lv := range m.s.levels {
 		box := m.drawPanel(gtx, lv, anchor, place, func(gtx C, maxH int) image.Point {
 			if cols > 0 {
@@ -636,6 +648,7 @@ func (m menuCore) layoutPanel(gtx C, lv *menuLevel, entries []MenuEntry, minWidt
 	pad := gtx.Dp(menuPanelPad)
 	width, height := gtx.Dp(minWidth)-2*pad, 2*pad
 	rows := make([]menuRow, len(entries))
+	m.detailAt = m.widestDetailed(gtx, entries)
 	for i, e := range entries {
 		if e.Kind != MenuSeparator || partsGroups(entries, i) {
 			rows[i] = m.measureRow(gtx, e, i == lv.highlight)
@@ -922,8 +935,36 @@ func (m menuCore) leading(gtx C, e MenuEntry, col menuColors) D {
 	if e.Rainbow {
 		label = label.Rainbow()
 	}
-	children = append(children, layout.Rigid(label.Layout))
+	if e.Detail == "" {
+		children = append(children, layout.Rigid(label.Layout))
+	} else {
+		children = append(children,
+			layout.Rigid(func(gtx C) D {
+				d := label.Layout(gtx)
+				d.Size.X = max(d.Size.X, m.detailAt)
+				return d
+			}),
+			layout.Rigid(layout.Spacer{Width: menuDetailGap}.Layout),
+			layout.Rigid(m.panel.Text(TextXS, e.Detail).In(col.shortcut).Layout))
+	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+}
+
+// widestDetailed is the width of the widest label among the entries that have
+// a Detail.
+func (m menuCore) widestDetailed(gtx C, entries []MenuEntry) int {
+	gtx.Constraints = layout.Constraints{Max: gtx.Constraints.Max}
+	widest := 0
+	for _, e := range entries {
+		if e.Detail == "" {
+			continue
+		}
+		macro := op.Record(gtx.Ops)
+		d := m.panel.Text(TextSM, e.Label).Layout(gtx)
+		macro.Stop()
+		widest = max(widest, d.Size.X)
+	}
+	return widest
 }
 
 // trailing is the ml-auto group: a shortcut, a checked item's indicator, or a

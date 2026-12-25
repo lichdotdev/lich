@@ -7,10 +7,9 @@
     "failed": "Could not switch the view"
   },
   "children": {
-    "title": "Sessions opened here",
     "count": {
-      "one": "{count} session",
-      "other": "{count} sessions"
+      "one": "{count} session opened",
+      "other": "{count} sessions opened"
     },
     "ended": "{time} ago",
     "needYou": {
@@ -155,6 +154,7 @@
   },
   "composer": {
     "placeholder": "Ask {provider} about this project",
+    "queuePlaceholder": "Queue a message",
     "botPlaceholder": "Message {name}",
     "send": "Send",
     "stop": "Stop",
@@ -229,7 +229,25 @@
     "change": "No, keep planning: say what to change",
     "approved": "Approved"
   },
+  "mention": {
+    "files": "Files"
+  },
+  "modeDetail": {
+    "askActions": "Asks before edits and commands",
+    "acceptEdits": "Edits files, asks for most commands",
+    "planApprove": "Plans first, edits wait for your approval",
+    "auto": "Runs without asking, with safety checks",
+    "preApproved": "Runs only what is pre-approved",
+    "bypass": "Runs without asking or checking",
+    "readOnly": "Reads only, asks to do more",
+    "workspace": "Edits this folder, asks to go beyond",
+    "fullAccess": "Never asks, with no sandbox",
+    "never": "Never asks",
+    "planNoEdit": "Plans without editing project files"
+  },
   "slash": {
+    "commands": "Commands",
+    "skillsHead": "Skills",
     "new": "Start a new conversation in this session",
     "resume": "Resume a conversation of this project",
     "mcp": "Manage the MCP servers",
@@ -257,7 +275,7 @@
     "failed": "No message matches"
   },
   "plan": {
-    "count": "{done}/{total}",
+    "count": "{done} of {total}",
     "title": "Tasks",
     "done": "{done} of {total} done"
   },
@@ -645,18 +663,18 @@
     "review": "Open /hooks"
   },
   "limit": {
-    "usedHours": "You've used {percent} of your {hours}-hour limit.",
-    "usedWeekly": "You've used {percent} of your weekly limit.",
-    "usedMonthly": "You've used {percent} of your monthly limit.",
-    "usedNamed": "You've used {percent} of your {name} limit.",
-    "usedPlan": "You've used {percent} of your plan's limit.",
-    "reachedHours": "You've hit your {hours}-hour limit.",
-    "reachedWeekly": "You've hit your weekly limit.",
-    "reachedMonthly": "You've hit your monthly limit.",
-    "reachedNamed": "You've hit your {name} limit.",
-    "reachedPlan": "You've hit your plan's limit.",
-    "resetsAt": "It resets at {time}.",
-    "resetsIn": "It resets in {time}.",
+    "usedHours": "{percent} of your {hours}-hour limit used",
+    "usedWeekly": "{percent} of your weekly limit used",
+    "usedMonthly": "{percent} of your monthly limit used",
+    "usedNamed": "{percent} of your {name} limit used",
+    "usedPlan": "{percent} of your plan's limit used",
+    "reachedHours": "You've hit your {hours}-hour limit",
+    "reachedWeekly": "You've hit your weekly limit",
+    "reachedMonthly": "You've hit your monthly limit",
+    "reachedNamed": "You've hit your {name} limit",
+    "reachedPlan": "You've hit your plan's limit",
+    "resetsAt": "Resets at {time}",
+    "resetsIn": "Resets in {time}",
     "useReset": "Use reset",
     "dismiss": "Dismiss"
   },

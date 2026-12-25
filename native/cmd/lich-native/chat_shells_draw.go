@@ -17,8 +17,8 @@ import (
 // shellGlyph is the size of a shell line's glyph.
 const shellGlyph = 14
 
-// composerShells is the shells' lines over the composer's text, nothing
-// while none is listed.
+// composerShells is the shells' rows of the tray, nothing while none is
+// listed.
 func (u *window) composerShells(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
 	if !slices.Contains(chatShellKinds, sv.Kind) {
 		return D{}
@@ -40,9 +40,7 @@ func (u *window) composerShells(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	if len(shown) > shellsFolded {
 		rows = append(rows, layout.Rigid(func(gtx C) D { return shellsFold(gtx, th, &p.shells, folded) }))
 	}
-	return layout.Inset{Left: chatComposerPadX - ui.Space(1.5), Right: chatComposerPadX - ui.Space(1.5), Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-	})
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
 // composerShell is one shell's line, and its output under it while open.
@@ -54,7 +52,12 @@ func (u *window) composerShell(gtx C, th *ui.Theme, p *chatPane, s backend.ChatS
 	out := b.outOf(s.ID).text
 	b.mu.Unlock()
 	line := func(gtx C) D {
-		return hoverRow(gtx, th, &r.click, func(gtx C, th *ui.Theme) D { return u.shellLineOf(gtx, th, r, s, out, open) })
+		end := trayRowPad
+		if s.State == api.ShellFailed {
+			// its × stands in the column of the limit's and the queue's
+			end = trayPad / 2
+		}
+		return trayRowEnding(gtx, th, &r.click, false, end, func(gtx C, th *ui.Theme) D { return u.shellLineOf(gtx, th, r, s, out, open) })
 	}
 	if !open {
 		return line(gtx)
@@ -63,29 +66,6 @@ func (u *window) composerShell(gtx C, th *ui.Theme, p *chatPane, s backend.ChatS
 		layout.Rigid(line),
 		layout.Rigid(func(gtx C) D { return shellOutput(gtx, th, r, s, out) }),
 	)
-}
-
-// hoverRow is a line of the composer's head, lit under the pointer.
-func hoverRow(gtx C, th *ui.Theme, click *ui.Clickable, content func(gtx C, th *ui.Theme) D) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return click.Layout(gtx, func(gtx C) D {
-		on := th
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D {
-				if !click.Hovered() {
-					return D{Size: gtx.Constraints.Min}
-				}
-				on = th.On(th.Accent)
-				return ui.Fill(gtx, th.Accent, ui.RadiusLG)
-			},
-			func(gtx C) D {
-				gtx.Constraints.Min.Y = gtx.Dp(ui.Space(7))
-				return layout.Inset{Left: ui.Space(1.5), Right: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-					return layout.W.Layout(gtx, func(gtx C) D { return content(gtx, on) })
-				})
-			},
-		)
-	})
 }
 
 // shellLineOf is a shell's glyph, what it is for, the last line of its
@@ -135,7 +115,7 @@ func shellsFold(gtx C, th *ui.Theme, b *chatShells, folded int) D {
 	if b.unfolded {
 		glyph, words = icNotesUnfold, i18n.T("chat.view.shellLess")
 	}
-	return hoverRow(gtx, th, &b.more, func(gtx C, th *ui.Theme) D {
+	return trayRow(gtx, th, &b.more, false, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, shellGlyph, th.MutedForeground) }),
 			ui.Gap(2),
@@ -204,7 +184,7 @@ func shellOutput(gtx C, th *ui.Theme, r *chatShellRow, s backend.ChatShell, out 
 			})
 		}))
 	}
-	inset := layout.Inset{Left: ui.Space(1.5) + shellGlyph + ui.Space(2), Right: ui.Space(1.5), Top: ui.Space(0.5), Bottom: ui.Space(2)}
+	inset := layout.Inset{Left: trayRowPad + shellGlyph + ui.Space(2), Right: trayRowPad, Top: ui.Space(0.5), Bottom: ui.Space(2)}
 	return inset.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{X: gtx.Constraints.Max.X}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)

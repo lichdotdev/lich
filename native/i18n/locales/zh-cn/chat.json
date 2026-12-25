@@ -7,9 +7,8 @@
     "failed": "无法切换视图"
   },
   "children": {
-    "title": "从这里打开的会话",
     "count": {
-      "other": "{count} 个会话"
+      "other": "打开了 {count} 个会话"
     },
     "ended": "{time}前",
     "needYou": {
@@ -137,6 +136,7 @@
   },
   "composer": {
     "placeholder": "向 {provider} 询问有关此项目的问题",
+    "queuePlaceholder": "把消息加入队列",
     "botPlaceholder": "给 {name} 发消息",
     "send": "发送",
     "stop": "停止",
@@ -209,7 +209,25 @@
     "change": "否，继续规划：写下要改什么",
     "approved": "已批准"
   },
+  "mention": {
+    "files": "文件"
+  },
+  "modeDetail": {
+    "askActions": "编辑和运行命令前询问",
+    "acceptEdits": "可编辑文件，多数命令需询问",
+    "planApprove": "先做计划，批准后才编辑",
+    "auto": "不询问，但有安全检查",
+    "preApproved": "只运行预先批准的操作",
+    "bypass": "不询问也不检查",
+    "readOnly": "仅读取，其他操作需询问",
+    "workspace": "可编辑此文件夹，越界需询问",
+    "fullAccess": "无沙盒，从不询问",
+    "never": "从不询问",
+    "planNoEdit": "只做计划，不改项目文件"
+  },
   "slash": {
+    "commands": "命令",
+    "skillsHead": "技能",
     "new": "在此会话中开始新对话",
     "resume": "恢复此项目的对话",
     "mcp": "管理 MCP 服务器",
@@ -606,18 +624,18 @@
     "review": "打开 /hooks"
   },
   "limit": {
-    "usedHours": "你已用掉 {hours} 小时限额的 {percent}。",
-    "usedWeekly": "你已用掉每周限额的 {percent}。",
-    "usedMonthly": "你已用掉每月限额的 {percent}。",
-    "usedNamed": "你已用掉 {name} 限额的 {percent}。",
-    "usedPlan": "你已用掉套餐限额的 {percent}。",
-    "reachedHours": "你已达到 {hours} 小时限额。",
-    "reachedWeekly": "你已达到每周限额。",
-    "reachedMonthly": "你已达到每月限额。",
-    "reachedNamed": "你已达到 {name} 限额。",
-    "reachedPlan": "你已达到套餐限额。",
-    "resetsAt": "将于 {time} 重置。",
-    "resetsIn": "将在 {time} 后重置。",
+    "usedHours": "{hours} 小时限额已用 {percent}",
+    "usedWeekly": "每周限额已用 {percent}",
+    "usedMonthly": "每月限额已用 {percent}",
+    "usedNamed": "{name} 限额已用 {percent}",
+    "usedPlan": "套餐限额已用 {percent}",
+    "reachedHours": "你已达到 {hours} 小时限额",
+    "reachedWeekly": "你已达到每周限额",
+    "reachedMonthly": "你已达到每月限额",
+    "reachedNamed": "你已达到 {name} 限额",
+    "reachedPlan": "你已达到套餐限额",
+    "resetsAt": "{time} 重置",
+    "resetsIn": "{time} 后重置",
     "useReset": "使用重置",
     "dismiss": "关闭"
   },

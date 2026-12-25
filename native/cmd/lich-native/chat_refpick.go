@@ -188,11 +188,9 @@ func (m *chatRefPick) layout(gtx C, th *ui.Theme, room int) {
 		m.list.ScrollTo(max(m.cursor-2, 0))
 		m.moved = false
 	}
-	surfaceOverBox(gtx, th, &m.motion, max(min(gtx.Dp(slashMaxH), room), 0), func(gtx C, th *ui.Theme) D {
-		return th.ThinScrollArea(&m.list).Layout(gtx, len(shown), func(gtx C, i int) D {
-			return toolsPick(gtx, th, &m.rows[i], i == m.cursor, func(gtx C, th *ui.Theme) D {
-				return refRow(gtx, th, shown[i])
-			})
+	surfaceOverBox(gtx, th, &m.motion, max(min(gtx.Dp(slashMaxH), room), 0), &m.list, len(shown), func(gtx C, i int) D {
+		return toolsPick(gtx, th.On(th.Popover), &m.rows[i], i == m.cursor, func(gtx C, th *ui.Theme) D {
+			return refRow(gtx, th, shown[i])
 		})
 	})
 }
@@ -204,9 +202,9 @@ func refRow(gtx C, th *ui.Theme, ref api.Ref) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return mark.Icon.Layout(gtx, ui.Space(3.5), mark.Color) }),
 		ui.Gap(2),
-		layout.Rigid(th.Text(ui.TextSM, "#"+strconv.Itoa(ref.Number)).Mono().Weight(font.Medium).Layout),
+		layout.Rigid(th.Text(ui.TextXS, "#"+strconv.Itoa(ref.Number)).Mono().Muted().Layout),
 		ui.Gap(2),
-		layout.Flexed(1, th.Text(ui.TextSM, ref.Title).Truncated().Layout),
+		layout.Flexed(1, th.Text(ui.TextSM, ref.Title).Weight(font.Medium).Truncated().Layout),
 		ui.Gap(3),
 		layout.Rigid(th.Text(ui.TextXS, refStateLabel(ref)).Muted().Layout),
 	)

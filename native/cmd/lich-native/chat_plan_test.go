@@ -61,7 +61,7 @@ func planFramesRunning(t *testing.T, items []backend.ChatItem, running bool) *fr
 // and the count, and none of the other tasks.
 func TestThePlanLineShowsTheCountAndTheTaskRunning(t *testing.T) {
 	r := planFrames(t, planItems(1, fivePlan...))
-	if !r.showsAll("2/5", "Accepting +hh:mm and Z") {
+	if !r.showsAll("2 of 5", "Accepting +hh:mm and Z") {
 		t.Fatalf("the plan line is not drawn:\n%s", r.drawn())
 	}
 	if r.shows("Accept a date with no offset") || r.shows("Cover the cases in tests") {
@@ -75,13 +75,13 @@ func TestThePlanLineShowsTheCountAndTheTaskRunning(t *testing.T) {
 // to unfold three tasks in place.)
 func TestAClickOnThePlanOpensItsPanelAndASecondShutsIt(t *testing.T) {
 	r := planFrames(t, planItems(1, fivePlan...))
-	r.click(t, r.at(t, "2/5"))
+	r.click(t, r.at(t, "2 of 5"))
 	r.frame()
 	if !r.showsAll("Tasks", "2 of 5 done", "Read the parser", "Accept a date with no offset", "Cover the cases in tests", "Update the README") {
 		t.Fatalf("the click did not open the task list's panel:\n%s", r.drawn())
 	}
 	writeShot(t, r, "plan-open.png")
-	r.click(t, r.at(t, "2/5"))
+	r.click(t, r.at(t, "2 of 5"))
 	r.frame()
 	if r.shows("Update the README") {
 		t.Errorf("a second click left the panel open:\n%s", r.drawn())
@@ -91,7 +91,7 @@ func TestAClickOnThePlanOpensItsPanelAndASecondShutsIt(t *testing.T) {
 // A press outside the open panel shuts it, as one outside a popover does.
 func TestAPressOutsideThePlanPanelShutsIt(t *testing.T) {
 	r := planFrames(t, planItems(1, fivePlan...))
-	r.click(t, r.at(t, "2/5"))
+	r.click(t, r.at(t, "2 of 5"))
 	r.frame()
 	if !r.shows("Update the README") {
 		t.Fatalf("the panel did not open:\n%s", r.drawn())
@@ -115,7 +115,7 @@ func TestThePlanGoesWhenNothingIsLeftOrTheTurnMovesOn(t *testing.T) {
 	for name, items := range cases {
 		t.Run(name, func(t *testing.T) {
 			r := planFrames(t, items)
-			if r.shows("0/1") || r.shows("1/1") || r.shows("2/5") || r.shows("0/0") {
+			if r.shows("0 of 1") || r.shows("1 of 1") || r.shows("2 of 5") || r.shows("0 of 0") {
 				t.Errorf("the plan is drawn:\n%s", r.drawn())
 			}
 		})
@@ -127,7 +127,7 @@ func TestThePlanGoesWhenNothingIsLeftOrTheTurnMovesOn(t *testing.T) {
 func TestAPlanLeftAfterTheTurnStaysStill(t *testing.T) {
 	r := planFramesRunning(t, planItems(1, fivePlan...), false)
 	r.settle(t)
-	if !r.showsAll("2/5", "Accepting +hh:mm and Z") {
+	if !r.showsAll("2 of 5", "Accepting +hh:mm and Z") {
 		t.Fatalf("the plan line is not drawn after the turn:\n%s", r.drawn())
 	}
 }

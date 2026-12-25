@@ -322,9 +322,6 @@ func (u *window) panelActs(gtx C, p *chatPane, id string) (int, func(int)) {
 	switch {
 	case !loaded:
 		return 0, noRowEnter
-	case t.kind == chatChildrenPanel:
-		rows, enter := u.childrenActs(gtx, p, id)
-		return t.rowClicks(gtx, rows, enter)
 	case t.kind == chatWorkflowsPanel:
 		rows, enter := u.workflowActs(gtx, p, id)
 		return t.rowClicks(gtx, rows, enter)

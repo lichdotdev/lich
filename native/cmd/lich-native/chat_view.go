@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -169,22 +170,25 @@ type chatView struct {
 	tools chatTools
 	// shells is the background shells' lines in the box.
 	shells chatShells
-	// childrenChip is the activity strip's pill of the sessions this one
-	// opened.
-	childrenChip footerWidgets
-	// subagentsChip is the activity strip's pill of the native subagents
-	// running.
+	// children is the tray's group of the sessions this one opened.
+	children chatChildGroup
+	// subagentsChip is the tray's row of the native subagents running.
 	subagentsChip footerWidgets
-	// awaitNames, awaitOpen and awaitStop are the strip's controls while the
+	// awaitNames, awaitOpen and awaitStop are the tray's controls while the
 	// turn waits on other sessions (chat_awaiting.go); openOnEnter is the one
 	// waiting on the person that Enter on an empty box opens.
 	awaitNames  map[string]*ui.Clickable
 	awaitOpen   ui.Clickable
 	awaitStop   ui.Clickable
 	openOnEnter *sessionView
-	// stripH is the activity strip's height this frame: its panels stand
-	// over it, never on their anchor.
-	stripH  int
+	// trayH is the tray's height this frame, with the room under it: what
+	// opens over the box stands over the tray.
+	trayH int
+	// queues is whether what Enter sends now waits in the queue.
+	queues bool
+	// boxTop holds the top left corner of the tray and the box, which the
+	// chips' menus open over.
+	boxTop  struct{ _ byte }
 	search  chatSearch
 	history chatHistory
 	// attached are the files the next message carries, drawn as cards over
@@ -193,10 +197,9 @@ type chatView struct {
 	attached  []backend.Attachment
 	cardList  layout.List
 	fileCards map[string]*chatFileCard
-	// attachPick is the chips' "+" and addCard the square that ends the
-	// cards, both the file picker.
-	attachPick, addCard ui.Clickable
-	attachTip           ui.Tooltip
+	// attachPick is the chips' "+", the file picker.
+	attachPick ui.Clickable
+	attachTip  ui.Tooltip
 	// dragging is whether a file drag is over the session, and landing
 	// whether a drop on it is still resolving: either draws a ghost card at
 	// the end of the cards.
@@ -658,6 +661,8 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	p.cardActs(gtx)
 	p.quoteActs(gtx)
 	p.dropQuizzes(asking)
+	// as submitChat decides it
+	p.queues = asking == nil && u.model.chat.isRunning(sv.ID)
 	if asking != nil {
 		u.questionActs(gtx, p, sv, asking)
 	} else if waiting != nil {
@@ -682,7 +687,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	}
 	if keys {
 		u.shellsActs(gtx, p, sv.ID)
-		u.childrenChipActs(gtx, p)
+		u.childrenActs(gtx, p, sv.ID)
 		u.subagentsChipActs(gtx, p)
 		u.planActs(gtx, p, sv.ID)
 		u.toolsActs(gtx, p, sv.ID)
@@ -857,10 +862,9 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 		layout.Rigid(func(gtx C) D { return u.chatAsking(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D { return u.chatPermitting(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D { return u.chatWorkflow(gtx, th, p, sv.ID) }),
-		layout.Rigid(func(gtx C) D { return u.chatQueue(gtx, th, p, sv.ID) }),
 		layout.Rigid(func(gtx C) D {
-			d := u.chatActivity(gtx, th, p, sv, working)
-			p.stripH = d.Size.Y
+			d := u.chatTray(gtx, th, p, sv, working)
+			p.trayH = d.Size.Y
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {
@@ -868,6 +872,9 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			fill := composerFill(th, shell)
 			on := th.On(fill)
 			hint := u.shownSuggestion(p, sv.ID)
+			if hint == "" && p.queues {
+				hint = i18n.T("chat.composer.queuePlaceholder")
+			}
 			if hint == "" {
 				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": name})
 				if bot := sv.botName(); bot != "" {
@@ -879,14 +886,12 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			}
 			ta := composerField(on, p, hint)
 			ta.Size, ta.Leading = markdown.BodySize, markdown.BodySize*markdown.LineHeightScale
-			// the shells, the cards and the quotes stand over the text, adding to the
+			// the cards and the quotes stand over the text, adding to the
 			// box's ceiling rather than taking from the text's room
 			m := op.Record(gtx.Ops)
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, fill) }),
-				layout.Rigid(func(gtx C) D { return u.composerShells(gtx, th, p, sv) }),
 				layout.Rigid(func(gtx C) D { return p.composerDraft(gtx, on) }),
-				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
+				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 			)
 			headCall := m.Stop()
@@ -899,12 +904,18 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			d := drawComposerBox(gtx, th, p, ta, shell)
 			p.slash.refresh(gtx, &p.editor, slashCommands(u.model.chat.commandsOf(sv.ID), sv.Kind), u.theme.Overlays)
 			gtx.Constraints.Max.X = d.Size.X
-			p.slash.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			// the lists open over the tray
+			over := op.Offset(image.Pt(0, -p.trayH)).Push(gtx.Ops)
+			corner := clip.Rect{Max: image.Pt(1, 1)}.Push(gtx.Ops)
+			event.Op(gtx.Ops, &p.boxTop)
+			corner.Pop()
+			p.slash.layout(gtx, th, p.slashRoom-p.trayH-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			files, _, _ := p.files.get()
 			p.mention.refresh(gtx, &p.editor, files, nil, u.theme.Overlays)
-			p.mention.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			p.mention.layout(gtx, th, p.slashRoom-p.trayH-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(sv.path); return refs }, u.theme.Overlays)
-			p.refPick.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			p.refPick.layout(gtx, th, p.slashRoom-p.trayH-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			over.Pop()
 			u.chatToolsPanel(gtx, th, p, sv, working, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			return d
 		}),
@@ -922,11 +933,31 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 					size = chatStartCrumbSize
 				}
 			}
-			d := u.chatCrumbs(gtx, crumbs, sv, in, ft, size)
+			line := func(gtx C) D { return u.chatCrumbs(gtx, crumbs, sv, in, ft, size) }
+			if p.start.empty {
+				line = cleared(th, line)
+			}
+			d := line(gtx)
 			p.start.lineH = d.Size.Y
 			return d
 		}),
 	)
+}
+
+// cleared draws w over a patch of the pane's ground as wide as w is, so
+// small text never lies on the backdrop's dots.
+func cleared(th *ui.Theme, w layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		gtx.Constraints.Min.X = 0
+		m := op.Record(gtx.Ops)
+		d := w(gtx)
+		call := m.Stop()
+		if d.Size.Y > 0 {
+			paint.FillShape(gtx.Ops, th.Surface, clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(ui.RadiusLG)).Op(gtx.Ops))
+		}
+		call.Add(gtx.Ops)
+		return d
+	}
 }
 
 // composerFill is the composer's box: Raised, leaning to ToneWait in shell

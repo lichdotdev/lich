@@ -2,7 +2,6 @@ package main
 
 import (
 	"image"
-	"image/color"
 	"slices"
 
 	"gioui.org/layout"
@@ -61,18 +60,6 @@ func (u *window) subagentsChipActs(gtx C, p *chatPane) {
 		return
 	}
 	p.openPanel(chatSubagentsPanel)
-}
-
-// subagentsChip counts the subagents running, lit while their panel is open;
-// none while none runs.
-func (u *window) subagentsChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
-	n := runningSubagents(u.model.chat.subagentsOf(sv.ID))
-	if n == 0 {
-		return D{}
-	}
-	p.subagentsChip.pressed = p.tools.kind == chatSubagentsPanel
-	label := i18n.T("chat.subagents.count", i18n.Args{"count": n})
-	return footerButton(gtx, th, &u.root, &p.subagentsChip, i18n.T("chat.subagents.title"), true, false, func(gtx C, th *ui.Theme, fg color.NRGBA) D { return th.Text(ui.TextXS, label).In(fg).Layout(gtx) })
 }
 
 // subagentWords is a subagent's state in words with how long it ran: "running

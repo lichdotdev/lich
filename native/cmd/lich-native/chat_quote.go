@@ -23,8 +23,8 @@ import (
 
 var (
 	icQuote = icons.Lucide("quote")
-	// chatQuoteBar is the blockquote's bar, as wide as the one Markdown draws.
-	chatQuoteBar = ui.Space(1)
+	// chatQuoteBar is the width of the bar before a quote.
+	chatQuoteBar = ui.Space(0.5)
 	// chatQuoteGap is the room between two quotes, and the cards over them.
 	chatQuoteGap = ui.Space(2)
 )
@@ -119,35 +119,28 @@ func (u *window) composerQuotes(gtx C, th *ui.Theme, p *chatPane) D {
 	})
 }
 
-// composerQuote is one quote: its text behind the blockquote's bar on Accent,
-// cut at chatQuoteLines, and its × at the right.
+// composerQuote is one quote: its text muted behind a hairline bar, cut at
+// chatQuoteLines, and its × at the right.
 func (u *window) composerQuote(gtx C, th *ui.Theme, r *chatQuoteRow, text string) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	on := th.On(th.Accent)
-	x := on.Button(&r.remove, "")
+	x := th.Button(&r.remove, "")
 	x.Icon, x.Variant, x.Size = icQueueDrop, ui.VariantGhost, ui.SizeIconXS
-	return layout.Background{}.Layout(gtx,
-		func(gtx C) D {
-			paint.FillShape(gtx.Ops, th.Accent, clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Min}, gtx.Dp(ui.RadiusMD)).Op(gtx.Ops))
-			return D{Size: gtx.Constraints.Min}
-		},
-		func(gtx C) D {
-			return layout.Inset{Top: ui.Space(1.5), Bottom: ui.Space(1.5), Left: ui.Space(1.5), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-				d := layout.Flex{}.Layout(gtx,
-					layout.Rigid(layout.Spacer{Width: chatQuoteBar}.Layout),
-					ui.Gap(2),
-					layout.Flexed(1, func(gtx C) D {
-						l := on.Text(ui.TextSM, text).Muted()
-						l.MaxLines = chatQuoteLines
-						return l.Layout(gtx)
-					}),
-					ui.Gap(1),
-					layout.Rigid(func(gtx C) D {
-						return th.Tooltip(&u.root, &r.removeTip, i18n.T("chat.quote.remove")).Layout(gtx, x.Layout)
-					}),
-				)
-				paint.FillShape(gtx.Ops, th.Border, clip.Rect{Max: image.Pt(gtx.Dp(chatQuoteBar), d.Size.Y)}.Op())
-				return d
-			})
-		})
+	m := op.Record(gtx.Ops)
+	d := layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(layout.Spacer{Width: chatQuoteBar}.Layout),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D {
+			l := th.Text(ui.TextXS, text).Muted()
+			l.MaxLines = chatQuoteLines
+			return l.Layout(gtx)
+		}),
+		ui.Gap(1),
+		layout.Rigid(func(gtx C) D {
+			return th.Tooltip(&u.root, &r.removeTip, i18n.T("chat.quote.remove")).Layout(gtx, x.Layout)
+		}),
+	)
+	call := m.Stop()
+	paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Rect{Max: image.Pt(gtx.Dp(chatQuoteBar), d.Size.Y)}.Op())
+	call.Add(gtx.Ops)
+	return d
 }

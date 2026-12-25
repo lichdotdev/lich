@@ -24,8 +24,9 @@ func registerThumbnailer(t *testing.T, mime, exec string) {
 	writeFile(t, filepath.Join(data, "thumbnailers", "x.thumbnailer"), "[Thumbnailer Entry]\nTryExec=x\nExec="+exec+"\nMimeType=image/x-other;"+mime+";\n")
 }
 
-// A document's card is its picture with its type over it in place of its
-// name, and the dialog says the file's size, not the picture's.
+// A document's card draws its picture where its icon would be, beside its
+// name, type and size, and the dialog says the file's size, not the picture's.
+// The contract changed: the composer's square card gave way to the low one.
 func TestADocumentsCardIsItsPicture(t *testing.T) {
 	u, r, _, _, notes := cardFrames(t)
 	page := writePNG(t, filepath.Join(t.TempDir(), "page.png"))
@@ -35,8 +36,8 @@ func TestADocumentsCardIsItsPicture(t *testing.T) {
 	r.frames(2)
 	awaitRead(t, u, doc)
 	r.frame()
-	if !r.shows("PDF") || r.shows("contract") {
-		t.Errorf("the card is not its picture and type:\n%s", r.drawn())
+	if !r.showsAll("contract.PDF", "PDF · 2.0 KB") {
+		t.Errorf("the card does not show its name, type and size:\n%s", r.drawn())
 	}
 	if img := u.thumb(doc); img == nil || img.caption() != "2.0 KB" {
 		t.Errorf("the picture is %+v, want one captioned with the file's 2.0 KB", img)

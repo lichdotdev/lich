@@ -7,9 +7,8 @@
     "failed": "表示を切り替えられませんでした"
   },
   "children": {
-    "title": "ここから開いたセッション",
     "count": {
-      "other": "{count} セッション"
+      "other": "開いたセッション {count} 件"
     },
     "ended": "{time}前",
     "needYou": {
@@ -137,6 +136,7 @@
   },
   "composer": {
     "placeholder": "このプロジェクトについて{provider}に質問",
+    "queuePlaceholder": "メッセージをキューに追加",
     "botPlaceholder": "{name} にメッセージ",
     "send": "送信",
     "stop": "停止",
@@ -209,7 +209,25 @@
     "change": "いいえ、計画を続ける: 変えたい点を書く",
     "approved": "承認済み"
   },
+  "mention": {
+    "files": "ファイル"
+  },
+  "modeDetail": {
+    "askActions": "編集とコマンドの前に確認",
+    "acceptEdits": "ファイルを編集し、コマンドは多くを確認",
+    "planApprove": "先に計画し、承認まで編集しない",
+    "auto": "安全確認をしつつ、確認なしで実行",
+    "preApproved": "事前に許可したものだけ実行",
+    "bypass": "確認もチェックもせず実行",
+    "readOnly": "読み取りのみ、それ以上は確認",
+    "workspace": "このフォルダを編集し、外は確認",
+    "fullAccess": "サンドボックスなしで、確認しない",
+    "never": "確認しない",
+    "planNoEdit": "プロジェクトを編集せずに計画"
+  },
   "slash": {
+    "commands": "コマンド",
+    "skillsHead": "スキル",
     "new": "このセッションで新しい会話を始める",
     "resume": "このプロジェクトの会話を再開する",
     "mcp": "MCP サーバーを管理する",
@@ -606,18 +624,18 @@
     "review": "/hooks を開く"
   },
   "limit": {
-    "usedHours": "{hours} 時間の上限の {percent} を使用しました。",
-    "usedWeekly": "週間の上限の {percent} を使用しました。",
-    "usedMonthly": "月間の上限の {percent} を使用しました。",
-    "usedNamed": "{name} の上限の {percent} を使用しました。",
-    "usedPlan": "プランの上限の {percent} を使用しました。",
-    "reachedHours": "{hours} 時間の上限に達しました。",
-    "reachedWeekly": "週間の上限に達しました。",
-    "reachedMonthly": "月間の上限に達しました。",
-    "reachedNamed": "{name} の上限に達しました。",
-    "reachedPlan": "プランの上限に達しました。",
-    "resetsAt": "{time} にリセットされます。",
-    "resetsIn": "{time} 後にリセットされます。",
+    "usedHours": "{hours} 時間の上限の {percent} を使用",
+    "usedWeekly": "週間の上限の {percent} を使用",
+    "usedMonthly": "月間の上限の {percent} を使用",
+    "usedNamed": "{name} の上限の {percent} を使用",
+    "usedPlan": "プランの上限の {percent} を使用",
+    "reachedHours": "{hours} 時間の上限に達しました",
+    "reachedWeekly": "週間の上限に達しました",
+    "reachedMonthly": "月間の上限に達しました",
+    "reachedNamed": "{name} の上限に達しました",
+    "reachedPlan": "プランの上限に達しました",
+    "resetsAt": "{time} にリセット",
+    "resetsIn": "{time} 後にリセット",
     "useReset": "リセットを使う",
     "dismiss": "閉じる"
   },

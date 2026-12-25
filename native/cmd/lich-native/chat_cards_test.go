@@ -29,12 +29,13 @@ func cardFrames(t *testing.T) (*window, *frameRig, *chatBackend, *chatPane, stri
 	return u, r, f, u.chats.pane("s1"), notes
 }
 
-// A file's card shows its name and its type in capitals, said once.
+// A file's card shows its name, its type and its size, as a sent one's does.
+// The contract changed: the composer's square card gave way to the low one.
 func TestAFileCardShowsItsNameAndType(t *testing.T) {
 	u, r, _, _, notes := cardFrames(t)
 	u.chats.attachIn("s1", []backend.Attachment{{Path: notes}})
 	r.frames(2)
-	if !r.showsAll("notes", "MD") || r.shows("notes.md") {
+	if !r.showsAll("notes.md", "MD · "+formatBlobSize(len("# notes"))) {
 		t.Errorf("the card does not show its name and type:\n%s", r.drawn())
 	}
 }
@@ -45,7 +46,7 @@ func TestACardsCrossTakesItOff(t *testing.T) {
 	other := writeFile(t, filepath.Join(t.TempDir(), "plan.txt"), "x")
 	u.chats.attachIn("s1", []backend.Attachment{{Path: notes}, {Path: other}})
 	r.frames(2)
-	card, ok := r.smallestClickAt(r.glyph(t, "notes"))
+	card, ok := r.smallestClickAt(r.glyph(t, "notes.md"))
 	if !ok {
 		t.Fatal("the card takes no click")
 	}
@@ -141,7 +142,7 @@ func TestACardOpensItsFilesScreen(t *testing.T) {
 	}
 	u.chats.attachIn("s1", []backend.Attachment{{Path: notes}})
 	r.frames(2)
-	r.click(t, r.at(t, "notes"))
+	r.click(t, r.at(t, "notes.md"))
 	r.frames(3)
 	if !r.showsAll("notes.md", "MD · "+formatBlobSize(len("# notes")), i18n.T("chat.picture.noPreview")) {
 		t.Errorf("the screen does not show the file's name, type and size:\n%s", r.drawn())

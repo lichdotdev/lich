@@ -11,6 +11,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // A worked line stands in the head of its turn's message: the author's last one
@@ -190,4 +191,24 @@ func TestAClosedBotKeepsItsFaceInTheThread(t *testing.T) {
 	if face == 0 || mention == 0 {
 		t.Errorf("the closed bot's crown: %d pixels beside its message, %d in its mention:\n%s", face, mention, r.drawn())
 	}
+}
+
+// The @ list draws a bot whose chat is closed with its look, as its messages
+// do, never its provider's mark.
+func TestTheMentionListDrawsAClosedBotsFace(t *testing.T) {
+	u, _, _ := channelFrames(t)
+	u.model.bots.set("", []api.Bot{{SessionID: "s2", ProjectID: "p", Label: "Nova", Role: "Plans", Look: "king"}})
+	members := u.mentionMembers(api.Channel{ID: "c1", ProjectID: "p", Members: []api.ChannelMember{{SessionID: "s2", Label: "Nova"}}})
+	r := newFrameRig(image.Pt(40, 40), func(gtx C, th *ui.Theme) { members[0].face(gtx, th) })
+	r.frame()
+	crown := color.RGBA{R: 229, G: 224, B: 101, A: 255}
+	img := renderGrounded(t, r)
+	for y := range img.Bounds().Max.Y {
+		for x := range img.Bounds().Max.X {
+			if img.RGBAAt(x, y) == crown {
+				return
+			}
+		}
+	}
+	t.Error("the closed bot's row drew no crown")
 }

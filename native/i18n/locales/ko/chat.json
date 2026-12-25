@@ -7,9 +7,8 @@
     "failed": "보기를 전환하지 못했습니다"
   },
   "children": {
-    "title": "여기서 연 세션",
     "count": {
-      "other": "세션 {count}개"
+      "other": "연 세션 {count}개"
     },
     "ended": "{time} 전",
     "needYou": {
@@ -137,6 +136,7 @@
   },
   "composer": {
     "placeholder": "이 프로젝트에 대해 {provider}에게 물어보세요",
+    "queuePlaceholder": "메시지를 대기열에 추가",
     "botPlaceholder": "{name}에게 메시지",
     "send": "보내기",
     "stop": "중지",
@@ -209,7 +209,25 @@
     "change": "아니요, 계획 계속하기: 바꿀 점 쓰기",
     "approved": "승인됨"
   },
+  "mention": {
+    "files": "파일"
+  },
+  "modeDetail": {
+    "askActions": "편집과 명령 전에 확인",
+    "acceptEdits": "파일은 편집, 대부분의 명령은 확인",
+    "planApprove": "먼저 계획하고 승인 후 편집",
+    "auto": "안전 점검을 하며 묻지 않고 실행",
+    "preApproved": "미리 승인한 것만 실행",
+    "bypass": "묻지도 점검하지도 않고 실행",
+    "readOnly": "읽기만, 그 이상은 확인",
+    "workspace": "이 폴더는 편집, 밖은 확인",
+    "fullAccess": "샌드박스 없이, 묻지 않음",
+    "never": "묻지 않음",
+    "planNoEdit": "프로젝트 파일 수정 없이 계획"
+  },
   "slash": {
+    "commands": "명령",
+    "skillsHead": "스킬",
     "new": "이 세션에서 새 대화를 시작",
     "resume": "이 프로젝트의 대화 재개",
     "mcp": "MCP 서버 관리",
@@ -606,18 +624,18 @@
     "review": "/hooks 열기"
   },
   "limit": {
-    "usedHours": "{hours}시간 한도의 {percent}를 사용했습니다.",
-    "usedWeekly": "주간 한도의 {percent}를 사용했습니다.",
-    "usedMonthly": "월간 한도의 {percent}를 사용했습니다.",
-    "usedNamed": "{name} 한도의 {percent}를 사용했습니다.",
-    "usedPlan": "플랜 한도의 {percent}를 사용했습니다.",
-    "reachedHours": "{hours}시간 한도에 도달했습니다.",
-    "reachedWeekly": "주간 한도에 도달했습니다.",
-    "reachedMonthly": "월간 한도에 도달했습니다.",
-    "reachedNamed": "{name} 한도에 도달했습니다.",
-    "reachedPlan": "플랜 한도에 도달했습니다.",
-    "resetsAt": "{time}에 초기화됩니다.",
-    "resetsIn": "{time} 후에 초기화됩니다.",
+    "usedHours": "{hours}시간 한도의 {percent} 사용",
+    "usedWeekly": "주간 한도의 {percent} 사용",
+    "usedMonthly": "월간 한도의 {percent} 사용",
+    "usedNamed": "{name} 한도의 {percent} 사용",
+    "usedPlan": "플랜 한도의 {percent} 사용",
+    "reachedHours": "{hours}시간 한도에 도달했습니다",
+    "reachedWeekly": "주간 한도에 도달했습니다",
+    "reachedMonthly": "월간 한도에 도달했습니다",
+    "reachedNamed": "{name} 한도에 도달했습니다",
+    "reachedPlan": "플랜 한도에 도달했습니다",
+    "resetsAt": "{time}에 초기화",
+    "resetsIn": "{time} 후에 초기화",
     "useReset": "초기화 사용",
     "dismiss": "닫기"
   },

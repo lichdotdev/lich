@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"image"
+	"image/color"
 	"strings"
 	"testing"
 
@@ -154,5 +155,29 @@ func TestANewSessionKeepsItsStartScreenWhileItsChatOpens(t *testing.T) {
 	r.frame()
 	if !r.shows(before) {
 		t.Error("the empty read took the start screen away")
+	}
+}
+
+// On the start screen the line under the composer lies over the backdrop's
+// dots: it stands on the pane's own ground, so it reads clean.
+func TestTheStartScreensLineStandsOnItsOwnGround(t *testing.T) {
+	_, r := startFrames(t, rigWindow)
+	var line image.Rectangle
+	for _, n := range r.nodes() {
+		// the question names the project too: the line is the lower of the two
+		if n.Desc.Label == "lichtrack" && n.Desc.Bounds.Min.Y > line.Min.Y {
+			line = n.Desc.Bounds
+		}
+	}
+	// what the backdrop would show through
+	behind := color.NRGBA{R: 255, A: 255}
+	r.ground = behind
+	r.frame()
+	img := renderRig(t, r)
+	// between the folder glyph and the name
+	at := image.Pt(line.Min.X-3, line.Min.Y+8)
+	want := color.RGBAModel.Convert(r.theme.Sidebar) // the islands' fill
+	if got := img.RGBAAt(at.X, at.Y); got != want {
+		t.Errorf("behind the line at %v: %v, want the pane's ground %v", at, got, want)
 	}
 }

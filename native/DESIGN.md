@@ -1098,26 +1098,29 @@ never makes the Latest pill show.
   `RadiusXL` box on the raised fill with no edge, 96 tall at rest, growing with the text to a ceiling and
   scrolling past it. The channel's composer is the same box (`composerField`, `drawComposerBox`). Its
   tools stand on one row at the foot, `Space(2)` from the box's right and bottom: the plus, the model and mode
-  chips and the context ring at the left, Send or Stop at the right, `RadiusSM` by the concentric rule. Its
+  chips at the left; at the right the context ring, `Space(2.5)` before Send or Stop, `RadiusSM` by the
+  concentric rule. Its
   lists (`/`, `@`, `#`) and its model panel are floating panels over the box, their rows 28 tall.
   Its text and its placeholder, "Ask {provider} about this project", are in the interface font at the body size
   and leading of the messages (15sp at 1.5), `Space(3)` in from the left and down from the top.
+  While what Enter sends waits in the queue, the placeholder is "Queue a message".
   A suggested next message takes the placeholder's place, in its muted ink and at its spot, with no key hint
   drawn, only while the box is idle (empty, no file, no turn, nothing queued or waiting to go); Tab puts it in
   the box as text; typing hides it and an emptied box shows it back, until a message is sent or queued
   (`chat_suggest.go`).
   Inside the box stand only the provider's controls, one line under the text: first the attach "+", a ghost
   `SizeIconXS` button with Lucide's `plus` and "Attach files" in its tooltip, always there whatever the footer's
-  layout holds, which opens the file picker for that pane's own session; then the model with its effort in one chip ("Opus 5.5 · high") and the mode, each a ghost chip with a chevron.
-  After them the footer's context ring with its percentage, the same readout as the terminal's footer, when the
-  session reports a window. Last, while the session has open sessions it opened (`OriginSessionID`, the sidebar
-  tree's), a wide ghost chip of them (`chat_children.go`, Paseo's "subagents" chip, made to say more): a state
-  corner per child, up to `chatChildCorners`, and the count by state, "N sessions" when none has a corner. It opens a panel the native
-  subagents' way, its head counting "2 running" muted and "1 waiting" in `ToneWait`: a row per child, a dot of
-  its state (`ToneWait` waiting, `Primary` working, `TonePass` done), its name, "provider · model ·
-  branch · 4m" muted and, while it waits, what on in `ToneWait`; those waiting first, then those working, then
-  the rest, muted, with no group labels. A row opens its session.
-  The mode's menu lists the provider's choices, the current one checked, and picking one sets it
+  layout holds, which opens the file picker for that pane's own session; then the model with its effort in one chip
+  ("Opus 5.5 · high") and the mode, each a ghost chip with a chevron, the mode's with a glyph of what it is (a hand
+  for asking, `file-pen` for accepting edits, `list-checks` for a plan, `lock` for only what is pre-approved,
+  `shield-check` for any other).
+  At the right, before Send, the footer's context ring with its percentage, the same readout as the terminal's
+  footer, when the session reports a window; "Drop to attach" takes its place while a file is dragged over the
+  session, and it is left out while the box searches or takes a shell command.
+  The mode's menu lists the provider's choices: each its glyph, its name, muted in a column of its own what it
+  does on that provider, and a check at the right on the current one (`ui.MenuEntry.Detail`). The line is lich's
+  where lich knows the mode (`modeDetails`, `chat_modes.go`), never one text for a name two providers share; else
+  the provider's own description, else none. Picking one sets it
   (`ChatSetOption`). It is a `DropdownMenu` on `Popover`, the surface of the model panel and every other menu;
   a theme whose `popover` sits darker than `background` makes both look sunken, and the fix is the theme's token.
   Every mode is named by lich in the window's language, in sentence case like the rest of the menu, never with
@@ -1127,20 +1130,24 @@ never makes the Latest pill show.
   magenta: its name and a filled bolt on the chip, its name in the menu, with the filled bolt in the icon's place
   when it is not the checked one. The model chip opens one panel upward, in two columns set apart by space
   (`chat_picker.go`): at the left a search that has the focus, which filters the models as it is typed, then
-  28px rows with the name, "Default" muted when the provider's default has a name that does not say so, a
-  `Ctrl+1`..`Ctrl+4` keycap on the first four (the chord works with the panel open) and a check on the current
-  one, and the row under the cursor carries `↵` at its end (`toolsPick`); past six models the rest wait behind
+  28px rows with the name, "Default" muted when the provider's default has a name that does not say so, a check on
+  the current one and after it a `Ctrl+1`..`Ctrl+4` keycap on the first four (the chord works with the panel open;
+  a row past them keeps the cap's room, so the checks line up), and the row under the cursor carries `↵` at its
+  end (`toolsPick`); past six models the rest wait behind
   "Show more", which a search does not need. The arrows walk the rows, Enter takes one, Escape closes. At the
-  right, the effort when the provider offers it: its title as a group label with the model in force muted beside it, and a row per level under a signal glyph of five bars that rise with the
-  level, the lit ones in `Foreground` and the rest muted, a check on the current. Choosing a model leaves the
+  right, the effort when the provider offers it: its title, muted `TextXS` semibold in sentence case, and a row
+  per level with a check on the current. Choosing a model leaves the
   panel open for the effort; choosing an effort closes it. A provider with only one of the two has that
-  column alone. The panel opens above the chip, a gap over it, and holds at 420px or the room above, whichever is
+  column alone. The panel opens over the whole box, the tray included, `Space(2)` above it and on its left edge,
+  and the mode's menu the same, starting where its chip does (`OverBox`): neither covers what is typed or flips
+  under the box. It holds at 420px or the room above, whichever is
   less: the search and the effort stay put and the models scroll under the search. A category the provider does not offer has no chip. A
   dangerous choice (`Danger`, Claude Code's bypass mode) wears a bolt in `ToneWait` while it is active. At the
   right end, Send, a `Primary` icon button (arrow up), or Stop, an outline one (square), each named by a
   tooltip and no word; while the agent works the chips take no click and a tooltip says why. A chip short
   of room is cut with "…" (`fitCut`), so the mode never leaves a narrow pane, unlike a footer item. The rest of the footer stays out of a chat. Under
-  the box, outside it with no fill, one line, `Space(1.5)` (`chatCrumbsPad`) under the box and `Space(3)` clear
+  the box, outside it with no fill (on the start screen on a patch of the island's own fill, `RadiusLG`, so the line never
+  stands on the dots), one line, `Space(1.5)` (`chatCrumbsPad`) under the box and `Space(3)` clear
   of the island's bottom edge, its left on the composer's text, in a lone session and in each pane of a split, its items `chatCrumbGap` (`Space(3)`) apart, one rhythm
   along the line: at the left a `TextXS` muted project, a slash and the branch,
   which opens Changes as the terminal's footer does, then the changes, only while there are some
@@ -1154,8 +1161,8 @@ never makes the Latest pill show.
   (`prTarget`), its title in a tooltip; it shows with no checkout or changes, and the branch truncates first, so
   neither it nor the changes is ever cut. Changes and the branch show only when the user's footer layout has them, and
   in every pane, each for its own session (its checkout, branch and changes, with or without the focus, but only the
-  followed pane's items take a click); the context ring is the followed session's alone, so another chat pane of a
-  layout has the "+", the provider's chips and Send. The footer's own attach item stays the footer's, for a session
+  followed pane's items take a click); the context ring, in the box, is the followed session's alone, so another
+  chat pane of a layout has the "+", the provider's chips and Send. The footer's own attach item stays the footer's, for a session
   in its terminal.
   Ctrl+Z (Cmd+Z on macOS) undoes the last step of the text, bringing back the caret and selection it started from,
   and Ctrl+Shift+Z or Ctrl+Y redoes it (`ui.EditHistory`, which takes the keys from Gio's editor: its own undo is one
@@ -1165,10 +1172,12 @@ never makes the Latest pill show.
   the agent's suspend, and the sketch, the browser pane and the resolver keep theirs under their own focus.
   `/` at the start of a line opens the provider's commands and skills over the box, as wide as it and `Space(2)`
   above it, on the popover surface (`ui.PopoverPanel`, which takes no focus: the box keeps the keyboard), up to
-  320px and scrolling past it (`chat_slash.go`). A row is the model picker's: a glyph, `square-slash` for a command
-  and `wand-sparkles` for a skill where the provider tells them apart, the command in medium with its arguments
-  muted and the description muted on the rest of the line, lit on `Accent` under the cursor, with `↵` in a key cap
-  at its end (`toolsPick`). It grows out of the box's left corner, where it was typed (`panelMotion`, see Motion).
+  360px and scrolling past it (`chat_slash.go`). A row has no glyph: the command in medium with its arguments muted
+  in a column `Space(52)` wide, the description muted on the rest of the line, lit on `Accent` under the cursor, with
+  `↵` in a key cap at its end (`toolsPick`). Where the provider tells its skills from its commands and both are in
+  the list, each part has a head, "Commands" and "Skills", muted `TextXS` semibold on a `Space(6)` line, commands
+  first; else one list with no head. A channel's `@` list heads its paths "Files" the same way, past its members and `Space(2)` under them.
+  The list stands over the tray. Scrolling, the `/`, `@` and `#` lists put their bar in the panel's own `Space(1)` margin, over no row and narrowing none (`surfaceOverBox`). It grows out of the box's left corner, where it was typed (`panelMotion`, see Motion).
   Typing filters it,
   names that start with what was typed first; the arrows walk it, Enter or Tab put the command in place of what
   was typed, with a space, unsent, and Escape shuts it until the start changes. A path, a slash mid-line or a
@@ -1240,22 +1249,17 @@ never makes the Latest pill show.
   puts `#number ` in, nothing more, since the agent reads the issue itself.
   A file dropped on a session drawn as a chat, or picked with the attach "+", stands as a card in a strip of its
   own at the top of the box (`chat_attach.go`), `chatComposerPadY` from the box's top edge and set off the quotes
-  and the text under it by space alone. A box with no file has no strip. A card is a
-  `Space(30)` square, `RadiusLG`, the island's fill and a `Border` hairline, `Space(2)` apart in a row that scrolls
-  sideways. The strip ends with the add square: a card's size with no fill, the `Border` hairline and a muted
-  `plus` centered, the kit's hover fill (`Accent` at `GhostHoverFill`) and the hand under the pointer, and a
-  click opens the same picker the "+" does: a repeat of the "+" on purpose, where the eye already is. An image is its thumbnail, covering the card. A
-  PDF, an Office document, a video or an SVG is the OS's picture of it (`attach_thumb.go`), a PDF's its first page,
-  whole and centered on the card's fill, with its type in `Text2XS` semibold capitals on a `Secondary` pill
-  `Space(1.5)` in from the bottom left corner. Any other file, and one the OS has no picture of, is its name without
-  the extension, `TextXS` up to three lines, over its type in `Text2XS` semibold muted capitals at the card's foot. The ×, a
-  `SizeIconXS` secondary button `Space(1.5)` in from the top right corner, shows while the pointer is on the card,
-  and a click on the card opens the picture screen. In the composer every file is a card; in the conversation an
-  attached image is the picture itself, as an answer's (below), `Space(28)` high, and any other file a low card,
-  `Space(14)` high: its type's icon, its name and, muted under it, its type and size (no size on a server); the
-  person's at the column's right over the text.
-  These cards are the chat's one exception to rows over boxes: a thumbnail needs an edge to read as a file, and
-  Claude's web composer, which the person asked for, draws them so.
+  and the text under it by space alone. A box with no file has no strip. Cards are `Space(14)` high, `Space(2)`
+  apart in a row that scrolls sideways. An image is its thumbnail at its own aspect. Any other file is the low card
+  a sent one is (`lowCard`): its type's icon, or the OS's picture of it where there is one (`attach_thumb.go`,
+  `Space(10)`), its name and, muted under it, its type and size (no size for a file on a server), `RadiusLG`, the
+  raised fill and a `Border` hairline. The ×, a `SizeIconXS` secondary button `Space(1.5)` in from the top right
+  corner, shows while the pointer is on the card and removes without opening. A low card in the box is filled as the
+  island is and keeps `Space(7.5)` free past its name (`chatCardRemoveRoom`), where the × stands. A click on the card opens the picture
+  screen, on the attached pictures where it is one, with the box as it was on leaving. In the conversation an
+  attached image is the picture itself, as an answer's (below), `Space(28)` high, and any other file the same low
+  card; the person's at the column's right over the text.
+  These cards are the chat's one exception to rows over boxes: a thumbnail needs an edge to read as a file.
   Ctrl+V with an image and no text on the clipboard makes a card the same way.
   **An image an answer names in code** (`chat_shots.go`), a file of the checkout, an absolute path or one in the
   session's artifact folder, stands under the block that names it, `Space(4)` below, `RadiusLG` with a `Border`
@@ -1267,9 +1271,8 @@ never makes the Latest pill show.
   a session in its terminal keeps the drop hint, since there the file becomes a pasted path: the island,
   footer included, veiled in its own color, so what stands on it fades and the ground does not change, and, at its
   centre, a floating panel (`Popover`, `FloatEdge`, `RadiusXL`, `ElevationMid`) with the
-  headline and what the drop does, a line per part and wrapped where a narrow pane does not hold them. The box's edge turns to dashes in `Foreground` at 0.75 (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, before the add
-  square, and "Drop to attach" in `TextXS` `Foreground` sits on the chips' line before Send, in the queue hint's
-  place. With no file yet the strip opens for the drag. The ghost is a card's size at 55%
+  headline and what the drop does, a line per part and wrapped where a narrow pane does not hold them. The box's edge turns to dashes in `Foreground` at 0.75 (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, and "Drop to
+  attach" in `TextXS` `Foreground` medium takes the context ring's place before Send. With no file yet the strip opens for the drag. The ghost is `Space(21)` by `Space(14)` at 55%
   opacity, dashed in `Foreground`, with Lucide's `file` muted at its center: Gio hands a drag's files over only
   on the drop (`app.DropEvent` carries `Types` on enter and the `text/uri-list` only on `DropDrop`), so one ghost
   stands for every file dragged, with no name, type or thumbnail. Dropped, the ghost holds its place while the
@@ -1279,29 +1282,41 @@ never makes the Latest pill show.
   **A quote** (`chat_quote.go`): Markdown selected in an answer or in the person's message shows, once the press
   is let go, a floating Quote over the selection's first word, a ghost `SizeXS` button with Lucide's `quote` on
   `ui.PopoverPanel`, out of the layout so nothing moves. A click puts the text over the composer's text, under the
-  cards' strip, as a block: `Accent` fill, `RadiusMD`, a `Space(1)` bar in the blockquote's `Border` at its left,
-  the text in `TextSM` muted cut at two lines, and a ghost `SizeIconXS` × at its right that removes it whole;
+  cards' strip, with no fill: a `Space(0.5)` bar in `Border` at its left, the text in `TextXS` muted cut at two
+  lines, and a ghost `SizeIconXS` × at its right that removes it whole;
   quotes stack in the order they were made, and the composer takes the keyboard. Sent, each quote becomes
   blockquote lines ("> ") before the typed text, the same plain text on every send path and every provider, so
   the person's bubble draws it as a blockquote. A box holding only quotes counts as not empty.
-- **What has not reached the agent yet stands over the box**, in the box's column, before the text: a message
-  written while the turn runs waits in the queue (`chat_queue.go`): a head line, the `clock` glyph and "2 queued"
-  in muted `TextXS`, then ↑'s key cap with "edit", and at its end Send now, a ghost `SizeXS` button wearing the
-  Ctrl+Enter cap (`ButtonStyle.Keys`), always shown while there is a queue; Send now and Ctrl+Enter send the whole queue, and what the box holds after
-  it, into the turn in one message. Under it one muted `TextSM` line per message, its text under the head's count,
-  truncated, the kit's hover fill under the pointer, and × (a `SizeIconXS` ghost button) shown only on hover; a
-  click on the line takes it back into the box, and ↑ edits the queue. Above the queue, the agent's task list
-  (`chat_plan.go`) is one compact line at the conversation's inset: the task in progress behind a 14dp 3x3, in
-  semibold `Foreground` and shimmering as the live line's verb does, then "2/5" in muted `TextXS` and the
-  chevron right after its words; a click unfolds the task before it and the next, the chevron staying on the
-  running one, and a muted `TextXS` line under them counting the rest ("+2 more · 2 of 5 done"), and a second
-  click folds it. The 3x3 is the sidebar's, drawn with `drawCells` at one side so a zoom keeps it whole: a
-  block in `TonePass` done, with no strike, a diagonal wave in `Primary` running (110ms a step, the snake's
-  fade and glide), the waiting ring still in `ToneWait` once the turn stops with it open, and faint cells
-  pending. It never takes the live line's place
-  and goes when every task is done. A message sent waits 2s in the window before it reaches the agent
-  (`chat_hold.go`), drawn sent with its turn running from Enter, so the wait does not show; Esc or Stop in that
-  time takes it back.
+- **The tray** (`chat_activity.go`) is what runs or waits for this chat, over the box in the box's column: one
+  raised fill, `RadiusXL` with a `Border` hairline, its rows `ui.RowHeight` (28) and `Space(1)` from its edge,
+  `Space(2)` from the box; no tray while nothing is in it. One order: the usage limit, the tasks, the native
+  subagents, the shells, the sessions this one opened, and the queue, next to the box. A row lights on `Accent`
+  under the pointer (`trayRow`). A `/`, `@` or `#` list and a panel open over the tray. While the turn waits on
+  other sessions, the line saying on whom stands for the tasks, subagents and sessions.
+  - **The usage limit** (`chat_limit.go`): `circle-alert` in the step's tone, the title in `TextSM` medium, when it
+    resets in muted `TextXS`, then the buttons, `SizeXS`: near the limit Plan usage (secondary) and ×; reached, Plan
+    usage and Use reset (ghost) and Continue in (secondary), with no ×. Short of room the reset time goes to the
+    row's tooltip, and only then is the title cut with "…"; a button never gives way.
+  - **The tasks** (`chat_plan.go`): the task in progress behind a 14dp 3x3, in semibold `Foreground` and
+    shimmering as the live line's verb does, then "2 of 5" in muted `TextXS` and the chevron at the row's end; a click
+    unfolds the task before it and the next, with a muted `TextXS` line under them counting the rest ("+2 more ·
+    2 of 5 done"). The 3x3 is the sidebar's, drawn with `drawCells` at one side so a zoom keeps it whole: a block
+    in `TonePass` done, with no strike, a diagonal wave in `Primary` running (110ms a step, the snake's fade and
+    glide), the waiting ring still in `ToneWait` once the turn stops with it open, and faint cells pending. It
+    goes when every task is done.
+  - **The sessions it opened** (`chat_children.go`): a head, chevron, "3 sessions" and at the right how many
+    need the person (`ToneWait`) and how many run. It starts folded and never unfolds by itself; what the person
+    did holds while the chat is open. A row is its mark, its name, what it waits on in `ToneWait` or "model ·
+    branch" muted, and its age; its tooltip says the rest. Those waiting first, then working, then the rest. A row
+    opens its session. Five are in view and the rest scroll inside the group, its bar in the tray's margin. While
+    the box is empty the arrows walk the rows, Enter opens one (`↵` on it) and Esc folds; typing takes the keys
+    back.
+  - **The queue** (`chat_queue.go`): a message written while the turn runs waits here: one muted `TextSM` line per
+    message, truncated, × shown only on hover; a click takes it back into the box, and ↑ edits the queue. Under
+    them the count, ↑'s key cap with "edit" and Send now, a ghost `SizeXS` button wearing the Ctrl+Enter cap, which
+    with Ctrl+Enter sends the whole queue, and what the box holds after it, into the turn in one message.
+  A message sent waits 2s in the window before it reaches the agent (`chat_hold.go`), drawn sent with its turn
+  running from Enter, so the wait does not show; Esc or Stop in that time takes it back.
 - **Shell mode**: a line that starts with `!` turns the box into a faint `ToneWait` over the island with a stronger edge in that tone, the tone of a mode
   that runs unchecked, and the box's foot shows "Shell mode" in that tone in the chips' place, which do not apply
   to a command; Send stays at the right, with Enter's glyph (`corner-down-left`) in place of its arrow. The command is the
@@ -1310,7 +1325,7 @@ never makes the Latest pill show.
   `TextXS`, 20 lines and "Show N more lines". It shimmers while it runs; failed, the glyph and the output are
   `Destructive`. A command that comes back to a box holding a draft is alone in it: a muted `TextXS` line over the text
   says the draft returns once the box is empty (`composerDraft`). How long it took stands before the message's time, "2s · 14:41", and not under a second. Shift+Tab walks the mode chip's choices in the provider's order, never onto a `Danger` one.
-- **Background shells** (`chat_shells*.go`): they stand in the box over its text, above the files and the quotes,
+- **Background shells** (`chat_shells*.go`): they are rows of the tray,
   a 28dp line each in the order they started, while one runs and after one fails until its × dismisses it; one
   that completed or was stopped leaves, and no chip or panel lists them. A line is the program's file icon where
   lich knows the program (`go`, `npm`, `docker`…), the terminal glyph otherwise, muted; once it failed, the
@@ -1324,8 +1339,8 @@ never makes the Latest pill show.
   move, the live line ends in Ctrl+B's key cap and a muted "to the background", and Ctrl+B in the box moves it:
   the box holds that chord ahead of the window hotkey bound to it.
 - **Native subagents** (`chat_subagents.go`): the subagents the agent runs inside its own process, not as lich
-  sessions, get their own chip in the box's foot, "2 subagents", while one runs. It
-  stays apart from the sessions' chip because none of them opens. Its panel lists them those running first,
+  sessions, get their own row of the tray while one runs: the provider's mark, "2 subagents" and a chevron. It
+  stays apart from the sessions' group because none of them opens. Its panel lists them those running first,
   with no group labels, a row being muted and `Destructive` once it
   failed: the call's words, the type muted, and its state in words at the end: "running · 31s" shimmering,
   "failed · 8s" in `Destructive`, the time alone once it completed. A row takes no hover and opens nothing. A
@@ -2198,12 +2213,6 @@ A pending comment or a composer is a box on `Sidebar` with `RadiusMD` and `Space
 `th.On(th.Sidebar)`. On Pulls they and the threads are its cards (see Pulls › What is said), where the lines a thread
 is about are a diff from edge to edge and its comments stand `Space(4)` apart.
 
-A notice about the box's own session (the usage limit's) is a balloon in the composer's head, over the text:
-`Space(2)` from the box's edge, `RadiusMD` inside the box's `RadiusLG`, filled with the box's own fill mixed toward
-its semantic tone at `tintRest`, one line of `TextSM` with no icon. Its link is foreground text over an underline
-at half alpha, solid under the pointer: the one underlined link in the window, for an action that is part of the
-sentence.
-
 Code quoted inside such a box (a diff hunk) never shares the box's fill: it sits in its own block on
 `Background`, `RadiusSM`, `Space(2)` padding, so code and prose read as two things.
 
@@ -2350,7 +2359,7 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
   look (`botFaceSize`) in place of the ring, children or not. A session under a bot is indented so its mark stands
   under the middle of the face (`underBotInset`). A bot with children shows the chevron in the look's
   box under the pointer, so the label does not move. The bots it opened are not its descendants: Close child
-  sessions, a folder's count (`sessionView.treeMother`), the chat's chip of children and the layout's delegates
+  sessions, a folder's count (`sessionView.treeMother`), the chat's group of sessions it opened and the layout's delegates
   (`model.childOf`) leave them out.
 
 ### The folder tray

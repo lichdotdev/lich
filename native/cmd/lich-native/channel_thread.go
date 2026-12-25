@@ -65,7 +65,7 @@ func (u *window) channelActs(gtx C, p *chatPane, c api.Channel, msgs []api.Chann
 	files, landing := u.chats.takeAttached(c.ID)
 	p.attached, p.landing = addFiles(p.attached, files), landing
 	p.dragging = u.drop.hinting(c.ID) || *flagDropHint
-	if pick, add := p.attachPick.Clicked(gtx), p.addCard.Clicked(gtx); pick || add {
+	if p.attachPick.Clicked(gtx) {
 		go u.attachToChannel(c.ID)
 	}
 	p.cardActs(gtx)
@@ -203,7 +203,7 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	m := op.Record(gtx.Ops)
 	head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return p.composerDraft(gtx, on) }),
-		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
+		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p) }),
 		layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 	)
 	headCall := m.Stop()

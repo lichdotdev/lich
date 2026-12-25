@@ -7,10 +7,9 @@
     "failed": "Não foi possível trocar a visão"
   },
   "children": {
-    "title": "Sessões abertas daqui",
     "count": {
-      "one": "{count} sessão",
-      "other": "{count} sessões"
+      "one": "{count} sessão aberta",
+      "other": "{count} sessões abertas"
     },
     "ended": "há {time}",
     "needYou": {
@@ -155,6 +154,7 @@
   },
   "composer": {
     "placeholder": "Pergunte ao {provider} sobre este projeto",
+    "queuePlaceholder": "Coloque uma mensagem na fila",
     "botPlaceholder": "Mensagem para {name}",
     "send": "Enviar",
     "stop": "Parar",
@@ -229,7 +229,25 @@
     "change": "Não, continuar planejando: diga o que mudar",
     "approved": "Aprovado"
   },
+  "mention": {
+    "files": "Arquivos"
+  },
+  "modeDetail": {
+    "askActions": "Pede antes de editar e rodar comandos",
+    "acceptEdits": "Edita arquivos, pede para a maioria dos comandos",
+    "planApprove": "Planeja antes, só edita com sua aprovação",
+    "auto": "Age sem perguntar, com checagens de segurança",
+    "preApproved": "Só roda o que foi pré-aprovado",
+    "bypass": "Age sem perguntar nem checar",
+    "readOnly": "Só lê, pede para fazer mais",
+    "workspace": "Edita esta pasta, pede para sair dela",
+    "fullAccess": "Nunca pergunta, sem sandbox",
+    "never": "Nunca pergunta",
+    "planNoEdit": "Planeja sem editar arquivos do projeto"
+  },
   "slash": {
+    "commands": "Comandos",
+    "skillsHead": "Skills",
     "new": "Começa uma conversa nova nesta sessão",
     "resume": "Retoma uma conversa deste projeto",
     "mcp": "Gerencia os servidores MCP",
@@ -257,7 +275,7 @@
     "failed": "Nenhuma mensagem corresponde"
   },
   "plan": {
-    "count": "{done}/{total}",
+    "count": "{done} de {total}",
     "title": "Tarefas",
     "done": "{done} de {total} concluídas"
   },
@@ -645,18 +663,18 @@
     "review": "Abrir /hooks"
   },
   "limit": {
-    "usedHours": "Você usou {percent} do seu limite de {hours} horas.",
-    "usedWeekly": "Você usou {percent} do seu limite semanal.",
-    "usedMonthly": "Você usou {percent} do seu limite mensal.",
-    "usedNamed": "Você usou {percent} do seu limite de {name}.",
-    "usedPlan": "Você usou {percent} do limite do seu plano.",
-    "reachedHours": "Você atingiu seu limite de {hours} horas.",
-    "reachedWeekly": "Você atingiu seu limite semanal.",
-    "reachedMonthly": "Você atingiu seu limite mensal.",
-    "reachedNamed": "Você atingiu seu limite de {name}.",
-    "reachedPlan": "Você atingiu o limite do seu plano.",
-    "resetsAt": "Ele reinicia às {time}.",
-    "resetsIn": "Ele reinicia em {time}.",
+    "usedHours": "{percent} do seu limite de {hours} horas usado",
+    "usedWeekly": "{percent} do seu limite semanal usado",
+    "usedMonthly": "{percent} do seu limite mensal usado",
+    "usedNamed": "{percent} do seu limite de {name} usado",
+    "usedPlan": "{percent} do limite do seu plano usado",
+    "reachedHours": "Você atingiu seu limite de {hours} horas",
+    "reachedWeekly": "Você atingiu seu limite semanal",
+    "reachedMonthly": "Você atingiu seu limite mensal",
+    "reachedNamed": "Você atingiu seu limite de {name}",
+    "reachedPlan": "Você atingiu o limite do seu plano",
+    "resetsAt": "Reinicia às {time}",
+    "resetsIn": "Reinicia em {time}",
     "useReset": "Usar reset",
     "dismiss": "Dispensar"
   },

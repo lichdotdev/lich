@@ -11,6 +11,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -309,21 +310,32 @@ func (m *chatMention) layout(gtx C, th *ui.Theme, room int) {
 	if n == 0 {
 		return
 	}
-	m.list.Axis = layout.Vertical
-	if m.moved {
-		m.list.ScrollTo(max(m.cursor-2, 0))
-		m.moved = false
-	}
-	surfaceOverBox(gtx, th, &m.motion, max(min(gtx.Dp(slashMaxH), room), 0), func(gtx C, th *ui.Theme) D {
-		return th.ThinScrollArea(&m.list).Layout(gtx, n, func(gtx C, i int) D {
-			return toolsPick(gtx, th, &m.rows[i], i == m.cursor, func(gtx C, th *ui.Theme) D {
+	var rows []layout.Widget
+	at := 0
+	for i := range n {
+		// a channel's files stand under a head of their own, past its members
+		if i == len(people) && i > 0 {
+			head := listHead(th.On(th.Popover), i18n.T("chat.mention.files"))
+			rows = append(rows, func(gtx C) D { return layout.Inset{Top: ui.Space(2)}.Layout(gtx, head) })
+		}
+		if i == m.cursor {
+			at = len(rows)
+		}
+		rows = append(rows, func(gtx C) D {
+			return toolsPick(gtx, th.On(th.Popover), &m.rows[i], i == m.cursor, func(gtx C, th *ui.Theme) D {
 				if i < len(people) {
 					return memberMentionRow(gtx, th, people[i])
 				}
 				return mentionRow(gtx, th, shown[i-len(people)])
 			})
 		})
-	})
+	}
+	m.list.Axis = layout.Vertical
+	if m.moved {
+		m.list.ScrollTo(max(at-2, 0))
+		m.moved = false
+	}
+	surfaceOverBox(gtx, th, &m.motion, max(min(gtx.Dp(slashMaxH), room), 0), &m.list, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 }
 
 // mentionRow is one path: a folder's glyph or the file's icon, its name in
