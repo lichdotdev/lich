@@ -91,9 +91,8 @@ func TestHeldWakeKeepsTheMostRecentRequest(t *testing.T) {
 		}
 	}
 	r.post(t, c, "@linus ship it")
-	// Contract change: the person's message wakes members in turn, so ada's
-	// turn ends before linus's starts, and linus's first step wakes ada again.
-	r.turn(r.wokeWith(t, c, "ada", "ship it"), "", stateDone)
+	// Contract change: linus, named, is woken ahead of ada, whom his first
+	// step wakes.
 	linus := r.wokeWith(t, c, "linus", "ship it")
 	r.Observe(linus, stateBusy)
 	send(linus, "@ada step 0")

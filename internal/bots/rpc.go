@@ -754,19 +754,24 @@ func (s *Service) quoteOf(c api.Channel, to int64) (*api.ChannelQuote, error) {
 }
 
 // Read is what the calling agent has not read in a channel, marked read, or
-// with Before the page before that id, as read.
+// with Before the page before that id, as read. A request on its way to a
+// member's seat (heldAddressed) stays unread when the member's own chat reads.
 func (s *Service) Read(_ context.Context, o api.ChannelReadOptions) ([]api.ChannelMessage, error) {
 	c, err := s.memberChannel(o.From, o.Channel)
 	if err != nil {
 		return nil, err
 	}
-	member, _, err := s.speaker(o.From)
+	member, seatOf, err := s.speaker(o.From)
 	if err != nil {
 		return nil, err
 	}
 	if o.Before > 0 {
 		msgs, err := s.store.Messages(c.ID, o.Before, readLimit)
 		msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
+		return s.asRead(o.From, msgs), err
+	}
+	if seatOf == "" && s.heldAddressed(c.ID, member) {
+		msgs, err := s.store.Unread(c.ID, member, readLimit)
 		return s.asRead(o.From, msgs), err
 	}
 	msgs, err := s.store.TakeUnread(c.ID, member, readLimit)

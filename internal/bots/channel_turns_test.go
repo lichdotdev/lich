@@ -90,23 +90,25 @@ func TestStuckTurnPassesTheTurnOnAtTheDeadline(t *testing.T) {
 	r.wokeWith(t, c, "grace", "status?")
 }
 
-// A member the person names is still woken in its turn, told it is expected
-// to answer; the ones before it are not.
-func TestNamedMemberAnswersInItsTurn(t *testing.T) {
+// Contract change: a member the person names used to wait its turn in the
+// order; it is woken ahead of it, told it is expected to answer, and the
+// others go round after it, told they are not.
+func TestNamedMemberAnswersAheadOfTheOrder(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "@grace what do you think?")
+	grace := r.wokeAsTask(t, c, "grace", "what do you think?")
+	if r.inFlight(c, "ada") || r.inFlight(c, "linus") {
+		t.Fatal("a member not named was woken during grace's turn")
+	}
+	r.turn(grace, "", stateDone)
 	ada := r.wokeWith(t, c, "ada", "what do you think?")
 	if !strings.Contains(r.f.sent(ada)[0], `topic="channel"`) {
 		t.Fatalf("ada, not named, was told to answer:\n%s", r.f.sent(ada)[0])
 	}
-	if r.woken(t, c, "grace") != 0 {
-		t.Fatal("grace jumped the order")
-	}
 	r.turn(ada, "", stateDone)
-	r.turn(r.wokeWith(t, c, "linus", "what do you think?"), "", stateDone)
-	grace := r.wokeWith(t, c, "grace", "what do you think?")
-	if !strings.Contains(r.f.sent(grace)[0], `topic="channel-task"`) {
-		t.Fatalf("grace, named, was not told to answer:\n%s", r.f.sent(grace)[0])
+	r.wokeWith(t, c, "linus", "what do you think?")
+	if n := r.woken(t, c, "grace"); n != 1 {
+		t.Fatalf("grace was woken %d times, want once", n)
 	}
 }
 
@@ -192,8 +194,9 @@ func (f *fakes) emitted(name string) int {
 }
 
 // A member the person names while it is in its turn still gets the message as
-// one to answer when the round reaches it: its post in the running turn does
-// not mark read past the request its round still holds.
+// one to answer once that turn ends: its post in the running turn does not
+// mark read past the request held for it. Contract change: it no longer waits
+// for ada, before it in the order.
 func TestReviewAddressedMidTurn(t *testing.T) {
 	r, c := channelRig(t, "ada")
 	r.post(t, c, "status?")
@@ -203,27 +206,29 @@ func TestReviewAddressedMidTurn(t *testing.T) {
 	r.post(t, c, "@linus and the docs?")
 	r.say(t, linus, "status is green")
 	r.Observe(linus, stateDone)
-	r.turn(r.wokeWith(t, c, "ada", "and the docs?"), "", stateDone)
 	r.wokeWith(t, c, "linus", "and the docs?")
 	if got := r.f.sent(linus); !strings.Contains(got[len(got)-1], `topic="channel-task"`) {
 		t.Fatalf("linus, named, was not told to answer:\n%s", got[len(got)-1])
 	}
+	r.turn(linus, "", stateDone)
+	r.wokeWith(t, c, "ada", "and the docs?")
 }
 
 // A new message of the person mid-round keeps the members the replaced round
 // still had to reach as addressed: "thanks all" does not free the one asked
-// before it from answering.
+// before it from answering. Contract change: a named member is no longer in the
+// round, so the addressed one it still had to reach is First, here grace.
 func TestReviewReplacedRoundKeepsAddressed(t *testing.T) {
-	r, c := channelRig(t, "ada")
-	r.post(t, c, "@grace review it")
-	ada := r.wokeWith(t, c, "ada", "review it")
+	r, c := channelRig(t, "grace")
+	r.post(t, c, "@ada ship it")
+	ada := r.wokeWith(t, c, "ada", "ship it")
 	r.Observe(ada, stateBusy)
-	r.post(t, c, "thanks all")
+	r.post(t, c, "who can review it?")
+	r.post(t, c, "@ada thanks")
 	r.Observe(ada, stateDone)
-	r.turn(r.wokeWith(t, c, "ada", "thanks all"), "", stateDone)
-	r.turn(r.wokeWith(t, c, "linus", "thanks all"), "", stateDone)
-	grace := r.wokeWith(t, c, "grace", "thanks all")
+	r.turn(r.wokeWith(t, c, "ada", "@ada thanks"), "", stateDone)
+	grace := r.wokeWith(t, c, "grace", "@ada thanks")
 	if got := r.f.sent(grace); len(got) != 1 || !strings.Contains(got[0], `topic="channel-task"`) || !strings.Contains(got[0], "review it") {
-		t.Fatalf("grace, named before the new message, was not told to answer it:\n%v", got)
+		t.Fatalf("grace, asked before the new message, was not told to answer it:\n%v", got)
 	}
 }

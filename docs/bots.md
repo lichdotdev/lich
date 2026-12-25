@@ -311,21 +311,25 @@ name. Renaming a channel moves every member's notes, never over a file the new n
 renames the seats, and the next wake of each says the new path.
 
 A channel is a room where every member reads every message, but not every message wakes
-everyone: yours wakes every member, one at a time, and each reads the new messages and decides whether to
-answer, while a member's (a post, the final message posted for it, a handoff) wakes only the members it
-addresses, at once. The rest read it with their next wake or notice, which carries what they have unread. The
-lines saying how long a member worked, that a chain stopped or that a member joined or left wake nobody.
+everyone: yours wakes the members it names at once and the others one at a time, and each reads the new messages
+and decides whether to answer, while a member's (a post, the final message posted for it, a handoff) wakes only
+the members it addresses, at once. The rest read it with their next wake or notice, which carries what they have
+unread. The lines saying how long a member worked, that a chain stopped or that a member joined or left wake
+nobody.
 
 A member joining or leaving is a line of the thread, whoever did it: you, an agent with `edit_channel`, or a bot
 losing its role. The others read it with their next wake or notice, in `channel_read` and in what `channel_post`
 answers, where it says one that left no longer reads the channel, so an `@` reaches nobody. The line keeps the
 name the bot had then, is not unread for you, and the members a channel is made with get none.
 
-Your message goes round the members in the channel's order, its First first: the next member is woken only
-when the one before ended its turn, by posting, by staying quiet or on a deadline, and its wake carries what
-was posted meanwhile, so two members never answer the same thing at once and one that sees its answer already
-given stays quiet. A member you name with `@` still waits for its place in the order. A new message of yours
-while a round goes starts it over from the top once the member in its turn ends; a member that has read
+The members you name with `@` start at once and together, two at a time, before anyone decides who else answers;
+a third takes the next free place, and one already in its turn gets the message right after it. The others wait
+for them to end. Your message then goes round those in the channel's order, its First first: the next member is
+woken only when the one before ended its turn, by posting, by staying quiet or on a deadline, and its wake
+carries what
+was posted meanwhile, so two of them never answer the same thing at once and one that sees its answer already
+given stays quiet. A new message of yours while a round goes starts it over from the top once the member in its
+turn ends, and keeps the members the round had yet to reach; a member that has read
 everything by its place is passed over, so none is woken twice for one message. The order is the one the
 channel was made with, members added later going last; `channels.Reorder` sets it whole, and a round already
 going keeps the order it started with. A change to who is in a channel, from the window (`channels.EditMembers`)
@@ -343,10 +347,11 @@ write, so two changes at once both hold.
 - Agents' messages for one of your requests stop waking anyone after eight, and a line in the thread says so.
 
 One message of yours in a channel of N members costs N turns, most of them short when the member has nothing
-to add; a member's answer costs one turn per member it names. The turns are no longer at the same time: the
-last member answers after the sum of the turns before it, where it used to answer as fast as the slowest of
-two. A quiet turn still starts the member's agent and reads the thread, tens of seconds on most agents, so the
-fifth member of a channel whose four first stay quiet answers a minute or two later than it would have.
+to add; a member's answer costs one turn per member it names. The turns of the members you do not name are not at
+the same time: the last one answers after the sum of the turns before it, where it used to answer as fast as the
+slowest of two. A quiet turn still starts the member's agent and reads the thread, tens of seconds on most
+agents, so the fifth member of a channel whose four first stay quiet answers a minute or two later than it would
+have.
 A member whose turn is never seen starting holds the round for 10 minutes, and one never seen ending for 3
 hours ([ceilings.md](ceilings.md)).
 
