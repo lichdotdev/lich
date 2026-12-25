@@ -7,7 +7,6 @@ import (
 	"image/color"
 	"reflect"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -79,7 +78,7 @@ func (r *frameRig) frame() (drawn string, redraw bool) {
 	if r.ground.A != 0 {
 		paint.Fill(gtx.Ops, r.ground)
 	}
-	r.drawAlone(gtx)
+	r.draw(gtx, r.theme)
 	r.router.Frame(&r.ops)
 	// Every screen a test draws answers to native/DESIGN.md › Buttons; the
 	// rig has no *testing.T, and a panic fails the test that drew it.
@@ -89,16 +88,6 @@ func (r *frameRig) frame() (drawn string, redraw bool) {
 	at, wake := r.router.WakeupTime()
 	asked := r.asked.Swap(false)
 	return r.drawn(), asked || wake && !at.After(r.now)
-}
-
-// drawing is held while a rig draws: the paths of icons and arcs are kept for
-// the whole program, which draws on one goroutine, and tests run in parallel.
-var drawing sync.Mutex
-
-func (r *frameRig) drawAlone(gtx C) {
-	drawing.Lock()
-	defer drawing.Unlock()
-	r.draw(gtx, r.theme)
 }
 
 // invalidate stands in for the window's Invalidate.

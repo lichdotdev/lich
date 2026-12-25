@@ -17,6 +17,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
@@ -399,6 +400,11 @@ func promptText(t *testing.T, body string) string {
 	return o[0].Text
 }
 
+// waitAside leaves the wait for a message to go, real time, to run beside the
+// other subtests'. Only the wait: a window draws on one goroutine, so t draws
+// nothing more.
+func waitAside(t *testing.T) { t.Parallel() }
+
 // The agents a chat runs, by the three ways their messages go: Claude Code,
 // Codex, and ACP for the others. Crush has no chat.
 var chatKinds = []string{claudeKind, codexKind, opencodeKind, "antigravity", "omp", "cursor", "kiro"}
@@ -444,11 +450,11 @@ func TestAMessageWithCommentsGoesAsTheSameTextEveryWay(t *testing.T) {
 	for _, kind := range chatKinds {
 		for name, c := range paths {
 			t.Run(kind+"/"+name, func(t *testing.T) {
-				t.Parallel()
 				u, r, f, p := kindFrames(t, kind, c.running)
 				p.comments = []*chatComment{about("attach the listener first", "Why?")}
 				typeIn(r, p, "Does that hold on Windows too?")
 				c.send(u, r)
+				waitAside(t)
 				if got := promptText(t, f.waitCall(t, c.method)); got != want {
 					t.Errorf("%s sent %q, want %q", c.method, got, want)
 				}
@@ -476,7 +482,6 @@ func TestTheArrowSendsTheCommentAlone(t *testing.T) {
 		for name, send := range sends {
 			for _, running := range []bool{false, true} {
 				t.Run(fmt.Sprintf("%s/%s/running %v", kind, name, running), func(t *testing.T) {
-					t.Parallel()
 					u, r, f, p := kindFrames(t, kind, running)
 					waiting := about("another passage", "stays")
 					p.comments = []*chatComment{waiting}
@@ -490,6 +495,7 @@ func TestTheArrowSendsTheCommentAlone(t *testing.T) {
 					passage := b.comment.at.Text
 					b.write(r, "Why?")
 					send(t, r, p)
+					waitAside(t)
 					method := api.ChatPrompt.Name
 					if running {
 						method = api.ChatSteer.Name
@@ -517,33 +523,45 @@ func TestTheArrowSendsTheCommentAlone(t *testing.T) {
 // queue's head, as a refused Send now does, and as a message of its own it is
 // back in the composer, a comment still.
 func TestARefusedCommentIsKept(t *testing.T) {
-	for _, kind := range chatKinds {
-		for _, running := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/running %v", kind, running), func(t *testing.T) {
-				t.Parallel()
-				u, r, f, p := kindFrames(t, kind, running)
-				f.fails = map[string]bool{api.ChatPrompt.Name: true, api.ChatSteer.Name: true}
-				typeIn(r, p, "typed")
-				if running {
-					u.model.chat.enqueue("s1", chatMessage{text: "queued"})
-				}
-				r.frames(3)
-				openBox(t, r, p, personSpot(t, r)).write(r, "Why?")
-				r.pressWith(key.NameReturn, key.ModShortcut)
-				if running {
-					r.until(t, "the comment in the queue", func() bool { return len(u.model.chat.queued("s1")) == 2 })
-					q := u.model.chat.queued("s1")
-					if !strings.HasSuffix(q[0].text, "\n\nWhy?") || q[1].text != "queued" || len(q[0].comments) != 1 {
-						t.Errorf("the queue holds %+v, want the comment, then what waited", q)
-					}
-					return
-				}
-				r.until(t, "the comment in the composer", func() bool { return len(p.comments) == 1 })
-				if p.comments[0].text != "Why?" || p.editor.Text() != "typed" {
-					t.Errorf("the composer holds %+v and %q", p.comments[0], p.editor.Text())
-				}
-			})
+	refuse := func(t *testing.T, kind string, running bool) (*window, *frameRig, *chatPane) {
+		u, r, f, p := kindFrames(t, kind, running)
+		f.fails = map[string]bool{api.ChatPrompt.Name: true, api.ChatSteer.Name: true}
+		typeIn(r, p, "typed")
+		if running {
+			u.model.chat.enqueue("s1", chatMessage{text: "queued"})
 		}
+		r.frames(3)
+		openBox(t, r, p, personSpot(t, r)).write(r, "Why?")
+		r.pressWith(key.NameReturn, key.ModShortcut)
+		return u, r, p
+	}
+	// sent together, for one wait: the messages of their own are refused once
+	// their hold is over
+	type refused struct {
+		r *frameRig
+		p *chatPane
+	}
+	alone := map[string]refused{}
+	for _, kind := range chatKinds {
+		_, r, p := refuse(t, kind, false)
+		alone[kind] = refused{r, p}
+	}
+	for _, kind := range chatKinds {
+		t.Run(kind+"/running", func(t *testing.T) {
+			u, r, _ := refuse(t, kind, true)
+			r.until(t, "the comment in the queue", func() bool { return len(u.model.chat.queued("s1")) == 2 })
+			q := u.model.chat.queued("s1")
+			if !strings.HasSuffix(q[0].text, "\n\nWhy?") || q[1].text != "queued" || len(q[0].comments) != 1 {
+				t.Errorf("the queue holds %+v, want the comment, then what waited", q)
+			}
+		})
+		t.Run(kind+"/alone", func(t *testing.T) {
+			r, p := alone[kind].r, alone[kind].p
+			r.until(t, "the comment in the composer", func() bool { return len(p.comments) == 1 })
+			if p.comments[0].text != "Why?" || p.editor.Text() != "typed" {
+				t.Errorf("the composer holds %+v and %q", p.comments[0], p.editor.Text())
+			}
+		})
 	}
 }
 
@@ -649,4 +667,60 @@ func TestTheComposersCommentsScroll(t *testing.T) {
 		t.Errorf("the composer is %d tall", tall)
 	}
 	writeShot(t, r, "shot-chat-comments-scroll.png")
+}
+
+// A palette opened from the keyboard over the open box stands alone: the box,
+// drawn over all that is there, steps aside, and is back with its words and the
+// keyboard once the palette is gone.
+func TestTheBoxStepsAsideForThePalette(t *testing.T) {
+	places := map[string]func(t *testing.T) (*window, *frameRig, *chatPane, func(gtx C) error){
+		"chat": func(t *testing.T) (*window, *frameRig, *chatPane, func(gtx C) error) {
+			u, r, _, p := kindFrames(t, claudeKind, false)
+			return u, r, p, func(gtx C) error {
+				sv, _ := u.model.sessionViewOf("s1")
+				band := u.sessionBand(gtx, stageView{active: sv, hasActive: true})
+				return u.bandedSession(gtx, sv, band, 0, u.theme.Background, !u.palette.open)
+			}
+		},
+		"channel": func(t *testing.T) (*window, *frameRig, *chatPane, func(gtx C) error) {
+			u, r, _ := channelFrames(t, api.ChannelMessage{ID: 1, Kind: api.MessagePost, Text: selectAsk, At: 1})
+			return u, r, u.channels.pane("c1"), u.channelsIsland
+		},
+	}
+	for name, open := range places {
+		t.Run(name, func(t *testing.T) {
+			u, r, p, screen := open(t)
+			u.palette, u.settings = newCommandPalette(r.invalidate), &settingsScreen{}
+			r.theme.Overlays = new(ui.OverlayCount)
+			// as the window's own frame: the palette, then what is under it
+			r.draw = func(gtx C, th *ui.Theme) {
+				u.theme = th
+				th.Overlays.Frame()
+				u.root.Layout(gtx, func(gtx C) D {
+					u.layoutPalette(gtx, th)
+					if err := screen(gtx); err != nil {
+						t.Fatal(err)
+					}
+					return D{Size: gtx.Constraints.Max}
+				})
+				th.Overlays.Settle(gtx)
+			}
+			r.frames(3)
+			b := openBox(t, r, p, personSpot(t, r))
+			b.write(r, "half a thought")
+			u.palette.show(nil)
+			r.frames(3)
+			if _, drawn := r.router.Source().Origin(&b.ground); drawn || !r.router.Source().Focused(&u.palette.query) {
+				t.Errorf("under the palette the box is drawn %v, and the palette has the keyboard %v", drawn, r.router.Source().Focused(&u.palette.query))
+			}
+			r.press(key.NameEscape)
+			r.frames(4)
+			if _, drawn := r.router.Source().Origin(&b.ground); u.palette.open || !drawn {
+				t.Fatalf("after Escape the palette is open %v and the box drawn %v", u.palette.open, drawn)
+			}
+			if !boxFocused(r, p) || p.commentBox != b || b.editor.Text() != "half a thought" {
+				t.Errorf("the box is back with the keyboard %v and %q", boxFocused(r, p), b.editor.Text())
+			}
+		})
+	}
 }

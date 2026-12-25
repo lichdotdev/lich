@@ -87,12 +87,12 @@ func TestAnEditedCommentGoesWithTheMessage(t *testing.T) {
 		for name, send := range sends {
 			for edit, want := range map[string]string{"new words": "> a passage\n\nnew words", "  ": "> a passage"} {
 				t.Run(place+"/"+name+"/"+edit, func(t *testing.T) {
-					t.Parallel()
 					r, f, p, method := open(t)
 					editing(t, r, p, edit)
 					send(t, r, p)
 					r.now = r.now.Add(chatSendHold + time.Second)
 					r.frame()
+					waitAside(t)
 					if got := promptText(t, f.waitCall(t, method)); got != want {
 						t.Errorf("sent %q, want %q", got, want)
 					}
@@ -110,7 +110,6 @@ func TestAnEditedCommentGoesWithTheMessage(t *testing.T) {
 func TestEscapeKeepsAnEditOutOfTheMessage(t *testing.T) {
 	for place, open := range commentPlaces() {
 		t.Run(place, func(t *testing.T) {
-			t.Parallel()
 			r, f, p, method := open(t)
 			editing(t, r, p, "new words")
 			at := p.comments[0].at
@@ -129,6 +128,7 @@ func TestEscapeKeepsAnEditOutOfTheMessage(t *testing.T) {
 			clickSend(t, r, p)
 			r.now = r.now.Add(chatSendHold + time.Second)
 			r.frame()
+			waitAside(t)
 			if got, want := promptText(t, f.waitCall(t, method)), "> a passage\n\nold words"; got != want {
 				t.Errorf("sent %q, want %q", got, want)
 			}
@@ -146,7 +146,6 @@ func TestANewCommentStaysOutOfTheMessage(t *testing.T) {
 	for place, open := range commentPlaces() {
 		for name, send := range map[string]func(t *testing.T, r *frameRig, p *chatPane){"a click on Send": clickSend, "a click in the text, Enter": enterInComposer} {
 			t.Run(place+"/"+name, func(t *testing.T) {
-				t.Parallel()
 				r, f, p, method := open(t)
 				typeIn(r, p, "typed")
 				r.frames(3)
@@ -156,6 +155,7 @@ func TestANewCommentStaysOutOfTheMessage(t *testing.T) {
 				send(t, r, p)
 				r.now = r.now.Add(chatSendHold + time.Second)
 				r.frame()
+				waitAside(t)
 				if got := promptText(t, f.waitCall(t, method)); got != "typed" {
 					t.Errorf("sent %q, want the text alone", got)
 				}
@@ -196,7 +196,6 @@ func TestTheComposerChangedUnderAnEditKeepsIt(t *testing.T) {
 	for place, open := range commentPlaces() {
 		for name, change := range changes {
 			t.Run(place+"/"+name, func(t *testing.T) {
-				t.Parallel()
 				r, _, p, _ := open(t)
 				editing(t, r, p, "new words")
 				change(t, r, p)
