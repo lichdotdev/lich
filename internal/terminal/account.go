@@ -1,8 +1,8 @@
 package terminal
 
 // SessionAccount reports what a session says about the account its provider
-// spends: the environment of the process running in its PTY, and whether that
-// environment could be read at all.
+// spends: the environment of the process running in its PTY, or in its chat,
+// and whether that environment could be read at all.
 //
 // It exists for the quota reader (internal/quota), which asks it before
 // deciding which login to measure. read is false for a session with no live
@@ -16,10 +16,29 @@ func (s *Service) SessionAccount(id string) (env map[string]string, read bool) {
 	if !envReadable {
 		return nil, false
 	}
-	p := s.ptyOf(id)
-	if p == nil {
+	pid, running := s.processOf(id)
+	if !running {
 		return nil, false
 	}
-	env = readEnv(p.Pid())
+	env = readEnv(pid)
 	return env, env != nil
+}
+
+// processOf is the pid of the provider session id runs, in its terminal or in
+// its chat, never both (StartChat).
+func (s *Service) processOf(id string) (int, bool) {
+	if p := s.ptyOf(id); p != nil {
+		return p.Pid(), true
+	}
+	v, ok := s.chatProcs.Load(id)
+	if !ok {
+		return 0, false
+	}
+	p := v.(*ChatProcess)
+	select {
+	case <-p.done:
+		return 0, false
+	default:
+		return p.cmd.Process.Pid, true
+	}
 }

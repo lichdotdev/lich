@@ -317,6 +317,7 @@ func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir
 	}
 	p.Birth, p.cli = s.chatBirth(opts), l.cli
 	p.MCP = acpServers(l.botMCP)
+	s.chatProcs.Store(opts.ID, p)
 	return p, l, nil
 }
 
