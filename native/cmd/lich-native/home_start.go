@@ -36,8 +36,27 @@ type noProjectScreen struct {
 	start chatStart
 	add   ui.Clickable
 	why   ui.Tooltip
-	rows  []ui.Clickable
-	paths []ui.Tooltip
+	// rows is each recent project's own, never its place in the list: a
+	// server's answer moves the rows under a held press.
+	rows map[homeProject]*homeRow
+}
+
+type homeProject struct{ server, path string }
+
+type homeRow struct {
+	click ui.Clickable
+	path  ui.Tooltip
+}
+
+func (h *noProjectScreen) row(r backend.RecentProject) *homeRow {
+	k := homeProject{backend.ServerOf(r.ID), r.Path}
+	if h.rows[k] == nil {
+		if h.rows == nil {
+			h.rows = map[homeProject]*homeRow{}
+		}
+		h.rows[k] = &homeRow{}
+	}
+	return h.rows[k]
 }
 
 // homeView draws the screen with no project open on the island's canvas: the
@@ -80,17 +99,12 @@ func (u *window) homeView(gtx C, th *ui.Theme) D {
 	return D{Size: size}
 }
 
-// homeClicks does what the recent rows and Add server were clicked for, with a
-// clickable and a tooltip for each row.
+// homeClicks does what the recent rows and Add server were clicked for.
 func (u *window) homeClicks(gtx C, recents []backend.RecentProject) {
 	h := &u.noProject
-	h.rows = grown(h.rows, len(recents))
-	if len(h.paths) < len(recents) {
-		h.paths = make([]ui.Tooltip, len(recents))
-	}
-	for i := range recents {
-		if h.rows[i].Clicked(gtx) {
-			go u.reopenProject(recents[i])
+	for _, r := range recents {
+		if h.row(r).click.Clicked(gtx) {
+			go u.reopenProject(r)
 		}
 	}
 	if h.add.Clicked(gtx) {
@@ -156,14 +170,15 @@ func (u *window) homeRecents(gtx C, th *ui.Theme, recents []backend.RecentProjec
 				th.Text(ui.TextXS, i18n.T("shell.home.recent")).Weight(font.SemiBold).Muted().Layout)
 		})
 	})}
-	for i, r := range recents {
+	for _, r := range recents {
 		host := ""
 		if server := backend.ServerOf(r.ID); server != "" {
 			host = serverNameIn(&u.model.remotes, server)
 		}
 		children = append(children, layout.Rigid(func(gtx C) D {
-			return th.Tooltip(&u.root, &h.paths[i], displayPath(r.Path)).Layout(gtx, func(gtx C) D {
-				return homeRecentRow(gtx, th, &h.rows[i], r, host, missing[r.Path])
+			row := h.row(r)
+			return th.Tooltip(&u.root, &row.path, displayPath(r.Path)).Layout(gtx, func(gtx C) D {
+				return homeRecentRow(gtx, th, &row.click, r, host, missing[r.Path])
 			})
 		}))
 	}

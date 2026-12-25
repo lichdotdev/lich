@@ -2,10 +2,13 @@ package main
 
 import (
 	"cmp"
+	"image"
 	"slices"
 	"testing"
 
 	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -127,5 +130,20 @@ func TestATerminalSignInSaysWhenItHappens(t *testing.T) {
 	}
 	if r.shows(i18n.T("shell.welcome.signIn")) || r.shows(i18n.T("shell.welcome.signedOut")) {
 		t.Errorf("a Sign in that cannot run is still offered:\n%s", r.drawn())
+	}
+}
+
+// A narrow Welcome has no flame asking for frames while the books wait: it
+// asks for the one that draws them.
+func TestTheWelcomeRedrawsItselfWhenTheWaitIsOver(t *testing.T) {
+	u, r, _ := welcomeRig(t, scatteredAgents)
+	u.model.profiles.loaded = false
+	r.size = image.Pt(900, 700)
+	// The frame by hand: the rig's own takes the wakeup for itself.
+	r.draw(layout.Context{Ops: &r.ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(r.size), Source: r.router.Source(), Now: r.now}, r.theme)
+	r.router.Frame(&r.ops)
+	want := u.welcome.since.Add(welcomeOrderWait)
+	if at, ok := r.router.WakeupTime(); !ok || !at.Equal(want) {
+		t.Errorf("the next frame is asked for at %v (%v), want %v", at, ok, want)
 	}
 }

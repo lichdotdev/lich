@@ -254,7 +254,7 @@
     "installPage": "インストール手順",
     "retry": "再試行",
     "signIn": "ログイン",
-    "signInWithFirstProject": "最初のプロジェクトでサインインします",
+    "signInWithFirstProject": "最初のプロジェクトでログインします",
     "default": "デフォルト",
     "chooseHint": "準備完了のエージェントをクリックすると、新しいセッションのデフォルトになります。"
   }

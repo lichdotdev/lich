@@ -6,10 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
@@ -259,5 +262,109 @@ func TestNoRecentProjectDrawsNoCard(t *testing.T) {
 	below := image.Pt(r.size.X/2, title.Min.Y+int(ui.Space(30)))
 	if r.shows(i18n.T("shell.home.recent")) || !pixelIs(t, r, below, r.theme.Surface) {
 		t.Errorf("a card stands with nothing in it: %v", pixelAt(t, r, below))
+	}
+}
+
+// A list that changes under a held press must not hand the click to the
+// project that took the row's place.
+func TestAPressOnARecentRowNeverOpensAnotherProject(t *testing.T) {
+	u, r, rpc := homeRig(t)
+	r.settle(t)
+	p := r.at(t, "ex")
+	r.hover(p)
+	r.router.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: p})
+	r.frame()
+	rpc.mu.Lock()
+	rpc.answer["/rpc/store.RecentProjects"] = []backend.RecentProject{
+		{ID: "z", Name: "newer", Path: "/p/newer"}, {ID: "x", Name: "ex", Path: longPath},
+	}
+	rpc.mu.Unlock()
+	u.model.closed.stale()
+	r.reading = func() bool { return u.model.closed.read("").rows[0].ID != "z" }
+	r.settle(t)
+	r.router.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: p})
+	r.frames(2)
+	// The row where it now stands still opens its own project, and by then an
+	// open the release started would have reached the backend too.
+	r.queueClick(r.at(t, "ex"))
+	r.frames(2)
+	added := func(id string) bool {
+		return slices.ContainsFunc(rpc.seen(), func(call string) bool {
+			return strings.HasPrefix(call, "/rpc/store.AddProject") && strings.Contains(call, `"id":"`+id+`"`)
+		})
+	}
+	waitFor(t, "ex added", func() bool { return added("x") })
+	if added("z") {
+		t.Errorf("a press on ex opened the project that took its row:\n%v", rpc.seen())
+	}
+}
+
+// emptyHome is the whole body on a Home with no session in it.
+func emptyHome(t *testing.T) (*window, *frameRig, *chatBackend) {
+	t.Helper()
+	u, r, f, _ := bodyRigIn(t, api.ViewTerminal)
+	u.model.projects = append(u.model.projects, backend.Project{ID: "home", Name: "home", Path: "/home/x"})
+	u.model.homeID = "home"
+	u.model.showHome()
+	r.settle(t)
+	return u, r, f
+}
+
+func TestOpenFolderOpensThePicker(t *testing.T) {
+	_, r, f := emptyHome(t)
+	r.queueClick(r.at(t, i18n.T("tabs.openProjectMenu.openFolder")))
+	r.frames(2)
+	f.waitCall(t, "project.Open")
+}
+
+func TestTheScreenWithNoProjectStandsOffServices(t *testing.T) {
+	u, r, _ := emptyHome(t)
+	u.model.openServices("home")
+	r.settle(t)
+	if r.shows(i18n.T("shell.home.title")) {
+		t.Errorf("an empty Home covers Services:\n%s", r.drawn())
+	}
+}
+
+// This computer's page only fills a list that holds nothing: a whole one keeps
+// the servers' rows while they answer again.
+func TestAWholeListIsNotCutToThisComputersAlone(t *testing.T) {
+	u, r, _ := homeRig(t)
+	release := make(chan struct{})
+	asked := make(chan struct{}, 2)
+	addServerAt(t, u, func(w http.ResponseWriter, req *http.Request) {
+		var answer any
+		switch req.URL.Path {
+		case "/rpc/store.RecentProjects":
+			select {
+			case asked <- struct{}{}:
+			default:
+			}
+			if len(asked) == cap(asked) {
+				<-release
+			}
+			answer = []backend.RecentProject{{ID: "n", Name: "far", Path: "/srv/far"}}
+		case "/rpc/project.Missing":
+			answer = []string{}
+		}
+		_ = json.NewEncoder(w).Encode(answer)
+	})
+	t.Cleanup(func() { close(release) })
+	u.model.setRemotes([]backend.Server{{ID: "box", Name: "homelab", State: api.ServerReady}})
+	r.reading = func() bool { return len(u.model.closed.read("").rows) < 3 }
+	r.settle(t)
+	u.model.closed.stale()
+	r.reading = nil
+	// This computer's page lands while the server is still being asked.
+	for deadline := time.Now().Add(settleTimeout); len(asked) < cap(asked); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the server was never asked again")
+		}
+		r.frames(1)
+	}
+	time.Sleep(200 * time.Millisecond)
+	r.frames(3)
+	if !r.shows("far") {
+		t.Errorf("the server's project left the list:\n%s", r.drawn())
 	}
 }
