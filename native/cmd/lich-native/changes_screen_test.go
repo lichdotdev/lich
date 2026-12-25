@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -69,10 +70,12 @@ func TestACommentShowsUnderItsLineUntilSent(t *testing.T) {
 		t.Fatalf("the comment is not under its line:\n%s", r.drawn())
 	}
 	r.clickLabel(t, i18n.T("diff.commentBatch.clear"))
-	r.settle(t)
-	if r.shows("Say why it shouts") || r.shows(i18n.T("diff.reviewSlots.notSent")) {
-		t.Errorf("a comment that left the batch stays under its line:\n%s", r.drawn())
-	}
+	// The diff drops the block once its code is highlighted again, off the
+	// frame, and looks for that a poll later: still frames can come before it.
+	r.until(t, "the comment to leave its line with its batch", func() bool {
+		r.now = r.now.Add(time.Second)
+		return !r.shows("Say why it shouts") && !r.shows(i18n.T("diff.reviewSlots.notSent"))
+	})
 }
 
 func TestAMergeTakesTheCommitCardAndKeepsItsMessage(t *testing.T) {
