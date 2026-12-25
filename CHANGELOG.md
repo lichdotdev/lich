@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The message box keeps what is running above it in one place, and its menus say more.** The usage limit, tasks, subagents, commands, sessions it opened and queued messages share one panel over the box. The mode menu says what each mode does on your agent, where lich knows or the agent says.
 - **Files and links in a chat read as names, and a plain click opens them.** Right-click one to copy its path or address. The chat no longer wears provider marks: another session's agent is in the tooltip of its name.
 - **Bots now lead their channels and their own chat.** Faces are larger, a member called with @ shows as its face and name, how long a turn worked sits beside its message, and a member waiting on you shows what it asks. A bot's own chat carries its face at the head and at each answer.
 - **Pictures in a chat open on a screen of their own.** Click one to see it large, go through the message's other pictures with the arrows, click again for 100%, or copy it. Copying on Linux needs wl-clipboard or xclip.
@@ -126,6 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The `@` list in a channel shows a bot's own face, not its agent's icon, while its chat is closed.**
 - **The dock's scrollbar no longer covers or pushes what you read.** In the Code tab's tree and search, the comments to send and the Artifacts tab, the bar now stands in the margin beside the content.
 - **The install confirmation of an extension no longer changes under you.** A folder chosen late, with the confirmation already open, is ignored, so Install takes exactly what is on screen.
 - **Settings stays on the selected server if the connection drops.** The settings return when it reconnects. If it stops trying, Open Servers takes you to the connection details.

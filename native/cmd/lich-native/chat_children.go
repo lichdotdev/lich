@@ -185,7 +185,7 @@ func (u *window) childList(gtx C, th *ui.Theme, g *chatChildGroup, kids []sessio
 	d := list.Layout(gtx, len(kids), func(gtx C, i int) D {
 		return layout.Inset{Right: trayPad}.Layout(gtx, func(gtx C) D {
 			return th.Tooltip(&u.root, &g.tips[i], u.childMeta(kids[i])).Layout(gtx, func(gtx C) D {
-				cursor := g.armed && i == g.cursor || gtx.Focused(&g.rows[i])
+				cursor := g.armed && i == g.cursor
 				return trayRow(gtx, th, &g.rows[i], cursor, func(gtx C, th *ui.Theme) D { return u.childRow(gtx, th, kids[i], cursor) })
 			})
 		})
