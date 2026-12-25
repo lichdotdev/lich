@@ -64,7 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The Welcome puts the agents you already have first.** An agent that signs in through a terminal says when it will, and the button reads Skip for now until one is ready.
-- **With no project open, pick up a recent one from the screen itself.** Open folder, Add server and your recent projects, servers included, are there; A new workspace starts on it instead of a shell in Home, and Home shows it whenever it has no session.
+- **With no project open, pick up a recent one from the screen itself.** Open folder, Add server and your recent projects, servers included, are there. A new workspace starts on it instead of a shell in Home, and Home shows it whenever it has no session.
 - **Files and links in a chat read as names, and a plain click opens them.** Right-click one to copy its path or address. The chat no longer wears provider marks: another session's agent is in the tooltip of its name.
 - **Pictures in a chat open on a screen of their own.** Click one to see it large, go through the message's other pictures with the arrows, click again for 100%, or copy it. Copying on Linux needs wl-clipboard or xclip.
 - **Files under a kilobyte show their size in bytes.** It applies to the picture screen and to Review's previews.

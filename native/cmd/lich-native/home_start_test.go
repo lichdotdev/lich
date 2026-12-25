@@ -178,12 +178,6 @@ func TestNoProjectOpenWearsTheStartCanvas(t *testing.T) {
 	if cover != 0 || mark.fade != 1 || mark.at.X == 0 || mark.at.Y == 0 {
 		t.Errorf("cover %v, mark %+v; want the whole island with the mark on it", cover, mark)
 	}
-	cell := max(1, int(backdropCell))
-	for _, label := range []string{i18n.T("shell.home.title"), i18n.T("tabs.openProjectMenu.addServer")} {
-		if at := r.glyph(t, label).Div(cell); !at.In(mark.block) {
-			t.Errorf("%q at cell %v is outside the hushed block %v", label, at, mark.block)
-		}
-	}
 }
 
 // Home always exists as a project: with no session in it, the person has no
@@ -203,21 +197,6 @@ func TestHomeWithNoSessionOffersToOpenAProject(t *testing.T) {
 	}
 	if v := u.stageView(r.now); u.balloonsShown(v) {
 		t.Error("the footer's balloons stand over a screen with no project")
-	}
-}
-
-// Behind the block the field hushes, rows far from its middle included, so a
-// path reads over it; away from the block it is what it was.
-func TestTheFieldHushesBehindTheWholeBlock(t *testing.T) {
-	block := image.Rect(20, 10, 180, 120)
-	if got := hush(170, 115, block); got != hushFloor {
-		t.Errorf("a corner of the block shows %v of the field, want %v", got, hushFloor)
-	}
-	if got := hush(block.Max.X+hushReach, 60, block); got != 1 {
-		t.Errorf("past its reach the field shows %v", got)
-	}
-	if got := hush(5, 5, image.Rectangle{}); got != 1 {
-		t.Errorf("a screen with no block hushes to %v", got)
 	}
 }
 

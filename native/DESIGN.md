@@ -599,8 +599,8 @@ theme's field wears the color of its own buttons. The ember sits in the corner s
 edges and leave the middle, where the text is, calm.
 
 - **No list and no small text reads over the dots.** A list, or anything at `TextSM` and under, that stands on
-  the field takes an opaque card of its own (`th.Popover` with a `th.Border` edge); a title or a button on it has
-  the field hushed behind it (`hush`).
+  the field takes an opaque card of its own (`th.Popover` with a `th.Border` edge); a title or a button stands on
+  it as it is, at the centre, where the field is calm.
 - **Where.** The stage island of a session, each pane of a layout, Home, the empty stage and the screen with no project open, and the stage
   editor. The dock, Settings, Pulls, a service's console and a browser page have none. A terminal paints no
   ground of its own (`Snapshot.Bare`): the island is filled with the terminal's background and the dots show
@@ -1792,8 +1792,7 @@ under the books' last line, `Space(8)` before a book.
 
 The stage with no project on screen, and Home with no session in it (`home_start.go`), which is what a new
 workspace opens on: the start screen's canvas, the whole island in the backdrop's field with the mark in its
-dots, moving as a new conversation's does, and hushed behind the mark, the title and the buttons (`hush`). No dock
-and no footer.
+dots, moving as a new conversation's does. No dock and no footer.
 
 - **The block**: the mark, the title at the start screen's question size, then Open folder… (`VariantDefault`, the
   one action the view exists for) and Add server… (ghost), centred in a column of at most 480dp.

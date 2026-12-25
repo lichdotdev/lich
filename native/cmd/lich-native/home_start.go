@@ -86,7 +86,6 @@ func (u *window) homeView(gtx C, th *ui.Theme) D {
 	h.start.mark = image.Pt((size.X-slot.X)/2, top)
 	h.start.centre = image.Pt(size.X/2, top+(mark+head.Size.Y+below)/2)
 	h.start.markFade = fade
-	h.start.block = image.Rect((size.X-width)/2, top, (size.X+width)/2, top+mark+head.Size.Y)
 	at := image.Pt((size.X-width)/2, top+mark)
 	off := op.Offset(at).Push(gtx.Ops)
 	headCall.Add(gtx.Ops)

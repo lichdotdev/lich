@@ -65,9 +65,6 @@ type chatStart struct {
 	centre image.Point
 	line   image.Rectangle
 	lineH  int
-	// block is what the screen with no project open draws, the field hushed
-	// behind all of it; empty on a chat's.
-	block image.Rectangle
 	// top is where the composer stood the frame before, from the chat's top,
 	// and composerH how tall it was: the lists over it fit in what is above
 	// it (chatPane.slashRoom).

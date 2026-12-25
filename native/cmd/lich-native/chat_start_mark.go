@@ -157,7 +157,6 @@ func newMarkInks(primary, hot, ground color.NRGBA) (m markInks) {
 type backdropMark struct {
 	at, centre image.Point
 	line       image.Rectangle
-	block      image.Rectangle
 	fade       float32
 }
 
