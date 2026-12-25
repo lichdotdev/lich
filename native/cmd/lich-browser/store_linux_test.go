@@ -107,6 +107,24 @@ func TestAStoreKeepsALoginPastTheProcess(t *testing.T) {
 	}
 }
 
+// The Cache API shares WebKit's base cache directory with the HTTP cache,
+// which a store does without.
+func TestAStoreKeepsWhatASitePutsInItsCaches(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	for _, step := range []struct{ name, script, want string }{
+		{"put", "caches.open('v1').then(c => c.put('/kept', new Response('offline'))).then(() => 'put')", `"put"`},
+		{"come back", "caches.match('/kept').then(r => r ? r.text() : 'nothing')", `"offline"`},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			c := start(t)
+			c.openOn("a", site+"/", store)
+			if got := c.eval("a", step.script); got != step.want {
+				t.Errorf("the page's cache answers %s, want %s", got, step.want)
+			}
+		})
+	}
+}
+
 func TestTheSessionCookieComesBackAsTheSiteSetIt(t *testing.T) {
 	var cookies []string
 	mux := http.NewServeMux()
@@ -296,14 +314,32 @@ func TestABlankAnswersOnceTheStoreIsDoneWriting(t *testing.T) {
 	c.openOn("a", site+"/login", store)
 	stallNetworkProcess(t, time.Second)
 	c.blank(store, "a")
-	if err := os.RemoveAll(store); err != nil {
+	staysDeleted(t, store)
+}
+
+// WebKit's clear answers with HTTP cache records still waiting to be written:
+// with the network process behind, one landed after the backend had deleted
+// the store and checked it.
+func TestNoPageIsWrittenToAStoreOnceABlankAnswered(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	c := start(t)
+	c.openOn("a", site+"/login", store)
+	c.blank(store, "a")
+	stallNetworkProcess(t, time.Second)
+	staysDeleted(t, store)
+}
+
+// staysDeleted deletes the store at dir and fails on any file that comes back.
+func staysDeleted(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
 	// Longer than the network process takes to write what it held.
 	time.Sleep(3 * time.Second)
-	filepath.WalkDir(store, func(path string, d fs.DirEntry, err error) error {
+	filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			t.Errorf("written after the blank answered: %s", strings.TrimPrefix(path, store))
+			t.Errorf("written after the blank answered: %s", strings.TrimPrefix(path, dir))
 		}
 		return nil
 	})
