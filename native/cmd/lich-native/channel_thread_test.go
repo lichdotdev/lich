@@ -21,9 +21,9 @@ import (
 
 // channelFrames is a window drawing channel c1, whose member is s1, with
 // msgs as its thread.
-func channelFrames(t *testing.T, msgs ...api.ChannelMessage) (*window, *frameRig, *chatBackend) {
+func channelFrames(t testing.TB, msgs ...api.ChannelMessage) (*window, *frameRig, *chatBackend) {
 	t.Helper()
-	u, r, f := chatFrames(t, api.ViewChat)
+	u, r, f := chatFramesIn(t, api.ViewChat, rigWindow, busySession())
 	u.channels = newChannelsScreen()
 	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: []api.ChannelMember{{SessionID: "s1", Label: "Atlas"}}}})
 	u.model.channels.setThread("c1", msgs)

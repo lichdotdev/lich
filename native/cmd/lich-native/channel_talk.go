@@ -133,9 +133,10 @@ func (u *window) threadItems(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		}
 	}
 	u.lightWaiting(c, msgs, rows, live)
-	u.goToQuoted(c, p, msgs, rows)
+	ids := make([]int64, 1, len(rows)+1)
 	for n, r := range rows {
 		gap := bubbleGap(msgs, rows, n)
+		ids = append(ids, msgs[r.i].ID)
 		items = append(items, func(gtx C) D {
 			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -155,7 +156,20 @@ func (u *window) threadItems(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 			return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D { return u.liveBlock(gtx, th, l, joined) })
 		})
 	}
-	return append(items, u.waitItems(th, c)...)
+	items = append(items, u.waitItems(th, c)...)
+	view := u.channels.views[c.ID]
+	if view == nil {
+		view = &threadRows{heights: map[int]int{}}
+		u.channels.views[c.ID] = view
+	}
+	var oldest int64
+	if len(msgs) > 0 {
+		oldest = msgs[0].ID
+	}
+	view.hold(gtx, &p.list, items, ids, oldest, func(gtx C, w layout.Widget) D { return chatColumn(gtx, u.chatWidth, 0, 0, 0, w) })
+	// after hold: a quote's jump wins over the place held
+	u.goToQuoted(c, p, msgs, rows)
+	return items
 }
 
 // bubbleGap is the room over row n.
