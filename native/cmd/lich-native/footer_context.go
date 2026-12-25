@@ -14,8 +14,6 @@ import (
 )
 
 const (
-	// contextSegments is the bar's parts, the sikemux meter's twenty.
-	contextSegments = 20
 	// contextWaitAbove and contextAlarmAbove are where the bar leaves its plain
 	// color for ToneWait and for Destructive, in percent of the window. They are
 	// the bar's own, higher than the ring's (toneOf): the bar says how much
@@ -24,7 +22,7 @@ const (
 	contextAlarmAbove = 90
 )
 
-// contextBarTone is the tone of the bar's lit segments at percent of the
+// contextBarTone is the tone of the bar's fill at percent of the
 // window: muted up to contextWaitAbove, wait up to contextAlarmAbove,
 // destructive past it.
 func contextBarTone(percent int) usageTone {
@@ -108,7 +106,7 @@ func contextRows(u sessionUsage, l i18n.Locale) []contextRow {
 	return rows
 }
 
-// contextBarColor is the color of the bar's lit segments at percent: the
+// contextBarColor is the color of the bar's fill at percent: the
 // foreground up to contextWaitAbove, then the wait and destructive tones.
 func contextBarColor(th *ui.Theme, percent int) color.NRGBA {
 	if t := contextBarTone(percent); t != toneMuted {
@@ -147,10 +145,10 @@ func tipRow(th *ui.Theme, r contextRow) layout.Widget {
 }
 
 // contextTip is the body of the context tooltip: its title with the share used
-// at the right, the segmented bar in the tone of how full it is, then a line
+// at the right, the bar in the tone of how full it is, then a line
 // per reading.
 func contextTip(th *ui.Theme, u sessionUsage) layout.Widget {
-	bar := func(gtx C) D { return th.SegmentedBar(gtx, u.Percent, contextSegments, contextBarColor(th, u.Percent)) }
+	bar := func(gtx C) D { return th.GaugeBar(gtx, u.Percent, contextBarColor(th, u.Percent)) }
 	widgets := []layout.Widget{tipHead(th, i18n.T("shell.footerSession.context"), fmt.Sprintf("%d%%", u.Percent)), bar}
 	for _, r := range contextRows(u, i18n.Current()) {
 		widgets = append(widgets, tipRow(th, r))
@@ -161,6 +159,6 @@ func contextTip(th *ui.Theme, u sessionUsage) layout.Widget {
 	}
 }
 
-// contextTipWide is the tooltip's width: room for twenty segments and the
+// contextTipWide is the tooltip's width: room for the
 // longest reading beside its label.
 var contextTipWide = ui.Space(60)

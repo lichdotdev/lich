@@ -763,8 +763,8 @@ resizes nothing under it.
 ### The context tooltip
 
 The context ring's tooltip is one component for the balloon and the chat's composer (`footer_context.go`): a
-card with "Context" at the left and the share used at the right in medium, a bar of twenty rounded segments
-(`SegmentedBar`; `WaveBar` is its form for work with no share to tell) whose lit ones are `Foreground` up to 70%, `ToneWait` up to 90% and `Destructive` past it, then
+card with "Context" at the left and the share used at the right in medium, the continuous bar every gauge is
+(`GaugeBar`; `SweepBar` is its form for work with no share to tell) filled in `Foreground` up to 70%, `ToneWait` up to 90% and `Destructive` past it, then
 lines of a muted label at the left and its value at the right: Tokens (compact, "585.7K", the window muted after
 it), Model window, Cache with its hit rate and Session cost, each only when the report has it. Numbers are
 compact with the locale's decimal mark. When the share is over the limit the provider compacts at rather than the
@@ -785,7 +785,7 @@ provider's name with no profiles), the five-hour readout in mono at the right ("
 window outranks it) in the readout's tone, and the chevrons. It opens a panel on a click (`DropdownPanel`, rising
 above the row, scrolling when the window is short); hovering it draws nothing. The top of the panel is the usage of
 the shown profile's account, in blocks (`usage_tip.go`) built from the context tooltip's pieces
-(`tipHead`, `tipRow`, `contextBarColor`, the bar of twenty segments). Under the plan's name ("Claude Code · Max 5x"),
+(`tipHead`, `tipRow`, `contextBarColor`, `GaugeBar`). Under the plan's name ("Claude Code · Max 5x"),
 a block per window, in the order session, weekly, then a model's own cap: the window's name (lich's own for a window
 it names, with its length: "Session · 5h") at the left and the share spent at the right in medium, the bar in the
 same tones as the context's (70%, 90%), then muted `Resets in 4h 12m` and, only when the pace so far empties a
@@ -941,8 +941,8 @@ never makes the Latest pill show.
   turn's end, or none where nobody saw it.
 - **A compaction** (`chat_compaction.go`). While the turn compacts, the live line says "Compacting the
   conversation" in place of the verb, shimmering with its clock, and the `fold-vertical` glyph stands in the
-  snake's place, squeezing to 0.55 of its height every 1.4s; under the words, indented to them, a `WaveBar` of
-  11 segments at most 220dp wide in `MutedForeground`, a lit wave sweeping it: it never fills, since no provider
+  snake's place, squeezing to 0.55 of its height every 1.4s; under the words, indented to them, a `SweepBar`
+  at most 220dp wide, a `MutedForeground` stretch running along its track: it never fills, since no provider
   says how far along a compaction is. Once over, a marker stands where it happened, alone in the column's middle
   and set apart by the turn's space: the glyph, the title in `TextSM` medium `Foreground` ("Conversation compacted", "Conversation
   compacted automatically" for one the provider ran on its own), then muted "· 182K → 9K tokens" when both
@@ -2051,8 +2051,8 @@ A provider's screen sorts its blocks under group headings: Accounts (Profile, Pr
 (Model, Effort), Sessions (the skip ladder, restored sessions, ultracode, pastes) and Advanced (Binary), each
 present only where the provider has it, the groups set apart by space. Binary is a plain block, not a fold.
 
-Plan usage is one line a window, not the usage menu's blocks: the window's name in a fixed column, the bar of
-twenty segments taking the rest, the share in mono right-aligned, then when it resets, so every window's bar
+Plan usage is one line a window, not the usage menu's blocks: the window's name in a fixed column, the `GaugeBar`
+taking the rest, the share in mono right-aligned, then when it resets, so every window's bar
 starts and ends together (`planLine`). A lock takes the reset's place in `Destructive`, a pace that empties the
 window first in `ToneWait`. The resets are one line, "Resets" then the grants joined by " · " (`resetsLine`).
 The account is on the profile's row, never repeated under the bars.

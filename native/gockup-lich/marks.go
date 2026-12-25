@@ -202,15 +202,12 @@ func (k kit) gauges() {
 	k.add("Progress", "", func(c *gockup.Ctx, th *ui.Theme) D {
 		return th.Progress(int(c.Number("percent"))).Layout(c.Gtx)
 	}, percent)
-	k.add("GaugeBar", "a share of a limit; in segments when they are set", func(c *gockup.Ctx, th *ui.Theme) D {
-		if n := int(c.Number("segments")); n > 0 {
-			return th.SegmentedBar(c.Gtx, int(c.Number("percent")), n, tone(c, th))
-		}
+	k.add("GaugeBar", "a share of a limit", func(c *gockup.Ctx, th *ui.Theme) D {
 		return th.GaugeBar(c.Gtx, int(c.Number("percent")), tone(c, th))
-	}, percent, toneProp("pass"), num("segments", 0, ""))
-	k.add("WaveBar", "a segmented bar for work with no share to tell", func(c *gockup.Ctx, th *ui.Theme) D {
-		return th.WaveBar(c.Gtx, max(int(c.Number("segments")), 1), tone(c, th))
-	}, toneProp("wait"), num("segments", 20, ""))
+	}, percent, toneProp("pass"))
+	k.add("SweepBar", "a bar for work with no share to tell", func(c *gockup.Ctx, th *ui.Theme) D {
+		return th.SweepBar(c.Gtx, tone(c, th))
+	}, toneProp("wait"))
 	k.add("DonutGauge", "", func(c *gockup.Ctx, th *ui.Theme) D {
 		return th.DonutGauge(c.Gtx, c.Dp("size"), int(c.Number("percent")), tone(c, th))
 	}, percent, toneProp("pass"), num("size", 16, "dp"))

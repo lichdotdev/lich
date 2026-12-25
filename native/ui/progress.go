@@ -43,12 +43,18 @@ func (p ProgressStyle) Layout(gtx C) D {
 	defer track.Push(gtx.Ops).Pop()
 	bar := image.Rectangle{Max: image.Pt(size.X*min(p.Percent, 100)/100, size.Y)}
 	if p.Percent < 0 {
-		width := size.X / progressSlideShare
-		phase := float64(gtx.Now.UnixNano()%int64(progressSlide)) / float64(progressSlide)
-		x := int(float64(width) * (progressSlideFrom + (progressSlideTo-progressSlideFrom)*tabsEase(phase)))
-		bar = image.Rect(x, 0, x+width, size.Y)
+		bar = slidingThird(size, gtx.Now)
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	paint.FillShape(gtx.Ops, p.theme.Foreground, clip.UniformRRect(bar, size.Y/2).Op(gtx.Ops))
 	return D{Size: size}
+}
+
+// slidingThird is where the lit third of a bar of no known share stands at
+// now, partly or wholly outside the track at a lap's ends.
+func slidingThird(size image.Point, now time.Time) image.Rectangle {
+	width := size.X / progressSlideShare
+	phase := float64(now.UnixNano()%int64(progressSlide)) / float64(progressSlide)
+	x := int(float64(width) * (progressSlideFrom + (progressSlideTo-progressSlideFrom)*tabsEase(phase)))
+	return image.Rect(x, 0, x+width, size.Y)
 }
