@@ -208,8 +208,8 @@ static int take(const char *dir) {
 // WebKit holds an HTTP cache record, page body and Set-Cookie included, for a
 // second or more before it writes it, and a clear does not cancel that: one
 // landed after lich had deleted the store and checked it. No directory can be
-// made under this path, which leaves the store without that cache, as a page
-// that keeps nothing is; NULL would put it in ~/.cache.
+// made under this path, which leaves the store without that cache alone: what
+// a site keeps with the Cache API stays, in the base cache directory.
 #define NO_DIRECTORY "/dev/null"
 
 // new_store is the store at dir, NULL when it cannot be had: another
@@ -223,8 +223,9 @@ static LichStore *new_store(const char *dir) {
 	s->dir = g_strdup(dir);
 	s->lock = lock;
 	s->waiting = g_array_new(FALSE, FALSE, sizeof(uintptr_t));
-	char *data = in(s, "data"), *cookies = in(s, "cookies.sqlite");
-	s->manager = webkit_website_data_manager_new("base-data-directory", data, "base-cache-directory", NO_DIRECTORY, NULL);
+	char *data = in(s, "data"), *cache = in(s, "cache"), *cookies = in(s, "cookies.sqlite");
+	s->manager = webkit_website_data_manager_new("base-data-directory", data, "base-cache-directory", cache,
+	                                            "disk-cache-directory", NO_DIRECTORY, NULL);
 	// On by default: an HTTP password would go to the system's keyring, which
 	// deleting the directory does not reach.
 	webkit_website_data_manager_set_persistent_credential_storage_enabled(s->manager, FALSE);
@@ -232,6 +233,7 @@ static LichStore *new_store(const char *dir) {
 	webkit_cookie_manager_set_persistent_storage(s->cookies, cookies, WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE);
 	g_signal_connect(s->cookies, "changed", G_CALLBACK(cookies_changed), s);
 	g_free(data);
+	g_free(cache);
 	g_free(cookies);
 	restore(s);
 	return s;

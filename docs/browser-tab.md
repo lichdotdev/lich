@@ -60,8 +60,9 @@ event.
 
 WebKit's own cookie file leaves out the cookies with no expiry date, the ones many sites sign a person in with, so
 lich-browser writes those to `session-cookies` beside it, mode 0600 (`store_linux.c`). A store has no HTTP cache on
-disk, as a page that keeps nothing has none: WebKit holds its records, page body and cookies included, for a second
-or more before writing them, and clearing the store does not cancel them.
+disk (`disk-cache-directory`): WebKit holds its records, page body and cookies included, for a second or more before
+writing them, and clearing the store does not cancel them. What a site keeps with the Cache API is in the store's
+`cache`, and is deleted with it.
 
 Turning it off, or Delete, deletes the store (`emptyStore`). WebKit's call to clear a store answers true whatever
 happened, so lich does not take its word: every page on the store goes blank on a context that keeps nothing

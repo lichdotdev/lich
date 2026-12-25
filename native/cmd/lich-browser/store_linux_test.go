@@ -107,6 +107,24 @@ func TestAStoreKeepsALoginPastTheProcess(t *testing.T) {
 	}
 }
 
+// The Cache API shares WebKit's base cache directory with the HTTP cache,
+// which a store does without.
+func TestAStoreKeepsWhatASitePutsInItsCaches(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	for _, step := range []struct{ name, script, want string }{
+		{"put", "caches.open('v1').then(c => c.put('/kept', new Response('offline'))).then(() => 'put')", `"put"`},
+		{"come back", "caches.match('/kept').then(r => r ? r.text() : 'nothing')", `"offline"`},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			c := start(t)
+			c.openOn("a", site+"/", store)
+			if got := c.eval("a", step.script); got != step.want {
+				t.Errorf("the page's cache answers %s, want %s", got, step.want)
+			}
+		})
+	}
+}
+
 func TestTheSessionCookieComesBackAsTheSiteSetIt(t *testing.T) {
 	var cookies []string
 	mux := http.NewServeMux()
