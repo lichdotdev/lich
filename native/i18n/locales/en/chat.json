@@ -153,6 +153,7 @@
   },
   "composer": {
     "placeholder": "Ask {provider} about this project",
+    "botPlaceholder": "Message {name}",
     "send": "Send",
     "stop": "Stop",
     "shell": "Shell mode",

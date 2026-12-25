@@ -2509,7 +2509,9 @@ list or filed from it. A bot's row or session is still dragged onto a pane.
 A bot's own chat leads with it (`bot_chat.go`), on every provider's chat: the agent's rows stand in the channel's
 60dp column, the first after the person under the face at 48, the name in `TextBase` semibold and the time, no role.
 A finished turn's "Worked for" line is that head's "worked *48s* ›", a stopped or failed one its own words. Only the
-answer under way plays a state, and its face takes the place of the working spinner. Empty, the chat is the face at
+answer under way plays a state, and its face takes the place of the working spinner. Whatever leads an answer (text,
+a call, a fold, a file) stands 4 under the name: under a finished turn's head the face takes no height, the rows
+beside it (`underFoldHead`). The composer's hint is "Message {name}". Empty, the chat is the face at
 128, the name at 22 semibold and the role muted, in the middle over the composer at the foot, with no question and no
 mark. The composer is already where it stays, so the line under it keeps its size and the first message draws with no
 run.

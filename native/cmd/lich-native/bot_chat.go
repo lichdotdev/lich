@@ -100,6 +100,12 @@ func ownRow(r chatRow) bool {
 	return r.kind == chatRowDay || isItemOf(r, api.ItemUser) || isItemOf(r, api.ItemCompaction)
 }
 
+// underFoldHead is whether row i stands right under an answer's head that is a
+// finished turn's fold, a row of its own.
+func underFoldHead(p *chatPane, shown []string, i int) bool {
+	return i > 0 && p.seen[shown[i-1]].kind == chatRowDone && (i == 1 || ownRow(p.seen[shown[i-2]])) && !ownRow(p.seen[shown[i]])
+}
+
 // botRow is row i of a bot's chat: the agent's rows stand in the face's column,
 // the first of an answer under the face, the name, its time and how long the
 // turn worked. Only the answer under way plays a state.
@@ -132,7 +138,8 @@ func (u *window) botRow(gtx C, th *ui.Theme, p *chatPane, sv sessionView, shown 
 	if at > 0 {
 		stamp = time.UnixMilli(at).In(gtx.Now.Location()).Format(chatClock)
 	}
-	return u.botAnswer(gtx, th, p, face, r, stamp, body)
+	followed := i+1 < len(shown) && underFoldHead(p, shown, i+1)
+	return u.botAnswer(gtx, th, p, face, r, stamp, body, followed)
 }
 
 // answerFrom is when the answer rows open began, unix ms, 0 for unknown, and
@@ -151,12 +158,16 @@ func answerFrom(p *chatPane, rows []string) (at int64, open bool) {
 }
 
 // botAnswer is an answer's first row under its head, beside the bot's face. A
-// finished turn's fold is that row, and stands in the head itself.
-func (u *window) botAnswer(gtx C, th *ui.Theme, p *chatPane, face sessionView, r chatRow, stamp string, body layout.Widget) D {
+// finished turn's fold is that row, and stands in the head itself; with rows
+// under it, those stand beside the face, so it takes no height.
+func (u *window) botAnswer(gtx C, th *ui.Theme, p *chatPane, face sessionView, r chatRow, stamp string, body layout.Widget, followed bool) D {
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			d := chatFace(gtx, th, face.look, face, gtx.Now)
 			d.Size.X = gtx.Dp(channelMarkColumn)
+			if followed {
+				d.Size.Y = 0
+			}
 			return d
 		}),
 		layout.Flexed(1, func(gtx C) D {

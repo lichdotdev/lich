@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"image"
 	"image/color"
 	"math"
@@ -445,6 +444,9 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 				if i > 0 {
 					top = chatRowTop(gtx, p.seen[shown[i]], p.seen[shown[i-1]])
 				}
+				if sv.look != "" && underFoldHead(p, shown, i) {
+					top = ui.Space(1)
+				}
 				key := shown[i]
 				// The row's Markdown draws only the blocks this row's
 				// stretch of the viewport can show, one viewport either side
@@ -827,7 +829,10 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			on := th.On(fill)
 			hint := u.shownSuggestion(p, sv.ID)
 			if hint == "" {
-				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": cmp.Or(sv.botName(), name)})
+				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": name})
+				if bot := sv.botName(); bot != "" {
+					hint = i18n.T("chat.composer.botPlaceholder", i18n.Args{"name": bot})
+				}
 				if c, m, ok := u.model.channels.seatOf(sv.ID); ok {
 					hint = i18n.T("bots.channels.seatComposer", i18n.Args{"name": m.Label, "channel": c.Name})
 				}

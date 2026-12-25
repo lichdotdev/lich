@@ -135,6 +135,7 @@
   },
   "composer": {
     "placeholder": "向 {provider} 询问有关此项目的问题",
+    "botPlaceholder": "给 {name} 发消息",
     "send": "发送",
     "stop": "停止",
     "shell": "Shell 模式",
