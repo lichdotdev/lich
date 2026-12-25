@@ -225,6 +225,14 @@ func TestTheRecentListStandsOnACard(t *testing.T) {
 			if !pixelIs(t, r, left, r.theme.Border) {
 				t.Errorf("the card's edge is %v, want %v", pixelAt(t, r, left), r.theme.Border)
 			}
+			// It floats as a panel does, its shadow on the canvas under it.
+			under := image.Pt(header.Min.X, labelBox(t, r, "why").Min.Y+halfLine)
+			for under.Y < r.size.Y-4 && !pixelIs(t, r, under, r.theme.Border) {
+				under.Y++
+			}
+			if under.Y += 3; pixelIs(t, r, under, r.theme.Surface) {
+				t.Errorf("no shadow under the card: %v", pixelAt(t, r, under))
+			}
 		})
 	}
 }

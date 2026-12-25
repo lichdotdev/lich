@@ -141,12 +141,13 @@ func (u *window) homeHead(gtx C, th *ui.Theme) D {
 }
 
 // homeRecentsCard is the recent projects on an opaque card, so no dot of the
-// canvas lies behind their text: the floating surface's fill, edged.
+// canvas lies behind their text: a floating panel's fill and shadow, edged.
 func (u *window) homeRecentsCard(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool) D {
 	on := th.On(th.Popover)
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D {
 			size := gtx.Constraints.Min
+			ui.ElevationMid.Paint(gtx, th, size, gtx.Dp(ui.RadiusXL))
 			ui.Fill(gtx, on.Surface, ui.RadiusXL)
 			ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusXL), th.Border)
 			return D{Size: size}
