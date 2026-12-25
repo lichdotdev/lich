@@ -100,7 +100,7 @@ func targetOf(e *toastEntry, s toastSlot) toastTarget {
 func (s ToasterStyle) place(gtx C) {
 	t := s.State
 	inset := gtx.Dp(toastBorder) + gtx.Dp(toastPadding)
-	width := s.width(gtx)
+	width := gtx.Dp(toastWidth)
 	front := -1
 	for _, e := range t.stack.entries {
 		s.measure(gtx, e, width-2*inset)

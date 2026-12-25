@@ -435,7 +435,7 @@ func (u *window) modelChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	content := optionContent(glyph, strings.Join(names, " · "))
 	w := u.footer.w(chipModel)
 	if working {
-		// an open panel nothing draws would still hold the toasts back
+		// an open panel nothing draws would reopen as the turn ends
 		p.picker.panel.Close()
 		return th.Tooltip(&u.root, &w.tip, i18n.T("chat.option.busy")).Layout(gtx, func(gtx C) D {
 			return buttonFace(gtx, th, true, false, true, content)
