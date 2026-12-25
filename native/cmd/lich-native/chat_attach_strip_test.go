@@ -252,3 +252,55 @@ func TestAnAttachmentsCrossRemovesAndNeverOpens(t *testing.T) {
 		t.Error("the × removed another file")
 	}
 }
+
+// The × of a low card covers no part of its name: the name ends before it
+// while it shows, the card keeping its width and its neighbour its place.
+func TestAnAttachmentsNameGivesWayToItsCross(t *testing.T) {
+	u, r, _, _ := bodyRigIn(t, api.ViewChat)
+	r.reading = readsPending(u)
+	dir := t.TempDir()
+	const name = "a-long-name-of-notes.md"
+	u.chats.attachIn("s1", []backend.Attachment{
+		{Path: writeFile(t, filepath.Join(dir, name), "# notes")},
+		{Path: writePNG(t, filepath.Join(dir, "next.png"))},
+	})
+	r.settle(t)
+	rest, next := labelBox(t, r, name), labelBox(t, r, "next.png")
+	r.hover(layout.FPt(rest.Min.Add(image.Pt(4, 4))))
+	r.settle(t)
+	var cross image.Rectangle
+	for _, n := range r.nodes() {
+		b := n.Desc.Bounds
+		if n.Desc.Class == semantic.Button && b.Overlaps(image.Rect(rest.Min.X, rest.Min.Y, next.Min.X, rest.Max.Y)) && b.Min.X > rest.Min.X && b.Dx() == b.Dy() {
+			cross = b
+		}
+	}
+	if cross.Empty() {
+		t.Fatalf("no × over the card:\n%s", r.drawn())
+	}
+	writeShot(t, r, "card-cross.png")
+	if got := lowestBox(t, r, name); got.Max.X > cross.Min.X {
+		t.Errorf("the name at %v runs under the × at %v", got, cross)
+	}
+	if got := labelBox(t, r, "next.png"); got != next {
+		t.Errorf("the neighbour moved from %v to %v", next, got)
+	}
+	r.hover(layout.FPt(image.Pt(1, 1)))
+	r.settle(t)
+	if got := labelBox(t, r, name); got != rest {
+		t.Errorf("left alone the name stands at %v, want %v again", got, rest)
+	}
+}
+
+// lowestBox is the lowest node labelled label: a card's name, under the
+// tooltip that repeats it.
+func lowestBox(t *testing.T, r *frameRig, label string) image.Rectangle {
+	t.Helper()
+	low := labelBox(t, r, label)
+	for _, n := range r.nodes() {
+		if n.Desc.Label == label && n.Desc.Bounds.Min.Y > low.Min.Y {
+			low = n.Desc.Bounds
+		}
+	}
+	return low
+}

@@ -1250,7 +1250,8 @@ never makes the Latest pill show.
   a sent one is (`lowCard`): its type's icon, or the OS's picture of it where there is one (`attach_thumb.go`,
   `Space(10)`), its name and, muted under it, its type and size (no size for a file on a server), `RadiusLG`, the
   raised fill and a `Border` hairline. The ×, a `SizeIconXS` secondary button `Space(1.5)` in from the top right
-  corner, shows while the pointer is on the card and removes without opening. A click on the card opens the picture
+  corner, shows while the pointer is on the card and removes without opening. While it shows, a low card's name ends
+  before it, the card keeping its width. A click on the card opens the picture
   screen, on the attached pictures where it is one, with the box as it was on leaving. In the conversation an
   attached image is the picture itself, as an answer's (below), `Space(28)` high, and any other file the same low
   card; the person's at the column's right over the text.

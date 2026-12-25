@@ -41,6 +41,8 @@ var (
 	chatFileMiniature   = ui.Space(10)
 	chatCardPad         = ui.Space(3)
 	chatCardRemoveInset = ui.Space(1.5)
+	// chatCardRemoveSide is the side of the ×, a SizeIconXS button.
+	chatCardRemoveSide = ui.Space(6)
 	// chatCardBadgePadX and chatCardBadgePadY are the room a type keeps in its
 	// pill over a file's picture.
 	chatCardBadgePadX = ui.Space(1.5)
@@ -325,19 +327,24 @@ func (u *window) composerCard(gtx C, th *ui.Theme, c *chatFileCard, path string)
 	gtx.Constraints.Min = image.Point{}
 	m := op.Record(gtx.Ops)
 	var d D
+	shown := c.open.Hovered() || c.remove.Hovered()
+	// what the × takes of a low card's end while it shows, its inset on both sides
+	var covered int
+	if shown {
+		covered = gtx.Dp(chatCardRemoveSide + 2*chatCardRemoveInset)
+	}
 	img := u.thumb(path)
 	switch {
 	case img != nil && previewKindOf(path) == blobImage:
 		d = u.pictureThumb(gtx, th, &c.open, &c.tip, filepath.Base(path), img, func(gtx C) D { return shotAt(gtx, th, img, chatFileRow) })
 	case img != nil:
 		// the OS's picture of the file stands where its icon would
-		d = u.lowCard(gtx, th, c, path, func(gtx C) D { return fileMiniature(gtx, th, img) })
+		d = u.lowCard(gtx, th, c, path, covered, func(gtx C) D { return fileMiniature(gtx, th, img) })
 	default:
-		d = u.sentFile(gtx, th, c, path)
+		d = u.lowCard(gtx, th, c, path, covered, th.FileIcon(path, chatFileRowIcon).Layout)
 	}
 	call := m.Stop()
 	call.Add(gtx.Ops)
-	shown := c.open.Hovered() || c.remove.Hovered()
 	over := gtx
 	over.Constraints = layout.Exact(d.Size)
 	layout.NE.Layout(over, func(gtx C) D {
@@ -441,7 +448,7 @@ func fileFacts(path string) string {
 // sentFile is a sent file with no picture: its icon, name, type and size on a
 // low card. Its caller takes the click.
 func (u *window) sentFile(gtx C, th *ui.Theme, c *chatFileCard, path string) D {
-	return u.lowCard(gtx, th, c, path, th.FileIcon(path, chatFileRowIcon).Layout)
+	return u.lowCard(gtx, th, c, path, 0, th.FileIcon(path, chatFileRowIcon).Layout)
 }
 
 // fileMiniature is the OS's picture of a file, cropped to the card's square.
@@ -455,8 +462,9 @@ func fileMiniature(gtx C, th *ui.Theme, img *previewImage) D {
 	return D{Size: size}
 }
 
-// lowCard is a file's low card, lead beside its name and facts.
-func (u *window) lowCard(gtx C, th *ui.Theme, c *chatFileCard, path string, lead layout.Widget) D {
+// lowCard is a file's low card, lead beside its name and facts, the name
+// ending before the covered pixels at the card's end.
+func (u *window) lowCard(gtx C, th *ui.Theme, c *chatFileCard, path string, covered int, lead layout.Widget) D {
 	if c.facts == nil {
 		facts := fileFacts(path)
 		c.facts = &facts
@@ -474,28 +482,42 @@ func (u *window) lowCard(gtx C, th *ui.Theme, c *chatFileCard, path string, lead
 					ui.InsetBorder(gtx, size, radius, th.Over(th.Border))
 					return D{Size: size}
 				},
-				func(gtx C) D { return fileRow(gtx, lead, on, name, *c.facts) },
+				func(gtx C) D { return fileRow(gtx, lead, on, name, *c.facts, covered) },
 			)
 		})
 	})
 }
 
 // fileRow is what a low card says, lead beside its name and facts.
-func fileRow(gtx C, lead layout.Widget, th *ui.Theme, name, facts string) D {
+func fileRow(gtx C, lead layout.Widget, th *ui.Theme, name, facts string, covered int) D {
 	gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
 	return layout.Inset{Left: chatFileRowPad, Right: chatFileRowPad}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(lead),
 			layout.Rigid(layout.Spacer{Width: chatFileRowGap}.Layout),
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Min.Y = 0
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(th.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout),
-					layout.Rigid(th.Text(ui.TextXS, facts).Muted().Layout),
-				)
-			}),
+			layout.Rigid(func(gtx C) D { return fileWords(gtx, th, name, facts, covered) }),
 		)
 	})
+}
+
+// fileWords is a low card's name over its facts. A covered end cuts the name
+// short and leaves the column as wide, so the card and the ones after it stand.
+func fileWords(gtx C, th *ui.Theme, name, facts string, covered int) D {
+	gtx.Constraints.Min = image.Point{}
+	title := th.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout
+	under := th.Text(ui.TextXS, facts).Muted().Layout
+	measure := op.Record(gtx.Ops)
+	width := max(title(gtx).Size.X, under(gtx).Size.X)
+	measure.Stop()
+	gtx.Constraints.Min.X = width
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			gtx.Constraints.Max.X = max(min(gtx.Constraints.Max.X, width+gtx.Dp(chatFileRowPad)-covered), 0)
+			return title(gtx)
+		}),
+		layout.Rigid(under),
+	)
 }
 
 // fileCard is one file's card on fill. Its caller takes the click.
