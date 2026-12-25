@@ -158,12 +158,16 @@
     "readPart": "已读取 {total} 行中的前 {read} 行",
     "writeFailed": "无法撰写提交信息：{error}",
     "readFailed": "无法读取更改：{error}",
-    "all": "全部",
-    "allFiles": "勾选所有文件",
+    "allFiles": "所有文件",
     "commitFiles": {
       "one": "提交 {count} 个文件",
       "other": "提交 {count} 个文件"
-    }
+    },
+    "newFile": "新增",
+    "deletedFile": "已删除",
+    "renamedFile": "已重命名",
+    "files": "文件",
+    "fileOf": "第 {n} 个，共 {total} 个"
   },
   "sync": {
     "publish": "发布",

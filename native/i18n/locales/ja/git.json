@@ -158,12 +158,16 @@
     "readPart": "{total} 行のうち最初の {read} 行を読みました",
     "writeFailed": "メッセージを作成できませんでした: {error}",
     "readFailed": "変更を読み取れませんでした: {error}",
-    "all": "すべて",
-    "allFiles": "すべてのファイルを選択",
+    "allFiles": "すべてのファイル",
     "commitFiles": {
       "one": "{count} 個のファイルをコミット",
       "other": "{count} 個のファイルをコミット"
-    }
+    },
+    "newFile": "新規",
+    "deletedFile": "削除",
+    "renamedFile": "名前変更",
+    "files": "ファイル",
+    "fileOf": "{n} / {total}"
   },
   "sync": {
     "publish": "公開",

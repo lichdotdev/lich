@@ -15,7 +15,8 @@ var (
 	icCollapseAll = icons.Lucide("chevrons-down-up")
 	icExpandAll   = icons.Lucide("chevrons-up-down")
 	icSplit       = icons.Lucide("columns-2")
-	// The glyphs over a Review with nothing to show.
+	// The glyph over a Review with nothing to show.
+	icNoChanges = icons.Lucide("check")
 )
 
 func loadHideWhitespace(ctx context.Context, c *backend.Client) (bool, error) {
@@ -78,8 +79,10 @@ func (p *reviewPanel) panelBody(gtx C, th *ui.Theme) {
 		th.Notice(i18n.T("diff.reviewPanel.loading")).Layout(gtx)
 	case r.failed:
 		dockEmpty(gtx, th, i18n.T("diff.reviewPanel.notRepository"))
-	case len(p.order) == 0:
+	case len(p.order) == 0 && p.pr != nil:
 		dockEmpty(gtx, th, i18n.T("diff.reviewPanel.noChanges"))
+	case len(p.order) == 0:
+		th.EmptyState(icNoChanges, i18n.T("diff.reviewPanel.noChanges"), "", nil).Layout(gtx)
 	default:
 		p.fileList(gtx, th)
 	}
@@ -100,7 +103,8 @@ func (p *reviewPanel) cardItem(gtx C, i int, heights map[string]cardSpan) D {
 	if c.bulkSeen != p.bulk {
 		c.bulkSeen, c.open = p.bulk, p.bulkOpen
 	}
-	inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(2)}
+	// The first card's top is on the list's first row.
+	inset := layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}
 	if i == len(p.order)-1 {
 		inset.Bottom = ui.Space(2)
 	}

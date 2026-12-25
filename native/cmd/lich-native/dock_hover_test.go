@@ -43,8 +43,10 @@ func TestReviewFileShowsItsActionsUnderThePointerOnly(t *testing.T) {
 
 func TestCommentBatchOpensOverItsBar(t *testing.T) {
 	p, r := diffRig(t, changedInput)
-	p.comments.add("/repo", "a.go", "2", "Say why it shouts")
-	p.comments.add("/repo", "a.go", "11", "One more line of it")
+	// On a file the diff does not show, so only the bar draws them: under
+	// their lines they are TestACommentShowsUnderItsLineUntilSent's.
+	p.comments.add("/repo", "b.go", "2", "Say why it shouts")
+	p.comments.add("/repo", "b.go", "11", "One more line of it")
 	p.invalidate()
 	r.settle(t)
 	send, count := r.at(t, i18n.T("diff.commentBatch.send")), i18n.T("diff.commentBatch.count", i18n.Args{"count": 2})

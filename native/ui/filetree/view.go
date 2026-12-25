@@ -69,9 +69,11 @@ type Rows struct {
 	// while they overflow.
 	BarMargin unit.Dp
 
-	Tree   []*Node
-	Stats  map[string]Delta
-	States map[string]State
+	Tree  []*Node
+	Stats map[string]Delta
+	// NonZero leaves a count of zero out of Stats, as ui.DiffStatStyle does.
+	NonZero bool
+	States  map[string]State
 }
 
 // treeClickable is a row's clickable and the node it was last drawn for,
@@ -306,7 +308,11 @@ func (t *Rows) rowParts(th *ui.Theme, r Row, lit bool, as look) (lead, stat layo
 				if !changed {
 					return D{}
 				}
-				return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.DiffStat(d.Added, d.Deleted).Layout)
+				return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+					s := th.DiffStat(d.Added, d.Deleted)
+					s.NonZero = t.NonZero
+					return s.Layout(gtx)
+				})
 			}),
 			layout.Rigid(func(gtx C) D {
 				if state == Clean {

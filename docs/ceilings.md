@@ -2286,6 +2286,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   up and refused once HEAD moved past the merge. Merge brings commits only: a branch whose worktree has uncommitted
   files says so in the toast, and only when the window reads that worktree's status, which it does for a checkout
   on screen.
+- **A diff's line numbers take no pointer** (`dock_review_file.go`). godemirror's `DiffView` exposes nothing of its
+  gutter, neither the row under the pointer nor a press on it, so there is no `+` on a line and no dragging over the
+  numbers: a comment is opened from the lines' menu over a selection. Closing it takes an API in godemirror.
 - **A merge is read from the files git leaves, and only a merge has an end in the Review**
   (`internal/project/merge.go`, `native/cmd/lich-native/dock_review_merge.go`): git status does not say a merge is
   running, so the poll reads `MERGE_HEAD` in the checkout's git directory, which it asks git for once per path and

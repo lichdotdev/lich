@@ -71,7 +71,8 @@
     "addToBatch": "添加到批次",
     "addToReview": "添加到评审",
     "sessionPlaceholder": "这里要怎么改？会和其他评论一起发给会话。",
-    "reviewPlaceholder": "留下评论，提交评审时一并发送。"
+    "reviewPlaceholder": "留下评论，提交评审时一并发送。",
+    "notSent": "尚未发送"
   },
   "dockReviewBody": {
     "split": "分栏",
