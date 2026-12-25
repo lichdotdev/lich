@@ -423,6 +423,7 @@ type providerSettings struct {
 	addToggle, recheck, back, docs ui.Clickable
 	rows                           map[string]*providerState
 	picker                         ui.DropdownPanelState
+	backTip                        ui.Tooltip
 	options                        map[string]*ui.Clickable
 
 	bin binInput

@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"image"
 	"log"
 	"slices"
 	"strings"
@@ -16,6 +17,61 @@ import (
 
 // settingsColumn is the widest a page's rows run.
 var settingsColumn = unit.Dp(760)
+
+var (
+	scopePillRadius = ui.Space(2.5)
+	// A detail page's chevron, its click area a step wider on each side.
+	backGlyph = ui.Space(3.5)
+	backPad   = ui.Space(1)
+	icBack    = icons.Lucide("chevron-left")
+)
+
+// headerColumn keeps a header to the reading column, so what stands at its
+// end lands on the rows' right edge.
+func headerColumn(w layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		full := gtx.Constraints.Max.X
+		gtx.Constraints.Max.X = max(min(full-gtx.Dp(settingsPanePadX), gtx.Dp(settingsPanePadX+settingsColumn)), 0)
+		gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
+		d := w(gtx)
+		d.Size.X = full
+		return d
+	}
+}
+
+// headerScope is what a header draws after its title: the pill of the scope
+// being edited, nothing on this computer's Global.
+func (s *settingsScreen) headerScope(th *ui.Theme) []layout.FlexChild {
+	if s.scope == "" {
+		return nil
+	}
+	return []layout.FlexChild{layout.Rigid(func(gtx C) D { return s.scopePill(gtx, th) }), ui.Gap(2)}
+}
+
+// detailLeadW is what detailHeader draws before rest.
+func detailLeadW(gtx C) int {
+	return gtx.Dp(ui.Space(1)+backPad+backPad+ui.Space(1)) + gtx.Dp(backGlyph)
+}
+
+// detailHeader is a detail page's header line: the chevron back to its list,
+// named by its tooltip, then rest.
+func (s *settingsScreen) detailHeader(gtx C, th *ui.Theme, back *ui.Clickable, tip *ui.Tooltip, label string, rest ...layout.FlexChild) D {
+	chevron := func(gtx C) D {
+		return th.Tooltip(s.root, tip, label).Layout(gtx, func(gtx C) D {
+			return back.Layout(gtx, func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(backGlyph)+2*gtx.Dp(backPad), gtx.Dp(ui.ScreenHeaderHeight)))
+				ink := th.MutedForeground
+				if back.Hovered() {
+					ink = th.Foreground
+				}
+				layout.Center.Layout(gtx, func(gtx C) D { return icBack.Layout(gtx, backGlyph, ink) })
+				return D{Size: gtx.Constraints.Min}
+			})
+		})
+	}
+	lead := []layout.FlexChild{ui.Gap(1), layout.Rigid(chevron), ui.Gap(1)}
+	return th.ScreenHeader(gtx, "", append(lead, rest...)...)
+}
 
 // pageSeparator joins a section id and a page id in the remembered section
 // and the -settings flag: "general/notifications".
@@ -154,7 +210,7 @@ func (s *settingsScreen) readingColumn(gtx C, w layout.Widget) D {
 // its own row would otherwise repeat under the same name.
 func (s *settingsScreen) pageTitle(th *ui.Theme, sec settingsSection) layout.Widget {
 	return func(gtx C) D {
-		var rest []layout.FlexChild
+		rest := s.headerScope(th)
 		if count := s.pageCount(sec); count != "" {
 			rest = append(rest, layout.Rigid(th.Text(ui.TextXS, count).Muted().Mono().Layout))
 		}

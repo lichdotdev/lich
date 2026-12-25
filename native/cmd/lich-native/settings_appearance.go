@@ -226,6 +226,7 @@ func (s *settingsScreen) ceilingControl(gtx C, th *ui.Theme) D {
 		}
 	}
 	in := th.Input(ed, i18n.T("settings.footerSettings.ceilingPlaceholder"))
+	in.Height = settingsControlH
 	in.Mono, in.Width = true, ceilingWidth
 	return in.Layout(gtx)
 }

@@ -1959,25 +1959,42 @@ Control, Hotkeys, Updates, Help) stays one entry. A search result's path is its 
 ("Appearance › Editor"); a provider's block names Providers and the provider, Updates and Help stand alone.
 
 The pane's rows sit in a reading column at most `settingsColumn` (760px) wide, against the pane's left so
-they start on the title's line. A page
+they start on the title's line. Every control ends on one right edge, 8 inside that column.
+
+Every page has one header line of 28, 8 over and under it, kept to the same column, so what stands at its end
+(Restore default, Add server, a switch) ends where the rows' controls do. A detail page keeps its way back on
+that line: the chevron alone, the list's name in its tooltip ("All providers", "Subagents", "Skills"), then the
+mark, the name and the rest (`detailHeader`). In a project's or a server's scope the scope pill stands right
+after the title or name. The documentation link of a provider goes under the line only when it does not fit.
+
+A page
 may carry a subtitle: one muted `TextXS` line under the header saying what the page decides, for a page whose rows
 cannot say it alone, because the idea is new to the reader or the list starts in a state worth naming
 (everything off). It never repeats the title or the rows; a page whose rows read plainly has none. The Footer's line, first in
 its body, says how to use the editor; Restore default sits at the end of the header line. A count beside the title, in muted mono, appears only on Notifications (switches on) and Footer (items shown).
 
+The measures of a row live once, in `settings_row.go`: 8 over and under, so a row with one line of description
+is about 52 and one with none 44; the title in medium, the description muted extra small, at most 520 wide and
+24 from the control; the description, the line under it and the scope line 2 apart. A block, whose control
+stands under its text, runs its description to 600. Every control in a row is 28 tall (`settingsControlH`):
+segmented controls, steppers, buttons, fields, and selects, which are 224 wide on every page (`settingsSelect`),
+with the provider's mark when they pick one. A stepper has no border. A field of several lines is the exception.
+
 Every row keeps its control at its right, a segmented control included; what the chosen answer does is a line
 under the description (`settingRow.detail`), never under the control. The control drops under the text only
 when the row is too narrow for both. Rows stand apart by space, as the Welcome's cells do. A group of rows inside
-a page is headed by the nav's own label, set apart by the gap above it (`groupHeading`).
+a page is headed by the nav's own label (`groupHeading`), 24 over it and 4 under, the first one 8 under the
+header.
 
-A row a project changed says so in its scope line ("Global: Claude Code · Use Global") and nothing else: no side
-bar, no tint. The search's flash is the one fill a row takes. A row whose unchanged value comes from somewhere
+A row a project changed says so in its scope line and nothing else: "Global: Claude Code" muted, then Use Global
+as plain text with its glyph, no border (`resetButton`). No scope line is amber, "Overridden in lich" included:
+amber is for what waits on someone. No side bar, no tint. The search's flash is the one fill a row takes. A row whose unchanged value comes from somewhere
 other than Global names it: a new chat's model in a project follows the profile its chats are born in ("Follows
 Work: Sonnet", changed "Work: Sonnet · Use Work's").
 
 A project's scope draws only what that project can change. A row only Global sets is left out, never dimmed with a
 "Global only" pill, and the page ends on one line, set apart by space: the rest are the same in every project, muted, with
-Open Global (outline, `SizeSM`) at its right (`globalElsewhere`). A page with nothing a project sets is that line
+Open Global (secondary, `SizeSM`) at its right (`globalElsewhere`). A page with nothing a project sets is that line
 alone. The pane has no intro sentence under its title in a project; the scope lines say it.
 
 Ctrl+F (Cmd+F on macOS) opens the search while Settings is open. It is Settings' own key, not a window hotkey,
@@ -2002,7 +2019,7 @@ helps to choose: "This computer" on Global once a server is listed, a remote pro
 settings a project of this computer changed (a remote one shows its server, which tells it from a namesake; its
 nav counts the changes). The row's tooltip is where the scope is: a project's path, under its server's name for
 a remote one, or a server's ssh destination. The scope's line has the same tooltip, "Scope" on this computer's
-Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane names the scope in a pill of its
+Global. A long name is cut before the note moves. A project has no color here or anywhere: the pane's header names the scope in a pill of its
 name alone (`scopePill`), a server's as well. The menu keeps to the window and scrolls, opening with the current
 scope in view. The note at a row's end is muted, on the active row too.
 
@@ -2075,7 +2092,7 @@ pointer again, every frame, and the cursor flickers with no click landing.
 
 #### Appearance, Hotkeys and the rest
 
-- **Theme.** Interface opens on two rows. Theme is Browse themes (secondary, `SizeMD`, level with the select
+- **Theme.** Interface opens on two rows. Theme is Browse themes (secondary, `SizeSM`, level with the select
   beside it) and a select of the installed themes, the bundled two named "lich Dark" and "lich Light", or one "lich"
   while the OS picks between them. Auto light/dark is a switch; a theme with no pair leaves it off and disabled,
   and only then does the row carry a description, saying which variant is missing.

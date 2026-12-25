@@ -70,7 +70,7 @@ func (s *settingsScreen) offlinePane(gtx C, th *ui.Theme) D {
 		return D{Size: gtx.Constraints.Max}
 	}
 	layout.NW.Layout(gtx, func(gtx C) D {
-		return th.ScreenHeader(gtx, s.shown().label(), layout.Rigid(func(gtx C) D { return s.scopePill(gtx, th) }))
+		return headerColumn(func(gtx C) D { return th.ScreenHeader(gtx, s.shown().label(), s.headerScope(th)...) })(gtx)
 	})
 	if !srv.down {
 		return serverCover(gtx, th, srv.name)

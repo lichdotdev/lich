@@ -25,14 +25,12 @@ var (
 	// The box holds the largest book mark, Cursor's 15 cells at the
 	// sidebar's 1dp, so every name starts on one line.
 	providerMarkBox    = ui.Space(4)
-	providerTriggerW   = ui.Space(64) // ProviderSelect's w-64
 	providerChevron    = ui.Space(3.5)
 	providerChevronGap = ui.Space(3)
 	// Under the switches, not the chevrons.
 	providerAddInsetR = providerRowPadX + providerChevron + providerChevronGap
 	providerTitleGap  = ui.Space(4)
 	icProviderOpen    = icons.Lucide("chevron-right")
-	icProviderBack    = icons.Lucide("chevron-left")
 	icProviderAdd     = icons.Lucide("plus")
 	icProviderDocs    = icons.Lucide("external-link")
 	icProviderCheck   = icons.Lucide("refresh-cw")
@@ -168,14 +166,14 @@ func (s *settingsScreen) providerDefaultRow(gtx C, th *ui.Theme, values scopedVa
 // outline trigger, the enabled ones with their marks in the list under it.
 func (s *settingsScreen) providerPicker(gtx C, th *ui.Theme, m providersMachine, shown string) D {
 	pr := &s.providers
-	pop := th.DropdownPanel(s.root, &pr.picker, providerTriggerW, func(gtx C, th *ui.Theme) D {
+	pop := th.DropdownPanel(s.root, &pr.picker, settingsSelectW, func(gtx C, th *ui.Theme) D {
 		var rows []layout.FlexChild
 		for _, p := range m.enabled() {
 			rows = append(rows, layout.Rigid(func(gtx C) D { return s.providerOption(gtx, th, p, p.id == shown) }))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	})
-	trigger := th.SelectTrigger(m.nameOf(shown), providerTriggerW)
+	trigger := settingsSelect(th, m.nameOf(shown))
 	if shown != "" {
 		trigger.Lead = func(gtx C) D { return providerGlyph(gtx, th, shown, providerMarkBox, markPixel) }
 	}
@@ -433,26 +431,10 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 	return row(gtx)
 }
 
-// providerHeader is ProviderDetail's head: the way back, then the provider's
-// mark, name and documentation link, and the switch that turns it off.
-func (s *settingsScreen) providerHeader(th *ui.Theme, p providerInfo) []layout.Widget {
-	back := func(gtx C) D {
-		pr := &s.providers
-		return bodyInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
-			return pr.back.Layout(gtx, func(gtx C) D {
-				ink := th.MutedForeground
-				if pr.back.Hovered() {
-					ink = th.Foreground
-				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return icProviderBack.Layout(gtx, ui.Space(3.5), ink) }),
-					ui.Gap(1),
-					layout.Rigid(th.Text(ui.TextXS, i18n.T("settings.providerDetail.back")).In(ink).Layout),
-				)
-			})
-		})
-	}
-	title := func(gtx C) D {
+// providerHeader is a provider's screen's header: the way back, then its mark,
+// name and documentation link, and the switch that turns it off.
+func (s *settingsScreen) providerHeader(th *ui.Theme, p providerInfo) layout.Widget {
+	return func(gtx C) D {
 		pr := &s.providers
 		if pr.header.Update(gtx) {
 			s.setProviderEnabled(p.id, pr.header.Value)
@@ -461,54 +443,52 @@ func (s *settingsScreen) providerHeader(th *ui.Theme, p providerInfo) []layout.W
 		if pr.docs.Clicked(gtx) {
 			s.openExternal(p.docs)
 		}
-		return bodyInset(ui.Space(3)).Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			loose := gtx
-			loose.Constraints.Min = image.Point{}
-			name := record(loose, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
-					ui.Gap(2),
-					layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.SemiBold).Layout),
-				)
-			})
-			var docs *recorded
-			if p.docs != "" {
-				d := record(loose, func(gtx C) D {
-					return th.TrailingIconLink(gtx, &pr.docs, i18n.T("settings.providerDetail.documentation"), icProviderDocs)
-				})
-				docs = &d
-			}
-			toggle := record(loose, func(gtx C) D {
-				// the switch says whether it is on; its name is its tooltip
-				return th.Tooltip(s.root, &pr.headerTip, i18n.T("settings.providerDetail.enabled")).Layout(gtx, th.Switch(&pr.header).Layout)
-			})
-			return providerTitleRow(gtx, name, docs, toggle)
+		loose := gtx
+		loose.Constraints.Min = image.Point{}
+		name := record(loose, func(gtx C) D {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append([]layout.FlexChild{
+				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
+				ui.Gap(2),
+				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.SemiBold).Layout),
+				ui.Gap(2),
+			}, s.headerScope(th)...)...)
 		})
+		var docs *recorded
+		if p.docs != "" {
+			d := record(loose, func(gtx C) D {
+				return th.TrailingIconLink(gtx, &pr.docs, i18n.T("settings.providerDetail.documentation"), icProviderDocs)
+			})
+			docs = &d
+		}
+		toggle := record(loose, func(gtx C) D {
+			// the switch says whether it is on; its name is its tooltip
+			return th.Tooltip(s.root, &pr.headerTip, i18n.T("settings.providerDetail.enabled")).Layout(gtx, th.Switch(&pr.header).Layout)
+		})
+		head := func(gtx C, rest ...layout.FlexChild) D {
+			return s.detailHeader(gtx, th, &pr.back, &pr.backTip, i18n.T("settings.providerDetail.back"), rest...)
+		}
+		// The header's inset, detailHeader's lead, and the gaps around the link.
+		room := gtx.Constraints.Max.X - gtx.Dp(2*ui.Space(2)) - detailLeadW(gtx)
+		return providerTitleRow(gtx, room, head, name, docs, toggle)
 	}
-	return []layout.Widget{back, title}
 }
 
-// providerTitleRow puts the documentation link beside the name, or on its
-// own line under it when the window is too narrow for it, the name and the
-// switch on one line.
-func providerTitleRow(gtx C, name recorded, docs *recorded, toggle recorded) D {
+// providerTitleRow puts the documentation link beside the name in head, or on
+// its own line under it when room is too narrow for it.
+func providerTitleRow(gtx C, room int, head func(C, ...layout.FlexChild) D, name recorded, docs *recorded, toggle recorded) D {
 	gap := gtx.Dp(providerTitleGap)
-	used := name.size.X + gap + toggle.size.X
-	beside := docs != nil && used+gap+docs.size.X <= gtx.Constraints.Max.X
+	beside := docs != nil && name.size.X+docs.size.X+gap+toggle.size.X <= room
 	line := []layout.FlexChild{layout.Rigid(name.layout)}
 	if beside {
-		line = append(line, layout.Rigid(layout.Spacer{Width: providerTitleGap}.Layout), layout.Rigid(docs.layout))
+		line = append(line, ui.Gap(1), layout.Rigid(docs.layout))
 	}
-	line = append(line,
-		layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
-		layout.Rigid(toggle.layout),
-	)
-	row := func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, line...) }
+	line = append(line, ui.FlexSpace(), layout.Rigid(toggle.layout))
+	row := func(gtx C) D { return head(gtx, line...) }
 	if docs == nil || beside {
 		return row(gtx)
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(row), layout.Rigid(docs.layout))
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(row),
+		layout.Rigid(func(gtx C) D { return bodyInset(0).Layout(gtx, docs.layout) }))
 }
 
 // The groups a provider's screen sorts its blocks under.

@@ -213,7 +213,7 @@ func binAlsoOnPathLine(gtx C, th *ui.Theme, others []backend.ProviderBinary) D {
 func (s *settingsScreen) binField(gtx C, th *ui.Theme, p providerInfo) D {
 	b := &s.providers.bin
 	field := th.Input(&b.editor, p.binary)
-	field.Mono, field.Height, field.TextSize = true, ui.Space(8), ui.TextXS
+	field.Mono, field.Height, field.TextSize = true, settingsControlH, ui.TextXS
 	if s.shownServer != "" {
 		// The file dialog browses this computer, not the server.
 		return field.Layout(gtx)

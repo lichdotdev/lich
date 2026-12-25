@@ -22,10 +22,9 @@ import (
 )
 
 var (
-	fontTriggerWidth = ui.Space(64) // w-64
-	fontListHeight   = ui.Space(72) // ComboboxList's max-h-72
-	fontRowHeight    = ui.RowHeight
-	icCheck          = icons.Lucide("check")
+	fontListHeight = ui.Space(72) // ComboboxList's max-h-72
+	fontRowHeight  = ui.RowHeight
+	icCheck        = icons.Lucide("check")
 )
 
 // fontPicker is FontSetting's combobox: System, then the families list
@@ -149,16 +148,15 @@ func (f *fontPicker) shaperFor(family string) (*familyShaper, error) {
 // picked.
 func (s *settingsScreen) fontControl(gtx C, th *ui.Theme, f *fontPicker, current string, choose func(string)) D {
 	families := f.load(s.invalidate)
-	pop := th.DropdownPanel(s.root, &f.panel, fontTriggerWidth, func(gtx C, th *ui.Theme) D {
+	pop := th.DropdownPanel(s.root, &f.panel, settingsSelectW, func(gtx C, th *ui.Theme) D {
 		return s.fontPanel(gtx, th, f, fontOptions(current, families, f.search.Text()), current, choose)
 	})
 	return pop.Layout(gtx, func(gtx C) D { return fontTrigger(gtx, th, fontLabel(current)) })
 }
 
-// fontTrigger is the Button variant="outline" w-64 justify-between
-// font-normal the combobox opens from.
+// fontTrigger is what the combobox opens from.
 func fontTrigger(gtx C, th *ui.Theme, family string) D {
-	return th.SelectTrigger(family, fontTriggerWidth).Layout(gtx)
+	return settingsSelect(th, family).Layout(gtx)
 }
 
 // fontPanel is ComboboxContent: the search field over the matching

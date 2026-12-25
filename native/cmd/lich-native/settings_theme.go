@@ -153,7 +153,7 @@ func (s *settingsScreen) themeControl(gtx C, th *ui.Theme) D {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	browse := th.Button(&p.browse, i18n.T("settings.themesPage.browse"))
-	browse.Variant, browse.Size = ui.VariantSecondary, ui.SizeMD
+	browse.Variant, browse.Size = ui.VariantSecondary, ui.SizeSM
 	v := p.look.view()
 	choices, current := themeChoices(v)
 	entries := make([]ui.MenuEntry, len(choices))

@@ -22,8 +22,6 @@ var backdropChoices = []struct{ value, labelKey, descKey string }{
 }
 
 var (
-	// backdropSelectW is the Backdrop select's trigger, w-44.
-	backdropSelectW = ui.Space(44)
 	// sliderW is a backdrop slider's track, w-40, and sliderValueW the
 	// column its value reads in, wide enough for "+0.00".
 	sliderW      = ui.Space(40)
@@ -88,14 +86,14 @@ func (s *settingsScreen) backdropSelect(gtx C, th *ui.Theme) D {
 			label = i18n.T(c.labelKey)
 		}
 	}
-	pop := th.DropdownPanel(s.root, &b.panel, backdropSelectW, func(gtx C, th *ui.Theme) D {
+	pop := th.DropdownPanel(s.root, &b.panel, settingsSelectW, func(gtx C, th *ui.Theme) D {
 		rows := make([]layout.FlexChild, len(backdropChoices))
 		for i, c := range backdropChoices {
 			rows[i] = layout.Rigid(func(gtx C) D { return s.backdropOption(gtx, th, c.value, i18n.T(c.labelKey)) })
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	})
-	return pop.Layout(gtx, th.SelectTrigger(label, backdropSelectW).Layout)
+	return pop.Layout(gtx, settingsSelect(th, label).Layout)
 }
 
 // backdropOption is one SelectItem, checked when chosen; picking it stores it

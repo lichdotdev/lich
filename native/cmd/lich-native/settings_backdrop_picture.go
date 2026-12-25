@@ -289,6 +289,7 @@ func (s *settingsScreen) customColour(gtx C, th *ui.Theme, look pictureLook) D {
 	}
 	swatch, _ := parseHex(look.Custom)
 	in := th.Input(ed, defaultCustom)
+	in.Height = settingsControlH
 	in.Mono, in.Width = true, pictureHexW
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {

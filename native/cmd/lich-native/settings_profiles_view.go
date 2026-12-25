@@ -107,7 +107,7 @@ func (s *settingsScreen) scopeLogin(c *profileSettings, shown string) (backend.P
 
 func (s *settingsScreen) profilePicker(gtx C, th *ui.Theme, c *profileSettings, shown string) D {
 	list, _ := c.book.snapshot()
-	pop := th.DropdownPanel(s.root, &c.picker, profilePickerW, func(gtx C, th *ui.Theme) D {
+	pop := th.DropdownPanel(s.root, &c.picker, settingsSelectW, func(gtx C, th *ui.Theme) D {
 		var rows []layout.FlexChild
 		for _, p := range list {
 			rows = append(rows, layout.Rigid(func(gtx C) D { return s.profileOption(gtx, th, c, p, p.Slug == shown) }))
@@ -116,7 +116,7 @@ func (s *settingsScreen) profilePicker(gtx C, th *ui.Theme, c *profileSettings, 
 	})
 	name := c.book.nameOf(shown)
 	lead := func(gtx C) D { return profileAvatar(gtx, th, c.book.look(shown), profileAvatarSel) }
-	trigger := th.SelectTrigger(name, profilePickerW)
+	trigger := settingsSelect(th, name)
 	trigger.Lead = lead
 	return pop.Layout(gtx, trigger.Layout)
 }

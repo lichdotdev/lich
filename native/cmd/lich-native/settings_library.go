@@ -41,7 +41,6 @@ var (
 	// libraryProfileIndent puts a profile's row under its provider's name.
 	libraryProfileIndent = providerMarkBox + ui.Space(2)
 
-	icLibraryBack = icons.Lucide("chevron-left")
 	icLibraryLock = icons.Lucide("lock")
 )
 
@@ -55,6 +54,7 @@ type librarySettings struct {
 	rows, moves map[string]*ui.Clickable
 	switches    map[string]*ui.SwitchState
 	back        ui.Clickable
+	backTip     ui.Tooltip
 	moveAll     ui.Clickable
 	lockTip     ui.Tooltip
 
@@ -121,7 +121,7 @@ func (s *settingsScreen) libraryPaneRows(th *ui.Theme, sec settingsSection) []la
 			found = append(found, f)
 		}
 	}
-	gap := func(gtx C) D { return layout.Spacer{Height: groupGapAbove}.Layout(gtx) }
+	gap := func(gtx C) D { return layout.Spacer{Height: groupAbove}.Layout(gtx) }
 	if len(found) > 0 {
 		rows = append(rows, s.foundHeading(th, found))
 		for _, f := range found {
@@ -229,7 +229,7 @@ func libraryHeading(th *ui.Theme, label string, action layout.Widget) layout.Wid
 		if action != nil {
 			children = append(children, layout.Rigid(action))
 		}
-		return bodyInset(groupGapBelow).Layout(gtx, func(gtx C) D {
+		return bodyInset(groupBelow).Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 		})
 	}
@@ -352,34 +352,21 @@ func (s *settingsScreen) libraryDetail(th *ui.Theme, sec settingsSection, it bac
 	return rows
 }
 
-// libraryDetailHead is the top of an item's page: back to the list, its name
-// and what it is.
+// libraryDetailHead sets an item's page header, back to the list and its name,
+// and returns the line saying what it is.
 func (s *settingsScreen) libraryDetailHead(th *ui.Theme, sec settingsSection, it backend.LibraryItem) []layout.Widget {
 	l := &s.library
-	rows := []layout.Widget{
-		func(gtx C) D {
-			if l.back.Clicked(gtx) {
-				l.open[it.Kind] = ""
-				s.invalidate()
-			}
-			return bodyInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
-				return l.back.Layout(gtx, func(gtx C) D {
-					ink := th.MutedForeground
-					if l.back.Hovered() {
-						ink = th.Foreground
-					}
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return icLibraryBack.Layout(gtx, ui.Space(3.5), ink) }),
-						ui.Gap(1),
-						layout.Rigid(th.Text(ui.TextXS, sec.label()).In(ink).Layout),
-					)
-				})
-			})
-		},
-		func(gtx C) D {
-			return bodyInset(ui.Space(1)).Layout(gtx, th.Text(ui.TextSM, it.Name).Weight(font.SemiBold).Layout)
-		},
+	s.detailHead = func(gtx C) D {
+		if l.back.Clicked(gtx) {
+			l.open[it.Kind] = ""
+			s.invalidate()
+		}
+		return s.detailHeader(gtx, th, &l.back, &l.backTip, sec.label(), append([]layout.FlexChild{
+			layout.Rigid(th.Text(ui.TextSM, it.Name).Weight(font.SemiBold).Layout),
+			ui.Gap(2),
+		}, s.headerScope(th)...)...)
 	}
+	var rows []layout.Widget
 	about := it.Description
 	mono := false
 	switch it.Kind {
@@ -394,7 +381,7 @@ func (s *settingsScreen) libraryDetailHead(th *ui.Theme, sec settingsSection, it
 			if mono {
 				t = t.Mono()
 			}
-			return bodyInset(ui.Space(3)).Layout(gtx, t.Layout)
+			return bodyInset(rowPadY).Layout(gtx, t.Layout)
 		})
 	}
 	return rows
