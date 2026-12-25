@@ -315,7 +315,8 @@ func TestFullSeatsNewConversationCarriesTheHandoff(t *testing.T) {
 			if !slices.Contains(r.sp.list(func(sp *seats) []string { return sp.restarted }), seat) {
 				t.Fatal("the full seat was not started over")
 			}
-			if !strings.Contains(text, "<message>") || !strings.Contains(text, "review #1341</message>") || !strings.Contains(text, "channel-task") {
+			// Contract change: a post or handoff line carries its id.
+			if !strings.Contains(text, "<message id=") || !strings.Contains(text, "review #1341</message>") || !strings.Contains(text, "channel-task") {
 				t.Fatalf("the new conversation's first wake does not hand the handoff over as a task:\n%s", text)
 			}
 		})

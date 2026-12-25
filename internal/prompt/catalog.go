@@ -279,7 +279,7 @@ type Catalog struct {
 	ChannelAgainAddressed string
 	// ChannelSeat follows the first wake of a seat's conversation: %[1]s the
 	// channel, %[2]s, %[3]s and %[4]s the instructions, memory and channel
-	// memory files.
+	// memory files, %[5]s the reply tool.
 	ChannelSeat string
 	// ChannelMembers follows ChannelSeat: %[1]s the channel's members, each
 	// with its role in parentheses.

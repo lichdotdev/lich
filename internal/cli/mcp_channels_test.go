@@ -46,6 +46,28 @@ func TestMCPChannelPostSendsItsFiles(t *testing.T) {
 	}
 }
 
+// channel_reply is channel_post naming the message it answers, and refuses a
+// call that names none.
+func TestMCPChannelReplyNamesTheMessage(t *testing.T) {
+	t.Parallel()
+	f := newFakeLich(t, `{}`)
+
+	replies := speak(t, f, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":
+		{"name":"channel_reply","arguments":{"channel":"launch","message_id":41,"text":"it was the cache","waiting_on":"person"}}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"channel_reply","arguments":{"channel":"launch","text":"yes"}}}`)
+
+	if text, failed := textOf(t, replies[0]); failed {
+		t.Fatalf("tool reported a failure: %s", text)
+	}
+	if text, failed := textOf(t, replies[1]); !failed || !strings.Contains(text, "channel_post") {
+		t.Fatalf("a reply naming nothing answered %q (failed %v)", text, failed)
+	}
+	want := api.ChannelSendOptions{From: "s1", Channel: "launch", Text: "it was the cache", WaitingOn: "person", ReplyTo: 41}
+	if got := optionsOf[api.ChannelSendOptions](t, f.only(t)); !reflect.DeepEqual(got, want) {
+		t.Errorf("options = %+v, want %+v", got, want)
+	}
+}
+
 // What an edit leaves out stays as it is, and an empty first is a real
 // request: the channel with no first.
 func TestMCPEditChannelSendsOnlyWhatItChanges(t *testing.T) {
