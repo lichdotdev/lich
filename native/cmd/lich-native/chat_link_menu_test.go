@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/io/key"
+
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -169,5 +171,36 @@ func TestASentFilesSizeIsLeftOutOnAServer(t *testing.T) {
 	}
 	if got := fileFacts(backend.Key("box", local)); got != "PDF" {
 		t.Errorf("a server's file says %q", got)
+	}
+}
+
+// A click on "app.go:42", plain or with the link key, opens the file on that
+// line.
+func TestAClickOnAFileAndItsLineOpensOnThatLine(t *testing.T) {
+	for name, mods := range map[string]key.Modifiers{"plain": 0, "ctrl": key.ModShortcut} {
+		t.Run(name, func(t *testing.T) {
+			u, r, _ := pathFrames(t, "Edit `app.go:42` now.")
+			u.dock = &dock{code: &codeTab{toggled: map[string]bool{}}}
+			u.editors = stageEditors{client: u.model.client, invalidate: func() {}, dirty: u.model.markEditorDirty, saved: func(string) {}, quit: u.closeEditor}
+			u.model.activeProject, u.model.active = "p", "s1" // the session on screen
+			at, ok := handOver(t, r, mods)
+			if !ok {
+				t.Fatalf("no hand over the file:\n%s", r.drawn())
+			}
+			r.clickWith(at, mods)
+			for deadline := time.Now().Add(5 * time.Second); u.codeAsk.Load() == nil; time.Sleep(time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("a click on the file opened nothing")
+				}
+			}
+			u.takeCodeAsk()
+			f := u.shownEditor()
+			if f == nil {
+				t.Fatal("no editor on the stage")
+			}
+			if f.rel != "app.go" || f.line != 42 {
+				t.Errorf("opened %s on line %d, want app.go on line 42", f.rel, f.line)
+			}
+		})
 	}
 }

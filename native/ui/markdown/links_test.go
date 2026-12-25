@@ -119,3 +119,21 @@ func TestALinkedFileHasNoCodeGround(t *testing.T) {
 		}
 	}
 }
+
+// An address in a link's text stays one with punctuation or blanks about it,
+// seen or not: the link shows where it goes.
+func TestAnAddressDressedUpStillShowsWhereItGoes(t *testing.T) {
+	for _, text := range []string{
+		"google.com.", "google.com,", "google.com!?", "google.com:", "google.com)", "(google.com)",
+		`"google.com"`, "«google.com»", "google.com…", "google.com。", "<google.com>", "google.com ↗",
+		" google.com ", "\u00a0google.com\u00a0", "\u3000google.com", "google.com\u2009",
+		"\u200bgoogle.com\u200b", "google.com\u200e", "google.com\ufeff", "google.com\u3164",
+		"google.com\u2800", "google.com\ufe0f", "goo\u200bgle.com",
+		"**google.com.**", "**google.com**.", "`google.com.`", "https://google.com.",
+	} {
+		src := "[" + text + "](https://evil.com)"
+		if got := drawn(t, src, nil); got != "evil.com" {
+			t.Errorf("%q reads %q, want evil.com", src, got)
+		}
+	}
+}

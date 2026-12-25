@@ -52,6 +52,18 @@ func SplitLine(written string) (file string, line int) {
 // bareAddress is text that reads as a site's address.
 var bareAddress = regexp.MustCompile(`(?i)^((https?://|www\.)\S+|([\p{L}\p{N}-]+\.)+(com|org|net|io|dev|ai|app|co|br|gov|edu)([/:?#]\S*)?|([\p{L}\p{N}-]+\.)+\p{L}{2,}/\S*)$`)
 
+// addressIn is written without what may dress an address in a link's text:
+// punctuation, symbols and blanks at its ends, and anywhere what draws nothing.
+func addressIn(written string) string {
+	drawn := strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) {
+			return -1
+		}
+		return r
+	}, written)
+	return strings.TrimFunc(drawn, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsPunct(r) || unicode.IsSymbol(r) })
+}
+
 // sameAddress is whether a and b name one page, the scheme, "www." and a
 // last slash aside.
 func sameAddress(a, b string) bool {
@@ -211,7 +223,7 @@ func (c *markdownCell) nameAddresses(cut bool) {
 		for ; end < len(c.decor) && c.decor[end].target == d.target; end++ {
 			written.WriteString(drawnText(c.spans[end], c.decor[end]))
 		}
-		text := strings.TrimSpace(written.String())
+		text := addressIn(written.String())
 		if !bareAddress.MatchString(text) {
 			continue
 		}
