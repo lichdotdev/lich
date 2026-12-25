@@ -36,6 +36,9 @@ var (
 	// the default, as tall as Continue and as far from the island's foot, so
 	// the two stand on one line.
 	welcomeHintHeight = ui.RowHeight
+	// welcomeClipGap is the room between books cut by a short window and the
+	// line under them.
+	welcomeClipGap = ui.Space(3)
 	// welcomeCellMinWidth is the narrowest a book's cell reads in: the book,
 	// its gap and the longest action in any language; welcomeIntroMinWidth the narrowest the logo and the
 	// title fit, under which the intro gives its room to the books.
@@ -201,7 +204,7 @@ func welcomeTitle(gtx C, th *ui.Theme) D {
 	for line := range strings.SplitSeq(i18n.T("shell.welcome.title", i18n.Args{"name": brandName}), "\n") {
 		l := th.Text(welcomeTitleSize, line).Weight(font.SemiBold).Leading(welcomeTitleLeading)
 		if strings.Contains(line, brandName) {
-			l = l.In(th.Dim())
+			l = l.Muted()
 		}
 		lines = append(lines, layout.Rigid(l.Layout))
 	}

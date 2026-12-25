@@ -24,7 +24,7 @@ const (
 	VariantDestructive
 	// VariantPrimary is the white fill: New, Send, and a screen's one action.
 	VariantPrimary
-	// VariantRaised is the barely raised fill: the Welcome's per-agent buttons.
+	// VariantRaised is the barely raised fill.
 	VariantRaised
 	// VariantDestructiveGhost is red words with no fill until hovered, as a
 	// menu's destructive item, ringed while it holds the keyboard.

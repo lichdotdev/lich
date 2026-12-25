@@ -61,8 +61,10 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, cells []welcomeCell, main stri
 	hint := row + min(gtx.Dp(welcomePad), max(gtx.Dp(ui.Space(2)), gtx.Constraints.Max.Y-rows*least-row-line))
 	view := gtx.Constraints.Max.Y - hint
 	cell := image.Pt((gtx.Constraints.Max.X-line)/welcomeColumns, max(view/max(rows, 1), least))
+	// What scrolls under stops welcomeClipGap over the line, which stays put.
+	shown := min(view, rows*cell.Y)
 	if rows*cell.Y > view {
-		view -= gtx.Dp(ui.Space(2)) // what scrolls under stops short of Continue
+		shown = view + line - gtx.Dp(welcomeClipGap)
 	}
 	signing, ready := false, 0
 	for _, c := range cells {
@@ -72,7 +74,7 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, cells []welcomeCell, main stri
 		}
 	}
 	bgtx := gtx
-	bgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, min(view, rows*cell.Y)))
+	bgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, shown))
 	u.welcome.books.Axis = layout.Vertical
 	th.ThinScrollArea(&u.welcome.books).Layout(bgtx, 1, func(gtx C, _ int) D {
 		u.welcomeBooks(gtx, th, drawn, main, cell)
@@ -241,7 +243,7 @@ func (u *window) welcomeLabels(gtx C, th *ui.Theme, c welcomeCell, t *tome, main
 	if verb := welcomeVerb(c.p, c.state); verb != "" && !playing && !blocked {
 		children = append(children, ui.VGap(welcomeLabelGap), layout.Rigid(func(gtx C) D {
 			b := th.Button(&t.action, verb)
-			b.Variant, b.Size = ui.VariantRaised, ui.SizeXS
+			b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
 			return b.Layout(gtx)
 		}))
 	}

@@ -375,8 +375,8 @@ Buttons side by side share one size. A row that mixes 24px and 28px buttons is a
 
 Variants: `VariantPrimary` is the white one, and only the four Color names wear it (New, Send, the Welcome's
 Continue, a permission's Allow). `VariantDefault`, a strong gray, is for the one action a view exists for,
-`VariantSecondary`, the lifted fill, for the next most likely and for an empty screen's button, `VariantRaised`,
-a barely raised fill, for the Welcome's per-agent ones, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
+`VariantSecondary`, the lifted fill, for the next most likely, for an empty screen's button and for the
+Welcome's per-agent ones, `VariantRaised`, a barely raised fill, `VariantOutline` for an action that should stand out from ghost ones, `VariantGhost` for
 the rest, `VariantDestructive` for what removes or cannot be undone, or `VariantDestructiveGhost`, red words
 filled only on hover and ringed with the keyboard on it, where it stands on a floating surface beside quieter ones
 (the page notes' Clear and Delete). A disabled button says why in a tooltip. A button
@@ -598,7 +598,7 @@ theme's field wears the color of its own buttons. The ember sits in the corner s
 edges and leave the middle, where the text is, calm.
 
 - **No list and no small text reads over the dots.** A list, or anything at `TextSM` and under, that stands on
-  the field takes an opaque card of its own (`th.Raised`, edged on a light theme); a title or a button on it has
+  the field takes an opaque card of its own (`th.Popover` with a `th.Border` edge); a title or a button on it has
   the field hushed behind it (`hush`).
 - **Where.** The stage island of a session, each pane of a layout, Home, the empty stage and the screen with no project open, and the stage
   editor. The dock, Settings, Pulls, a service's console and a browser page have none. A terminal paints no
@@ -1754,9 +1754,9 @@ under the books' last line, `Space(8)` before a book.
 - **Two columns, laid out for the room there is.** The books take half the island or two 328dp cells, the
   larger; the intro the rest. With less than 360dp left the intro goes, and its foot (Continue) ends the line
   under the books. Cells share the island's height and center their row in it, each at least `Space(6)` taller
-  than its book; a window too short for that scrolls the books and holds the line under them.
+  than its book; a window too short for that scrolls the books, cut `Space(3)` over the line under them.
 - **The intro**: the logo at the largest whole pixel that fits, up to 5dp; the title at 44sp, the line with
-  lich's name in `Dim`, where the language puts it; the line under it in `TextSM` muted; then the way out at the
+  lich's name muted, where the language puts it; the line under it in `TextSM` muted; then the way out at the
   left, `SizeSM`: Continue, the view's one `Primary` button wearing `↵`'s cap, once an agent is ready, and before
   that Skip for now, a ghost one whose words start on the title's column. They are two buttons, so no click is
   shared by them. Esc closes it too, as it closes every
@@ -1764,7 +1764,7 @@ under the books' last line, `Space(8)` before a book.
 - **A cell is a row, not a card**: cells, and the intro and the books, stand apart by space, no fill at rest. The
   book at 3dp a pixel, then the name in `TextBase` semibold, the state in one `TextXS` muted line, a check in `TonePass`
   before Ready, or before Default in medium on the default's book, the word in `Destructive` for a failure, whose whole line is in the
-  tooltip, and the state's one action as a `SizeXS` `VariantRaised` button. A terminal sign-in with no project to
+  tooltip, and the state's one action as a `SizeXS` `VariantSecondary` button. A terminal sign-in with no project to
   run in says so in the state line, never a disabled button.
 - **Choosing is the cell itself.** A ready book that is not the default is the whole cell's click, hovered
   in `Alpha(Accent, ghostHoverFill)` with its gem lit. The line under the books says how to choose only once two
@@ -1784,8 +1784,8 @@ and no footer.
 
 - **The block**: the mark, the title at the start screen's question size, then Open folder… (`VariantDefault`, the
   one action the view exists for) and Add server… (ghost), centred in a column of at most 480dp.
-- **Recent** under them are the `+` menu's recent projects on one card: `th.Raised`, `RadiusXL`, edged on a light
-  theme (`th.CardWell`), its rows `Space(1)` from its edge and their text `Space(3)` in. With none there is no
+- **Recent** under them are the `+` menu's recent projects on one card: `th.Popover` with a `th.Border` edge,
+  `RadiusXL`, its rows `Space(2)` from its edge and their text `Space(4)` in. With none there is no
   card. A row is a `NavRow`: the folder, `server` or `folder-x` glyph, the name in medium, the path in muted mono
   cut in the middle and whole in its tooltip, then the server's name and "relocate" where they apply.
 - The block stands where a full list would put it, so a list that lands late moves nothing above it. A window too

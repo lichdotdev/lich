@@ -150,6 +150,11 @@ func TestAServerProjectCarriesItsName(t *testing.T) {
 	if !r.shows("far") || !r.shows("homelab") {
 		t.Fatalf("no server project with its server's name:\n%s", r.drawn())
 	}
+	// At the row's far end, however short the path before it.
+	column := int(homeColumn)
+	if at := labelBox(t, r, "homelab").Min.X; at < r.size.X/2+column/2-90 {
+		t.Errorf("the server's name starts at %d, short of the row's end", at)
+	}
 }
 
 // The screen's canvas is a new conversation's: the whole island, the mark in
@@ -229,14 +234,14 @@ func TestTheRecentListStandsOnACard(t *testing.T) {
 			header := labelBox(t, r, i18n.T("shell.home.recent"))
 			for _, label := range []string{i18n.T("shell.home.recent"), "ex", "why"} {
 				box := labelBox(t, r, label)
-				if in := image.Pt(box.Min.X-3, box.Min.Y+halfLine); !pixelIs(t, r, in, r.theme.Raised()) {
-					t.Errorf("beside %q is %v, want the card's %v", label, pixelAt(t, r, in), r.theme.Raised())
+				if in := image.Pt(box.Min.X-3, box.Min.Y+halfLine); !pixelIs(t, r, in, r.theme.Popover) {
+					t.Errorf("beside %q is %v, want the card's %v", label, pixelAt(t, r, in), r.theme.Popover)
 				}
 			}
-			_, edge := r.theme.CardWell()
-			left := image.Pt(header.Min.X-int(ui.Space(3)), header.Min.Y+halfLine)
-			if edge.A != 0 && !pixelIs(t, r, left, edge) {
-				t.Errorf("the card's edge is %v, want %v", pixelAt(t, r, left), edge)
+			// The text starts the card's padding and the row's into the card.
+			left := image.Pt(header.Min.X-int(ui.Space(4)), header.Min.Y+halfLine)
+			if !pixelIs(t, r, left, r.theme.Border) {
+				t.Errorf("the card's edge is %v, want %v", pixelAt(t, r, left), r.theme.Border)
 			}
 		})
 	}

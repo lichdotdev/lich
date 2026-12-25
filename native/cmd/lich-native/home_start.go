@@ -19,12 +19,12 @@ var (
 	// homeColumn is the widest the block with no project open grows, and
 	// homeRecentGap the room between its buttons and the recent projects.
 	homeColumn    = ui.Space(120)
-	homeRecentGap = ui.Space(10)
+	homeRecentGap = ui.Space(8)
 	// homeHeaderHeight is the row of the word over the recent projects.
 	homeHeaderHeight = ui.Space(6)
 	// homeCardPad is the room between their card and its rows, as the chat's
 	// cards have it.
-	homeCardPad = ui.Space(1)
+	homeCardPad = ui.Space(2)
 )
 
 const homeRowIcon unit.Dp = 14
@@ -128,18 +128,14 @@ func (u *window) homeHead(gtx C, th *ui.Theme) D {
 }
 
 // homeRecentsCard is the recent projects on an opaque card, so no dot of the
-// canvas lies behind their text: the raised fill, edged on a light theme,
-// which would lose it.
+// canvas lies behind their text: the floating surface's fill, edged.
 func (u *window) homeRecentsCard(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool) D {
-	on := th.On(th.Raised())
-	_, edge := th.CardWell()
+	on := th.On(th.Popover)
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D {
 			size := gtx.Constraints.Min
 			ui.Fill(gtx, on.Surface, ui.RadiusXL)
-			if edge.A != 0 {
-				ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusXL), edge)
-			}
+			ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusXL), th.Border)
 			return D{Size: size}
 		},
 		func(gtx C) D {
