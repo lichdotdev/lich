@@ -22,7 +22,7 @@ func (u *window) delegatesChip(gtx C, th *ui.Theme, v stageView, sv sessionView,
 		return D{}
 	}
 	tip := th.Tooltip(&u.root, &p.delegatesTip, i18n.T("layouts.delegates.hint"))
-	return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		return tip.Layout(gtx, func(gtx C) D {
 			return p.delegates.Layout(gtx, func(gtx C) D {
 				return th.Pill(func(gtx C) D {

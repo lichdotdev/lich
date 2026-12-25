@@ -1477,6 +1477,10 @@ while zoomed the chip that names what the zoom hides, "2 more" muted and "· 1 w
 from more than one project, the project leads the muted run, "lich · Claude Code · Claude 3", and the label is
 the part cut first; a layout of one project names none.
 
+The name always stays, cut with an ellipsis, 8 clear of what follows. In a narrow header the delegates chip goes
+first, before the name is cut at all; then a bot's look, once it would leave the name under 64 (`minNameRoom`),
+and the project is cut to keep that much.
+
 A terminal that does not have the keyboard (a split's other panes, any pane while a field or dialog is typing, every
 terminal while the window is out of focus) draws its cursor as a 1px outline in the cursor's color; the one that has it
 draws the block.
