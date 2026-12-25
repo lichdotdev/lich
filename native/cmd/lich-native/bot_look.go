@@ -170,6 +170,16 @@ func lookFrame(pose lookPose, p botPose, now time.Time) (frame int, next time.Ti
 // drawLook paints look in pose p, size square at lookScale of the frame,
 // centred in what is left over; a look the set lacks paints nothing.
 func drawLook(gtx C, look string, p botPose, size unit.Dp) D {
+	return drawSprite(gtx, look, p, size, lookScale)
+}
+
+// drawFullLook is drawLook filling its box whatever the scale, the drawing's
+// choice for a chat's 48dp face: uneven pixels at 1x, never smoothed.
+func drawFullLook(gtx C, look string, p botPose, size unit.Dp) D {
+	return drawSprite(gtx, look, p, size, func(box, frame int) float32 { return float32(box) / float32(frame) })
+}
+
+func drawSprite(gtx C, look string, p botPose, size unit.Dp, scale func(box, frame int) float32) D {
 	box := gtx.Dp(size)
 	d := D{Size: image.Pt(box, box)}
 	s := sheetOf(look)
@@ -184,7 +194,7 @@ func drawLook(gtx C, look string, p botPose, size unit.Dp) D {
 	if !next.IsZero() {
 		gtx.Execute(op.InvalidateCmd{At: next})
 	}
-	k := lookScale(box, s.Frame.W)
+	k := scale(box, s.Frame.W)
 	w, h := int(float32(s.Frame.W)*k), int(float32(s.Frame.H)*k)
 	defer op.Offset(image.Pt((box-w)/2, (box-h)/2)).Push(gtx.Ops).Pop()
 	defer op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(k, k))).Push(gtx.Ops).Pop()

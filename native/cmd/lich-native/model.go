@@ -936,6 +936,14 @@ type sessionView struct {
 	ofBot  bool
 }
 
+// botName is the session's name when it is a bot, "" otherwise.
+func (sv *sessionView) botName() string {
+	if sv.look == "" {
+		return ""
+	}
+	return sv.Label
+}
+
 // pose is what a bot's look plays at now.
 func (sv *sessionView) pose(now time.Time) botPose {
 	return poseOf(sv.status, sv.age, sv.paused, sv.idle, sv.idled, sv.quietAt, now)
@@ -1029,6 +1037,19 @@ func (m *model) sessionViewOf(id string) (sessionView, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.sessionViewLocked(id)
+}
+
+// authorView is how the thread draws member id: its session, with its bot's
+// look where the chat is closed.
+func (m *model) authorView(id string) sessionView {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sv, ok := m.sessionViewLocked(id)
+	if !ok {
+		bot, _ := m.bots.of(id)
+		sv.look = bot.Look
+	}
+	return sv
 }
 
 func (m *model) sessionViewLocked(id string) (sessionView, bool) {

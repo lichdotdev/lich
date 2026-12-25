@@ -169,6 +169,7 @@
     "members": "メンバー",
     "first": "最初",
     "worked": "{name} が自分のセッションで {duration} 作業しました",
+    "workedShort": "{duration}作業",
     "joined": "{name} が参加しました",
     "left": "{name} が抜けました",
     "waitingOn": {

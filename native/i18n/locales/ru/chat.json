@@ -191,6 +191,7 @@
   },
   "composer": {
     "placeholder": "Спросите {provider} об этом проекте",
+    "botPlaceholder": "Сообщение для {name}",
     "send": "Отправить",
     "stop": "Остановить",
     "shell": "Режим оболочки",

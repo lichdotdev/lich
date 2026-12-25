@@ -17,8 +17,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// Rows of the Add member popover and the New channel dialog, and the faces of
-// a channel's rail, from the mockup.
+// Rows of the Add member popover and the New channel dialog, from the mockup.
 var (
 	memberRowHeight = ui.Space(8)
 	addMemberWidth  = ui.Space(70)
@@ -93,12 +92,23 @@ func memberAvatar(gtx C, th *ui.Theme, look string, sv sessionView, now time.Tim
 	return drawLook(gtx, look, sv.pose(now), size)
 }
 
-// memberFace is memberAvatar in a channel's lists and thread, a provider's
-// mark centred in the box a look takes, so the text after either starts on one
-// column.
-func memberFace(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time) D {
-	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(memberFaceSize), gtx.Dp(memberFaceSize)))
-	return layout.Center.Layout(gtx, func(gtx C) D { return memberAvatar(gtx, th, look, sv, now, memberFaceSize) })
+// chatFace is a member's look at a thread's size, or its provider's mark,
+// centred in the box.
+func chatFace(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time) D {
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(channelFace), gtx.Dp(channelFace)))
+	return layout.Center.Layout(gtx, func(gtx C) D {
+		if look == "" {
+			return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel)
+		}
+		return drawFullLook(gtx, look, sv.pose(now), channelFace)
+	})
+}
+
+// memberFace is memberAvatar on a channel's rail, a provider's mark centred
+// in the box a look takes.
+func memberFace(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time, size unit.Dp) D {
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(size), gtx.Dp(size)))
+	return layout.Center.Layout(gtx, func(gtx C) D { return memberAvatar(gtx, th, look, sv, now, size) })
 }
 
 // mentionMembers is c's members as the @ list offers them, each with its
