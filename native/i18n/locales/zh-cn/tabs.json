@@ -11,10 +11,11 @@
   },
   "openProjectMenu": {
     "open": "打开项目",
-    "recent": "最近的项目",
+    "search": "搜索最近的项目",
+    "noMatch": "没有匹配的最近项目",
     "relocate": "重新定位",
     "openFolder": "打开文件夹…",
-    "servers": "服务器",
+    "openFolderOn": "在 {name} 上打开文件夹…",
     "addServer": "添加服务器…"
   },
   "projectTabs": {

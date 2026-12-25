@@ -20,8 +20,8 @@ import (
 )
 
 // regrowWait is how long after its files were deleted a store's are deleted
-// again: WebKit writes what it still held of its cache up to 0.51 s later
-// (WebKitGTK 2.54, 18 runs, measured 2026-12-12).
+// again: WebKit still names the site of a page closed just before in one, within
+// those 2 s (WebKitGTK 2.54, 4 of 6 runs, measured 2026-12-25).
 const regrowWait = 2 * time.Second
 
 // swapWait bounds taking every page of a store off it, and putting them back.
@@ -233,11 +233,6 @@ func (s *Service) putBack(pages []*session, dir string) {
 // nothing of the store is left.
 const deletingSuffix = ".deleting"
 
-// cacheDir is WebKit's cache in a store. Its directories stay: without them
-// WebKit made them again some 8 s later, to write its empty index in
-// (measured 2026-12-12).
-const cacheDir = "cache"
-
 // lockFile is what a lich-browser holds a lock on while a page of it is on
 // the store (store_linux.c). It is never deleted: two processes could then
 // each lock a file of that name.
@@ -250,13 +245,8 @@ func removeFiles(dir string) error {
 	}
 	errs := []error{pathless(err)}
 	for _, e := range entries {
-		path := filepath.Join(dir, e.Name())
-		switch e.Name() {
-		case lockFile:
-		case cacheDir:
-			errs = append(errs, eachFile(path, func(file string) error { return pathless(os.Remove(file)) }))
-		default:
-			errs = append(errs, pathless(os.RemoveAll(path)))
+		if e.Name() != lockFile {
+			errs = append(errs, pathless(os.RemoveAll(filepath.Join(dir, e.Name()))))
 		}
 	}
 	return errors.Join(errs...)

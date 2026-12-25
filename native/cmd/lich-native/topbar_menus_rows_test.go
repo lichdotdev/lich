@@ -19,11 +19,15 @@ func TestTopbarMenuRowsKeepTheirHeight(t *testing.T) {
 		draw func(gtx C, th *ui.Theme) D
 		want int
 	}{
-		"action": {func(gtx C, th *ui.Theme) D { return menuAction(gtx, th, &click, icFolderOpen, "Open folder") }, int(oneLine)},
+		"action": {func(gtx C, th *ui.Theme) D { return menuAction(gtx, th, &click, false, icFolderOpen, "Open folder") }, int(oneLine)},
 		"server": {func(gtx C, th *ui.Theme) D {
-			return serverRow(gtx, th, &click, backend.Server{Name: "devbox"})
+			return serverRow(gtx, th, &click, false, backend.Server{Name: "devbox"})
 		}, int(oneLine)},
-		"recent": {func(gtx C, th *ui.Theme) D { return recentRow(gtx, th, &click, recent, "devbox", true) }, int(twoLines)},
+		// A project is one line since the menu's redesign, lit or not.
+		"recent": {func(gtx C, th *ui.Theme) D {
+			d, _ := recentRow(gtx, th, &click, true, recent, "devbox", true)
+			return d
+		}, int(oneLine)},
 		"bell": {func(gtx C, th *ui.Theme) D {
 			return bell.row(gtx, th, notification{ID: "n", sessionLabel: "fix the tests", projectName: "lich"})
 		}, int(twoLines)},

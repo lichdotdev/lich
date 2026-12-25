@@ -85,6 +85,9 @@ func (u *window) layoutPalette(gtx C, th *ui.Theme) {
 	// The list fades out as the frame it closed on, rather than as a query
 	// that found nothing.
 	if p.open {
+		// The menu's search and the palette's share the closed projects' one
+		// searched term, and would drop each other's answer every frame.
+		u.topbar.open.shut()
 		p.last = u.paletteFrame(gtx, p)
 	}
 	v := p.last

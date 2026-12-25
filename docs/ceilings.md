@@ -3603,9 +3603,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `lock` taken and its pages keep nothing. The pages it blanks to delete come back without their history, what was
   typed in them or their `sessionStorage`. A crash loses up to the last second of `localStorage`, no cookie and no
   IndexedDB (31 kills, WebKitGTK 2.54). Saved means a site left a cookie or stored something, so only visiting one
-  counts. A deletion leaves the cache's empty directories behind: without them WebKit made them again some 8
-  seconds later to write an empty index in. It is a plain delete, not an overwrite, and copies in a backup or a
-  filesystem snapshot are out of its reach. One waits for the `lock` no page of any lich-browser may hold, which
+  counts. A store has no HTTP cache on disk, so its pages fetch again what a browser would have kept: WebKit writes
+  that cache a second or more late, past a deletion that found nothing left. The Cache API's is kept, and deleted
+  with the rest. A deletion is a plain delete, not an overwrite, and copies in a backup or a filesystem snapshot are
+  out of its reach. One waits for the `lock` no page of any lich-browser may hold, which
   stays as an empty file, so it fails while another lich on the same data has the store; meanwhile the pages refuse
   what the agent and the toolbar ask of them, rather than do it on a blank page and lose it. Closing a project
   deletes nothing, and Settings lists only open projects: its logins stay on disk until it is opened again and they

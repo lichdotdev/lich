@@ -11,10 +11,11 @@
   },
   "openProjectMenu": {
     "open": "プロジェクトを開く",
-    "recent": "最近のプロジェクト",
+    "search": "最近のプロジェクトを検索",
+    "noMatch": "一致する最近のプロジェクトはありません",
     "relocate": "場所を変更",
     "openFolder": "フォルダーを開く…",
-    "servers": "サーバー",
+    "openFolderOn": "{name} でフォルダーを開く…",
     "addServer": "サーバーを追加…"
   },
   "projectTabs": {
