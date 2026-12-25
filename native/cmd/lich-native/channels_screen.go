@@ -6,13 +6,10 @@ import (
 	"image/color"
 	"strconv"
 	"sync"
-	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/paint"
-	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
@@ -30,16 +27,12 @@ var (
 	icChannelChevr = icons.Lucide("chevron-right")
 )
 
-// The channel's geometry, from the approved mockup: a member's message stands
-// 60dp in from the thread's column, its 48dp face and the space after it, and
-// the thread keeps the chat's column.
+// A bot's own chat leads its answers with a 48dp face and the space after it
+// (channelMarkColumn). The wait's row and the composer are the channel's.
 var (
 	channelFace       = ui.Space(12)
 	channelFaceGap    = ui.Space(3)
 	channelMarkColumn = channelFace + channelFaceGap
-	// channelMessageGap is between two members' messages, off the spacing
-	// scale by the drawing.
-	channelMessageGap = ui.Space(5)
 	channelWaitHeight = ui.Space(9)
 	// channelComposerBottom is the box's room over the island's foot.
 	channelComposerBottom = ui.Space(3)
@@ -138,7 +131,7 @@ func (u *window) channelsIsland(gtx C) error {
 	u.terms.readLinkKey(gtx)
 	p.slashRoom = gtx.Constraints.Max.Y
 	p.mentions = u.channelMentions(c)
-	items := u.threadItems(th, c, p, msgs)
+	items := u.threadItems(gtx, th, c, p, msgs)
 	head := 0
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
@@ -220,33 +213,10 @@ func (u *window) channelHead(gtx C, th *ui.Theme, c api.Channel) D {
 	return botHead(gtx, row...)
 }
 
-// threadItems is the thread as rows: each message, a gap between
-// conversations, and at the foot a line for each member waiting on the
-// person, read live off its session.
-func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []api.ChannelMessage) []layout.Widget {
-	items := []layout.Widget{func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.Space(2)))} }}
-	worked := workedOn(msgs)
-	folded := map[int64]bool{}
-	for _, w := range worked {
-		folded[w.ID] = true
-	}
-	var prev api.ChannelMessage
-	for i, m := range msgs {
-		if folded[m.ID] {
-			continue
-		}
-		gap := unit.Dp(0)
-		if len(items) > 1 {
-			gap = threadGap(prev, m)
-		}
-		prev = m
-		items = append(items, func(gtx C) D {
-			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D {
-				return u.channelLine(gtx, th, c, p, msgs[:i+1], len(msgs), worked[m.ID])
-			})
-		})
-	}
-	items = append(items, u.liveItems(th, c, time.Now())...)
+// waitItems is a row for each member whose seat waits on the person, read
+// live off its session.
+func (u *window) waitItems(th *ui.Theme, c api.Channel) []layout.Widget {
+	var items []layout.Widget
 	for _, m := range c.Members {
 		sv, ok := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
 		if !ok || sv.status != statusWaiting {
@@ -254,7 +224,7 @@ func (u *window) threadItems(th *ui.Theme, c api.Channel, p *chatPane, msgs []ap
 		}
 		text := i18n.T("bots.channels.waiting", i18n.Args{"name": m.Label})
 		items = append(items, func(gtx C) D {
-			return layout.Inset{Top: ui.Space(3), Left: channelMarkColumn}.Layout(gtx, func(gtx C) D { return u.waitRow(gtx, th, sv, text) })
+			return layout.Inset{Top: ui.Space(3), Left: bubbleColumn}.Layout(gtx, func(gtx C) D { return u.waitRow(gtx, th, sv, text) })
 		})
 	}
 	return items
@@ -292,129 +262,6 @@ func (u *window) waitRow(gtx C, th *ui.Theme, sv sessionView, text string) D {
 	})
 }
 
-// threadGap is the room over m, prev the row above it: 20 between members'
-// messages. An event is padded by 4 as it is drawn, which counts toward it.
-func threadGap(prev, m api.ChannelMessage) unit.Dp {
-	switch {
-	case said(prev) && (prev.Author == "" || said(m) && m.Author == ""):
-		return ui.Space(6)
-	case said(prev) && said(m):
-		return channelMessageGap
-	case said(prev), said(m):
-		return ui.Space(2)
-	}
-	return 0
-}
-
-// channelLine is the last of msgs: the person's in a balloon at the right, a
-// member's under its mark, name, role and time, a handoff as its sender's
-// message, anything else as a thread event. n is how long the whole thread is,
-// worked the line of the turn the message ends, if it ends one.
-func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, msgs []api.ChannelMessage, n int, worked *api.ChannelMessage) D {
-	m := msgs[len(msgs)-1]
-	switch m.Kind {
-	case api.MessagePaused:
-		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", iconGlyph(icPaused, th.MutedForeground), th.MutedForeground, i18n.T("bots.channels.paused"), "")
-	case api.MessageWorked:
-		sv := u.model.authorView(m.Author)
-		mark := func(gtx C) D { return workedFace(gtx, th, sv) }
-		text := i18n.T("bots.channels.worked", i18n.Args{"name": m.AuthorLabel, "duration": formatAge(time.Duration(m.Seconds) * time.Second)})
-		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
-	case api.MessageJoined:
-		return u.memberEvent(gtx, th, m, i18n.T("bots.channels.joined", i18n.Args{"name": m.AuthorLabel}))
-	case api.MessageLeft:
-		return u.memberEvent(gtx, th, m, i18n.T("bots.channels.left", i18n.Args{"name": m.AuthorLabel}))
-	}
-	upTo := func() string { return channelMarkdown(msgs) }
-	if m.Author == "" {
-		return u.channelPersonLine(gtx, th, p, m, upTo)
-	}
-	return u.channelMemberLine(gtx, th, c, p, m, worked, upTo, n)
-}
-
-// channelMemberLine is a member's message under its name, role and time,
-// with the copy button beside them on hover or focus.
-func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, m api.ChannelMessage, worked *api.ChannelMessage, upTo func() string, n int) D {
-	stamp := time.Unix(m.At, 0).Format("15:04")
-	key := channelKey(m)
-	sv := u.model.authorView(m.Author)
-	// An avatar holds still: a thread of moving characters reads as noise.
-	still := sv
-	still.status, still.paused, still.quietAt, still.idled = "", false, time.Time{}, false
-	cp := p.copyOf(key)
-	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			d := chatFace(gtx, th, sv.look, still, gtx.Now)
-			d.Size.X = gtx.Dp(channelMarkColumn)
-			return d
-		}),
-		layout.Flexed(1, func(gtx C) D {
-			return u.messageMenu(gtx, th, p, cp, upTo, key, m.Text, nil, func(gtx C) D {
-				return cp.hover(gtx, func(gtx C, over bool) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Rigid(func(gtx C) D { return u.memberLineHead(gtx, th, m.AuthorLabel, sv.role, stamp) }),
-								layout.Rigid(func(gtx C) D { return u.workedNote(gtx, th, c, worked) }),
-								ui.Gap(1),
-								layout.Rigid(func(gtx C) D {
-									// laid out while unseen too, so Tab reaches it
-									if !over && !cp.click.Focused(gtx) {
-										defer paint.PushOpacity(gtx.Ops, 0).Pop()
-									}
-									return cp.button(gtx, th, m.Text)
-								}),
-							)
-						}),
-						ui.VGap(1),
-						layout.Rigid(func(gtx C) D {
-							p.source = pictureSource{files: m.Files}
-							return u.channelAnswer(gtx, th, c, p, sv, key, m.Text, n)
-						}),
-						layout.Rigid(func(gtx C) D { return u.memberCards(gtx, th, p, key, m.Files) }),
-					)
-				})
-			})
-		}),
-	)
-}
-
-// memberCards is the cards a member's message attached, under its text at
-// the column's left.
-func (u *window) memberCards(gtx C, th *ui.Theme, p *chatPane, item string, paths []string) D {
-	if len(paths) == 0 {
-		return D{}
-	}
-	return layout.Inset{Top: ui.Space(1)}.Layout(gtx, func(gtx C) D { return u.cardRows(gtx, th, p, item, paths, ui.JustifyStart) })
-}
-
-// memberLineHead is the line over a member's message: name, role and time.
-func (u *window) memberLineHead(gtx C, th *ui.Theme, label, role, stamp string) D {
-	row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextBase, label).Weight(font.SemiBold).Layout)}
-	if role != "" {
-		row = append(row, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, role).In(th.Dim()).Layout))
-	}
-	if stamp != "" {
-		row = append(row, ui.Gap(2), layout.Rigid(channelStamp(th, stamp)))
-	}
-	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
-}
-
-// workedNote is how long the turn a message ends took, after its time, and the
-// way into the session that worked while it is open.
-func (u *window) workedNote(gtx C, th *ui.Theme, c api.Channel, w *api.ChannelMessage) D {
-	if w == nil {
-		return D{}
-	}
-	sv, alive := u.model.sessionViewOf(seatOf(c, w.Author))
-	text := i18n.T("bots.channels.workedShort", i18n.Args{"duration": formatAge(time.Duration(w.Seconds) * time.Second)})
-	open := clickable(u.channels.opens, "worked:"+strconv.FormatInt(w.ID, 10))
-	if open.Clicked(gtx) && alive {
-		u.openSession(sv.projectID, sv.ID)
-	}
-	return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D { return headLink(gtx, th, open, text, alive, icChannelChevr) })
-}
-
 // threadEvent is a line of the thread that is no message: its glyph and words
 // in tone, what it is about in the foreground, and a chevron that opens the
 // session it names while that session is open.
@@ -430,11 +277,11 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 			// The glyph stands where a member's face does, so every event's words
 			// start on the messages' column.
 			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Min.X = gtx.Dp(channelFace)
+				gtx.Constraints.Min.X = gtx.Dp(bubbleFace)
 				gtx.Constraints.Max.X = gtx.Constraints.Min.X
 				return layout.Center.Layout(gtx, glyph)
 			}),
-			ui.Gap(3),
+			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, text).In(tone).Layout),
 			ui.Gap(2),
 			layout.Flexed(1, th.Text(ui.TextXS, firstLine(detail)).In(th.Soft()).Weight(font.Medium).Truncated().Layout),

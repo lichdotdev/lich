@@ -196,6 +196,18 @@ func (u *window) botWorked(gtx C, th *ui.Theme, p *chatPane, r chatRow) D {
 	return headLink(gtx, th, &f.click, text, r.folds, ic)
 }
 
+// memberLineHead is the line over an answer: name, role and time.
+func (u *window) memberLineHead(gtx C, th *ui.Theme, label, role, stamp string) D {
+	row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextBase, label).Weight(font.SemiBold).Layout)}
+	if role != "" {
+		row = append(row, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, role).In(th.Dim()).Layout))
+	}
+	if stamp != "" {
+		row = append(row, ui.Gap(2), layout.Rigid(channelStamp(th, stamp)))
+	}
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
+}
+
 // headLink is what follows a message's time and opens something: muted words
 // and their chevron, lit on hover.
 func headLink(gtx C, th *ui.Theme, click *ui.Clickable, text string, opens bool, ic *icons.Icon) D {

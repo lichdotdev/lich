@@ -170,6 +170,8 @@
     "first": "첫 번째",
     "worked": "{name}이(가) 자기 세션에서 {duration} 작업했습니다",
     "workedShort": "{duration} 작업",
+    "handedTo": "{name}에게 넘김",
+    "dayTime": "{day} {time}",
     "joined": "{name}이(가) 들어왔습니다",
     "left": "{name}이(가) 나갔습니다",
     "waitingOn": {
