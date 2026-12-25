@@ -11,6 +11,7 @@ import (
 	"log"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -198,7 +199,7 @@ func (f *fileEditor) header(gtx C, th *ui.Theme) D {
 		children := []layout.FlexChild{layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 			return f.title(gtx, th)
-		}), layout.Rigid(func(gtx C) D { return f.lspStatus(gtx, th) })}
+		}), ui.Gap(3), layout.Rigid(func(gtx C) D { return f.lspStatus(gtx, th) })}
 		if isMarkdown(f.rel) && f.kind == blobNone {
 			children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return f.markdownToggles(gtx, th, f.env.root) }))
 		}
@@ -209,18 +210,40 @@ func (f *fileEditor) header(gtx C, th *ui.Theme) D {
 	})
 }
 
+// title is the file's glyph, folder and name, then its marks. In a short room
+// the folder is cut from its start: the name is always whole.
 func (f *fileEditor) title(gtx C, th *ui.Theme) D {
 	dir, name := path.Dir(f.rel), path.Base(f.rel)
 	if f.writable {
 		dir = displayPath(f.dir)
 	}
+	label := th.Text(ui.TextXS, name).Mono()
+	marks := f.marks(th)
+	// the glyph, its gap and the name stand before the folder gets any room
+	room := gtx.Constraints.Max.X - gtx.Dp(ui.Space(3.5)) - gtx.Dp(ui.Space(2)) - textWidth(gtx, label)
+	for _, mark := range marks {
+		free := gtx
+		free.Constraints.Min = image.Point{}
+		d, _ := recordedWidget(free, mark)
+		room -= d.Size.X + gtx.Dp(ui.Space(2))
+	}
 	children := []layout.FlexChild{layout.Rigid(th.FileIcon(name, ui.Space(3.5)).Layout), ui.Gap(2)}
 	if dir != "." {
-		children = append(children, layout.Rigid(th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")+"/").Mono().In(th.Dim()).Layout))
+		folder := func(s string) ui.LabelStyle { return th.Text(ui.TextXS, s).Mono().In(th.Dim()) }
+		children = append(children, layout.Rigid(folder(cutStart(gtx, folder, strings.TrimSuffix(dir, "/")+"/", room)).Layout))
 	}
-	children = append(children, layout.Rigid(th.Text(ui.TextXS, name).Mono().Layout))
+	children = append(children, layout.Rigid(label.Layout))
+	for _, mark := range marks {
+		children = append(children, ui.Gap(2), layout.Rigid(mark))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+}
+
+// marks are what follows the file's name: the unsaved dot and the lock.
+func (f *fileEditor) marks(th *ui.Theme) []layout.Widget {
+	var marks []layout.Widget
 	if f.dirty {
-		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return ui.Dot(gtx, th.ToneWait, editorDirtyDot) }))
+		marks = append(marks, func(gtx C) D { return ui.Dot(gtx, th.ToneWait, editorDirtyDot) })
 	}
 	if f.readOnly() {
 		word := i18n.T("dock.editor.artifactReadOnly")
@@ -228,9 +251,23 @@ func (f *fileEditor) title(gtx C, th *ui.Theme) D {
 			word = i18n.T("dock.editor.readOnly")
 		}
 		// a lock says it; its word is for screen readers
-		children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D {
+		marks = append(marks, func(gtx C) D {
 			return labeledGlyph(gtx, word, func(gtx C) D { return icEditorLock.Layout(gtx, ui.Space(3.5), th.MutedForeground) })
-		}))
+		})
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+	return marks
+}
+
+// cutStart is the longest end of s, behind "…", that fits width as style draws
+// it: all of s when it fits, "" when not even the ellipsis does.
+func cutStart(gtx C, style func(string) ui.LabelStyle, s string, width int) string {
+	if textWidth(gtx, style(s)) <= width {
+		return s
+	}
+	runes := []rune(s)
+	from := sort.Search(len(runes), func(i int) bool { return textWidth(gtx, style("…"+string(runes[i:]))) <= width })
+	if textWidth(gtx, style("…")) > width {
+		return ""
+	}
+	return "…" + string(runes[from:])
 }

@@ -1809,7 +1809,8 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
 - The header is a screen's: a `RowHeight` line inset `Space(2)`, `Space(4)` at the left. The file's glyph, the
   folder in `th.Dim` and the file's name in `Foreground`, both mono `TextXS`, and the unsaved dot (`ToneWait`, 6px)
   after the name while the text is not the disk's: between an edit and its save, or while a failed save or a disk
-  change waits. At the right the language server's counts and name, `TextXS` mono in `th.Dim`, then, for a
+  change waits. In a short room the folder is cut from its start, "…native/", and the file's name is always whole.
+  At the right, `Space(3)` clear of the name, the language server's counts and name, `TextXS` mono in `th.Dim`, then, for a
   Markdown file, Split and Preview in a raised track as a segmented control. There are no Undo or Save buttons: the
   editor saves itself (`autoSaveDelay`, 1 s after the last edit, and at once when it is left), and Ctrl+Z and
   Ctrl+S stay on the keyboard.
