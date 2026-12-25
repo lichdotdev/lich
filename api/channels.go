@@ -181,6 +181,10 @@ type ReorderChannelOptions struct {
 	Members []string `json:"members"`
 }
 
+// ChannelPage is how many messages a page holds when no Limit asks for
+// another: a shorter one reached the thread's first.
+const ChannelPage = 100
+
 // ChannelMessagesOptions pages a channel, oldest first, the Limit messages
 // before Before (0 for the newest).
 type ChannelMessagesOptions struct {

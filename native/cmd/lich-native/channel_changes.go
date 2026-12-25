@@ -2,10 +2,12 @@ package main
 
 import (
 	"image"
+	"maps"
 	"path"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -34,9 +36,22 @@ type channelFileKey struct {
 // channelDiffs are the diffs read so far, by file. A kept diff never changes,
 // so one read is for good; a failed read is asked again on the next click.
 type channelDiffs struct {
-	mu    sync.Mutex
-	read  map[channelFileKey]api.ChannelDiff
-	asked map[channelFileKey]bool
+	mu   sync.Mutex
+	read map[channelFileKey]api.ChannelDiff
+	// landed are reads not drawn yet, taken in at the start of a frame so the
+	// thread can be held before one grows a row.
+	landed map[channelFileKey]api.ChannelDiff
+	asked  map[channelFileKey]bool
+}
+
+// take moves in the reads that landed, and reports whether any did.
+func (d *channelDiffs) take() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	took := len(d.landed) > 0
+	maps.Copy(d.read, d.landed)
+	clear(d.landed)
+	return took
 }
 
 func (d *channelDiffs) get(k channelFileKey) (api.ChannelDiff, bool) {
@@ -62,7 +77,7 @@ func (u *window) readChannelDiff(k channelFileKey) {
 		if err != nil {
 			delete(d.asked, k)
 		} else {
-			d.read[k] = diff
+			d.landed[k] = diff
 		}
 		d.mu.Unlock()
 		if err != nil {
@@ -84,25 +99,41 @@ func (u *window) channelChanges(gtx C, th *ui.Theme, c api.Channel, p *chatPane,
 	if one {
 		card = p.fold("changed:" + id + "#" + worked.Changes[0].Path)
 	}
-	seat := seatOf(c, worked.Author)
+	opener := u.changesSession(c, worked.Author)
 	if card.click.Clicked(gtx) {
 		if one && u.terms.linkKeyHeld {
-			u.followCodeRef(seat, gioterm.CodeRef{Path: worked.Changes[0].Path})
+			u.followCodeRef(opener, gioterm.CodeRef{Path: worked.Changes[0].Path})
 		} else {
 			p.turnFold(gtx, card)
 		}
 	}
 	return layout.Inset{Top: bubbleRunGap, Left: bubbleColumn, Right: bubbleRoom}.Layout(gtx, func(gtx C) D {
 		if !card.open {
+			// Drawn shut, so opening animates: it starts at the shut card's
+			// height, and the thread is held before the rows grow.
+			card.body.Layout(gtx, false, chatNothing)
 			return channelChangesShut(gtx, th, card, worked.Changes)
 		}
 		return chatFilesCard(gtx, th, chatRow{cardTop: true, cardEnd: true}, func(gtx C, th *ui.Theme) D {
 			if one {
-				return u.channelFile(gtx, th, c, p, card, seat, worked.ID, worked.Changes[0])
+				return u.channelFile(gtx, th, c, p, card, opener, worked.ID, worked.Changes[0])
 			}
-			return u.channelFilesOpen(gtx, th, c, p, card, seat, worked)
+			return u.channelFilesOpen(gtx, th, c, p, card, opener, worked)
 		})
 	})
+}
+
+// changesSession is the session a turn's files open as: the member, so the open
+// file hangs under its row. The sidebar lists no seat, and would hang it under
+// whichever bot of that checkout comes first. The seat only where its checkout
+// is another, which the paths are relative to.
+func (u *window) changesSession(c api.Channel, member string) string {
+	seat := seatOf(c, member)
+	own, listed := u.model.sessionViewOf(member)
+	if at, seated := u.model.sessionViewOf(seat); listed && (!seated || own.path == at.path) {
+		return member
+	}
+	return seat
 }
 
 // channelChangesShut is the card shut, as wide as its words: a lone file's
@@ -156,7 +187,7 @@ func channelChangeTotals(changes []api.ChannelChange) (added, deleted int) {
 
 // channelFilesOpen is the chat's card: its head, which shuts it, each file,
 // and past chatFilesShown the line that shows the rest.
-func (u *window) channelFilesOpen(gtx C, th *ui.Theme, c api.Channel, p *chatPane, card *chatFold, seat string, worked *api.ChannelMessage) D {
+func (u *window) channelFilesOpen(gtx C, th *ui.Theme, c api.Channel, p *chatPane, card *chatFold, opener string, worked *api.ChannelMessage) D {
 	changes := worked.Changes
 	// One more is as tall as the line that would hide it.
 	shown := len(changes)
@@ -167,7 +198,7 @@ func (u *window) channelFilesOpen(gtx C, th *ui.Theme, c api.Channel, p *chatPan
 		var out []layout.FlexChild
 		for _, ch := range changes[from:to] {
 			f := p.fold("changed:" + strconv.FormatInt(worked.ID, 10) + "#" + ch.Path)
-			out = append(out, layout.Rigid(func(gtx C) D { return u.channelFile(gtx, th, c, p, f, seat, worked.ID, ch) }))
+			out = append(out, layout.Rigid(func(gtx C) D { return u.channelFile(gtx, th, c, p, f, opener, worked.ID, ch) }))
 		}
 		return out
 	}
@@ -183,11 +214,11 @@ func (u *window) channelFilesOpen(gtx C, th *ui.Theme, c api.Channel, p *chatPan
 			)
 		})
 	})
-	all := append([]layout.FlexChild{head}, rows(0, shown)...)
+	files := rows(0, shown)
 	if hidden := len(changes) - shown; hidden > 0 {
 		run := "changed-rest:" + strconv.FormatInt(worked.ID, 10)
 		rest := p.fold(run)
-		all = append(all,
+		files = append(files,
 			layout.Rigid(func(gtx C) D {
 				return rest.body.Layout(gtx, rest.open, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows(shown, len(changes))...)
@@ -196,18 +227,20 @@ func (u *window) channelFilesOpen(gtx C, th *ui.Theme, c api.Channel, p *chatPan
 			layout.Rigid(func(gtx C) D { return chatFilesRest(gtx, th, p, chatRow{run: run, count: hidden}) }),
 		)
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, all...)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, head, layout.Rigid(func(gtx C) D {
+		return card.body.Layout(gtx, true, func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, files...) })
+	}))
 }
 
 // channelFile is one file's row, the chat's: a click opens its diff, the arrow
-// or a Ctrl+click the file in the seat's checkout. A lone file's click is the
+// or a Ctrl+click the file as session opener. A lone file's click is the
 // card's, taken before it gets here.
-func (u *window) channelFile(gtx C, th *ui.Theme, c api.Channel, p *chatPane, f *chatFold, seat string, message int64, ch api.ChannelChange) D {
+func (u *window) channelFile(gtx C, th *ui.Theme, c api.Channel, p *chatPane, f *chatFold, opener string, message int64, ch api.ChannelChange) D {
 	k := channelFileKey{c.ID, message, ch.Path}
 	arrow := f.arrow.Clicked(gtx)
 	clicked := f.click.Clicked(gtx) && !arrow
 	if arrow || clicked && u.terms.linkKeyHeld {
-		u.followCodeRef(seat, gioterm.CodeRef{Path: ch.Path})
+		u.followCodeRef(opener, gioterm.CodeRef{Path: ch.Path})
 	} else if clicked {
 		p.turnFold(gtx, f)
 	}
@@ -219,13 +252,18 @@ func (u *window) channelFile(gtx C, th *ui.Theme, c api.Channel, p *chatPane, f 
 }
 
 // holdOpening keeps the thread where it stands while a card or a row opens at
-// its end, so it opens under the line clicked instead of pushing it up.
+// its end, or its diff lands, so it opens under the line clicked instead of
+// pushing it up.
 func (s *channelsScreen) holdOpening(gtx C, p *chatPane) {
-	if p.refold {
+	if took := s.diffs.take(); p.refold || took {
 		p.refold, s.holdUntil = false, gtx.Now.Add(ui.CollapseDuration)
 	}
-	if p.held && gtx.Now.Before(s.holdUntil) {
+	if p.held && !s.holdUntil.IsZero() {
 		p.list.Position.BeforeEnd = true
+		// held through the first frame past it, the one the fold lands on
+		if !gtx.Now.Before(s.holdUntil) {
+			s.holdUntil = time.Time{}
+		}
 		gtx.Execute(op.InvalidateCmd{})
 	}
 }

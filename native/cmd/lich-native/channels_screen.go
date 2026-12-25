@@ -71,6 +71,9 @@ type channelsScreen struct {
 	diffs *channelDiffs
 	// holdUntil ends the holding of a thread while something opens in it.
 	holdUntil time.Time
+	// shown is the channel last drawn, and views each thread's rows as drawn.
+	shown string
+	views map[string]*threadRows
 	// topic is the head's topic field, of channel topicFor.
 	topic      ui.InlineEdit
 	topicFor   string
@@ -79,8 +82,8 @@ type channelsScreen struct {
 
 func newChannelsScreen() channelsScreen {
 	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
-		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}, quoted: map[string]int64{},
-		diffs: &channelDiffs{read: map[channelFileKey]api.ChannelDiff{}, asked: map[channelFileKey]bool{}}}
+		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}, quoted: map[string]int64{}, views: map[string]*threadRows{},
+		diffs: &channelDiffs{read: map[channelFileKey]api.ChannelDiff{}, landed: map[channelFileKey]api.ChannelDiff{}, asked: map[channelFileKey]bool{}}}
 	s.search.SingleLine = true
 	s.rail.faces.Axis, s.rail.body.Axis = layout.Vertical, layout.Vertical
 	return s
@@ -88,6 +91,7 @@ func newChannelsScreen() channelsScreen {
 
 // openChannel puts channel id on the stage.
 func (u *window) openChannel(id string) {
+	u.model.channels.retry(id)
 	u.model.openChannel(id)
 	u.uncover.Store(true)
 	u.model.invalidate()
@@ -127,6 +131,12 @@ func (u *window) channelsIsland(gtx C) error {
 	th := u.theme.On(u.theme.Sidebar)
 	s := &u.channels
 	client := u.client.For(c.ID)
+	if s.shown != c.ID {
+		u.model.channels.leave(s.shown)
+		u.model.channels.retry(c.ID)
+		delete(s.quoted, s.shown)
+		s.shown = c.ID
+	}
 	u.readThread(c.ID)
 	if mark := strconv.Itoa(c.Unread); c.Unread > 0 && s.marked[c.ID] != mark {
 		s.marked[c.ID] = mark
@@ -139,7 +149,11 @@ func (u *window) channelsIsland(gtx C) error {
 	u.terms.readLinkKey(gtx)
 	p.slashRoom = gtx.Constraints.Max.Y
 	p.mentions = u.channelMentions(c)
+	// before threadItems: a page landing in this frame keeps its place only in a
+	// list already held
+	s.holdOpening(gtx, p)
 	items := u.threadItems(gtx, th, c, p, msgs)
+	view := s.views[c.ID]
 	head := 0
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
@@ -149,14 +163,19 @@ func (u *window) channelsIsland(gtx C) error {
 		}),
 		layout.Flexed(1, func(gtx C) D {
 			p.runToEnd(gtx, len(items))
-			s.holdOpening(gtx, p)
 			list := th.ScrollArea(&p.list)
 			list.AnchorStrategy = material.Overlay
 			if overflows(p.list.Position, len(items)) {
 				// a message ends in its time at the right, which a bar laid over it hides
 				list.AnchorStrategy = material.Occupy
 			}
-			d := list.Layout(gtx, len(items), func(gtx C, i int) D { return chatColumn(gtx, u.chatWidth, 0, 0, 0, items[i]) })
+			clear(view.heights)
+			d := list.Layout(gtx, len(items), func(gtx C, i int) D {
+				row := chatColumn(gtx, u.chatWidth, 0, 0, 0, items[i])
+				view.heights[i], view.width = row.Size.Y, gtx.Constraints.Max.X
+				return row
+			})
+			u.readBack(c.ID, p.list.Position, msgs)
 			p.jumpToLatest(gtx, th, d.Size.Y, u.channelWorking(c))
 			u.layoutCommentBox(gtx, th, p, p.slashRoom-head, gtx.Dp(list.Width()))
 			return d
@@ -168,19 +187,25 @@ func (u *window) channelsIsland(gtx C) error {
 	return nil
 }
 
-// readThread reads channel id's thread once; the events keep it after.
+// readThread reads channel id's newest page once; the events keep it after,
+// and readBack the pages before it.
 func (u *window) readThread(id string) {
 	s := &u.channels
-	if s.loaded[id] != "" {
+	if s.loaded[id] != "" && !u.model.channels.takeRetry(id) {
 		return
 	}
 	s.loaded[id] = "1"
+	u.model.channels.beginThread(id)
 	client := u.client.For(id)
 	go func() {
-		if msgs, err := client.ChannelMessages(u.ctx, id, 0); err == nil {
-			u.model.channels.setThread(id, msgs)
-			u.model.invalidate()
+		msgs, err := client.ChannelMessages(u.ctx, id, 0)
+		if err != nil {
+			u.logErr("read a channel's thread", err)
+			u.model.channels.failThread(id)
+			return
 		}
+		u.model.channels.setThread(id, msgs)
+		u.model.invalidate()
 	}()
 }
 

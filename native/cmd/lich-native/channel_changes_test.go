@@ -1,9 +1,15 @@
 package main
 
 import (
+	"fmt"
+	"slices"
 	"testing"
+	"time"
+
+	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 )
 
 // The files of a turn hang under its message, shut: a head for several, the
@@ -33,5 +39,127 @@ func TestAChannelShowsTheFilesATurnChanged(t *testing.T) {
 	r.settle(t)
 	if !r.shows("lich kept only the start of this diff") {
 		t.Errorf("a cut diff does not say so:\n%s", r.drawn())
+	}
+}
+
+// Two bots share the project's checkout. A file Forge changed opens under
+// Forge, though its seat did the work and the sidebar lists no seat.
+func TestAChangedFileOpensUnderTheBotThatChangedIt(t *testing.T) {
+	u, r, f := channelFrames(t,
+		api.ChannelMessage{ID: 1, Author: "forge", AuthorLabel: "Forge", Kind: api.MessagePost, Text: "Done.", At: 100},
+		api.ChannelMessage{ID: 2, Author: "forge", AuthorLabel: "Forge", Kind: api.MessageWorked, Seconds: 30, At: 100,
+			Changes: []api.ChannelChange{{Path: "app.go", Added: 1}}},
+	)
+	f.answers = map[string]any{api.ProjectTree.Name: pathsListing}
+	u.model.projects = []backend.Project{{ID: "p", Path: pathsCheckout, ActiveSessionID: "atlas", Sessions: []backend.Session{
+		{ID: "atlas", Kind: "claude", Label: "Atlas"}, {ID: "forge", Kind: "claude", Label: "Forge"}, {ID: "forge-seat", Kind: "claude", Label: "Forge #launch"},
+	}}}
+	u.model.bots.set("", []api.Bot{{SessionID: "atlas"}, {SessionID: "forge"}})
+	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: []api.ChannelMember{
+		{SessionID: "atlas", Label: "Atlas"}, {SessionID: "forge", Label: "Forge", Seat: "forge-seat"},
+	}}})
+	r.settle(t)
+	// opening a session reads its checkout through the model's client
+	u.model.client = u.client
+	u.dock = &dock{code: &codeTab{toggled: map[string]bool{}}}
+	u.terms.linkKeyHeld = true
+	r.clickLabel(t, "app.go")
+	r.until(t, "the file opened", func() bool { u.takeCodeAsk(); return u.model.editorShown() != "" })
+	var under []string
+	for _, b := range u.model.sidebarBlocks(sidebarFilter{}).blocks {
+		for id := range b.editors {
+			under = append(under, id)
+		}
+	}
+	if !slices.Equal(under, []string{"forge"}) {
+		t.Errorf("the file hangs under %v, want forge", under)
+	}
+}
+
+// An older page landing while a card opens leaves it where it was clicked, and
+// a card of the page that landed opens like any other.
+func TestACardOpensWhileAnOlderPageLands(t *testing.T) {
+	worked := func(id int64, at int64, paths ...string) []api.ChannelMessage {
+		var changes []api.ChannelChange
+		for _, p := range paths {
+			changes = append(changes, api.ChannelChange{Path: p, Added: 1})
+		}
+		return []api.ChannelMessage{
+			{ID: id, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessagePost, Text: fmt.Sprintf("Work %d", id), At: at},
+			{ID: id + 1, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessageWorked, Seconds: 5, At: at, Changes: changes},
+		}
+	}
+	older, newest := spokenLines(1, api.ChannelPage), spokenLines(203, api.ChannelPage-2)
+	old := worked(99, older[98].At, "old/a.go", "old/b.go")
+	older = append(older[:98], old...)
+	u, r, f := channelFrames(t, append(worked(201, newest[0].At, "new/c.go", "new/d.go", "new/e.go"), newest...)...)
+	r.settle(t)
+	release := f.holdReads()
+	f.answerPage(older)
+	threadAt(u, r, 0)
+	head := r.boundsOf(t, "Changed 3 files")
+	r.click(t, r.at(t, "Changed 3 files"))
+	release()
+	pageLanded(t, u, r)
+	r.settle(t)
+	if !r.showsAll("c.go", "d.go", "e.go") {
+		t.Fatalf("the card did not open:\n%s", r.drawn())
+	}
+	if got := r.boundsOf(t, "Changed 3 files"); got.Min.Y != head.Min.Y {
+		t.Errorf("the card's head moved from %v to %v", head, got)
+	}
+	// its row is in the page that landed, above
+	u.channels.pane("c1").list.Position = layout.Position{BeforeEnd: true, First: 98}
+	r.settle(t)
+	r.clickLabel(t, "Changed 2 files")
+	r.settle(t)
+	if !r.showsAll("a.go", "b.go") {
+		t.Errorf("a card of an older page did not open:\n%s", r.drawn())
+	}
+}
+
+// At the end of a long thread a card, and a diff that takes long to read, open
+// under the line clicked. A page landing in the frame the thread is first held
+// moves nothing either.
+func TestAChannelCardOpensUnderTheClickAtTheThreadsEnd(t *testing.T) {
+	for name, pageLands := range map[string]bool{"alone": false, "as a page lands": true} {
+		t.Run(name, func(t *testing.T) {
+			u, r, f := channelFrames(t, append(spokenLines(101, api.ChannelPage),
+				api.ChannelMessage{ID: 201, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessagePost, Text: "Done.", At: bubbleAt(10, 5)},
+				api.ChannelMessage{ID: 202, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessageWorked, Seconds: 5, At: bubbleAt(10, 5),
+					Changes: []api.ChannelChange{{Path: "c.go", Added: 1}, {Path: "d.go", Added: 1}}},
+			)...)
+			held := make(chan struct{})
+			f.holds = map[string]chan struct{}{api.ChannelsDiff.Name: held}
+			f.answers = map[string]any{api.ChannelsDiff.Name: api.ChannelDiff{Diffs: []string{"--- a/d.go\n+++ b/d.go\n@@ -1 +1,3 @@\n-x\n+y\n+z\n+w\n"}}}
+			r.settle(t)
+			p, ok := u.model.channels.beginOlder("c1", 101)
+			if !ok {
+				t.Fatal("no read")
+			}
+			head := r.boundsOf(t, "Changed 2 files").Min.Y
+			r.queueClick(r.at(t, "Changed 2 files"))
+			r.frame()
+			if pageLands {
+				u.model.channels.endOlder("c1", p, spokenLines(1, api.ChannelPage), nil)
+			}
+			r.settle(t)
+			if got := r.boundsOf(t, "Changed 2 files").Min.Y; got != head {
+				t.Fatalf("the card's head moved from %d to %d", head, got)
+			}
+			// the rows opened under the fold of the screen; scrolled to them
+			u.channels.pane("c1").list.Position.BeforeEnd = false
+			r.settle(t)
+			r.clickLabel(t, "d.go")
+			r.settle(t)
+			row := r.boundsOf(t, "d.go").Min.Y
+			r.now = r.now.Add(time.Second)
+			close(held)
+			r.until(t, "the diff drawn", func() bool { r.frame(); _, ok := u.channels.diffs.get(channelFileKey{"c1", 202, "d.go"}); return ok })
+			r.settle(t)
+			if got := r.boundsOf(t, "d.go").Min.Y; got != row {
+				t.Errorf("the row moved from %d to %d as its diff landed", row, got)
+			}
+		})
 	}
 }
