@@ -23,8 +23,10 @@ import (
 // of several bots the words lead. The thread carries paths and counts; a
 // file's diff is read when its row first opens.
 
-// channelFileKey is a file of one worked line.
+// channelFileKey is a file of one worked line. Message ids are a server's own, so
+// the channel tells two apart.
 type channelFileKey struct {
+	channel string
 	message int64
 	path    string
 }
@@ -44,8 +46,8 @@ func (d *channelDiffs) get(k channelFileKey) (api.ChannelDiff, bool) {
 	return diff, ok
 }
 
-// readChannelDiff reads k's diff once, from the backend of channel id.
-func (u *window) readChannelDiff(id string, k channelFileKey) {
+// readChannelDiff reads k's diff once, from its channel's backend.
+func (u *window) readChannelDiff(k channelFileKey) {
 	d := u.channels.diffs
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -53,9 +55,9 @@ func (u *window) readChannelDiff(id string, k channelFileKey) {
 		return
 	}
 	d.asked[k] = true
-	client := u.client.For(id)
+	client := u.client.For(k.channel)
 	go func() {
-		diff, err := client.ChannelDiff(u.ctx, api.ChannelDiffOptions{ID: id, MessageID: k.message, Path: k.path})
+		diff, err := client.ChannelDiff(u.ctx, api.ChannelDiffOptions{ID: k.channel, MessageID: k.message, Path: k.path})
 		d.mu.Lock()
 		if err != nil {
 			delete(d.asked, k)
@@ -201,7 +203,7 @@ func (u *window) channelFilesOpen(gtx C, th *ui.Theme, c api.Channel, p *chatPan
 // or a Ctrl+click the file in the seat's checkout. A lone file's click is the
 // card's, taken before it gets here.
 func (u *window) channelFile(gtx C, th *ui.Theme, c api.Channel, p *chatPane, f *chatFold, seat string, message int64, ch api.ChannelChange) D {
-	k := channelFileKey{message, ch.Path}
+	k := channelFileKey{c.ID, message, ch.Path}
 	arrow := f.arrow.Clicked(gtx)
 	clicked := f.click.Clicked(gtx) && !arrow
 	if arrow || clicked && u.terms.linkKeyHeld {
@@ -210,7 +212,7 @@ func (u *window) channelFile(gtx C, th *ui.Theme, c api.Channel, p *chatPane, f 
 		p.turnFold(gtx, f)
 	}
 	if f.open {
-		u.readChannelDiff(c.ID, k)
+		u.readChannelDiff(k)
 	}
 	line := chatFileLine{tool: &backend.ChatToolCall{}, file: ch.Path, added: ch.Added, deleted: ch.Removed, diff: true}
 	return u.chatFileRow(gtx, th, f, line, func(gtx C) D { return u.channelDiff(gtx, th, p, f, k) })

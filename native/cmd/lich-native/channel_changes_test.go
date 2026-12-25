@@ -25,11 +25,11 @@ func TestAChannelShowsTheFilesATurnChanged(t *testing.T) {
 	if !r.showsAll("a.css", "b.css") {
 		t.Fatalf("the card did not open:\n%s", r.drawn())
 	}
-	if _, read := u.channels.diffs.get(channelFileKey{2, "site/a.css"}); read {
+	if _, read := u.channels.diffs.get(channelFileKey{"c1", 2, "site/a.css"}); read {
 		t.Error("a diff was read before its row opened")
 	}
 	r.clickLabel(t, "a.css")
-	r.until(t, "the diff read", func() bool { _, ok := u.channels.diffs.get(channelFileKey{2, "site/a.css"}); return ok })
+	r.until(t, "the diff read", func() bool { _, ok := u.channels.diffs.get(channelFileKey{"c1", 2, "site/a.css"}); return ok })
 	r.settle(t)
 	if !r.shows("lich kept only the start of this diff") {
 		t.Errorf("a cut diff does not say so:\n%s", r.drawn())
