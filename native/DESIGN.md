@@ -2884,10 +2884,12 @@ the stage on the tab it was on, raised (`Popover`). Opened by that button or the
 own button, Esc or a press on the stage; by the window's edge it goes as the pointer leaves. A file opened from it
 takes the stage and the dock goes.
 
-Over the stage the dock keeps the person's width, but leaves at least 64 (`dockOverStrip`) of the stage in sight,
-even under the dock's own narrowest; the width cut to is never stored. A press on what stays in sight sends the dock
-back and reaches nothing under it, and while the dock is out the pointer does not scroll or hover there. A plain terminal and a screen with no session have no header, so only the edge
-and the hotkey bring it there. In a narrow window the dock's own button only closes it.
+Over the stage the dock keeps the person's width, but leaves at least 64 (`dockOverStrip`) of the stage in sight, even
+under the dock's own narrowest; the width cut to is never stored. Brought by the button or the hotkey, a press on what
+stays in sight sends the dock back and reaches nothing under it, and the pointer does not scroll or hover there;
+brought by the window's edge, the stage takes the pointer as it always does. A plain terminal and a screen with no
+session have no header, so only the edge and the hotkey bring it there. In a narrow window the dock's own button only
+closes it.
 
 ## Motion
 

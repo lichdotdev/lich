@@ -50,8 +50,9 @@ func (p *dockPeek) close() {
 	p.pinned = false
 }
 
-// takePresses lays over r, the stage under a dock that is out, an area that
-// keeps the pointer from it: a press there only sends the dock back.
+// takePresses lays over r, the stage under a pinned dock, an area that keeps
+// the pointer from it: a press there only sends the dock back. A dock not
+// pinned goes by itself, and the stage keeps its presses.
 func (p *dockPeek) takePresses(gtx C, r image.Rectangle) {
 	defer clip.Rect(r).Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, &p.press)
@@ -143,16 +144,16 @@ func (d *dock) toggle() {
 	}
 }
 
-// letGo reads what sends a dock out over the stage back, before the stage can
-// take it: a press on what it leaves in sight, or, pinned, Escape unless a
-// field or a menu of the dock's has it.
+// letGo reads what sends a pinned dock back, before the stage can take it: a
+// press on what it leaves in sight, or Escape unless a field or a menu of the
+// dock's has it.
 func (d *dock) letGo(gtx C, th *ui.Theme, root *ui.Root) {
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: &d.peek.press, Kinds: pointer.Press})
 		if !ok {
 			break
 		}
-		if _, press := ev.(pointer.Event); press && d.peek.shown {
+		if _, press := ev.(pointer.Event); press && d.peek.pinned {
 			d.peek.close()
 		}
 	}
@@ -247,7 +248,7 @@ func (u *window) dockPeek(gtx C, v stageView) error {
 		gtx.Execute(op.InvalidateCmd{At: wake})
 	}
 	size := gtx.Constraints.Max
-	if p.shown {
+	if p.pinned {
 		// under the stage's and the edge's watches, which pass on to it
 		p.takePresses(gtx, image.Rectangle{Max: size})
 	}

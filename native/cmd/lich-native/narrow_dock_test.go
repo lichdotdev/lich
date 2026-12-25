@@ -4,6 +4,7 @@ import (
 	"image"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"gioui.org/f32"
@@ -330,4 +331,26 @@ func TestAPressOnTheStripDoesNotReachTheChat(t *testing.T) {
 	if len(plus.History()) != 0 {
 		t.Error("the press reached the chat's button under it")
 	}
+}
+
+// A dock the window's edge brought out goes by itself, so a press on the
+// conversation before it does is the conversation's own.
+func TestAPressBesideADockOutFromTheEdgeReachesTheChat(t *testing.T) {
+	u, r := narrowFrames(t, tightRig-160)
+	var mu sync.Mutex
+	var writes []string
+	u.footer.client = pickBackend(t, backend.Attachment{Path: "/p/notes.md"}, &mu, &writes)
+	land := holdPicks(t, u)
+	stage := r.size.X - int(gutter) - u.termWidth
+	at := buttonIn(t, r, image.Rect(stage, 400, stage+int(dockOverStrip), r.size.Y))
+	r.hover(f32.Pt(float32(r.size.X-2), 300))
+	still(t, r)
+	if !u.dock.visible() {
+		t.Fatal("the window's edge brought no dock out")
+	}
+	r.queueClick(at)
+	r.frame()
+	r.frame()
+	land()
+	waitCards(t, r, u.chats.pane("s1"), "/p/notes.md")
 }
