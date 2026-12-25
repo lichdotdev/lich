@@ -197,7 +197,7 @@ lightest surface and the canvas the gray between them.
 | raised: a card, a tray | `#f4f4f5` |
 | the active row, hover at 60% | `#e2e2e5` |
 | an edge | `#dcdcdf` |
-| a well: code, a diff | `#f6f6f7` |
+| a well: code, a diff; inside a card, where that is lost, `#ffffff` with the `#dcdcdf` edge (`th.CardWell`) | `#f6f6f7` |
 | text | `#0a0a0a`, `#262626` for a row at rest |
 | muted | `#525252`, `th.Dim` and `th.Faint` derived toward the island |
 | primary | `#18181b` under `#fafafa` |
@@ -819,7 +819,8 @@ The answer starts max(32, 1.8×B) under the person's message and its time (`chat
 `chatTurnGapLines`), in the person's message or the day line over it, B the prose size: at the default size 32
 and 48, and both grow with the text. Each gap belongs to one row, so two never stack. Rounds are told apart by
 that space alone, never by a rule. Every row starts on the column's left edge, with the text: a fold's chevron comes
-after its words, but a run of calls' line leads with its chevron, and a row that leads with a glyph puts the glyph there.
+after its words, but a run of calls' line leads with its chevron (`Space(3.5)`, `Space(2)` before its words, which
+stand on its calls' column), and a row that leads with a glyph puts the glyph there.
 A conversation shorter than the view rests on the composer, its newest message at the bottom and the older
 ones above, and a new one comes in under them and pushes them up, as in a messaging app; one taller than the
 view stays pinned to its end while items arrive, until the person scrolls up. The list ends `Space(6)`
@@ -896,9 +897,19 @@ never makes the Latest pill show.
   and Kiro CLI put in their place, one generic wrench for the rest; a lich tool its family's pixel mark), its
   verb muted (a lich tool's own, "Sent to", "Restarted", where it has one; else the tool's own name, an MCP
   tool's without its server, when it has no kind) in a column as wide as the run's widest verb, up to
-  `Space(24)`, so the targets line up, what it acted on in mono, then at the right the time it ran in muted mono.
-  A call that went well says nothing more; a failed one turns its glyph and verb `Destructive` and shows the
-  output's first line in it. A call lich opened as a card (`chat_veto.go`) keeps that `Destructive` verb, the
+  `Space(24)`, so the targets line up, what it acted on in mono, cut to the row, then at the right the time it ran in
+  muted mono `Text2XS`. A read file is its icon, name and folder, as an edit's line has them, and a click on the icon
+  or name opens it. A failed call wears `×` in `Destructive` and, muted, the verb "Failed" (a lich or unknown tool keeps
+  its own). The row says nothing of the output: a call that has one opens it under itself on a click, Enter or Space,
+  filled on hover and focus as an edit's line, with a chevron after its target on hover, on focus and while opened by
+  hand. The output (`chat_output.go`) is a `Background` well, `RadiusLG`, starting on the verb's column: mono `TextXS`
+  in `Soft`, `Space(1)` between lines, wrapped, its copy button at the top right. A failed call stands open by itself
+  on its last 8 lines (`chatFailedLines`), where the error is, over "Show N more lines". Only those 8 are
+  `Destructive`, shut or open, so no line changes color as the rest comes. Where the
+  backend did not keep the middle (`ChatToolCall.OutputEnd`), a muted line in the interface font says so between the
+  two ends, `Space(2)` more clear of each than a line is. A call with no output does not open. Opening keeps the
+  row where it is, what grows past the view being read by scrolling, and it stays open as the list grows.
+  A call lich opened as a card (`chat_veto.go`) keeps its verb in `Destructive`, the
   tone the provider's veto has always worn, but trades the glyph for the card's provider mark and the time and
   output for a badge per card at the right: the card's state dot, its name and `arrow-up-right` in
   `Destructive`, with no fill or edge at rest and an `Accent` fill under the pointer, and a click opens the
@@ -906,7 +917,7 @@ never makes the Latest pill show.
   target is an open session (`chat_lich.go`: send, close, rename, control, file) draws the same badge in place
   of its target, its name in mono `Foreground` as the other targets read and its dot and arrow muted, pulled
   left by its own inset so the name starts on the targets' column; the time stays. A failed one keeps its plain
-  row, which says why. A call that took under a second shows no time, nor does one whose end nobody reported
+  row, its output under it saying why. A call that took under a second shows no time, nor does one whose end nobody reported
   (most histories). A call that changed a file is
   not in the fold: it is an edit, a line of its own (see An edit). The group never opens on its own. Only
   the turn in flight is alive: a call an ended turn left running (interrupted) stops with it, its time up to the
@@ -952,9 +963,10 @@ never makes the Latest pill show.
 - **A permission** (`chat_permit.go`, `chat_permit_draw.go`) waits over the composer, where a question does and
   for
   its reason: a raised box, `RadiusXL`, with a 1px edge leaning to `ToneWait`, `Space(2)` over the composer,
-  coming in as the question does, its text `Space(3)` in as the composer's is (`chatComposerPadX`). Its head is a `ToneWait` dot
-  and who asks for what, "Claude Code asks to run a command", "to edit a file", "to use WebFetch", muted `TextXS`.
-  Under it is what is being approved, whole, never its first line: the command or target in mono `TextXS` in a
+  coming in as the question does, its text `Space(3)` in as the composer's is (`chatComposerPadX`). Its head is a `ToneWait` dot (its left edge on the column of what is under it, `chatAskDot`)
+  and who asks for what, "Claude Code asks to run a command", "to edit a file", "to use WebFetch", `TextSM` semibold,
+  wrapped, `Space(7)` tall at least.
+  Under it is what is being approved, whole, never its first line: the command (after the terminal glyph) or target in mono `TextXS` in a
   `Background` well, or an edit's line over its diff per file (see An edit), with no chevron and no "Show more". Past `chatPermitShare` (0.4)
   of the pane it scrolls, the bar in the box's padding, so the answers never leave the window. They are a `SizeSM`
   button per answer the provider offers (the suggested one white, the others secondary), on one line at the right in the provider's
@@ -968,43 +980,46 @@ never makes the Latest pill show.
   composer, to the composer while a message is being typed, and back to the composer on a click in it.
   Several waiting are answered in the order they came, so a new one never lands under the pointer; a question goes
   before them. The call it is about stays out of the conversation while it waits. Allowed, the call's own line is
-  all that tells it; denied, a call's line with a muted `ban` glyph and "Denied" stands in the call's place.
+  all that tells it; denied, a call's line with a muted `ban` glyph and "Denied" stands in the call's place, an edit's
+  naming its file by icon, name and folder.
 - **An edit** (`chat_edit.go`), a call that changed a file, is a line of its own out of the turn's fold, and so
   is each file a call with no diff of its own changed (a shell command's `sed`, a script), right after that
   call (`ChatToolCall.Files`, `fileRows`). Edit lines that follow one another with nothing between them are one
   group standing on the conversation, with no ground, no hairline and no box per file, because the turn's
   evidence must never weigh more than the answer around it. It has no head while the turn runs; once the turn ends its edits
   leave for the files under its answer, whose lines are these (see The files a finished turn changed). A line is the
-  file's icon (`th.FileIcon`), its name in mono `TextXS`, then its folder in mono `TextXS` muted without
-  its slash, the part cut first, with a `Space(4)` icon, `Space(1.5)` over and under, the path relative to
+  file's icon (`th.FileIcon`), its name in `TextXS` medium, then its folder in `TextXS` muted without
+  its slash, the part cut first, with a `Space(3.5)` icon, `Space(1.5)` over and under, the path relative to
   the checkout, then `+a -d` (`th.DiffStat`) at the column's right edge. The name leads because it is what the eye looks for. No tool name, glyph or time: the line is
   the file. While the call runs its path shimmers and no counts show; failed, the failed glyph and the first
   line of what the tool answered, why it failed, stand in their place in `Destructive` mono, cut at half the line
   (`chatEditWhyShare`) so the name stays in view. Hover fills it with the kit's hover, `Space(2)` past the column each side so the line itself
   keeps its edges; a chevron after its folder shows on hover and while open. A click unfolds the diff under it, set apart by space, and a second folds it;
   a Ctrl+click opens the file in the editor instead. The open diff is the Review panel's code view
-  (`chat_edit_diff.go`, `ui/diffview`), unified, in the editors' code font in a `Background` well, `RadiusLG`: line numbers, the
+  (`chat_edit_diff.go`, `ui/diffview`), unified, in the editors' code font at `TextXS`, a command's size, in a `Background` well, `RadiusLG`: one column of
+  line numbers, only where they are the file's (`ChatToolCall.Unplaced` hides it; `internal/chat/place.go`), a line
+  of the file before and after the change, no separator over the first hunk, the
   code's colors, the words that changed, a bare separator between hunks, never git's header lines. It shows
   `chatDiffShown` (20) rows and a muted "Show N more lines" under them for the rest. A diff the code view
   cannot read, and a permission's, draws its lines in their tones without the header and `@@` lines.
 - **A question** (`chat_question.go`, `chat_question_draw.go`) waits over the composer, not where the agent
   stopped: it is what holds the turn, so it stands where the person types and does not scroll away. It is
   Claude Code's AskUserQuestion shape, which every provider's request for input is read into, in a raised box,
-  `RadiusXL`, with no edge, its rows `Space(1)` from it and its text `Space(3)` in, `Space(2)` over the composer, growing out of the box's left corner as the
+  `RadiusXL`, the permission's edge and inset (`chatAskBox`), `Space(2)` over the composer, growing out of the box's left corner as the
   lists over it do (`panelMotion`). Its
-  head is a `ToneWait` status dot, then "Claude Code asks", the provider's name, and the ask's header after a
-  "·", all muted `TextXS` on no fill, and a ghost `SizeIconXS` × at the right that declines; several asks keep
-  the dot and turn the rest into pill tabs, as a project tab is (the one on show filled in `Accent`, each led by
-  its muted number, which a `TonePass` check replaces once answered, each a click back to it), with no count.
-  Under it the ask's text in two parts, cut where its last sentence starts when that sentence ends in "?"
-  (`askParts`): what leads to the question in muted `TextSM`, held to two lines with a muted `TextXS` "Show
-  all" under it when longer ("Show less" once open), then the question alone in `TextBase` semibold. A text that
-  does not end in a question is all question, so nothing the agent asks hides in the fold. Each option is a
+  head is a `ToneWait` status dot, the question as its title in `TextSM` semibold, the ask's header muted `TextXS`
+  and a ghost `SizeIconXS` × at the right that declines; several asks keep the dot and put pill tabs in the title's
+  place, as a project tab is (the one on show filled in `Accent`, each led by its muted number, which a `TonePass`
+  check replaces once answered, each a click back to it), with no count, and the question under them. The ask's text
+  is cut where its last sentence starts when that sentence ends in "?" (`askParts`): that sentence is the title, and
+  what leads to it stands under it in muted `TextXS`, held to two lines with a muted `TextXS` "Show all" under it
+  when longer ("Show less" once open). A text that does not end in a question is all title, so nothing the agent asks
+  hides in the fold. Each option is a
   row: a keycap with its number (a checkbox when it takes several), the label in `TextSM` medium and the
   description muted under it; the row the keys stand on is lit on `Accent`, `RadiusMD`. A label ending in
-  Claude Code's "(Recommended)" is drawn without it, a `Primary` `TextXS` "Recommended" beside it; the reply
+  Claude Code's "(Recommended)" is drawn without it, a muted `TextXS` "Recommended" beside it; the reply
   keeps the label as it came. The last option row is "Other…", a bare field whose placeholder reads as its
-  label, underlined in `Border` while it is not lit so it does not read as a muted option. There is no summary,
+  label. There is no summary,
   as in Claude Code's terminal: a single choice answers on a click, its digit or Enter on the lit row, and that
   row carries Enter's keycap (↵) at its right; once the field holds text, a `SizeSM` Send wearing ↵ stands at
   the card's foot at the right and the field's row carries no cap. Several are marked with a click, Space or
@@ -1022,7 +1037,7 @@ never makes the Latest pill show.
   a `TextSM` line per ask, the header muted and the answer, their own words in quotes; declined, a muted
   "Not answered" at the right.
 - **A notice** is a muted line; one saying the provider refused the turn for want of a login has an outline `SizeSM` Log in under it, the same button a profile's row offers, which opens Settings on the session's project at its provider and logs in the profile the session runs in (`chat_login.go`); a provider with no profiles has none. Its turn reads Failed whether or not the window heard it end. The turn in flight ends the column with the sidebar's working snake, 11
-  across and `Space(1.5)` in (`chat_flame.go`), and, at `Space(7.5)`, a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
+  across and `Space(1.5)` in (`chat_flame.go`), and, at `Space(5.5)`, the calls' column, a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
   while a permission or a question waits: its box already says so.
   The Welcome screen's pixel flame takes its colors (`chatFlameColor`) from tokens, never a fixed hue: the core is `Primary` halfway to the lighter of `Foreground` and
   `Surface`, the body `Primary`, the edge

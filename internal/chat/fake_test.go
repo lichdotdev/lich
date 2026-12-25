@@ -335,6 +335,10 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 			map[string]any{"content": "Fix it", "status": "in_progress", "activeForm": "Fixing it"},
 		}}})
 		f.claudeResult(false, "completed", "")
+	case "long-output":
+		msg("m2", map[string]any{"type": "tool_use", "id": "toolu_long", "name": "Bash", "input": map[string]any{"command": "make"}})
+		f.send(map[string]any{"type": "user", "message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "toolu_long", "content": fakeLongOutput()}}}})
+		f.claudeResult(false, "completed", "")
 	case "tool":
 		msg("m2", map[string]any{"type": "thinking", "thinking": "reading"})
 		msg("m2", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Edit", "input": map[string]any{"file_path": "a.txt", "old_string": "x", "new_string": "y"}})
@@ -548,6 +552,10 @@ func (f *fake) acpTurn(id any, text string) {
 		}})
 	case "plan-cleared":
 		f.update(map[string]any{"sessionUpdate": "plan", "entries": []any{}})
+	case "long-output":
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "long1", "title": "make", "kind": "execute", "status": "completed", "content": []any{
+			map[string]any{"type": "content", "content": map[string]any{"type": "text", "text": fakeLongOutput()}},
+		}})
 	case "tool":
 		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t1", "title": "Editing a.txt", "kind": "edit", "status": "pending", "_meta": map[string]any{"kiro": map[string]any{"toolName": "write"}}})
 		f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "in_progress"})

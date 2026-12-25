@@ -29,6 +29,7 @@
   },
   "view": {
     "failed": "チャットへのリクエストに失敗しました",
+    "outputCut": "この出力の中ほどは保存されていません",
     "thought": "思考",
     "toolFailed": "失敗",
     "shellMore": {
@@ -47,6 +48,7 @@
       "other": "ツール呼び出し{count}件"
     },
     "call": {
+      "failed": "失敗",
       "ran": "実行",
       "read": "読込",
       "edited": "編集",
@@ -194,7 +196,6 @@
     "own": "「{text}」",
     "recommended": "おすすめ",
     "continue": "次へ",
-    "asks": "{provider} からの質問",
     "more": "すべて表示",
     "less": "折りたたむ"
   },

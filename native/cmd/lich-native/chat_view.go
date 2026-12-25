@@ -204,6 +204,10 @@ type chatView struct {
 	quotes    []string
 	quoteRows []chatQuoteRow
 	quoteSel  ui.Clickable
+	// still is the last click that opened something, lead the room over a
+	// conversation shorter than the view.
+	still chatStill
+	lead  int
 	// drafts are what the box held when a "!" command came back to it, the
 	// last one the first to return.
 	drafts []chatDraft
@@ -379,6 +383,17 @@ func (f *chatFold) call(id string) *ui.Collapse {
 	return c
 }
 
+// rowFocused is whether the keyboard is on a row that opens, which the box
+// leaves it on.
+func (v *chatView) rowFocused(gtx C) bool {
+	for _, f := range v.folds {
+		if f.click.Focused(gtx) {
+			return true
+		}
+	}
+	return false
+}
+
 func (v *chatView) fold(key string) *chatFold {
 	f, ok := v.folds[key]
 	if !ok {
@@ -427,6 +442,12 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 			n++
 		}
 		p.runToEnd(gtx, n)
+		// What was just opened grows under the line clicked, the list not
+		// following its end meanwhile.
+		if p.still.opening(gtx.Now) {
+			p.list.Position.BeforeEnd = true
+			gtx.Execute(op.InvalidateCmd{})
+		}
 		beforePos := p.list.Position
 		atEnd := !beforePos.BeforeEnd
 		resized := false
@@ -465,13 +486,27 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 		// The list is laid out with none first, because that is the one
 		// measure that lays every row out and so tells their length, and
 		// again with the room it left, which is what is drawn.
-		d, call := drawList(0)
-		lead := 0
-		if len(shown) > 0 {
-			if lead = max(gtx.Constraints.Max.Y-p.list.Position.Length, 0); lead > 0 {
-				d, call = drawList(lead)
+		// The room over a short conversation does not close up under what was
+		// opened, until a row arrives: its row stays, and the rest is a
+		// scroll away. The measuring pass is skipped then, which would take
+		// the wheel and hold the list at its top.
+		var (
+			d    D
+			call op.CallOp
+		)
+		lead := p.lead
+		if len(shown) > 0 && p.still.rows == len(shown) {
+			d, call = drawList(lead)
+		} else {
+			d, call = drawList(0)
+			lead = 0
+			if len(shown) > 0 {
+				if lead = max(gtx.Constraints.Max.Y-p.list.Position.Length, 0); lead > 0 {
+					d, call = drawList(lead)
+				}
 			}
 		}
+		p.lead = lead
 		call.Add(gtx.Ops)
 		p.revealRewind(gtx, shown, d.Size.Y)
 		p.scrollbar(gtx, th, shown, room, d)
@@ -495,6 +530,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 		}
 		if up || dragged {
 			p.run = chatToEnd{}
+			p.still = chatStill{}
 		}
 		// Scrolled up, the room under a message sent is given up for its turn.
 		if p.list.Position.BeforeEnd && p.run.at.IsZero() {
@@ -503,7 +539,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 		// Once the conversation outgrows the view, where nobody could have
 		// scrolled it, it goes to its end and stays there until scrolled up.
 		if over := p.list.Position.Length-lead > gtx.Constraints.Max.Y; over != p.list.ScrollToEnd {
-			p.list.ScrollToEnd, p.list.Position.BeforeEnd = over, over && p.held
+			p.list.ScrollToEnd, p.list.Position.BeforeEnd = over, over && (p.held || p.still.rows == len(shown))
 			gtx.Execute(op.InvalidateCmd{})
 		}
 		p.held = p.held && (p.refold || p.rows.Moving())
@@ -635,7 +671,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 		p.focusQuestion(gtx, asking, p.quiz(asking.ID, asking.Question.Questions))
 	case waiting != nil:
 		p.focusPermit(gtx, waiting)
-	case !gtx.Focused(&p.editor):
+	case !gtx.Focused(&p.editor) && !p.rowFocused(gtx):
 		gtx.Execute(key.FocusCmd{Tag: &p.editor})
 	}
 	u.escapeChat(gtx, p, sv.ID, waiting, asking)

@@ -3539,7 +3539,9 @@ ChatToolCall {
 	title,omitempty string
 	state string
 	output,omitempty string
+	outputEnd,omitempty string
 	diff,omitempty string
+	unplaced,omitempty bool
 	ended,omitempty int64
 	movable,omitempty bool
 	files,omitempty []ChatFileChange

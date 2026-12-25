@@ -144,7 +144,12 @@ func TestADeniedCallSaysSo(t *testing.T) {
 		u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true})
 		r.frames(30) // the live line never settles
 		writeShot(t, r, "chat-permit-denied-"+tool.Name+".png")
-		if !r.showsAll("Denied", tool.Title) || r.shows("Allow") {
+		// a file is its name, then its folder
+		named := []string{"Denied", tool.Title}
+		if tool.Diff != "" {
+			named = []string{"Denied", "a.go", "pkg"}
+		}
+		if !r.showsAll(named...) || r.shows("Allow") {
 			t.Errorf("no Denied line:\n%s", r.drawn())
 		}
 	}

@@ -103,16 +103,16 @@ func (it codexItem) tool() (api.ChatToolCall, bool) {
 	case "commandExecution":
 		t := api.ChatToolCall{Name: codexShellTool, Title: it.Command}
 		if it.Output != nil {
-			t.Output = shorten(*it.Output)
+			setOutput(&t, *it.Output)
 		}
 		return t, true
 	case "fileChange":
 		return codexPatch(it.Changes), true
 	case "mcpToolCall":
-		t := api.ChatToolCall{Name: "mcp__" + it.Server + "__" + it.Tool, Title: argsTitle(it.Args),
-			Output: shorten(mcpResultText(it.Result))}
+		t := api.ChatToolCall{Name: "mcp__" + it.Server + "__" + it.Tool, Title: argsTitle(it.Args)}
+		setOutput(&t, mcpResultText(it.Result))
 		if it.Error != nil {
-			t.Output = shorten(it.Error.Message)
+			setOutput(&t, it.Error.Message)
 		}
 		return t, true
 	case "dynamicToolCall":
