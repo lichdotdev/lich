@@ -196,7 +196,7 @@ func TestClosingASessionStaysOnItsList(t *testing.T) {
 }
 
 // A seat's worker, or one whose opener is gone, is in its bot's block: indented
-// under it and folded with it.
+// under it, and gone with it while its card is in the air.
 func TestEverySessionOfABotStandsUnderIt(t *testing.T) {
 	m := seatBrowserModel(t)
 	m.projects[0].Sessions = append(m.projects[0].Sessions,

@@ -10,6 +10,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -312,7 +313,7 @@ func moveRow(gtx C, r sessionRow, w layout.Widget) D {
 		rec := op.Record(gtx.Ops)
 		d := w(gtx)
 		call := rec.Stop()
-		split := bodySplit(gtx, r.depth)
+		split := bodySplit(gtx, r.depth, r.inset)
 		left := clip.Rect{Max: image.Pt(split, d.Size.Y)}.Push(gtx.Ops)
 		call.Add(gtx.Ops)
 		left.Pop()
@@ -326,8 +327,8 @@ func moveRow(gtx C, r sessionRow, w layout.Widget) D {
 }
 
 // bodySplit is the x where a row's body starts, past its ring.
-func bodySplit(gtx C, depth int) int {
-	return int(treeColumn(gtx, depth) + float32(gtx.Dp(sessionTreeRingR)))
+func bodySplit(gtx C, depth int, inset unit.Dp) int {
+	return int(treeColumn(gtx, depth, inset) + float32(gtx.Dp(sessionTreeRingR)))
 }
 
 // treeRowFill is a row's fill under its links. moveRow fades only what is past
@@ -336,7 +337,7 @@ func treeRowFill(gtx C, fill color.NRGBA, p treePlace) D {
 	if p.entry.body == 0 {
 		return ui.Fill(gtx, fill, ui.RadiusLG)
 	}
-	size, split := gtx.Constraints.Min, bodySplit(gtx, p.depth)
+	size, split := gtx.Constraints.Min, bodySplit(gtx, p.depth, p.inset)
 	left := clip.Rect{Max: image.Pt(split, size.Y)}.Push(gtx.Ops)
 	ui.Fill(gtx, ui.Alpha(fill, 1-p.entry.body), ui.RadiusLG)
 	left.Pop()

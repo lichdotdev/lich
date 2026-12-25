@@ -2401,9 +2401,8 @@ active one.
   checkout is on its branch. The forge is the checkout's, from the window's forge store; while it is unknown
   no pull request is drawn, so the wrong logo never flashes.
 - **A bot's row**: its look in the 36 picture, the name with the shield, fork and `pause` marks, and the status
-  in the corner slot; under it the role in `TextXS` `th.Dim`. No provider mark: the look names it. A folded bot
-  counts what it hides at the end of the second line. Nothing on the row says a routine is running: the status is
-  the session's.
+  in the corner slot; under it the role in `TextXS` `th.Dim`. No provider mark: the look names it. Nothing on the
+  row says a routine is running: the status is the session's.
 - **A channel row**: its picture, the name in medium with the time of the last message at the end, and under it
   "Author: text" (You for the person's) cut to the line; with no message yet, its topic, else "No messages yet".
   The end of that line holds one thing: the waiting corner while a member waits for the person, else a gray pill
@@ -2483,14 +2482,17 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
 ### The node
 
 - A child is indented `sessionTreeIndent` (16px) a generation, with no line to its mother.
-- A node that folds (a mother, a group header) shows the fold's chevron in place of its glyph under the
+- A node that folds (a mother of the Sessions list, a group header) shows the fold's chevron in place of its glyph under the
   pointer; there is no separate disclosure column. A folded node keeps a count and the mark of what it hides:
   `ToneWait` for a session waiting, `TonePass` for an unread turn.
 - A bot is never a child: it stands on its own whoever opened it, and its row leads with its
-  look (`botFaceSize`) in place of the ring, children or not. A session under a bot is indented so its mark stands
-  under the middle of the face (`underBotInset`). A bot with children shows the chevron in the look's
-  box under the pointer, so the label does not move. The bots it opened are not its descendants: Close child
-  sessions, a folder's count (`sessionView.treeMother`), the chat's group of sessions it opened and the layout's delegates
+  look (`botFaceSize`) in place of the ring, children or not. A session under a bot stands under its name: its
+  mark (`underBotMark`, 14) starts where the name does, 52 from the row's edge, and its own name 22 after
+  (`underBotInset`, `underBotGap`); one it opened goes `sessionTreeIndent` further. A browser or an editor row
+  there keeps to its own session's name. Nothing folds in the Bots list, or in a layout's sidebar: a bot's
+  sessions and the ones those opened are always shown, a fold stored for one is not read, and neither the face nor
+  a mark turns into a chevron, a click on it being the row's. The bots it opened are not its descendants: Close
+  child sessions, a folder's count (`sessionView.treeMother`), the chat's group of sessions it opened and the layout's delegates
   (`model.childOf`) leave them out.
 
 ### The folder tray

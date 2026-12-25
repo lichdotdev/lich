@@ -3327,7 +3327,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   project, is a root again. A child pinned or filed in a folder on its own leaves the tree for that block.
   How rich the tree is depends on the provider: only Claude Code, Codex and opencode fork, a subagent card
   exists only on Claude Code with lich-plugin, and `open_session` reaches the providers with lich's MCP. A mother's fold is stored per session (`lich.sidebar.collapsed.__session__:<id>`)
-  and stays stored after the session closes.
+  and stays stored after the session closes. The Bots list folds nothing and reads none of them, so a fold stored
+  for a bot's session comes back only if that session ever moves to Sessions.
 - **A checkout row reads the facts of its path, not of the sessions under it** (`checkoutFactsOf`,
   `native/cmd/lich-native/sidebar_blocks.go`): the row shows the branch, pull request and changes of the
   checkout's own path, which the git reader polls only while some session shows it. A checkout every

@@ -85,7 +85,7 @@ func TestABotRowLeadsWithItsLookEvenAsAMother(t *testing.T) {
 		{"mother session", "", 2, true, leadRing},
 		{"bot", "king", 0, false, leadLook},
 		{"bot with children", "king", 2, false, leadLook},
-		{"bot with children under the pointer", "king", 2, true, leadFold},
+		{"bot with children under the pointer", "king", 2, true, leadLook},
 	}
 	for _, c := range cases {
 		sv := sessionView{look: c.look}
