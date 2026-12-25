@@ -1323,10 +1323,12 @@ never makes the Latest pill show.
     with no words. Their names and keys (Add to message, Enter; Send now, Ctrl+Enter) are in tooltips on the row's
     empty side, both ending `Space(2)` left of the +, so neither covers text (`TooltipStyle.Offset`). With its
     passage out of sight the box stands over the composer. It keeps `Space(2)` from the pane's edges and the
-    scrollbar.
+    scrollbar. While a dialog or a menu is open it steps aside, its words kept.
   - **Leaving it**: + puts the comment in the composer, a plain quote with no words. The arrow sends that comment
-    alone and leaves the composer as it is; into a running turn it goes as the queue's Send now does. Esc or a press
-    elsewhere closes it and keeps the words for the next Comment on the same passage.
+    alone and leaves the composer as it is; into a running turn it goes as the queue's Send now does. A press
+    elsewhere saves the edit of a comment the composer holds, a plain quote with no words left. Esc leaves that
+    comment as it was, and one never added stays out of the message either way: the words typed wait for the next
+    Comment on the same passage.
   - **The mark**: a commented passage keeps `Theme.Code.Selection` at half strength (`ui/markdown/marks.go`), full
     while its box is open, until the message is sent or its × is clicked. A click on it opens the box again, a link
     inside it still opens.

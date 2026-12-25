@@ -80,7 +80,8 @@ func (u *window) layoutCommentBox(gtx C, th *ui.Theme, p *chatPane, bottom, bar 
 		event.Op(gtx.Ops, &p.view)
 	}()
 	b := p.commentBox
-	if b == nil {
+	if b == nil || th.Overlays.Open() {
+		// laid out before the messages, a dialog would be under the box
 		return
 	}
 	seen := commentSeen{position: p.list.Position, lead: p.lead, room: gtx.Constraints.Max}
@@ -93,7 +94,8 @@ func (u *window) layoutCommentBox(gtx C, th *ui.Theme, p *chatPane, bottom, bar 
 	b.seen = seen
 	switch {
 	case !drawn && b.placed:
-		// under a dialog nothing answers, and the box stays where it is
+		// just back from under a dialog nothing answers yet, and the box stays
+		// where it is
 	case !onScreen && !b.placed && b.waited < commentPlaceFrames:
 		b.waited++
 		gtx.Execute(op.InvalidateCmd{})

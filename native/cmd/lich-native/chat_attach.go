@@ -152,8 +152,9 @@ type chatFileCard struct {
 }
 
 // composed is what the composer holds as a message, its comments written into
-// the text.
+// the text, the one open in its box as it reads there.
 func (p *chatPane) composed() chatMessage {
+	p.saveEdit()
 	typed := strings.TrimSpace(p.editor.Text())
 	comments := p.remarks()
 	return chatMessage{text: commentedText(comments, typed), files: p.attached, comments: comments, typed: typed}
@@ -165,6 +166,7 @@ func (p *chatPane) clearComposer() {
 	p.editor.SetText("")
 	p.undo.Reset()
 	p.attached = nil
+	p.keepUnsaved()
 	p.comments = nil
 }
 
@@ -184,6 +186,7 @@ func (p *chatPane) boxEmpty() bool {
 // the draft waits for the box to be empty (draftBack).
 func (p *chatPane) restore(m chatMessage) {
 	if strings.HasPrefix(m.text, chatShellMark) && len(m.files) == 0 && !p.boxEmpty() {
+		p.saveEdit()
 		p.drafts = append(p.drafts, chatDraft{text: p.editor.Text(), files: p.attached, comments: p.comments})
 		p.clearComposer()
 	}
