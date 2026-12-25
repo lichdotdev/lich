@@ -141,3 +141,17 @@ func TestAQuoteBreaksBetweenWords(t *testing.T) {
 		}
 	}
 }
+
+// An excerpt as long as the backend cuts one ends in an ellipsis: it is not
+// the whole message, however wide the column is.
+func TestACutExcerptEndsInAnEllipsis(t *testing.T) {
+	cut, whole := strings.Repeat("a", quoteExcerptRunes), strings.Repeat("b", quoteExcerptRunes-1)
+	_, r := bubbleFrames(t,
+		bubbleReply(2, "One.", bubbleAt(11, 3), api.ChannelQuote{ID: 90, Text: cut}),
+		bubbleReply(3, "Two.", bubbleAt(11, 4), api.ChannelQuote{ID: 91, Text: whole}),
+	)
+	r.settle(t)
+	you := i18n.T("chat.copy.you") + ": "
+	r.boundsOf(t, you+cut+"…")
+	r.boundsOf(t, you+whole)
+}

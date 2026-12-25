@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"gioui.org/font"
 	"gioui.org/io/semantic"
@@ -28,6 +29,11 @@ import (
 // person's message (ui/markdown messageEdge).
 const quoteRule = 0.1
 
+// quoteExcerptRunes is where the backend cuts a quote's text, with no mark
+// (internal/store quoteRunes). Two lines of a full-width chat can hold that
+// much, so the window marks the cut itself.
+const quoteExcerptRunes = 400
+
 // quote is the message m answers, or nothing for one of its own. msgs is the
 // thread up to m, which holds the original unless an older page does.
 func (u *window) quote(gtx C, th *ui.Theme, c api.Channel, msgs []api.ChannelMessage, m api.ChannelMessage) D {
@@ -43,7 +49,11 @@ func (u *window) quote(gtx C, th *ui.Theme, c api.Channel, msgs []api.ChannelMes
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	author := cmp.Or(q.AuthorLabel, i18n.T("chat.copy.you"))
-	line := func(gtx C) D { return quoteLines(gtx, th, author, q.Text) }
+	text := q.Text
+	if utf8.RuneCountInString(text) >= quoteExcerptRunes {
+		text += "…"
+	}
+	line := func(gtx C) D { return quoteLines(gtx, th, author, text) }
 	return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 		if gone {
 			return line(gtx)
