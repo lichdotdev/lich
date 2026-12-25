@@ -60,14 +60,18 @@ func (u *window) pluginButton(p *chatPane, id, key, target string, a chatPluginA
 }
 
 func (u *window) pluginItem(p *chatPane, id string, l api.ChatPluginList, pl api.ChatPlugin, key, running string) panelItem {
-	it := panelItem{key: key, body: pluginBody(pl), more: pluginMore(pl)}
+	cut := new(bool)
+	it := panelItem{key: key, body: pluginBody(pl, cut), more: pluginMore(pl, cut)}
 	for _, a := range chatPluginActions(pl, l) {
 		b := u.pluginButton(p, id, key, pl.ID, a, running)
 		switch {
 		case a.action == api.PluginEnable || a.action == api.PluginDisable:
 			// the switch's
-		case a.action == api.PluginUpdate && pl.Latest != "":
-			it.buttons = append(it.buttons, b)
+		case a.action == api.PluginUpdate:
+			// only with a newer version to go to
+			if pl.Latest != "" {
+				it.buttons = append(it.buttons, b)
+			}
 		case a.removes():
 			it.extra = slices.Insert(it.extra, 0, b)
 		default:
@@ -127,30 +131,30 @@ func pluginScopeLabel(scope string) string {
 }
 
 // pluginBody is a plugin's line, the newer version on offer in place of its
-// facts.
-func pluginBody(pl api.ChatPlugin) func(gtx C, th *ui.Theme) D {
+// facts. cut is told when its description did not fit.
+func pluginBody(pl api.ChatPlugin, cut *bool) func(gtx C, th *ui.Theme) D {
 	return func(gtx C, th *ui.Theme) D {
 		name := panelName(th, pl.Name, pl.Installed && !pl.Enabled)
-		desc := th.Text(ui.TextXS, cleanLine(pl.Description)).Muted()
+		desc := cutLabel(th.Text(ui.TextXS, cleanLine(pl.Description)).Muted(), cut)
 		if pl.Latest == "" || !pl.Installed {
-			return panelBody(name, desc, pluginMeta(pl))(gtx, th)
+			return panelBodyOf(name, desc, pluginMeta(pl))(gtx, th)
 		}
 		update := i18n.T("chat.plugins.versionTo", i18n.Args{"version": pl.Version, "latest": pl.Latest})
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D { return panelBody(name, desc, "")(gtx, th) }),
+			layout.Flexed(1, func(gtx C) D { return panelBodyOf(name, desc, "")(gtx, th) }),
 			ui.Gap(toolsMetaGap),
 			layout.Rigid(th.Text(ui.TextXS, update).Mono().In(th.ToneWait).Layout),
 		)
 	}
 }
 
-// pluginMore is an unfolded plugin: its description, then its version,
-// marketplace, scope, what it brings and costs, and why lich's own takes no
-// action.
-func pluginMore(pl api.ChatPlugin) func(th *ui.Theme) []layout.Widget {
+// pluginMore is an unfolded plugin: its description where its line could not
+// hold it, then its version, marketplace, scope, what it brings, and why
+// lich's own takes no action.
+func pluginMore(pl api.ChatPlugin, cut *bool) func(th *ui.Theme) []layout.Widget {
 	return func(th *ui.Theme) []layout.Widget {
 		var lines []layout.Widget
-		if pl.Description != "" {
+		if pl.Description != "" && saidWhole(pl.Description, *cut) {
 			lines = append(lines, func(gtx C) D {
 				return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, pl.Description).Wrapped().Layout)
 			})
@@ -179,9 +183,6 @@ func pluginMore(pl api.ChatPlugin) func(th *ui.Theme) []layout.Widget {
 		text(i18n.T("chat.plugins.fact.scope"), pluginScopeLabel(pl.Scope))
 		if pl.Parts != nil {
 			text(i18n.T("chat.plugins.fact.brings"), pluginBrings(*pl.Parts))
-			if pl.Parts.Tokens > 0 {
-				text(i18n.T("chat.plugins.fact.cost"), i18n.T("chat.tools.skill.tokens", i18n.Args{"count": pl.Parts.Tokens}))
-			}
 		}
 		return lines
 	}
@@ -272,7 +273,7 @@ func (t *chatTools) pluginsHead(gtx C, th *ui.Theme, l api.ChatPluginList, searc
 	)
 	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
 		return toolsTabsHead(gtx, th, i18n.T("chat.plugins.title"), func(gtx C) D {
-			d := tabs.Layout(gtx)
+			d := fitTabs(gtx, tabs)
 			// The tabs read their clicks as they draw, after the rows of the
 			// old one: the next frame draws the new one, from its top.
 			if t.plug.tabs.Changed() {

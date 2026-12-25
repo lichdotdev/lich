@@ -207,8 +207,7 @@ func (u *window) pluginAct(p *chatPane, id, action, target, scope string) {
 			note = i18n.T("chat.plugins.current")
 		}
 		t.mu.Lock()
-		t.plug.note = note
-		t.settle = append(t.settle, func() { t.plug.running = "" })
+		t.settle = append(t.settle, func() { t.plug.running, t.plug.note = "", note })
 		t.mu.Unlock()
 		u.chatFailed(err)
 		u.fetchTools(p, id)

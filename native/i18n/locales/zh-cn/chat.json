@@ -440,7 +440,6 @@
       "version": "版本",
       "scope": "安装位置",
       "brings": "包含",
-      "cost": "开销",
       "installs": "安装次数",
       "source": "来源",
       "plugins": "插件",

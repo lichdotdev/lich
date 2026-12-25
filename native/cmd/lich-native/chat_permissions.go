@@ -94,9 +94,10 @@ func (u *window) permissionAct(p *chatPane, id string, opts api.ChatPermissionAc
 	go func() {
 		res, err := u.client.For(opts.ID).ChatPermissionAct(u.ctx, opts)
 		t.mu.Lock()
-		t.set.note = strings.Join(res.Warnings, " ")
-		t.settle = append(t.settle, func() { t.set.running = false })
-		t.set.saved = err == nil && opts.Action == api.PermissionAdd
+		t.settle = append(t.settle, func() {
+			t.set.running, t.set.note = false, strings.Join(res.Warnings, " ")
+			t.set.saved = err == nil && opts.Action == api.PermissionAdd
+		})
 		t.mu.Unlock()
 		u.chatFailed(err)
 		u.fetchTools(p, id)

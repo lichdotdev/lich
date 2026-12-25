@@ -474,7 +474,6 @@
       "version": "Version",
       "scope": "Installed in",
       "brings": "Brings",
-      "cost": "Cost",
       "installs": "Installs",
       "source": "Source",
       "plugins": "Plugins",

@@ -9,7 +9,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
-	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -33,10 +32,12 @@ var (
 	icToolsOff     = icons.Lucide("circle")
 	icToolsBack    = icons.Lucide("chevron-left")
 	icToolsClose   = icons.Lucide("x")
-	toolsMaxH      = unit.Dp(460)
-	toolsLabelW    = ui.Space(32)
-	toolsGlyph     = ui.Space(4)
-	toolsHeadH     = ui.Space(8)
+	// toolsBarW is the panel's scrollbar: the popover's padding, whole.
+	toolsBarW   = ui.Space(1)
+	toolsMaxH   = unit.Dp(460)
+	toolsLabelW = ui.Space(32)
+	toolsGlyph  = ui.Space(4)
+	toolsHeadH  = ui.Space(8)
 	// toolsCloseRoom is the head's end the close stands in: its SizeIconXS
 	// square between two Space(1).
 	toolsCloseRoom  = ui.Space(8)
@@ -315,6 +316,13 @@ func toolsTabsHead(gtx C, th *ui.Theme, title string, tabs layout.Widget) D {
 	)
 }
 
+// fitTabs is tabs, each as wide as its own words: given no more than those
+// take, the triggers have no spare width to share evenly.
+func fitTabs(gtx C, tabs ui.TabsStyle) D {
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, tabs.NaturalWidth(gtx))
+	return tabs.Layout(gtx)
+}
+
 // toolsTab is a panel's tab with what it holds counted, nothing where it
 // holds none.
 func toolsTab(th *ui.Theme, label string, count int) ui.TabsTrigger {
@@ -367,12 +375,18 @@ func (t *chatTools) scrolled(gtx C, th *ui.Theme, head layout.Widget, lines []la
 		children = append(children, layout.Rigid(head))
 	}
 	children = append(children, layout.Rigid(func(gtx C) D {
+		// The list reaches over the popover's padding, so the bar stands
+		// there instead of on what ends the rows, as the dock's does.
+		margin := gtx.Dp(toolsBarW)
+		gtx.Constraints.Min.X += margin
+		gtx.Constraints.Max.X += margin
 		area := th.ThinScrollArea(&t.list)
-		if overflows(t.list.Position, len(lines)) {
-			// a panel's rows end in their facts, which a bar laid over them hides
-			area.AnchorStrategy = material.Occupy
-		}
-		return area.Layout(gtx, len(lines), func(gtx C, i int) D { return lines[i](gtx) })
+		area.Indicator.MinorWidth, area.Indicator.CornerRadius = toolsBarW, toolsBarW/2
+		d := area.Layout(gtx, len(lines), func(gtx C, i int) D {
+			return layout.Inset{Right: toolsBarW}.Layout(gtx, lines[i])
+		})
+		d.Size.X -= margin
+		return d
 	}))
 	if foot != nil {
 		children = append(children, layout.Rigid(foot))

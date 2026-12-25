@@ -2,12 +2,14 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gioui.org/layout"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -139,8 +141,11 @@ func memoryFileLabel(checkout string, f api.ChatMemoryFile) string {
 // memoryFilePlace is where a file is: its path in the checkout, or its whole
 // path outside it.
 func memoryFilePlace(checkout, path string) string {
-	if rel, err := filepath.Rel(checkout, path); checkout != "" && err == nil && !strings.HasPrefix(rel, "..") {
-		return rel
+	// By prefix, not filepath.Rel: a server's paths are not always this
+	// system's.
+	rest, under := strings.CutPrefix(path, backend.IDOf(checkout))
+	if checkout != "" && under && len(rest) > 1 && (rest[0] == '/' || rest[0] == '\\') {
+		return rest[1:]
 	}
 	return displayPath(path)
 }
@@ -161,7 +166,7 @@ func (u *window) agentItems(p *chatPane, sv sessionView) []panelItem {
 				u.openChatFile(p, sv, a.Path, a.ReadOnly)
 			}
 		}
-		it := panelItem{click: open, enter: open, body: agentBody(a)}
+		it := panelItem{click: open, enter: open, body: agentBody(a, agentModel(u.model.providers, sv.Kind, a.Model))}
 		if g := agentGroup(a.Source); g != group {
 			group = g
 			it.heading, it.file = agentGroupLabel(g), agentGroupDir(sv.path, g, a.Path)
@@ -221,11 +226,28 @@ func agentGroupDir(checkout, g, path string) string {
 	return memoryFilePlace(checkout, filepath.Dir(path))
 }
 
-func agentBody(a api.ChatAgent) func(gtx C, th *ui.Theme) D {
+// claudeModelAliases are the families an agent file of Claude Code may name
+// instead of a model id.
+var claudeModelAliases = []string{"sonnet", "opus", "haiku", "fable"}
+
+// agentModel is a subagent's model as the person knows it, "" for the
+// session's own.
+func agentModel(book *providerBook, kind, model string) string {
+	if model == "" || model == "inherit" {
+		return ""
+	}
+	label := modelLabel(book, kind, model)
+	if label == model && slices.Contains(claudeModelAliases, model) {
+		return capitalized(model)
+	}
+	return label
+}
+
+func agentBody(a api.ChatAgent, model string) func(gtx C, th *ui.Theme) D {
 	return func(gtx C, th *ui.Theme) D {
 		var meta []string
-		if a.Model != "" {
-			meta = append(meta, a.Model)
+		if model != "" {
+			meta = append(meta, model)
 		}
 		if len(a.Tools) > 0 {
 			meta = append(meta, i18n.T("chat.tools.toolCount", i18n.Args{"count": len(a.Tools)}))

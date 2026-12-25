@@ -154,24 +154,16 @@ func TestARefusedChangeLeavesTheSwitch(t *testing.T) {
 	}
 }
 
-// Without the version on offer, Update stands in the unfolded row alone.
-func TestUpdateWithNoVersionOnOfferIsInTheUnfoldedRow(t *testing.T) {
-	u, r, f, p := toolsFrames(t, "/plugin")
+// With no newer version known, Update is offered nowhere (contract changed: it
+// stood in the unfolded row).
+func TestUpdateIsOfferedOnlyWithAVersionOnOffer(t *testing.T) {
 	list := toolsPlugins
 	list.Plugins = slices.Clone(toolsPlugins.Plugins)
 	list.Plugins[0].Latest = ""
-	f.mu.Lock()
-	f.answers[api.ChatPlugins.Name] = list
-	f.mu.Unlock()
-	p.tools.open(chatPluginCommand)
-	u.fetchTools(p, "s1")
-	toolsSettle(r)
-	if r.shows("Update") {
-		t.Fatalf("Update stands on a row with no version known:\n%s", r.drawn())
-	}
+	r, _ := panelWith(t, chatPluginCommand, api.ChatPlugins.Name, list)
 	r.click(t, r.at(t, "ponytail"))
-	if !r.shows("Update") {
-		t.Errorf("the unfolded row does not offer Update:\n%s", r.drawn())
+	if !r.shows("Uninstall") || r.shows("Update") {
+		t.Errorf("Update is offered with no version known:\n%s", r.drawn())
 	}
 }
 

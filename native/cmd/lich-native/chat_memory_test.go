@@ -100,7 +100,8 @@ func TestAgentsListOpenAndAdd(t *testing.T) {
 	u, r, f, p := memoryFrames(t, "/agents")
 	// Group labels read as drawn, and the fields wait folded under Add a
 	// subagent (contract changed: composer panels redraw).
-	if !r.showsAll("Subagents", "This project", "Yours", filepath.FromSlash("~/.claude/agents"), "Built in", "reviewer", "sonnet · 2 tools", "Plugin", "Add a subagent") {
+	// A model reads by its name (contract changed: it read as written).
+	if !r.showsAll("Subagents", "This project", "Yours", filepath.FromSlash("~/.claude/agents"), "Built in", "reviewer", "Sonnet · 2 tools", "Plugin", "Add a subagent") {
 		t.Fatalf("the subagents are not drawn:\n%s", r.drawn())
 	}
 	writeShot(t, r, "agents-list.png")

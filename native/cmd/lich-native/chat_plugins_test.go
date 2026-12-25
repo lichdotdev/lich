@@ -74,8 +74,9 @@ func TestPluginOpensOnTheInstalledOnes(t *testing.T) {
 func TestAnInstalledPluginOpensAndTurnsOff(t *testing.T) {
 	r, f, p := pluginFrames(t)
 	r.click(t, r.at(t, "skill-creator"))
-	// Its state and turning it on are the switch (contract changed).
-	if !r.showsAll("Create skills", "2.0.1", "official", "This project", "1 skill", "~120 tokens", "Update", "Uninstall") {
+	// Its state and turning it on are the switch, and its cost stays on its
+	// line (contract changed: no Cost fact).
+	if !r.showsAll("Create skills", "2.0.1", "official", "This project", "1 skill", "This project · ~120 tokens", "Uninstall") {
 		t.Fatalf("the plugin's detail is not drawn:\n%s", r.drawn())
 	}
 	r.click(t, r.switchOf(t, "skill-creator"))

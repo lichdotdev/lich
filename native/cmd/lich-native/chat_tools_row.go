@@ -1,7 +1,9 @@
 package main
 
 import (
+	"image"
 	"slices"
+	"strings"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -31,9 +33,11 @@ type panelItem struct {
 	key string
 	// heading and file head the group this row is the first of.
 	heading, file string
-	body          func(gtx C, th *ui.Theme) D
-	buttons       []panelButton
-	toggle        *panelToggle
+	// path is the heading's file in full, where file is it cut short.
+	path    string
+	body    func(gtx C, th *ui.Theme) D
+	buttons []panelButton
+	toggle  *panelToggle
 	// enter and click are what Enter and a click do where they do not fold the
 	// row open and shut.
 	enter, click func()
@@ -177,7 +181,7 @@ func (u *window) itemList(gtx C, th *ui.Theme, t *chatTools, head layout.Widget,
 			if len(lines) == 0 {
 				top = 0
 			}
-			lines = append(lines, panelHeading(th, it.heading, it.file, top))
+			lines = append(lines, u.pathTip(th, t, it.path, it.file, panelHeading(th, it.heading, it.file, top)))
 		}
 		if i == t.cursor {
 			at = len(lines)
@@ -189,6 +193,24 @@ func (u *window) itemList(gtx C, th *ui.Theme, t *chatTools, head layout.Widget,
 		t.moved = false
 	}
 	return t.scrolled(gtx, th, head, append(lines, trailing...), foot)
+}
+
+// pathTip is w with path in its tooltip where w shows it cut short.
+func (u *window) pathTip(th *ui.Theme, t *chatTools, path, shown string, w layout.Widget) layout.Widget {
+	if path == "" || path == shown {
+		return w
+	}
+	return func(gtx C) D {
+		if t.tipsOf == nil {
+			t.tipsOf = map[string]*ui.Tooltip{}
+		}
+		tip, ok := t.tipsOf[path]
+		if !ok {
+			tip = new(ui.Tooltip)
+			t.tipsOf[path] = tip
+		}
+		return th.Tooltip(&u.root, tip, path).Layout(gtx, w)
+	}
 }
 
 // itemView is row i: folded, or unfolded in place on a card with what it
@@ -211,16 +233,22 @@ func (u *window) itemView(gtx C, th *ui.Theme, t *chatTools, i int, it panelItem
 
 func (u *window) cardLines(gtx C, th *ui.Theme, t *chatTools, i int, it panelItem, line func(gtx C, th *ui.Theme) D) D {
 	side := layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}
-	children := []layout.FlexChild{layout.Rigid(func(gtx C) D {
-		return t.rows[i].Layout(gtx, func(gtx C) D {
-			return side.Layout(gtx, func(gtx C) D {
-				gtx.Constraints.Min.Y = gtx.Dp(panelRowH)
-				return layout.W.Layout(gtx, func(gtx C) D {
-					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return line(gtx, th)
-				})
+	m := op.Record(gtx.Ops)
+	g := gtx
+	g.Constraints.Min.Y = 0
+	row := t.rows[i].Layout(g, func(gtx C) D {
+		return side.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(panelRowH)
+			return layout.W.Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return line(gtx, th)
 			})
 		})
+	})
+	call := m.Stop()
+	children := []layout.FlexChild{layout.Rigid(func(C) D {
+		call.Add(gtx.Ops)
+		return row
 	})}
 	more := it.more(th)
 	for n, w := range more {
@@ -316,11 +344,40 @@ func (u *window) toggleView(gtx C, th *ui.Theme, s *panelSwitch, tg panelToggle)
 // panelBody is a row's words: its name, what says more of it on the rest of
 // the line and its facts muted at the end.
 func panelBody(name ui.LabelStyle, desc ui.LabelStyle, meta string) func(gtx C, th *ui.Theme) D {
+	return panelBodyOf(name, desc.Truncated().Layout, meta)
+}
+
+// unboundedLine is room no line of a row fills.
+const unboundedLine = 1 << 24
+
+// cutLabel is l on one line, telling cut whether the room fell short of it:
+// what an unfolded row reads to say the whole of it again, so the row is laid
+// out before what unfolds under it.
+func cutLabel(l ui.LabelStyle, cut *bool) layout.Widget {
+	l = l.Truncated()
+	return func(gtx C) D {
+		free := gtx
+		free.Constraints = layout.Constraints{Max: image.Pt(unboundedLine, gtx.Constraints.Max.Y)}
+		m := op.Record(gtx.Ops)
+		whole := l.Layout(free)
+		m.Stop()
+		*cut = whole.Size.X > gtx.Constraints.Max.X
+		return l.Layout(gtx)
+	}
+}
+
+// saidWhole is whether an unfolded row says s again under its line: its line
+// cut it, or it is more than one.
+func saidWhole(s string, cut bool) bool {
+	return cut || strings.Contains(strings.TrimSpace(s), "\n")
+}
+
+func panelBodyOf(name ui.LabelStyle, desc layout.Widget, meta string) func(gtx C, th *ui.Theme) D {
 	return func(gtx C, th *ui.Theme) D {
 		row := []layout.FlexChild{
 			layout.Rigid(toolsName(name.Truncated().Layout)),
 			ui.Gap(2),
-			layout.Flexed(1, desc.Truncated().Layout),
+			layout.Flexed(1, desc),
 		}
 		if meta != "" {
 			row = append(row, ui.Gap(toolsMetaGap), layout.Rigid(th.Text(ui.TextXS, meta).Muted().Layout))
@@ -342,10 +399,10 @@ func panelName(th *ui.Theme, s string, off bool) ui.LabelStyle {
 // it.
 func panelHeading(th *ui.Theme, label, file string, top unit.Dp) layout.Widget {
 	return func(gtx C) D {
-		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: top}.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min.Y = gtx.Dp(ui.Space(6))
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: top + ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(ui.Space(5))
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.W.Layout(gtx, func(gtx C) D {
+			return layout.SW.Layout(gtx, func(gtx C) D {
 				row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, label).Weight(font.SemiBold).Muted().Layout)}
 				if file != "" {
 					row = append(row, ui.Gap(2), layout.Flexed(1, th.Text(ui.TextXS, file).Mono().Muted().Truncated().Layout))

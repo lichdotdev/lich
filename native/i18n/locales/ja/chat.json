@@ -440,7 +440,6 @@
       "version": "バージョン",
       "scope": "インストール先",
       "brings": "含むもの",
-      "cost": "コスト",
       "installs": "インストール数",
       "source": "ソース",
       "plugins": "プラグイン",

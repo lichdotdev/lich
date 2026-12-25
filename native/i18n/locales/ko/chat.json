@@ -440,7 +440,6 @@
       "version": "버전",
       "scope": "설치 위치",
       "brings": "포함",
-      "cost": "비용",
       "installs": "설치 수",
       "source": "소스",
       "plugins": "플러그인",

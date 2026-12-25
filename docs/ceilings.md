@@ -722,9 +722,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   an installed plugin: lich reads its text, runs at most four at once and keeps each answer by install path, and a
   wording it cannot read leaves the row without it. A newer version is known only for a plugin read from a folder
   (`folderVersion`): the CLI's list says nothing of one for any other, and lich does not read the marketplace's
-  manifest, where most plugins measured named no version anyway. So Update is offered in every installed plugin's
-  unfolded row, and says when it was already the latest. Each change is the CLI with `--json` and the plugin's
-  scope, then `reload_plugins` so the running chat takes it (measured on a turned-off plugin, whose skill left the
+  manifest, where most plugins measured named no version anyway. The chat panel offers Update only with a
+  newer version known, so on Claude Code every other plugin is updated from the TUI's /plugin. Each change is the
+  CLI with `--json` and the plugin's scope, then `reload_plugins` so the running chat takes it (measured on a turned-off plugin, whose skill left the
   slash list); an update says it applies on a restart, which the panel repeats, and was measured only on a plugin
   read from a folder. lich never passes `-y`, so an install whose marketplace declares a command to run is refused
   by the CLI (not measured). Codex (0.170.0) installs for the person only, so it has one Install. Its catalog is

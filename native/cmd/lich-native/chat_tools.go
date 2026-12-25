@@ -72,6 +72,8 @@ type chatTools struct {
 	// raised is the rows that needed the person since the panel opened.
 	raised   map[string]bool
 	switches map[string]*panelSwitch
+	// tipsOf is the tooltip of each path shown cut short.
+	tipsOf map[string]*ui.Tooltip
 	// busy is the rows whose change the backend has not yet answered and read
 	// back, and settle what the next read to start, or the next open, clears;
 	// both guarded by mu.
@@ -101,19 +103,21 @@ func (t *chatTools) open(kind string) {
 	defer t.mu.Unlock()
 	t.kind, t.loaded, t.detail, t.showTools, t.cursor, t.moved, t.next, t.focus = kind, false, "", false, 0, true, time.Time{}, true
 	t.base, t.failed = 0, ""
-	// A change that ended while the panel was shut had no read to clear it.
-	// One still running keeps its row busy.
-	for _, done := range t.settle {
-		done()
-	}
 	if t.busy == nil {
 		t.busy = map[string]bool{}
 	}
-	t.raised, t.settle, t.md = nil, nil, markdown.Cache{}
+	t.raised, t.md = nil, markdown.Cache{}
 	t.query.SetText("")
 	t.plug.reset()
 	t.set.reset()
 	t.mem.reset()
+	// A change that ended while the panel was shut had no read to clear it
+	// and say what it left, after the reset so it is still said. One still
+	// running keeps its row busy.
+	for _, done := range t.settle {
+		done()
+	}
+	t.settle = nil
 }
 
 // openPanel opens a panel lich reads itself, with nothing to fetch. The box
@@ -350,7 +354,7 @@ func (t *chatTools) rowClicks(gtx C, rows int, enter func(int)) (int, func(int))
 func (u *window) panelItems(p *chatPane, sv sessionView) []panelItem {
 	switch p.tools.kind {
 	case chatMCPCommand:
-		return u.mcpItems(p, sv.ID)
+		return u.mcpItems(p, sv)
 	case chatSkillsCommand:
 		return u.skillItems(p, sv.ID)
 	case chatPluginCommand:

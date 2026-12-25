@@ -256,7 +256,7 @@ func (t *chatTools) permissionsHead(gtx C, th *ui.Theme, l api.ChatPermissionLis
 		toolsTab(th, i18n.T("chat.permissions.tab.folders"), len(l.Folders)),
 	)
 	return toolsTabsHead(gtx, th, i18n.T("chat.permissions.title"), func(gtx C) D {
-		d := tabs.Layout(gtx)
+		d := fitTabs(gtx, tabs)
 		if t.set.tabs.Changed() {
 			t.cursor, t.moved, t.focus, t.detail = 0, true, true, ""
 			t.mu.Lock()

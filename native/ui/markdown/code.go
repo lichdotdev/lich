@@ -87,7 +87,7 @@ func (b markdownBlock) layoutPanel(gtx C, th *ui.Theme, l Links) D {
 		state.layoutBar(gtx, th, size, pad, d.Size.Y, height)
 	}
 	panel.Pop()
-	line := int(float32(gtx.Sp(BodySize)) * markdownCodeLineHeightScale)
+	line := int(float32(gtx.Sp(c.lineSize())) * markdownCodeLineHeightScale)
 	state.layout(gtx, th, b.code, size, image.Pt(width-pad-side, pad+(line-side)/2))
 	if hidden <= 0 {
 		return D{Size: size}

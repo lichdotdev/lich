@@ -9,7 +9,7 @@ import (
 )
 
 // homeRoot matches a home directory prefix on Linux, macOS and Windows.
-var homeRoot = regexp.MustCompile(`^(?:/home/[^/]+|/Users/[^/]+|[A-Za-z]:\\Users\\[^\\]+)`)
+var homeRoot = regexp.MustCompile(`^(?:/root\b|/home/[^/]+|/Users/[^/]+|[A-Za-z]:\\Users\\[^\\]+)`)
 
 // displayPath is path as its own machine names it, a server's key left out,
 // with a home directory prefix collapsed to "~", as shells render it.

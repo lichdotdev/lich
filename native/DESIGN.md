@@ -580,9 +580,9 @@ In the dock the bar stands in the 8px margin between the content and the island'
 never pushes the content in. Outside the dock, a scrolling list lays its bar over the rows (`material.Overlay`), never
 beside them: a bar that takes its own width pushes the rows' right edge in, and their hover lands farther from the
 right edge than the left.
-Three exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
-own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
-a count, a channel's thread (`channelsIsland`), whose messages end in their time at the right, and the rail's
+A chat's tool panel (`chatTools.scrolled`) has a margin of its own as the dock does, its popover's 4px padding,
+and its bar stands there. Two exceptions end their rows in facts a bar over them hides, so while their rows
+overflow the bar takes its own column (`material.Occupy`): a channel's thread (`channelsIsland`), whose messages end in their time at the right, and the rail's
 ⋯ menu, whose rows end in a dot or a chevron.
 
 The geometry is shared; the look is not. Every screen lays out on the island's edge, its rows' padding and
@@ -1182,7 +1182,8 @@ never makes the Latest pill show.
   where the chips that open it stand (`panelMotion`, see Motion). It is the provider's own TUI screen for the
   command, drawn as rows, and it has no second screen and no foot.
   **Head:** one line, `toolsHeadH` tall (`Space(8)`): the title in `TextSM` semibold, the screen's tabs beside it
-  as the segmented control with what each holds counted (under it where the two do not fit, `toolsTabsHead`), a
+  as the segmented control with what each holds counted, each as wide as its own words (`fitTabs`; under the
+  title where the two do not fit, `toolsTabsHead`), a
   ghost `SizeXS` sort on Skills, and a ghost `SizeIconXS` × at the end (`toolsClose`, laid over the view, so every
   head keeps `toolsCloseRoom` free). Escape also shuts the panel and no line says so. No count stands beside the
   title; only a workflow's progress does (`toolsHeadTones`).
@@ -1191,17 +1192,25 @@ never makes the Latest pill show.
   (`ui.SwitchSizeSM`). What needs the person stands first, its reason in words ("Needs sign-in" in `ToneWait`, a
   failure's own error in mono `Destructive`, "Connecting…" muted) and the button that mends it in the row (Sign in,
   Reconnect, Trust). The order holds while the panel is open (`raise`): a mended row never moves under a second
-  click. Groups stand under a heading in sentence case, `TextXS` semibold muted, their file in mono beside it
-  (`panelHeading`).
+  click. Groups stand under a heading in sentence case, `TextXS` semibold muted, their file in mono beside it,
+  set off what is over it and close to its own rows (`panelHeading`). A file reads short, under the checkout by
+  its place in it and under a home with `~`, the whole path in its tooltip (`memoryFilePlace`, `pathTip`). A
+  subagent's model reads by its name ("Sonnet"), nothing for the session's own. Hooks that do not run are muted,
+  and why stands under the title, over the list.
+  **The bar** of a list that scrolls stands in the popover's padding (`toolsBarW`), as the dock's does in its
+  margin: it covers nothing and moves nothing.
   **On and off is the switch.** It is drawn only where the provider offers the change, and it shows what the
   backend said: it moves once the call answered and the list was read again, goes back with a toast when refused,
   and takes one click at a time. One nobody may turn (lich's own server, a locked skill, a managed hook) is dim,
   with no hand cursor and the reason in its tooltip.
   **A click or Enter unfolds a row in place** (a skill's row keeps Enter for on and off), on a card (the ghost hover
   fill, a `Border` edge, `RadiusLG`): the row, then its facts as label and value lines in `TextXS`, the label
-  column muted, a file or command in mono, a long error whole and selectable as a code block, and its actions at
+  column muted, a file or command in mono, and its actions at
   the end of the last line, or on their own line where they would leave it less than half the card
-  (`withButtons`). What removes is `VariantDestructive` and stands first. A control in a row never unfolds it.
+  (`withButtons`). It does not repeat what the row's line says: an error or a description stands whole under it
+  only where the line cut it or it is more than one line (`saidWhole`), the error selectable as a code block at
+  `TextXS`. Update is offered only with a newer version to go to. What removes is `VariantDestructive` and stands
+  first. A control in a row never unfolds it.
   A button that leaves once clicked (Trust) stands before the switch, so nothing takes its place under the pointer.
   An add (a rule, a subagent) is a row that unfolds into its fields. Escape folds an unfolded row, then shuts the
   panel.
