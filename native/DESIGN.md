@@ -852,7 +852,9 @@ never makes the Latest pill show.
   a link or a file fills it in the code's ground and takes the hand; a click opens a file in the stage editor at its
   line, a picture on the picture screen, a folder unfolded in the dock's Code tab (`chat_paths.go`). Its right
   click is its own menu (`chat_link_menu.go`): Open, Show in Code and Copy path, the whole path as the checkout's
-  machine reads it; or Open in browser and Copy link. Anything else in code is plain. A `#number` in prose, yours or the agent's, that names an issue
+  machine reads it; or Open in browser and Copy link. Both open under the line
+  of the name pressed, above it where there is no room, and the name stays lit while the menu is open.
+  Anything else in code is plain. A `#number` in prose, yours or the agent's, that names an issue
   or a pull request of the checkout's repository is drawn as the Pulls screen draws its state (`chat_refs.go`):
   the state's glyph in the room before it, the glyph and the number in medium in the state's tone, green open,
   muted draft or not planned, merged purple for a merged pull request and a done issue, destructive for a closed

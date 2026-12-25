@@ -71,6 +71,11 @@ type textSelection struct {
 	// are one point, which gives where the cells stand to each other.
 	press      f32.Point
 	pressStamp time.Duration
+	// menu says whether the menu asked for on menuTarget, a link or a path of
+	// this cell, is still open. It is kept here, what a cell keeps when its
+	// body is written again.
+	menu       func() bool
+	menuTarget int
 }
 
 func (s *textSelection) empty() bool { return s == nil || s.anchor == s.caret }

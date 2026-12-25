@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"io"
 	"strings"
 
@@ -20,12 +21,19 @@ type linkMenu struct {
 	// pointer opens no menu of its own.
 	asked   bool
 	copying string
+	// opened counts the menus asked for, so a name stays lit for its own alone.
+	opened int
 }
 
-func (u *window) openLinkMenu(entries []ui.MenuEntry) {
+// openLinkMenu opens entries under at, the line of the name pressed, and
+// answers whether that menu is still open.
+func (u *window) openLinkMenu(entries []ui.MenuEntry, at image.Rectangle) func() bool {
 	m := &u.linkMenu
 	m.entries, m.asked = entries, true
-	m.state.OpenAtPointer(&u.root)
+	m.opened++
+	opened := m.opened
+	m.state.OpenUnder(at)
+	return func() bool { return m.opened == opened && m.state.Opened() }
 }
 
 func (u *window) copyEntry(label, text string) ui.MenuEntry {
@@ -33,12 +41,12 @@ func (u *window) copyEntry(label, text string) ui.MenuEntry {
 }
 
 // urlMenu is a link's right press, open being what its click runs.
-func (u *window) urlMenu(open func(url string)) func(url string) {
-	return func(url string) {
-		u.openLinkMenu([]ui.MenuEntry{
+func (u *window) urlMenu(open func(url string)) func(string, image.Rectangle) func() bool {
+	return func(url string, at image.Rectangle) func() bool {
+		return u.openLinkMenu([]ui.MenuEntry{
 			{Label: i18n.T("chat.links.openInBrowser"), Icon: icPictureOpen, OnClick: func() { open(url) }},
 			u.copyEntry(i18n.T("chat.links.copyLink"), url),
-		})
+		}, at)
 	}
 }
 

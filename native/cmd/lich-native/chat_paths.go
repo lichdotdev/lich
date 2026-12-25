@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"image"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -128,7 +129,7 @@ func (u *window) chatPaths(p *chatPane, sv sessionView, items int) *markdown.Pat
 		Link:    func(written string) bool { return files != nil && files.links(checkout, written) },
 		Resolve: find,
 		Open:    open,
-		Menu: func(written string) {
+		Menu: func(written string, at image.Rectangle) func() bool {
 			rel, dir := find(written)
 			var entries []ui.MenuEntry
 			if !dir {
@@ -140,7 +141,7 @@ func (u *window) chatPaths(p *chatPane, sv sessionView, items int) *markdown.Pat
 					ui.MenuEntry{Label: i18n.T("chat.links.showInCode"), Icon: icDockCode, OnClick: func() { u.showInCode(sv, rel, dir) }},
 					u.copyEntry(i18n.T("chat.links.copyPath"), ownPath(checkout, rel)))
 			}
-			u.openLinkMenu(entries)
+			return u.openLinkMenu(entries, at)
 		},
 		Shots: func(gtx C, th *ui.Theme, written []string) D { return u.chatShots(gtx, th, p, sv.ID, resolve, written) },
 	}

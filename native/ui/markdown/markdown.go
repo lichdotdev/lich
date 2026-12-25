@@ -102,8 +102,9 @@ type markdownCell struct {
 	// decor is what each span is drawn with besides its text: an underline,
 	// a mark before it.
 	decor []decoration
-	// pointers is the pointer on each span that opens something, by span.
-	pointers []spanPointer
+	// pointers is the pointer on each span that opens something, by span and
+	// by the line it stands on.
+	pointers [][]*spanPointer
 	// tips is the tooltip of each span that opens something.
 	tips  []ui.Tooltip
 	state richtext.InteractiveText

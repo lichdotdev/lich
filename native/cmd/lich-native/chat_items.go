@@ -436,7 +436,7 @@ func chatNothing(C) D { return D{} }
 // time stands still, and a call whose end nobody reported shows none. It is
 // drawn as the card it was opened as when opened is not nil, and its verb at
 // least verbW wide, so a group's targets line up.
-func chatTool(gtx C, th *ui.Theme, _ string, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
+func chatTool(gtx C, th *ui.Theme, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
 	t := it.Tool
 	if t == nil {
 		return D{}

@@ -239,10 +239,13 @@ func drawnText(span richtext.SpanStyle, d decoration) string {
 	return string(runes[d.lead : len(runes)-d.trail])
 }
 
-// spanPointer is whether the pointer is over a span that opens something, and
-// a press on it not yet let go: it opens on the release, unless the press
-// became a selection.
-type spanPointer struct{ over, pressed bool }
+// spanPointer is whether the pointer is over one line of a span that opens
+// something, and a press on it not yet let go: it opens on the release, unless
+// the press became a selection. size is the line's, for its menu to go under.
+type spanPointer struct {
+	over, pressed bool
+	size          image.Point
+}
 
 // opener is what a click on span i runs, nil for a span that opens nothing.
 func (c *markdownCell) opener(i int, l Links) func() {
@@ -260,22 +263,27 @@ func (c *markdownCell) opener(i int, l Links) func() {
 	return nil
 }
 
-// menu hands a right press on span i to its menu.
-func (c *markdownCell) menu(i int, l Links) {
+// menu hands a right press on span i, whose pressed line stands at at in the
+// window, to its menu.
+func (c *markdownCell) menu(i int, l Links, at image.Rectangle) {
+	var open func() bool
 	switch d := c.decor[i]; {
 	case d.url != "" && l.Menu != nil:
-		l.Menu(d.url)
+		open = l.Menu(d.url, at)
 	case d.path != "" && l.Paths != nil && l.Paths.Menu != nil:
-		l.Paths.Menu(d.path + d.line)
+		open = l.Paths.Menu(d.path+d.line, at)
+	}
+	if open != nil && c.sel != nil {
+		c.sel.menu, c.sel.menuTarget = open, c.decor[i].target
 	}
 }
 
 // targetEvents reads the pointer on every span that opens something before any
 // is drawn, so the spans of one link light together, and answers the lit
-// targets.
+// targets: those under the pointer and the one whose menu is open.
 func (c *markdownCell) targetEvents(gtx C, l Links) map[int]bool {
 	if len(c.pointers) != len(c.decor) {
-		c.pointers = make([]spanPointer, len(c.decor))
+		c.pointers = make([][]*spanPointer, len(c.decor))
 		c.tips = make([]ui.Tooltip, len(c.decor))
 	}
 	lit := map[int]bool{}
@@ -284,45 +292,67 @@ func (c *markdownCell) targetEvents(gtx C, l Links) map[int]bool {
 		if open == nil {
 			continue
 		}
-		p := &c.pointers[i]
-		for {
-			ev, ok := gtx.Event(pointer.Filter{Target: p, Kinds: pointer.Enter | pointer.Leave | pointer.Cancel | pointer.Press | pointer.Release})
-			if !ok {
-				break
-			}
-			e, ok := ev.(pointer.Event)
-			if !ok {
-				continue
-			}
-			switch e.Kind {
-			case pointer.Enter:
-				p.over = true
-			case pointer.Leave:
-				p.over = false
-			case pointer.Cancel:
-				p.over, p.pressed = false, false
-			case pointer.Press:
-				p.pressed = e.Buttons == pointer.ButtonPrimary
-				if e.Buttons.Contain(pointer.ButtonSecondary) {
-					c.menu(i, l)
-				}
-			case pointer.Release:
-				if p.pressed && !c.dragged() {
-					open()
-				}
-				p.pressed = false
+		for _, p := range c.pointers[i] {
+			c.pointerEvents(gtx, p, i, l, open)
+			if p.over {
+				lit[c.decor[i].target] = true
 			}
 		}
-		if p.over {
-			lit[c.decor[i].target] = true
+	}
+	if s := c.sel; s != nil && s.menu != nil {
+		if s.menu() {
+			lit[s.menuTarget] = true
+		} else {
+			s.menu = nil
 		}
 	}
 	return lit
 }
 
-// target gives span i, size big, the hand and its tooltip, and draws it lit:
-// a ground under a link or a path, an underline under a #number.
-func (c *markdownCell) target(gtx C, th *ui.Theme, i int, size image.Point, l Links, lit bool) {
+// pointerEvents reads the pointer on p, a line of span i.
+func (c *markdownCell) pointerEvents(gtx C, p *spanPointer, i int, l Links, open func()) {
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: p, Kinds: pointer.Enter | pointer.Leave | pointer.Cancel | pointer.Press | pointer.Release})
+		if !ok {
+			return
+		}
+		e, ok := ev.(pointer.Event)
+		if !ok {
+			continue
+		}
+		switch e.Kind {
+		case pointer.Enter:
+			p.over = true
+		case pointer.Leave:
+			p.over = false
+		case pointer.Cancel:
+			p.over, p.pressed = false, false
+		case pointer.Press:
+			p.pressed = e.Buttons == pointer.ButtonPrimary
+			if e.Buttons.Contain(pointer.ButtonSecondary) {
+				at := e.WindowPosition.Sub(e.Position).Round()
+				c.menu(i, l, image.Rectangle{Min: at, Max: at.Add(p.size)})
+			}
+		case pointer.Release:
+			if p.pressed && !c.dragged() {
+				open()
+			}
+			p.pressed = false
+		}
+	}
+}
+
+// target gives line n of span i, size big, the hand and its tooltip, and draws
+// it lit: a ground under a link or a path, an underline under a #number.
+func (c *markdownCell) target(gtx C, th *ui.Theme, i, n int, size image.Point, l Links, lit bool) {
+	for len(c.pointers[i]) <= n {
+		line := new(spanPointer)
+		c.pointers[i] = append(c.pointers[i], line)
+		// asks for its events in the frame it first stands, not one later
+		c.pointerEvents(gtx, line, i, l, c.opener(i, l))
+	}
+	p := c.pointers[i][n]
+	p.size = size
 	d := c.decor[i]
 	switch {
 	case lit && d.ref > 0:
@@ -333,7 +363,7 @@ func (c *markdownCell) target(gtx C, th *ui.Theme, i int, size image.Point, l Li
 	}
 	func() {
 		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-		event.Op(gtx.Ops, &c.pointers[i])
+		event.Op(gtx.Ops, p)
 		pointer.CursorPointer.Add(gtx.Ops)
 	}()
 	bounds := func(layout.Context) layout.Dimensions { return layout.Dimensions{Size: size} }

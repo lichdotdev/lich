@@ -19,8 +19,9 @@ type Links struct {
 	// Root, when set, is the window the whole address of a link or a path
 	// stands over in a tooltip, and only then is a long address cut.
 	Root *ui.Root
-	// Menu, when set, takes a right press on a link.
-	Menu func(url string)
+	// Menu, when set, takes a right press on a link: at is the line of it
+	// pressed, in the window. The link stays lit while open answers true.
+	Menu func(url string, at image.Rectangle) (open func() bool)
 	// Quote, when set, draws a control for the body's selection while there
 	// is one and no press is still making it, text being what Ctrl+C copies.
 	// The body stands it over the selection's first line, outside its
@@ -41,7 +42,9 @@ type Paths struct {
 	Resolve func(path string) (full string, dir bool)
 	// Open and Menu take the path as written, its :line included: a click and
 	// a right press.
-	Open, Menu func(written string)
+	Open func(written string)
+	// Menu is Links.Menu for a path.
+	Menu func(written string, at image.Rectangle) (open func() bool)
 	// Version is what Link answers from, a comparable value such as the
 	// listing's pointer: a body checks its path marks again when it changes.
 	Version any

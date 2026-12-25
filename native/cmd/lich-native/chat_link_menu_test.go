@@ -37,6 +37,10 @@ func TestAFilesMenuCopiesItsWholePath(t *testing.T) {
 			t.Fatalf("the menu has no %q:\n%s", label, r.drawn())
 		}
 	}
+	// under the line of the name, which it does not cover
+	if popups := u.root.Popups(); len(popups) != 1 || popups[0].Box.Min.Y <= int(at.Y) || popups[0].Box.Min.Y > int(at.Y)+40 {
+		t.Errorf("menu at %v for a press at %v", popups, at)
+	}
 	if r.shows(i18n.T("chat.copy.menu.upToHere")) {
 		t.Errorf("the message's menu opened too:\n%s", r.drawn())
 	}

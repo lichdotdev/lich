@@ -122,7 +122,7 @@ func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 	}
 	style := styledtext.Text(th.Shaper, spans...)
 	style.LineHeight, style.LineHeightScale = c.lineSize(), c.lineHeightScale()
-	marked := -1
+	marked, last, line := -1, -1, 0
 	style.Layout(gtx, func(gtx layout.Context, i int, dims layout.Dimensions) {
 		if dims.Size.X == 0 || dims.Size.Y == 0 {
 			return
@@ -135,8 +135,13 @@ func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 			return
 		}
 		d := c.decor[i]
+		if i != last {
+			last, line = i, 0
+		} else {
+			line++
+		}
 		if c.opener(i, l) != nil {
-			c.target(gtx, th, i, dims.Size, l, lit[d.target])
+			c.target(gtx, th, i, line, dims.Size, l, lit[d.target])
 		}
 		// a span that wraps is called once per line; its mark belongs to the first
 		if d.icon != nil && marked != i {
