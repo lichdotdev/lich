@@ -183,8 +183,8 @@ func TestCostOffShowsTheReportByItsTokens(t *testing.T) {
 		usageByBot:      {"Forge", "Atlas"},
 	} {
 		r, act := usageFrames(t, tab, report)
-		if !r.shows("TOKENS") || r.shows("COST") {
-			t.Errorf("tab %d heads tokens %v and cost %v, want tokens alone", tab, r.shows("TOKENS"), r.shows("COST"))
+		if !r.usageHeads("Tokens") || r.usageHeads("Cost") {
+			t.Errorf("tab %d heads tokens %v and cost %v, want tokens alone", tab, r.usageHeads("Tokens"), r.usageHeads("Cost"))
 		}
 		if strings.Contains(r.drawn(), "$") {
 			t.Errorf("tab %d shows money:\n%s", tab, r.drawn())
@@ -282,8 +282,8 @@ func TestNothingPricedShowsTheReportByItsTokens(t *testing.T) {
 		usageByBot:      {"Forge", "Atlas"},
 	} {
 		r, _ := usageFrames(t, tab, report)
-		if !r.shows("TOKENS") || r.shows("COST") {
-			t.Errorf("tab %d heads tokens %v and cost %v, want tokens alone", tab, r.shows("TOKENS"), r.shows("COST"))
+		if !r.usageHeads("Tokens") || r.usageHeads("Cost") {
+			t.Errorf("tab %d heads tokens %v and cost %v, want tokens alone", tab, r.usageHeads("Tokens"), r.usageHeads("Cost"))
 		}
 		if strings.Contains(r.drawn(), "$") {
 			t.Errorf("tab %d shows money:\n%s", tab, r.drawn())
@@ -311,7 +311,7 @@ func TestAnyCostKeepsTheCostOnScreen(t *testing.T) {
 		t.Errorf("weight = %v, want the cost", got)
 	}
 	r, _ := usageFrames(t, usageByBot, report)
-	if !r.shows("COST") || !r.shows("$0.02") {
+	if !r.usageHeads("Cost") || !r.shows("$0.02") {
 		t.Errorf("the cost is not on screen:\n%s", r.drawn())
 	}
 	if a, b := r.glyph(t, "dear").Y, r.glyph(t, "busy").Y; a >= b {
@@ -389,10 +389,10 @@ func TestANarrowUsageKeepsNamesAndPlans(t *testing.T) {
 	r := newFrameRig(image.Pt(600, 1000), func(gtx C, th *ui.Theme) { s.body(gtx, th, read, in) })
 	r.frame()
 	writeShot(t, r, "usage-narrow.png")
-	if !r.shows("claude") || !r.shows("PLANS") {
+	if !r.shows("claude") || !r.shows("Plans") {
 		t.Fatalf("a narrow body drew %s", r.drawn())
 	}
-	if plans, row := r.glyph(t, "PLANS"), r.glyph(t, "claude"); plans.Y <= row.Y {
+	if plans, row := r.glyph(t, "Plans"), r.glyph(t, "claude"); plans.Y <= row.Y {
 		t.Errorf("the plans at %v are not under the table's first row at %v", plans, row)
 	}
 }
@@ -426,7 +426,7 @@ func TestANarrowUsageStacksThePlansWhileItReads(t *testing.T) {
 	r := newFrameRig(image.Pt(600, 900), func(gtx C, th *ui.Theme) { s.body(gtx, th, usageRead{}, in) })
 	r.frame()
 	writeShot(t, r, "usage-loading-narrow.png")
-	plans, tabs := r.glyph(t, "PLANS"), r.glyph(t, i18n.T("usage.tab.provider"))
+	plans, tabs := r.glyph(t, "Plans"), r.glyph(t, i18n.T("usage.tab.provider"))
 	if plans.Y <= tabs.Y || plans.X > tabs.X {
 		t.Errorf("the plans at %v are not under the tabs at %v", plans, tabs)
 	}
@@ -474,7 +474,7 @@ func TestThePlansStayPutOnAnEmptyPeriod(t *testing.T) {
 		s.read = usageRead{loaded: true, report: api.UsageReport{Total: api.UsageFigures{Sessions: sessions}}}
 		r := newFrameRig(image.Pt(1150, 850), func(gtx C, th *ui.Theme) { s.layout(gtx, th, in) })
 		r.frame()
-		return r.glyph(t, "PLANS"), r.glyph(t, "Session · 5h")
+		return r.glyph(t, "Plans"), r.glyph(t, "Session · 5h")
 	}
 	counted, gauge := at(1)
 	if empty, _ := at(0); empty != counted {

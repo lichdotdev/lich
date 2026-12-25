@@ -76,7 +76,7 @@ func usageStack(blocks []layout.Widget) layout.Widget {
 }
 
 // windowBlock is one window: its name with the share spent at the right, the
-// segmented bar, the provider's lock reason when it gave one, when it resets
+// bar, the provider's lock reason when it gave one, when it resets
 // and, when the pace so far empties it first, when it runs out.
 func windowBlock(th *ui.Theme, g quotaGauge) layout.Widget {
 	bar := contextBarColor(th, g.Percent)
@@ -85,7 +85,7 @@ func windowBlock(th *ui.Theme, g quotaGauge) layout.Widget {
 	}
 	parts := []layout.Widget{
 		tipHead(th, g.Label, g.Reading),
-		func(gtx C) D { return th.SegmentedBar(gtx, g.Percent, contextSegments, bar) },
+		func(gtx C) D { return th.GaugeBar(gtx, g.Percent, bar) },
 	}
 	if g.Locked != "" {
 		parts = append(parts, para(th.Text(ui.TextXS, g.Locked).In(th.Destructive)).Layout)
@@ -102,18 +102,26 @@ func windowBlock(th *ui.Theme, g quotaGauge) layout.Widget {
 // extraBlock is the spend past the plan: what is spent against the monthly cap
 // at the right of its name, and a bar only when there is a cap to fill.
 func extraBlock(th *ui.Theme, e backend.QuotaExtra, l i18n.Locale) layout.Widget {
-	used := formatMoney(e.Used, e.Decimals, e.Currency, l)
-	reading := i18n.T("shell.planQuota.extraNoLimit", i18n.Args{"used": used})
-	parts := []layout.Widget{nil}
-	if e.Limit != nil {
-		reading = i18n.T("shell.planQuota.extraOf", i18n.Args{"used": used, "limit": formatMoney(*e.Limit, e.Decimals, e.Currency, l)})
-	}
-	parts[0] = tipHead(th, i18n.T("shell.planQuota.extraUsage"), reading)
-	if e.Limit != nil && *e.Limit > 0 {
-		percent := int(min((e.Used*100+*e.Limit/2) / *e.Limit, 100))
-		parts = append(parts, func(gtx C) D { return th.SegmentedBar(gtx, percent, contextSegments, contextBarColor(th, percent)) })
+	reading, percent := extraReading(e, l)
+	parts := []layout.Widget{tipHead(th, i18n.T("shell.planQuota.extraUsage"), reading)}
+	if percent >= 0 {
+		parts = append(parts, func(gtx C) D { return th.GaugeBar(gtx, percent, contextBarColor(th, percent)) })
 	}
 	return ui.Stack(usageLineGap, parts...)
+}
+
+// extraReading is extra usage's money and its share of the limit, -1 with no
+// limit to take a share of.
+func extraReading(e backend.QuotaExtra, l i18n.Locale) (string, int) {
+	used := formatMoney(e.Used, e.Decimals, e.Currency, l)
+	if e.Limit == nil {
+		return i18n.T("shell.planQuota.extraNoLimit", i18n.Args{"used": used}), -1
+	}
+	reading := i18n.T("shell.planQuota.extraOf", i18n.Args{"used": used, "limit": formatMoney(*e.Limit, e.Decimals, e.Currency, l)})
+	if *e.Limit <= 0 {
+		return reading, -1
+	}
+	return reading, int(min((e.Used*100+*e.Limit/2) / *e.Limit, 100))
 }
 
 // liveResets are the grants with resets left that have not lapsed at now. The

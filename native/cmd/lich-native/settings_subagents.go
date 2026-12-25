@@ -33,6 +33,7 @@ type subagentSettings struct {
 	switches map[string]*ui.SwitchState
 	tips     map[string]*ui.Tooltip
 	back     ui.Clickable
+	backTip  ui.Tooltip
 }
 
 func (u *subagentSettings) init() {
@@ -88,7 +89,11 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 // subtitled is the line under the pane header saying what its page decides.
 func subtitled(th *ui.Theme, subtitle string) layout.Widget {
 	return func(gtx C) D {
-		return bodyInset(ui.Space(3)).Layout(gtx, th.Text(ui.TextXS, subtitle).Muted().Wrapped().Layout)
+		return bodyInset(rowPadY).Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(blockDescMaxW))
+			gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
+			return th.Text(ui.TextXS, subtitle).Muted().Wrapped().Layout(gtx)
+		})
 	}
 }
 
@@ -116,18 +121,19 @@ func (s *settingsScreen) subagentListRow(gtx C, th *ui.Theme, p providerInfo, c 
 		layout.Stacked(func(gtx C) D {
 			text := func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
-					layout.Rigid(th.Text(ui.TextXS, subagentDetail(c, p.name)).Muted().Layout),
+					layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Wrapped().Layout),
+					layout.Rigid(layout.Spacer{Height: rowLineGap}.Layout),
+					layout.Rigid(th.Text(ui.TextXS, subagentDetail(c, p.name)).Muted().Wrapped().Layout),
 				)
 			}
-			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: rowPadX, Right: rowPadX, Top: rowPadY, Bottom: rowPadY}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
 					ui.Gap(2),
 					layout.Flexed(1, text),
 					ui.Gap(2),
 					layout.Rigid(th.Switch(sw).Layout),
-					layout.Rigid(layout.Spacer{Width: providerChevronGap}.Layout),
+					layout.Rigid(layout.Spacer{Width: providerGap}.Layout),
 					layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Dim()) }),
 				)
 			})
@@ -208,11 +214,11 @@ func subagentAlsoText(id string) (name, detail string) {
 	return id, ""
 }
 
-// subagentProviderRows is a provider's page: the way back, its mark, name and
-// cards switch, the line saying what its cards are, and, while they are on,
-// what one can also bring.
+// subagentProviderRows is a provider's page under its header: the line saying
+// what its cards are and, while they are on, what one can also bring.
 func (s *settingsScreen) subagentProviderRows(th *ui.Theme, sec settingsSection, p providerInfo, c api.SubagentCardProvider) []layout.Widget {
-	rows := []layout.Widget{s.subagentBack(th, sec), s.subagentTitle(th, p, c)}
+	s.detailHead = s.subagentTitle(th, sec, p, c)
+	rows := []layout.Widget{subtitled(th, subagentSubtitle(c, p.name))}
 	if !c.Cards || !c.Lean {
 		return rows
 	}
@@ -263,9 +269,9 @@ func subagentGroupHeading(th *ui.Theme, kind string, items []api.SubagentCardIte
 		}
 		count = i18n.T("settings.subagentsSettings.onOf", i18n.Args{"on": on, "count": len(items)})
 	}
-	inset := layout.Inset{Left: rowPadX, Top: groupGapAbove, Bottom: groupGapBelow}
+	inset := layout.Inset{Left: rowPadX, Top: groupAbove, Bottom: groupBelow}
 	if first {
-		inset.Top = 0
+		inset.Top = groupAboveFirst
 	}
 	return func(gtx C) D {
 		return inset.Layout(gtx, func(gtx C) D {
@@ -311,57 +317,28 @@ func (s *settingsScreen) subagentItemRow(gtx C, th *ui.Theme, provider string, i
 	return th.Tooltip(s.root, u.tipOf(provider+"/"+it.ID), i18n.T("settings.subagentsSettings.mcpCost")).Layout(gtx, draw)
 }
 
-// subagentBack is the way back to the list.
-func (s *settingsScreen) subagentBack(th *ui.Theme, sec settingsSection) layout.Widget {
+// subagentTitle is a provider's page header: the way back, its mark, name and
+// cards switch.
+func (s *settingsScreen) subagentTitle(th *ui.Theme, sec settingsSection, p providerInfo, c api.SubagentCardProvider) layout.Widget {
 	u := &s.subagents
 	return func(gtx C) D {
 		if u.back.Clicked(gtx) {
 			u.open = ""
 			s.invalidate()
 		}
-		return bodyInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
-			return u.back.Layout(gtx, func(gtx C) D {
-				ink := th.MutedForeground
-				if u.back.Hovered() {
-					ink = th.Foreground
-				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return icProviderBack.Layout(gtx, ui.Space(3.5), ink) }),
-					ui.Gap(1),
-					layout.Rigid(th.Text(ui.TextXS, sec.label()).In(ink).Layout),
-				)
-			})
-		})
-	}
-}
-
-// subagentTitle is the provider's mark, name and cards switch, over the line
-// that says what its cards are now.
-func (s *settingsScreen) subagentTitle(th *ui.Theme, p providerInfo, c api.SubagentCardProvider) layout.Widget {
-	u := &s.subagents
-	title := func(gtx C) D {
 		sw := s.cardsSwitch(gtx, p.id, c.Cards)
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return bodyInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
-				ui.Gap(2),
-				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.SemiBold).Layout),
-				layout.Flexed(1, func(gtx C) D { return D{Size: gtx.Constraints.Min} }),
-				layout.Rigid(func(gtx C) D {
-					// the switch says whether cards are on; its name is its tooltip
-					return th.Tooltip(s.root, u.tipOf(p.id), i18n.T("settings.subagentsSettings.cardsSwitch")).Layout(gtx, th.Switch(sw).Layout)
-				}),
-			)
-		})
-	}
-	return func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(title),
+		return s.detailHeader(gtx, th, &u.back, &u.backTip, sec.label(), append(append([]layout.FlexChild{
+			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
+			ui.Gap(2),
+			layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.SemiBold).Layout),
+			ui.Gap(2),
+		}, s.headerScope(th)...),
+			ui.FlexSpace(),
 			layout.Rigid(func(gtx C) D {
-				return bodyInset(ui.Space(3)).Layout(gtx, th.Text(ui.TextXS, subagentSubtitle(c, p.name)).Muted().Wrapped().Layout)
+				// the switch says whether cards are on; its name is its tooltip
+				return th.Tooltip(s.root, u.tipOf(p.id), i18n.T("settings.subagentsSettings.cardsSwitch")).Layout(gtx, th.Switch(sw).Layout)
 			}),
-		)
+		)...)
 	}
 }
 

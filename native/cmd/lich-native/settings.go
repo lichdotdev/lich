@@ -16,7 +16,6 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/fonts"
 	"github.com/lichdotdev/lich/native/gioterm"
@@ -28,8 +27,6 @@ const (
 	settingsSectionKey   = "lich.settings.section"
 	settingsLitFor       = 2 * time.Second
 	settingsLitFadingFor = 700 * time.Millisecond // SettingBlock's duration-700
-	// settingsDescCh is the description's max-w-[62ch], a ch taken as 0.6em.
-	settingsDescCh = 62
 )
 
 // The island's geometry, from gockup's DS · Settings.
@@ -95,6 +92,10 @@ type settingsScreen struct {
 	resets      map[string]*ui.Clickable
 	// openGlobal is the pane foot's way to the rows a project cannot change.
 	openGlobal ui.Clickable
+	// detailHead is the header of the detail page the frame's rows are of,
+	// nil on a section's own page.
+	detailHead layout.Widget
+	scopeTip   ui.Tooltip
 	// lit is the row the search sent the user to, lit until litUntil.
 	lit      string
 	litUntil time.Time
@@ -345,48 +346,24 @@ func (s *settingsScreen) paneLayout(gtx C, th *ui.Theme, values scopedValues) D 
 	sec := s.shown()
 	rows := s.paneRows(sec, th, values)
 	list := func(gtx C) D {
-		// A detail page's way back stands where the other pages' title does; the
-		// header already leaves its own room under it.
-		var top unit.Dp
-		switch {
-		case s.onDetailPage(sec):
-			top = ui.Space(2)
-		}
-		return layout.Inset{Left: settingsPanePadX, Top: top, Bottom: settingsPanePadY}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Left: settingsPanePadX, Bottom: settingsPanePadY}.Layout(gtx, func(gtx C) D {
 			return paneScroll(th, &s.pane).Layout(gtx, len(rows), func(gtx C, i int) D {
 				return layout.Inset{Right: settingsPanePadX}.Layout(gtx, func(gtx C) D { return s.readingColumn(gtx, rows[i]) })
 			})
 		})
 	}
-	if s.onDetailPage(sec) {
-		return list(gtx)
-	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(s.paneHeader(th, sec)),
+		layout.Rigid(headerColumn(s.paneHeader(th, sec))),
 		layout.Flexed(1, list),
 	)
 }
 
-// onDetailPage is whether the pane shows one provider's, one library item's or
-// one provider's subagents page.
-func (s *settingsScreen) onDetailPage(sec settingsSection) bool {
-	switch sec.id {
-	case sectionProviders:
-		_, ok := s.providerScreen()
-		return ok
-	case sectionSkills, sectionMCP:
-		return s.library.open[libraryKind(sec.id)] != ""
-	case sectionPlugins:
-		return s.library.open[api.LibraryPluginKind] != ""
-	case sectionSubagents:
-		return s.subagents.open != ""
-	}
-	return false
-}
-
-// paneHeader is the section's title line with the section's own action.
+// paneHeader is the pane's one header line: a detail page's way back, else the
+// section's title with its own action.
 func (s *settingsScreen) paneHeader(th *ui.Theme, sec settingsSection) layout.Widget {
 	switch {
+	case s.detailHead != nil:
+		return s.detailHead
 	case sec.id == sectionServers && s.serverHeader != nil:
 		return s.serverHeader(th)
 	}
@@ -404,11 +381,7 @@ func paneScroll(th *ui.Theme, state *widget.List) ui.ListStyle {
 // paneRows are the pane's list children: the header lines, then each row.
 func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scopedValues) []layout.Widget {
 	var rows []layout.Widget
-	if s.scope != "" {
-		rows = append(rows, func(gtx C) D {
-			return bodyInset(ui.Space(3)).Layout(gtx, func(gtx C) D { return s.scopePill(gtx, th) })
-		})
-	}
+	s.detailHead = nil
 	if sec.id == sectionSkills || sec.id == sectionMCP || sec.id == sectionPlugins {
 		return append(rows, s.libraryPaneRows(th, sec)...)
 	}
@@ -419,11 +392,11 @@ func (s *settingsScreen) paneRows(sec settingsSection, th *ui.Theme, values scop
 		return append(rows, s.serverRows(th)...)
 	}
 	if p, ok := s.providerScreen(); ok && sec.id == sectionProviders {
-		rows = append(rows, s.providerHeader(th, p)...)
+		s.detailHead = s.providerHeader(th, p)
 	}
 	if desc, ok := s.footerDescription(sec); ok {
 		rows = append(rows, func(gtx C) D {
-			return bodyInset(ui.Space(3)).Layout(gtx, th.Text(ui.TextXS, desc).Muted().Layout)
+			return bodyInset(rowPadY).Layout(gtx, th.Text(ui.TextXS, desc).Muted().Layout)
 		})
 	}
 	if sec.id == sectionServices {
@@ -485,7 +458,7 @@ func (s *settingsScreen) globalElsewhere(th *ui.Theme, all bool) layout.Widget {
 			s.scope = serverScope(backend.ServerOf(s.scope))
 			s.invalidate() // the rows above were laid out in the project's scope
 		}
-		return layout.Inset{Top: ui.Space(6)}.Layout(gtx, func(gtx C) D {
+		return layout.Inset{Top: groupAbove}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
 					return layout.Inset{Left: rowPadX, Right: rowPadX}.Layout(gtx, func(gtx C) D {
@@ -493,7 +466,7 @@ func (s *settingsScreen) globalElsewhere(th *ui.Theme, all bool) layout.Widget {
 						if reachable {
 							children = append(children, layout.Rigid(layout.Spacer{Width: rowGap}.Layout), layout.Rigid(func(gtx C) D {
 								b := th.Button(&s.openGlobal, i18n.T("settings.settingsRow.openGlobal"))
-								b.Variant, b.Size = ui.VariantOutline, ui.SizeSM
+								b.Variant, b.Size = ui.VariantSecondary, ui.SizeSM
 								return b.Layout(gtx)
 							}))
 						}
@@ -562,12 +535,27 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 	return r.layout(gtx, th, first, control)
 }
 
-// scopePill is the pane's pill naming the project or server whose scope is
+// scopePill is the header's pill naming the project or server whose scope is
 // open.
 func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
 	name := scopeTitle(s.scopeOf())
-	// A pill has no box, so side padding would only indent it off the title.
-	return th.Pill(th.Text(ui.TextXS, name).Muted().Weight(font.Medium).Layout, 0, 0).Layout(gtx)
+	label := th.Text(ui.TextXS, name).Muted().Weight(font.Medium)
+	natural := gtx.Disabled()
+	natural.Constraints = layout.Constraints{Max: image.Pt(unbounded, gtx.Constraints.Max.Y)}
+	whole := ""
+	if record(natural, label.Layout).size.X > gtx.Dp(scopePillNameMaxW) {
+		whole = name
+		label = label.Truncated()
+	}
+	return th.Tooltip(s.root, &s.scopeTip, whole).Layout(gtx, func(gtx C) D {
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, th.Accent, scopePillRadius) },
+			th.Pill(func(gtx C) D {
+				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(scopePillNameMaxW))
+				return label.Layout(gtx)
+			}, ui.Space(2), ui.Space(2)).Layout,
+		)
+	})
 }
 
 func settingsProjectsOf(tabs []projectTab) []settingsProject {

@@ -14,7 +14,7 @@ import (
 // vcsActiveAccountID is the stored value of no override.
 const vcsActiveAccountID = ""
 
-// vcsPickerWidth is the SelectTrigger's w-72.
+// vcsPickerWidth is the width of Pulls' account select.
 var vcsPickerWidth = ui.Space(72)
 
 // vcsAccountBlock is VersionControlSettings: the project's checkout, the
@@ -147,7 +147,7 @@ func (s *settingsScreen) vcsPicker(gtx C, th *ui.Theme, project, stored string, 
 	if stored != "" {
 		label = accountLabel(stored, options)
 	}
-	pop := th.DropdownPanel(s.root, &v.picker, vcsPickerWidth, func(gtx C, th *ui.Theme) D {
+	pop := th.DropdownPanel(s.root, &v.picker, settingsSelectW, func(gtx C, th *ui.Theme) D {
 		rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
 			return s.vcsOption(gtx, th, project, vcsActiveAccountID, i18n.T("settings.versionControlSettings.activeAccount"), stored == "")
 		})}
@@ -158,7 +158,7 @@ func (s *settingsScreen) vcsPicker(gtx C, th *ui.Theme, project, stored string, 
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	})
-	return pop.Layout(gtx, th.SelectTrigger(label, vcsPickerWidth).Layout)
+	return pop.Layout(gtx, settingsSelect(th, label).Layout)
 }
 
 // vcsOption is one SelectItem, checked when chosen; picking it stores it and

@@ -200,7 +200,7 @@ func accountState(st *vcsToolState, accounts []string, signIn string) {
 }
 
 var (
-	vcsTileSize = ui.Space(9) // the mark's square, 36px
+	vcsTileSize = ui.Space(9) // the mark's square
 	vcsMarkSize = ui.Space(4)
 	vcsRowGap   = ui.Space(3)
 	// vcsUnderInset lines what goes under a row up with its text, past the
@@ -247,7 +247,7 @@ func (s *settingsScreen) vcsToolLine(gtx C, th *ui.Theme, t vcsTool, st vcsToolS
 		s.openExternal(t.url)
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Top: rowPadY, Bottom: rowPadY}.Layout(gtx, func(gtx C) D {
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D { return vcsTile(gtx, th, t) }),
 			layout.Rigid(layout.Spacer{Width: vcsRowGap}.Layout),
@@ -288,7 +288,7 @@ func vcsToolText(gtx C, th *ui.Theme, t vcsTool, st vcsToolState) D {
 		case vcsToneMissing:
 			text = text.In(th.Destructive)
 		}
-		children = append(children, ui.VGap(0.5), layout.Rigid(text.Layout))
+		children = append(children, layout.Rigid(text.Layout))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
@@ -314,7 +314,7 @@ func (s *settingsScreen) vcsToolActions(th *ui.Theme, t vcsTool, st vcsToolState
 		return []layout.FlexChild{
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return icVcsReady.Layout(gtx, ui.Space(4), th.TonePass) }),
-			ui.Gap(1),
+			ui.Gap(4),
 			layout.Rigid(func(gtx C) D { return s.vcsMoreMenu(gtx, th, t, st, m) }),
 		}
 	}
@@ -338,7 +338,7 @@ func (s *settingsScreen) vcsMoreMenu(gtx C, th *ui.Theme, t vcsTool, st vcsToolS
 	entries = append(entries, ui.MenuEntry{Label: i18n.T("settings.vcsToolsSetting.openSite"), Icon: icVcsExternal, OnClick: func() { s.openExternal(t.url) }})
 	return th.DropdownMenu(s.root, &m.menu, entries).Layout(gtx, func(gtx C) D {
 		b := th.Button(&m.button, "")
-		b.Icon, b.Variant, b.Size = icExtensionMore, ui.VariantGhost, ui.SizeIconXS
+		b.Icon, b.Variant, b.Size = icExtensionMore, ui.VariantGhost, ui.SizeIconSM
 		return b.Layout(gtx)
 	})
 }
@@ -362,7 +362,9 @@ func (s *settingsScreen) identityFields(gtx C, th *ui.Theme) D {
 		v.saveIdentity(s)
 	}
 	field := func(ed *widget.Editor, key string) layout.FlexChild {
-		return layout.Flexed(1, th.Input(ed, i18n.T(key)).Layout)
+		in := th.Input(ed, i18n.T(key))
+		in.Height = settingsControlH
+		return layout.Flexed(1, in.Layout)
 	}
 	return layout.Inset{Left: vcsUnderInset, Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

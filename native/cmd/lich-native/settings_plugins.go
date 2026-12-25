@@ -113,8 +113,7 @@ func (s *settingsScreen) lichPluginRow(gtx C, th *ui.Theme, p api.LibraryPlugin)
 		version = "v" + p.Version
 	}
 	brings := i18n.T("settings.librarySettings.pluginBrings", i18n.Args{"hooks": p.Hooks, "skills": p.Skills, "mcp": p.MCP})
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Inset{Left: rowPadX, Right: rowPadX, Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+	return libraryLine(gtx, settingsListRowH, 0, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(th.Text(ui.TextSM, "lich").Weight(font.Medium).Layout),
 			ui.Gap(2),

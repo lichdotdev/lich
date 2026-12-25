@@ -20,7 +20,6 @@ var (
 	profilePickerW   = ui.Space(56)
 	profileAvatarRow = ui.Space(7)
 	profileAvatarSel = ui.Space(5)
-	profileRowPadY   = ui.Space(2)
 	icProfileMore    = icons.Lucide("ellipsis")
 	icProfileLogIn   = icons.Lucide("log-in")
 	icProfileCopy    = icons.Lucide("copy")
@@ -92,7 +91,7 @@ func (s *settingsScreen) profilePickerRow(gtx C, th *ui.Theme, c *profileSetting
 			return picker(gtx)
 		}
 		in := th.Button(&c.pickLogin, i18n.T("settings.settingsProfilesView.logIn"))
-		in.Variant, in.Size = ui.VariantOutline, ui.SizeSM
+		in.Variant, in.Size = ui.VariantSecondary, ui.SizeSM
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(in.Layout), ui.Gap(2), layout.Rigid(picker))
 	})
 }
@@ -107,7 +106,7 @@ func (s *settingsScreen) scopeLogin(c *profileSettings, shown string) (backend.P
 
 func (s *settingsScreen) profilePicker(gtx C, th *ui.Theme, c *profileSettings, shown string) D {
 	list, _ := c.book.snapshot()
-	pop := th.DropdownPanel(s.root, &c.picker, profilePickerW, func(gtx C, th *ui.Theme) D {
+	pop := th.DropdownPanel(s.root, &c.picker, settingsSelectW, func(gtx C, th *ui.Theme) D {
 		var rows []layout.FlexChild
 		for _, p := range list {
 			rows = append(rows, layout.Rigid(func(gtx C) D { return s.profileOption(gtx, th, c, p, p.Slug == shown) }))
@@ -116,7 +115,7 @@ func (s *settingsScreen) profilePicker(gtx C, th *ui.Theme, c *profileSettings, 
 	})
 	name := c.book.nameOf(shown)
 	lead := func(gtx C) D { return profileAvatar(gtx, th, c.book.look(shown), profileAvatarSel) }
-	trigger := th.SelectTrigger(name, profilePickerW)
+	trigger := settingsSelect(th, name)
 	trigger.Lead = lead
 	return pop.Layout(gtx, trigger.Layout)
 }
@@ -229,13 +228,17 @@ func (s *settingsScreen) profileListRow(gtx C, th *ui.Theme, c *profileSettings,
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D { return profileAvatar(gtx, th, c.book.look(p.Slug), profileAvatarRow) }),
-			ui.Gap(3),
-			layout.Flexed(1, func(gtx C) D { return profileText(gtx, th, c.provider, p, profilePrefSummary(c, m, cols, p.Slug)) }),
+			ui.Gap(2),
+			layout.Flexed(1, func(gtx C) D {
+				// Its own height, so the row centres it.
+				gtx.Constraints.Min.Y = 0
+				return profileText(gtx, th, c.provider, p, profilePrefSummary(c, m, cols, p.Slug))
+			}),
 			ui.Gap(2),
 		}
 		if !p.LoggedIn {
 			in := th.Button(&st.login, i18n.T("settings.settingsProfilesView.logIn"))
-			in.Variant, in.Size = ui.VariantOutline, ui.SizeSM
+			in.Variant, in.Size = ui.VariantSecondary, ui.SizeSM
 			children = append(children, layout.Rigid(in.Layout))
 		}
 		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
@@ -244,8 +247,8 @@ func (s *settingsScreen) profileListRow(gtx C, th *ui.Theme, c *profileSettings,
 			}
 			return s.profileMenu(gtx, th, c, m, len(cols) > 0, p, st)
 		}))
-		d := layout.Inset{Top: profileRowPadY, Bottom: profileRowPadY}.Layout(gtx,
-			func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...) })
+		gtx.Constraints.Min.Y = gtx.Dp(settingsCardRowH)
+		d := layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 		// Over the row, passing the pointer on: under it, the ⋯ would take the
 		// hover away from the row that draws it, every frame.
 		area := clip.Rect{Max: d.Size}.Push(gtx.Ops)
@@ -278,6 +281,7 @@ func profileText(gtx C, th *ui.Theme, prov profileProvider, p backend.Profile, p
 	}
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, name...) }),
+		layout.Rigid(layout.Spacer{Height: rowLineGap}.Layout),
 		layout.Rigid(func(gtx C) D { return profileStatusLine(gtx, th, prov, p, prefs) }),
 	}
 	if len(p.Copied) > 0 {

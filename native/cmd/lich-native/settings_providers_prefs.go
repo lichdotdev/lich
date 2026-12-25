@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"gioui.org/layout"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -161,17 +160,17 @@ func (s *settingsScreen) chatPrefRow(gtx C, th *ui.Theme, values scopedValues, m
 	}
 	pick := func(id string) { s.writeProviderKey(key, s.scope, id, nil) }
 	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D {
-		return s.chatPrefSelect(gtx, th, pk, choices, current, chatPrefLabel(choices, shown, p.name), defaultLabel, providerTriggerW, pick)
+		return s.chatPrefSelect(gtx, th, pk, choices, current, defaultLabel, settingsSelect(th, chatPrefLabel(choices, shown, p.name)), pick)
 	})
 }
 
-// chatPrefSelect is the trigger reading label and its list, the first item
+// chatPrefSelect is the trigger and its list, the first item
 // defaultLabel, which picks no value.
-func (s *settingsScreen) chatPrefSelect(gtx C, th *ui.Theme, pk *chatPrefPicker, choices []api.ChatChoice, current, label, defaultLabel string, w unit.Dp, pick func(id string)) D {
-	pop := th.DropdownPanel(s.root, &pk.panel, w, func(gtx C, th *ui.Theme) D {
+func (s *settingsScreen) chatPrefSelect(gtx C, th *ui.Theme, pk *chatPrefPicker, choices []api.ChatChoice, current, defaultLabel string, trigger ui.SelectTriggerStyle, pick func(id string)) D {
+	pop := th.DropdownPanel(s.root, &pk.panel, trigger.Width, func(gtx C, th *ui.Theme) D {
 		return s.chatPrefPanel(gtx, th, pk, choices, current, defaultLabel, pick)
 	})
-	return pop.Layout(gtx, th.SelectTrigger(label, w).Layout)
+	return pop.Layout(gtx, trigger.Layout)
 }
 
 // chatPrefPanel is the list, with a search field over a long one.

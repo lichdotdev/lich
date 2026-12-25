@@ -28,7 +28,7 @@ func (u *window) newBotTab() *botTab {
 			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
 		},
 		session:  u.model.sessionViewOf,
-		channels: u.model.channels.withMember, thread: u.model.channels.thread, readThread: u.readThread, seatOf: u.model.channels.seatOf,
+		channels: u.model.channels.withMember, looks: u.model.looksOf, thread: u.model.channels.thread, readThread: u.readThread, seatOf: u.model.channels.seatOf,
 		open: u.openSession, rename: func(id, name string) { go renameSession(u.ctx, u.client, u.toaster.Show, id, name) }, newBot: u.newBotHere, nextLook: u.nextLook, openMCPSettings: u.showMCPSettings, libraryReads: u.model.library.generation, providers: u.model.providers, logins: u.model.loggedIn,
 		codeFont: u.codeFontOf, md: markdown.Cache{},
 		link:   func(url string) { openLink(u.client, func(t ui.Toast) { u.toaster.Show(t) }, url) },

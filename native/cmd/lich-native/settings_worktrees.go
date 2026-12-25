@@ -32,7 +32,6 @@ const (
 // A row's height, and its columns after the box: the name and the size, the
 // state taking the rest.
 var (
-	worktreeRowHeight = ui.RowHeight
 	worktreeNameWidth = ui.Space(50)
 	worktreeSizeWidth = ui.Space(16)
 	worktreeBarWidth  = ui.Space(11)
@@ -169,7 +168,7 @@ func (s *settingsScreen) worktreesHeading(gtx C, th *ui.Theme) D {
 	b := th.Button(&p.remove, label)
 	b.Variant, b.Size, b.Disabled = ui.VariantDestructive, ui.SizeSM, count == 0 || p.reading.Load()
 	title := th.SectionHeading(i18n.T("settings.worktrees.title"))
-	return layout.Inset{Left: rowPadX, Right: rowPadX, Top: groupGapAbove, Bottom: groupGapBelow}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: rowPadX, Right: rowPadX, Top: groupAbove, Bottom: groupBelow}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Flexed(1, title.Layout), layout.Rigid(b.Layout))
 	})
 }
@@ -216,7 +215,7 @@ func (s *settingsScreen) worktreeRow(gtx C, th *ui.Theme, wt api.WorktreeFacts, 
 // worktreeColumns lays a row's pieces out, loaded or not, so nothing moves when
 // the list arrives.
 func worktreeColumns(gtx C, box, name, state, size layout.Widget) D {
-	h := gtx.Dp(worktreeRowHeight)
+	h := gtx.Dp(settingsListRowH)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 	return layout.Inset{Left: rowPadX, Right: rowPadX}.Layout(gtx, func(gtx C) D {

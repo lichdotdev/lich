@@ -25,10 +25,11 @@ var (
 	appRailGap     = ui.Space(1.5)
 	appRailPad     = ui.Space(2)
 	appRailIcon    = ui.Space(4)
-	appRailDot     = ui.Space(2)
-	// appRailDotInset is the dot's distance from its button's top and right,
-	// past which it covers the glyph.
-	appRailDotInset = ui.Space(1)
+	appRailDot     = ui.Space(1.5)
+	// The dot's distance from its button's right and top, its centre 8 right of
+	// and 8 above the glyph's: the button is wider than it is tall.
+	appRailDotRight = unit.Dp(5)
+	appRailDotTop   = unit.Dp(3)
 	// The news dot and its distance from the same corner.
 	appRailNewsDot   = unit.Dp(5)
 	appRailNewsInset = unit.Dp(3)
@@ -183,16 +184,16 @@ func railFace(gtx C, th *ui.Theme, e railEntry) D {
 	layout.Center.Layout(gtx, func(gtx C) D { return e.icon.Layout(gtx, appRailIcon, fg) })
 	switch {
 	case e.dot.A != 0:
-		cornerDot(gtx, e.dot, appRailDot, appRailDotInset)
+		cornerDot(gtx, e.dot, appRailDot, appRailDotRight, appRailDotTop)
 	case e.news:
-		cornerDot(gtx, th.Foreground, appRailNewsDot, appRailNewsInset)
+		cornerDot(gtx, th.Foreground, appRailNewsDot, appRailNewsInset, appRailNewsInset)
 	}
 	return D{Size: size}
 }
 
 // cornerDot is a dot inset from the top right of the button gtx is exactly.
-func cornerDot(gtx C, c color.NRGBA, side, inset unit.Dp) {
-	defer op.Offset(image.Pt(gtx.Constraints.Max.X-gtx.Dp(inset)-gtx.Dp(side), gtx.Dp(inset))).Push(gtx.Ops).Pop()
+func cornerDot(gtx C, c color.NRGBA, side, right, top unit.Dp) {
+	defer op.Offset(image.Pt(gtx.Constraints.Max.X-gtx.Dp(right)-gtx.Dp(side), gtx.Dp(top))).Push(gtx.Ops).Pop()
 	ui.Dot(gtx, c, side)
 }
 

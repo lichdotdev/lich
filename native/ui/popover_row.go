@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"image"
 
 	"gioui.org/layout"
@@ -54,8 +55,10 @@ func (r PopoverRowStyle) Layout(gtx C) D {
 type SelectTriggerStyle struct {
 	Value string
 	Width unit.Dp
-	Lead  layout.Widget
-	theme *Theme
+	// Height is 0 for h-8.
+	Height unit.Dp
+	Lead   layout.Widget
+	theme  *Theme
 }
 
 func (th *Theme) SelectTrigger(value string, width unit.Dp) SelectTriggerStyle {
@@ -64,7 +67,7 @@ func (th *Theme) SelectTrigger(value string, width unit.Dp) SelectTriggerStyle {
 
 func (s SelectTriggerStyle) Layout(gtx C) D {
 	th := s.theme
-	size := image.Pt(gtx.Dp(s.Width), gtx.Dp(inputHeight))
+	size := image.Pt(gtx.Dp(s.Width), gtx.Dp(cmp.Or(s.Height, inputHeight)))
 	gtx.Constraints = layout.Exact(size)
 	bg := inputFill(th)
 	Fill(gtx, bg, RadiusLG)

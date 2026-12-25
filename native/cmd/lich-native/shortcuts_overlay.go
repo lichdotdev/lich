@@ -3,7 +3,6 @@ package main
 import (
 	"runtime"
 
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/widget"
 
@@ -82,10 +81,10 @@ func (o *shortcutsOverlay) body(gtx C, th *ui.Theme, groups []shortcutGroup) D {
 	})
 }
 
-// shortcutsHeading is the group's px-3 pt-3 pb-1 uppercase label.
+// shortcutsHeading is the group's px-3 pt-3 pb-1 label.
 func shortcutsHeading(th *ui.Theme, title string) layout.Widget {
 	h := th.SectionHeading(title)
-	h.Size, h.Weight, h.Inset = ui.Text2XS, font.SemiBold, layout.Inset{Left: hotkeyLinePadX, Right: hotkeyLinePadX, Top: ui.Space(3), Bottom: ui.Space(1)}
+	h.Inset = layout.Inset{Left: hotkeyLinePadX, Right: hotkeyLinePadX, Top: ui.Space(3), Bottom: ui.Space(1)}
 	return h.Layout
 }
 

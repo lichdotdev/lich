@@ -42,7 +42,7 @@ func TestBotAccessListsMCPServers(t *testing.T) {
 	}
 	rig := mcpRig(tab)
 	rig.frame()
-	for _, want := range []string{"MCP SERVERS", "antigravity takes these only in the chat view", "gockup", "gockup mcp", "postgres", "On for every session in Settings"} {
+	for _, want := range []string{"MCP servers", "antigravity takes these only in the chat view", "gockup", "gockup mcp", "postgres", "On for every session in Settings"} {
 		rig.at(t, want)
 	}
 }

@@ -91,10 +91,10 @@ func TestARailButtonOfAnExtensionWearsItsStateAndPicture(t *testing.T) {
 	if got := at(api.ExtensionRunning, extensionKey{}, 0, 0); got != opaque(blue) {
 		t.Errorf("the picture draws %v, want its own blue", got)
 	}
-	// The dot's middle: 8 in from the button's right and from its top. It
+	// The dot's middle: 8 in from the button's right and 6 from its top. It
 	// falls just past the picture, so what a running one leaves uncovered is
 	// read 2 to its left.
-	dotX, dotY := int(appRailButtonW)/2-8, 8-int(ui.RowHeight)/2
+	dotX, dotY := int(appRailButtonW)/2-8, 6-int(ui.RowHeight)/2
 	for status, want := range map[string]color.NRGBA{api.ExtensionRestarting: th.ToneWait, api.ExtensionFailed: th.Destructive} {
 		if got := at(status, extensionKey{}, dotX, dotY); got != opaque(want) {
 			t.Errorf("%s: the corner is %v, want %v", status, got, want)

@@ -3,6 +3,8 @@ package main
 import (
 	"testing"
 
+	"gioui.org/f32"
+
 	"github.com/lichdotdev/lich/native/i18n"
 )
 
@@ -69,7 +71,10 @@ func TestProvidersPaneOpensAProviderInTheFrameAfterTheClick(t *testing.T) {
 
 func TestProviderScreenBackInTheFrameAfterTheClick(t *testing.T) {
 	s, r := claudeScreen(t)
-	r.clickLabel(t, i18n.T("settings.providerDetail.back"))
+	r.settle(t)
+	// The chevron stands left of the mark, its label in the tooltip.
+	name := r.glyph(t, "Claude Code")
+	r.click(t, f32.Pt(float32(name.X-2-8-16-8-7), float32(name.Y+5)))
 	if s.providers.open != "" {
 		t.Fatalf("still on %q", s.providers.open)
 	}

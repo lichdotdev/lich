@@ -22,7 +22,8 @@ func TestProviderTitleRowWrapsDocsLinkWhenNarrow(t *testing.T) {
 			Constraints: layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, 1000)},
 		}
 		docs := block(docsW, docsH)
-		return providerTitleRow(gtx, block(nameW, lineH), &docs, block(toggleW, lineH)).Size.Y
+		head := func(gtx C, line ...layout.FlexChild) D { return layout.Flex{}.Layout(gtx, line...) }
+		return providerTitleRow(gtx, width, head, block(nameW, lineH), &docs, block(toggleW, lineH)).Size.Y
 	}
 	if got := height(1000); got != lineH {
 		t.Errorf("wide title height %d, want %d: the link beside the name", got, lineH)
