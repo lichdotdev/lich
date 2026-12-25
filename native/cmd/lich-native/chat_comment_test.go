@@ -348,6 +348,18 @@ func TestTheBoxOpensUnderAPassageAtTheTop(t *testing.T) {
 	writeShot(t, r, "shot-chat-comment-box-under.png")
 }
 
+// Pushed in by the pane's right edge, the box stands 8 from the messages'
+// scrollbar, itself 8 wide.
+func TestTheBoxStandsClearOfTheScrollbar(t *testing.T) {
+	u, r := selectFrames(t)
+	p := u.chats.pane("s1")
+	b := openBox(t, r, p, personSpot(t, r))
+	view, _ := r.router.Source().Origin(&p.view)
+	if right, edge := boxWindow(t, r, p).Max.X, view.Round().X+b.seen.room.X; right != edge-16 {
+		t.Errorf("the box ends at %d, want %d, 8 from the scrollbar of a pane ending at %d", right, edge-16, edge)
+	}
+}
+
 // The conversation scrolled under the open box takes it along in the same
 // frame; with the passage out of sight the box stays in the pane.
 func TestTheBoxFollowsItsPassage(t *testing.T) {

@@ -1318,11 +1318,12 @@ never makes the Latest pill show.
   `message-square` on `ui.PopoverPanel`, out of the layout so nothing moves. Until it is clicked the keyboard stays
   where it was and Ctrl+C copies.
   - **The box** takes the button's place and the keyboard: `Space(120)` wide on `ui.PopoverPanel`, 3 above its
-    passage and never on it, under it where it does not fit above. Its text is a bare `Textarea` from 3 lines to 10,
-    then it scrolls; it grows upward. At its foot, on the right, a ghost + and the arrow, `SizeIconSM`, off with no
-    words. Their names and keys (Add to message, Enter; Send now, Ctrl+Enter) are in tooltips on the row's empty
-    side, both ending `Space(2)` left of the +, so neither covers text (`TooltipStyle.Offset`). With its passage
-    out of sight the box stands over the composer.
+    passage and never on it, under it where it does not fit above. Its text is a bare `Textarea` from 3 lines to
+    10, then it scrolls; it grows upward. At its foot, on the right, a ghost + and the arrow, `SizeIconSM`, off
+    with no words. Their names and keys (Add to message, Enter; Send now, Ctrl+Enter) are in tooltips on the row's
+    empty side, both ending `Space(2)` left of the +, so neither covers text (`TooltipStyle.Offset`). With its
+    passage out of sight the box stands over the composer. It keeps `Space(2)` from the pane's edges and the
+    scrollbar.
   - **Leaving it**: + puts the comment in the composer, a plain quote with no words. The arrow sends that comment
     alone and leaves the composer as it is; into a running turn it goes as the queue's Send now does. Esc or a press
     elsewhere closes it and keeps the words for the next Comment on the same passage.
@@ -1330,14 +1331,17 @@ never makes the Latest pill show.
     while its box is open, until the message is sent or its × is clicked. A click on it opens the box again, a link
     inside it still opens.
   - **In the composer** comments stack over the text, under the cards' strip, `Space(3)` apart, in the order they
-    were made: a `Space(0.5)` bar in `Border`, one line of the passage in `TextXS` muted, a ghost `SizeIconXS` × at
-    its right, and under it the whole comment in `TextSM`, wrapped. A click on one opens its box. Past `Space(60)`
-    the list scrolls, the text and Send stay. A `Separator` stands between them and the text once one has words.
-    A box holding only comments counts as not empty.
+    were made: a `Space(0.5)` bar in `MutedForeground` at 0.3, `Space(2)` from one line of the passage in `TextXS`
+    muted, a ghost `SizeIconXS` × at its right, and under it the whole comment in `TextSM`, wrapped. A click on
+    one opens its box. Past `Space(60)` the list scrolls, the text and Send stay. A `Separator` stands between
+    them and the text once one has words. A box holding only comments counts as not empty.
   - **Sent** it is plain text on every path and provider: each passage behind "> ", its comment under it, and
     `---` before the message's own text. In the person's messages (`LayoutMessageWindow`) a quote stands `Space(1)`
-    over what follows it and a rule `Space(3)` from either side, both in `Foreground` at 0.1, since `Border` is
-    nearly the bubble's fill.
+    over what follows it, behind a bar as thin and as close as the composer's, and a rule `Space(3)` from either
+    side, both in `Foreground` at 0.1, since `Border` is nearly the bubble's fill. The rule is as wide as the
+    bubble its text makes, never what widens it.
+  - **In the channel list** a last message that opens with a quote shows what it says of it, or the quote without
+    its ">" when it says nothing.
 - **The tray** (`chat_activity.go`) is what runs or waits for this chat, over the box in the box's column: one
   raised fill, `RadiusXL` with a `Border` hairline, its rows `ui.RowHeight` (28) and `Space(1)` from its edge,
   `Space(2)` from the box; no tray while nothing is in it. One order: the usage limit, the tasks, the native

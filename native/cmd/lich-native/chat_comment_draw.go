@@ -27,9 +27,12 @@ var (
 	chatCommentsMax  = ui.Space(60)
 	chatCommentGap   = ui.Space(3)
 	chatCommentRight = ui.Space(8)
-	chatCommentBar   = ui.Space(0.5)
 	chatCommentBarH  = ui.Space(5)
 )
+
+// chatCommentBarTone is how much of the quote's own ink its bar takes: Border is
+// nearly the composer's fill.
+const chatCommentBarTone = 0.3
 
 // commentPlaceFrames is how many frames the box waits for its passage to say
 // where it is: one draws its tags and the next reads them.
@@ -68,8 +71,9 @@ func (u *window) commentButton(p *chatPane, th *ui.Theme, metric unit.Metric) fu
 }
 
 // layoutCommentBox draws the open box over the messages, whose room gtx is;
-// the pane runs on to bottom under it. It is laid out after the messages.
-func (u *window) layoutCommentBox(gtx C, th *ui.Theme, p *chatPane, bottom int) {
+// the pane runs on to bottom under it and their scrollbar, bar wide, stands at
+// its right. It is laid out after the messages.
+func (u *window) layoutCommentBox(gtx C, th *ui.Theme, p *chatPane, bottom, bar int) {
 	func() {
 		defer pointer.PassOp{}.Push(gtx.Ops).Pop()
 		defer clip.Rect{Max: image.Pt(1, 1)}.Push(gtx.Ops).Pop()
@@ -103,6 +107,7 @@ func (u *window) layoutCommentBox(gtx C, th *ui.Theme, p *chatPane, bottom int) 
 	default:
 		b.anchor = anchor
 	}
+	gtx.Constraints.Max.X -= bar
 	b.layout(gtx, th, &u.root, b.anchor, bottom)
 }
 
@@ -168,11 +173,11 @@ func (u *window) composerComment(gtx C, th *ui.Theme, c *chatComment) D {
 	quote := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				size := image.Pt(gtx.Dp(chatCommentBar), gtx.Dp(chatCommentBarH))
-				paint.FillShape(gtx.Ops, th.Over(th.Border), clip.Rect{Max: size}.Op())
+				size := image.Pt(gtx.Dp(markdown.MessageQuoteBar), gtx.Dp(chatCommentBarH))
+				paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.MutedForeground, chatCommentBarTone)), clip.Rect{Max: size}.Op())
 				return D{Size: size}
 			}),
-			ui.Gap(2),
+			layout.Rigid(layout.Spacer{Width: markdown.MessageQuoteInset}.Layout),
 			layout.Flexed(1, th.Text(ui.TextXS, strings.ReplaceAll(c.at.Text, "\n", " ")).Muted().Truncated().Layout),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {

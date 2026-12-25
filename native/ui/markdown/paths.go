@@ -32,6 +32,8 @@ type Links struct {
 	// commentAt is the cell Comment stands over, -1 for none, and commentOn
 	// the selection it is handed.
 	commentAt int
+	// message is that the body is one the person sent.
+	message   bool
 	commentOn Passage
 	// Marks, when set, are the passages of the body that stay marked.
 	Marks *Marks

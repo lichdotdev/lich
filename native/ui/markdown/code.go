@@ -12,6 +12,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/text"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -196,9 +197,16 @@ var (
 	quoteInset = ui.Space(4)
 )
 
-// layoutQuote draws body as a blockquote, behind a bar in bar down its left.
-func layoutQuote(gtx C, th *ui.Theme, bar color.NRGBA, body layout.Widget) D {
-	width, lead := gtx.Dp(quoteBar), gtx.Dp(quoteBar+quoteInset)
+// In a message a quote is drawn as the composer's comments are.
+var (
+	MessageQuoteBar   = ui.Space(0.5)
+	MessageQuoteInset = ui.Space(2)
+)
+
+// layoutQuote draws body as a blockquote, inset from a bar of width down its
+// left.
+func layoutQuote(gtx C, bar color.NRGBA, barWidth, inset unit.Dp, body layout.Widget) D {
+	width, lead := gtx.Dp(barWidth), gtx.Dp(barWidth+inset)
 	inner := gtx
 	inner.Constraints.Max.X = max(gtx.Constraints.Max.X-lead, 0)
 	stack := op.Offset(image.Pt(lead, 0)).Push(gtx.Ops)

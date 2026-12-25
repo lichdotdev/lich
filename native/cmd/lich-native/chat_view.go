@@ -565,7 +565,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 			gtx.Execute(op.InvalidateCmd{})
 		}
 		p.held = p.held && (p.refold || p.rows.Moving())
-		u.layoutCommentBox(gtx, th, p, p.slashRoom)
+		u.layoutCommentBox(gtx, th, p, p.slashRoom, gtx.Dp(th.ThinScrollbar(&p.list.Scrollbar).Width()))
 		return d
 	}
 	composer := func(gtx C) D {
