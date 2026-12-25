@@ -239,6 +239,9 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 		g.filter.ref, g.filterRef = "", ""
 		g.detail.closeFile()
 		g.diffOpen = false
+		// Drops a file picked and not yet loaded, which the new checkout may
+		// also have.
+		g.hideReview()
 	}
 	g.applyTyped(gtx)
 	g.store.follow(in.path, g.filter)

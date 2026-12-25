@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"image"
 	"io"
@@ -25,8 +26,12 @@ import (
 // gitWorkBackend is a repository with two uncommitted files, a.go in the
 // index and b.go not, that records the writes the panel asks for.
 type gitWorkBackend struct {
-	mu    sync.Mutex
-	calls map[string][]json.RawMessage
+	// diff is what DiffText answers, one changed line of a.go when empty.
+	diff string
+	// otherDiff is what it answers for /other instead, when set.
+	otherDiff string
+	mu        sync.Mutex
+	calls     map[string][]json.RawMessage
 }
 
 // gitHeadMessage is the message of the HEAD commit the fake answers with,
@@ -61,7 +66,11 @@ func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
 		case "project.GitCreateCommit":
 			out = "bbbbbbbbbbbb"
 		case "project.DiffText":
-			out = "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-x\n+y\n"
+			if b.otherDiff != "" && strings.Contains(string(body), `"/other"`) {
+				out = b.otherDiff
+				break
+			}
+			out = cmp.Or(b.diff, "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-x\n+y\n")
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	}))

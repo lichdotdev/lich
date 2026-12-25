@@ -81,11 +81,15 @@ type reviewPanel struct {
 	// resolveNext is a conflicted file to open in the resolver on the next
 	// layout, once target is the checkout it belongs to.
 	resolveNext string
-	checkout    string
-	inject      func(string) bool
-	submit      func(api.RequestOptions, func(error)) bool
-	shown       *diffRead
-	splitOK     bool
+	// wanted is a revealed file no read has answered yet: on a narrow island
+	// the diffs load only after the pick, over cards that may be missing or
+	// another checkout's.
+	wanted   string
+	checkout string
+	inject   func(string) bool
+	submit   func(api.RequestOptions, func(error)) bool
+	shown    *diffRead
+	splitOK  bool
 	// git is the checkout's status from the window's store: the merge in
 	// progress, and which files are conflicted.
 	git   backend.DiffStats
@@ -195,6 +199,7 @@ func newReviewPanel(client *backend.Client, root *ui.Root, comments *commentStor
 func (p *reviewPanel) hidden() {
 	p.feed.close()
 	p.memo.Drop()
+	p.wanted = ""
 }
 
 // holdsKeys keeps the terminal off the note field and any open composer. The
@@ -255,6 +260,7 @@ func (p *reviewPanel) layoutBody(gtx C, th *ui.Theme, in dockInput) error {
 	p.inject, p.submit = in.inject, in.submit
 	p.feed.follow(in.checkout)
 	p.takeRead(in.checkout, p.feed.latest())
+	p.takeReveal()
 	p.takeAnswers()
 	var err error
 	key := ui.MemoKey{Constraints: gtx.Constraints, Theme: th.Generation(), Version: p.memoVersion(in)}
@@ -379,11 +385,26 @@ func (p *reviewPanel) reveal(path string) {
 	if p.resolving != path {
 		p.resolving = ""
 	}
+	p.wanted = path
+	p.showCard(path)
+	p.version.Add(1)
+}
+
+// takeReveal brings the revealed file up again over the checkout's own read,
+// and ends the request: no later read moves the list.
+func (p *reviewPanel) takeReveal() {
+	if p.wanted == "" || p.shown == nil {
+		return
+	}
+	p.showCard(p.wanted)
+	p.wanted = ""
+}
+
+func (p *reviewPanel) showCard(path string) {
 	if c, ok := p.cards[path]; ok {
 		c.open, c.bulkSeen = true, p.bulk
 		p.scrollToFile(path)
 	}
-	p.version.Add(1)
 }
 
 // scrollToFile brings path's card to the top of the list.
