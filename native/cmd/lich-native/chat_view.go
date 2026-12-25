@@ -580,11 +580,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 		// and the head and backdrop, drawn before this, once more.
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Flexed(1, list), layout.Rigid(func(gtx C) D {
-		d := composer(gtx)
-		u.liftToasts(gtx, d.Size.Y-gtx.Dp(chatComposerGap), p)
-		return d
-	}))
+	layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Flexed(1, list), layout.Rigid(composer))
 }
 
 // scrollbar is drawn from the heights the rows measured, not layout.List's

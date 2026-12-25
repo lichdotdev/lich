@@ -3,15 +3,19 @@ package markdown
 import (
 	"image"
 	"image/color"
+	"math"
 	"net/url"
 	"regexp"
 	"strings"
 
+	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/text"
 	"gioui.org/x/styledtext"
+	"golang.org/x/image/math/fixed"
 
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -49,16 +53,57 @@ type decoration struct {
 const (
 	// codeIconRoom is the room two cells of the mono face leave for the mark
 	// before a path in code; linkIconRoom, the room before a link's or a file's
-	// name, is no-break so no line ends between the mark and the name.
+	// name, is no-break so no line ends between the mark and the name, and
+	// fitMarks repeats it to the mark's width in the name's font.
 	codeIconRoom = "\u00a0\u00a0"
-	linkIconRoom = "\u00a0\u00a0\u00a0\u00a0\u00a0"
+	linkIconRoom = "\u00a0"
 	// codeTrailRoom is the room after inline code. The word joiner keeps the
 	// no-break space off a line's end, where the wrapper lets trailing
 	// whitespace hang at no width and the code's ground loses its right edge.
 	codeTrailRoom = "\u00a0\u2060"
 	// markSize is the mark's side.
 	markSize = 13
+	// markGap is the room between a link's or a file's mark and its name.
+	markGap = 4
+	// markBlank is the empty edge of a mark's square, which may stand over
+	// the space before it: a whole space more would push the mark away.
+	markBlank = 1
 )
+
+// spacesWidth is the width of n no-break spaces of font at pxPerEm.
+func spacesWidth(shaper *text.Shaper, f font.Font, pxPerEm, n int) float32 {
+	shaper.LayoutString(text.Parameters{Font: f, PxPerEm: fixed.I(pxPerEm), MaxWidth: math.MaxInt32, DisableSpaceTrim: true}, "\u00a0")
+	g, _ := shaper.NextGlyph()
+	return float32(n) * float32(g.Advance) / 64
+}
+
+// besideName is whether span i's mark stands markGap before its name, not in
+// the cells code leaves a path's.
+func (c *markdownCell) besideName(i int) bool {
+	d := c.decor[i]
+	return d.icon != nil && (d.path == "" || !c.code[i])
+}
+
+// fitMarks gives each mark beside a name the fewest spaces that hold it: a
+// space is over twice as wide in a mono font.
+func fitMarks(shaper *text.Shaper, blocks []markdownBlock) {
+	const em = 1000
+	eachCell(blocks, func(c *markdownCell) {
+		for i := range c.decor {
+			if !c.besideName(i) {
+				continue
+			}
+			s, d := &c.spans[i], &c.decor[i]
+			space := spacesWidth(shaper, s.Font, em, 1) / em * float32(s.Size)
+			if space <= 0 {
+				continue
+			}
+			name := string([]rune(s.Content)[d.lead:])
+			d.lead = int(math.Ceil(float64((markSize + markGap - markBlank) / space)))
+			s.Content = strings.Repeat(linkIconRoom, d.lead) + name
+		}
+	})
+}
 
 var (
 	icFile   = icons.Lucide("file")
@@ -163,7 +208,12 @@ func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 			// in sp, as the room it stands in: a body set smaller (the
 			// person's balloon) shrinks both
 			side := gtx.Sp(markSize)
-			at := op.Offset(image.Pt(gtx.Sp(2), (dims.Size.Y-side)/2)).Push(gtx.Ops)
+			x := gtx.Sp(2)
+			if c.besideName(i) {
+				room := spacesWidth(th.Shaper, c.spans[i].Font, gtx.Sp(c.spans[i].Size), d.lead)
+				x = int(math.Round(float64(room))) - gtx.Sp(markGap) - side
+			}
+			at := op.Offset(image.Pt(x, (dims.Size.Y-side)/2)).Push(gtx.Ops)
 			if d.icon == icFile {
 				// a file wears its language's icon, as in the Files tree
 				th.FileIcon(d.path, gtx.Metric.PxToDp(side)).Layout(gtx)

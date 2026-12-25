@@ -61,7 +61,7 @@ func TestOnlyRefsLookAnswersWearAMark(t *testing.T) {
 					continue
 				}
 				got = true
-				if d.icon != icon || c.spans[i].Color != purple || !strings.HasPrefix(c.spans[i].Content, linkIconRoom+"#") {
+				if d.icon != icon || c.spans[i].Color != purple || d.lead == 0 || !strings.HasPrefix(c.spans[i].Content, strings.Repeat(linkIconRoom, d.lead)+"#") {
 					t.Errorf("%q: span %d drawn as %+v %q", src, i, d, c.spans[i].Content)
 				}
 			}

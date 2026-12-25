@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"testing"
 	"time"
@@ -63,5 +64,31 @@ func TestToastsStandInTheBottomRightCornerOverTheBalloons(t *testing.T) {
 	// shadow falls into the gap and ends before them.
 	if box, top := size.Y-footer-8, size.Y-footer; drawn.Max.Y <= box || drawn.Max.Y > top {
 		t.Errorf("the toast ends at y=%d, want its shadow past its box at %d and nothing past %d, the top of a %dpx footer", drawn.Max.Y, box, top, footer)
+	}
+}
+
+// An open pile keeps back what does not fit instead of climbing over the tab
+// bar.
+func TestAnOpenToastPileStaysUnderTheTabBar(t *testing.T) {
+	*flagToastsExpanded = true
+	t.Cleanup(func() { *flagToastsExpanded = false })
+	u := &window{toastFloor: int(gutter)}
+	r := newFrameRig(image.Pt(900, 500), func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.layoutToasts(gtx)
+	})
+	const raised = 12
+	for i := range raised {
+		u.toaster.Show(ui.Toast{Title: fmt.Sprint("Toast ", i), Duration: ui.ToastForever})
+	}
+	r.settle(t)
+	covers := u.toaster.Covers()
+	if len(covers) <= 3 || len(covers) == raised {
+		t.Fatalf("%d toasts drawn, want more than the three at rest and not all %d", len(covers), raised)
+	}
+	for _, c := range covers {
+		if c.Box.Min.Y < int(topbarHeight) {
+			t.Errorf("a toast is drawn at %v, over the tab bar", c.Box)
+		}
 	}
 }

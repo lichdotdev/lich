@@ -41,7 +41,7 @@ import (
 func runShellDump(ctx context.Context, shell, cmdStr, end string, env []string) (string, <-chan struct{}, error) {
 	cmd := exec.Command(shell, "-l", "-i", "-c", cmdStr)
 	cmd.Env = env
-	ptmx, err := pty.Start(cmd)
+	ptmx, tty, err := startHoldingTTY(cmd)
 	if err != nil {
 		return "", nil, err
 	}
@@ -52,6 +52,7 @@ func runShellDump(ctx context.Context, shell, cmdStr, end string, env []string) 
 	var waitErr error
 	go func() {
 		waitErr = cmd.Wait()
+		_ = tty.Close()
 		close(exited)
 	}()
 
@@ -102,6 +103,28 @@ func runShellDump(ctx context.Context, shell, cmdStr, end string, env []string) 
 			return out.String(), collected, ctx.Err()
 		}
 	}
+}
+
+// startHoldingTTY is pty.Start with the slave side left open for the caller to
+// close once cmd is reaped. pty.Start closes it before anything can read, and
+// on macOS a shell that finished by then makes that the last close: XNU waits
+// at most 600ms for the master to read what is queued, then discards it
+// (ptsclose, bsd/kern/tty_dev.c), and the whole dump was lost. With this copy open, the
+// shell's exit waits for the read instead, with no limit (proc_exit,
+// bsd/kern/kern_exit.c).
+func startHoldingTTY(cmd *exec.Cmd) (ptmx, tty *os.File, err error) {
+	ptmx, tty, err = pty.Open()
+	if err != nil {
+		return nil, nil, err
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	if err := cmd.Start(); err != nil {
+		_ = tty.Close()
+		_ = ptmx.Close()
+		return nil, nil, err
+	}
+	return ptmx, tty, nil
 }
 
 type shellDumpResult struct {

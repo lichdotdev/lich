@@ -361,8 +361,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **An alert dot** on a rail icon or a tab says something there needs the person: `Destructive` for a failure,
   `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color. On the rail it is 6px with no ring,
   its centre 8 right of and 8 above the glyph's, clear of it.
-- **Toasts stand over the composer**, in the stage's column, on a floating panel. Their buttons stand on a row under the
-  text, taking another row when one is full.
+- **Toasts belong to the window, never to the composer**: they stand in its bottom-right corner on every screen, on
+  a floating panel. Their buttons stand on a row under the text, taking another row when one is full.
 
 - **A scrollbar** (`ui/scrollbar.go`) shows only while there is something to scroll. Its thumb is never shorter than
   `Space(6)`, or than three quarters of a track too short for that, and at least three times as long as it is wide,
@@ -883,7 +883,8 @@ never makes the Latest pill show.
   box faster than by a rule. Its text is Markdown as the agent's is, at `TextSM` (the renderer's sp scaled
   down), every line the person broke kept broken.
 - **The agent's text** is Markdown at the prose size (`ui/markdown`). A link is `Theme.Link` with no underline,
-  behind a 13px mark, GitHub's or a globe, ours: no site is asked for an icon. A bare address drops `https://` and
+  behind a 13px mark, GitHub's or a globe, ours: no site is asked for an icon. The mark of a link, a file or a
+  #number stands 4px before the name in any interface font (`fitMarks`). A bare address drops `https://` and
   `www.`, cut in the middle past 48 characters and never inside its host (`links.go`); its tooltip holds it whole,
   and a link whose text is another address than its target keeps showing where it goes. Only http(s) opens. A
   path in code that the checkout's listing holds, from the checkout or as the tail of a file the way a terminal's
@@ -1956,22 +1957,11 @@ it is the one way out for the mouse. Escape leaves from any step too.
 
 ### Toasts
 
-The window has one toast stack, in the bottom-right corner: the `gutter` and `ElevationMid.Reach()` over the right
-footer's right side and ending at its right edge, or over the stage's foot at the window's edge where there is none
-(`layoutToasts`), so a toast's shadow ends before the footer. Over a composer, a channel's or a chat's, the stack
-stands the same reach above everything the composer holds, rising with it as it grows, and ends on the right edge of
-the composer's column, centred or not (`liftToasts`). While that composer has a list or a picker open (`@`, `#`, `/`,
-the model and mode pickers), the stack is not drawn and takes no click, and its time is held as out of focus
-(`ToasterStyle.Covered`); it shows whole once that shuts, and a toast raised meanwhile waits. The window's order of
-drawing does not change for it. The tools panels stay open for long, so the stack stands over them and takes the
-clicks there. In a layout only the bottom-right pane's composer lifts it. A chat's start screen, its composer
-mid-pane, leaves the stack at the foot while it fits under the composer expanded, and lifts it over the composer
-otherwise. A lifted stack stays up until it empties or the start screen goes, and a stack under the pointer does not
-change places, even over the composer, until the pointer leaves: a toast arriving, clicked or running out moves none
-from under a click. Once the first message comes the stack rides that composer down. One taller than the room over
-the composer (three toasts in a window some 590 tall) still comes down over it, to stay under the tab bar, and so
-may move as a hover expands it. A toast is a floating panel 380 wide, `RadiusXL`, `Space(3)` of padding, on
-`ui.ElevationMid`, `Space(2)` from the next. Its content is a 14 glyph (info muted, success `TonePass`, warning
+Toasts belong to the window, never to the composer: they stand in its bottom-right corner on every screen. There is
+one stack, the `gutter` and `ElevationMid.Reach()` over the right footer's right side and ending at its right edge, or
+over the stage's foot at the window's edge where there is none (`layoutToasts`), so a toast's shadow ends before the
+footer. Where a chat's column reaches the corner, the toast covers Send while it is up. A toast is a floating panel
+380 wide, `RadiusXL`, `Space(3)` of padding, on `ui.ElevationMid`, `Space(2)` from the next. Its content is a 14 glyph (info muted, success `TonePass`, warning
 `ToneWait`, error `Destructive`), the title `TextSM` medium, the description `TextXS` muted, and under the text,
 starting where it starts, the buttons at 28: secondary ones lifted, the action strong. The stack grows upward, and a
 toast comes in and leaves by the bottom edge. A screen keeps its actions at the right of its header, so nothing the
