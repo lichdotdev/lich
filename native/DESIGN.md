@@ -660,8 +660,8 @@ search with no match stay a `Notice` there too.
 
 The list (`dock_artifacts.go`): `This session` over the session's own files, then each other open session of the
 project under its provider mark and name, both lines in `Text2XS` semibold muted on the rows' text edge. The list's
-scrollbar stands in the 8dp margin at its right, never on a row, and an open Markdown or image keeps it in the well's
-`Space(2)` padding. A row is `ui.RowHeight`: the kind's glyph, the name in `TextXS` with its unread dot, the age in
+scrollbar stands in the 8dp margin at its right, never on a row, and an open Markdown or image keeps its own in the
+same place, past the well. A row is `ui.RowHeight`: the kind's glyph, the name in `TextXS` with its unread dot, the age in
 mono `Text2XS` faint, ending on the rows' text edge; under the pointer ⋯ takes its place.
 
 A click opens the file **in the dock**, over the list (`dock_artifact_view.go`). The header keeps the file tree's

@@ -117,28 +117,48 @@ func TestTheArtifactListsBarStandsInTheMargin(t *testing.T) {
 // column the Markdown is read in.
 var wideTable = "| a |\n| - |\n| " + strings.Repeat("x", 300) + " |\n\n"
 
-func TestTheDocksMarkdownBarStandsInTheMargin(t *testing.T) {
+// An open file's bar stands where the list's does, at the island's edge, and
+// what is read stays in the well.
+func TestTheOpenFilesBarStandsWhereTheListsDoes(t *testing.T) {
 	srv, d := diskBackend(t)
 	f := loadedEditor(t, srv, d, "one\n")
-	f.openArtifact("/art", "notes.md")
-	f.loaded, f.md.mode, f.edge = f.opens, mdRendered, artifactEdge
+	f.edge = artifactEdge
+	store := new(artifactStore)
+	var files []backend.Artifact
+	for i := range 40 {
+		files = append(files, backend.Artifact{Name: "n" + strconv.Itoa(i) + ".md", Path: "/art/s/n.md"})
+	}
+	store.apply(backend.SessionArtifacts{SessionID: "s", Files: files})
+	tab := newArtifactsTab(store)
+	tab.peers = func(string) []backend.Session { return []backend.Session{{ID: "s"}} }
+	tab.newViewer = func(string) *fileEditor { return f }
+	tab.preview = func(gtx C, th *ui.Theme, root *ui.Root, e *fileEditor) error {
+		e.env.root = root
+		_, err := e.body(gtx, th)
+		return err
+	}
+	root := new(ui.Root)
+	r := newFrameRig(image.Pt(dockWide, dockTall), func(gtx C, th *ui.Theme) { tab.layout(gtx, th, root, "s") })
+	r.settle(t)
+	list := dockBar(t, r, dockWide, false)
+
+	tab.show("s", "s", files[0])
+	f.loaded = f.opens
 	if err := f.setText(wideTable + linkedAnswer(20)); err != nil {
 		t.Fatal(err)
 	}
-	var root ui.Root
-	f.env.root = &root
-	r := newFrameRig(image.Pt(dockWide, dockTall), func(gtx C, th *ui.Theme) {
-		if _, err := f.body(gtx, th); err != nil {
-			t.Fatal(err)
-		}
-	})
 	r.settle(t)
-	// The wide table's own area spans the column read.
+	// The wide table's own area spans the column read: in the well's edge,
+	// as far from the island's on both sides.
+	column := int(artifactWell + artifactEdge)
 	if !slices.ContainsFunc(r.nodes(), func(n input.SemanticNode) bool {
 		b := n.Desc.Bounds
-		return n.Desc.Gestures != 0 && b.Min.X == barMargin && b.Max.X == dockWide-barMargin
+		return n.Desc.Gestures != 0 && b.Min.X == column && b.Max.X == dockWide-column
 	}) {
-		t.Errorf("nothing read spans %d..%d:\n%s", barMargin, dockWide-barMargin, r.drawn())
+		t.Errorf("nothing read spans %d..%d:\n%s", column, dockWide-column, r.drawn())
+	}
+	if bar := dockBar(t, r, dockWide, false); bar.Min.X != list.Min.X || bar.Max.X != list.Max.X {
+		t.Errorf("the open file's thumb spans %d..%d, the list's %d..%d", bar.Min.X, bar.Max.X, list.Min.X, list.Max.X)
 	}
 	checkDockBar(t, r, dockWide, &f.md.scroll)
 }

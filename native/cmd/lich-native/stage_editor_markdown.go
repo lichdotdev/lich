@@ -92,7 +92,7 @@ func (p *fileEditor) markdownBody(gtx C, th *ui.Theme) D {
 	text := p.ed.State().Doc()
 	inset := layout.Inset{Top: ui.Space(2), Bottom: editorTextColumn, Left: ui.Space(6), Right: ui.Space(6)}
 	if p.edge != 0 {
-		inset.Left, inset.Right = p.edge, p.edge
+		inset.Left, inset.Right = p.edge, p.edge+artifactWell
 	}
 	viewport := gtx.Constraints.Max.Y
 	return p.readScroll(th, &p.md.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
