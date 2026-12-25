@@ -27,6 +27,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/gioterm"
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/internal/webview"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
@@ -151,7 +152,7 @@ func (u *window) sendBrowser(session, what string, call func(context.Context) er
 
 // browserPaneAt draws session's page pane in r: the bar's islands and the
 // page in its own.
-func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Rectangle) {
+func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Rectangle, corner bool) {
 	pane := browserPaneOf(session)
 	p := u.browserPane(session)
 	p.onScreen = true
@@ -165,10 +166,18 @@ func (u *window) browserPaneAt(gtx C, v stageView, session string, r image.Recta
 	area := clip.Rect{Max: size}.Push(gtx.Ops)
 	defer area.Pop()
 	bar, card := browserChrome(gtx, size)
-	u.playAgentCursor(gtx, p, marks, bar, card)
+	top := gtx
+	if corner && u.dock != nil && u.dock.offer {
+		// The dock's button has an island of its own at the bar's end.
+		top.Constraints.Max.X = max(size.X-bar-gtx.Dp(gutter), 0)
+		u.browserIsland(gtx, image.Rect(size.X-bar, 0, size.X, bar), func(gtx C) {
+			u.chromeButton(gtx, &u.dock.over, icDockOver, i18n.T("dock.rightDock.expandPanel"), u.theme.Dim(), false)
+		})
+	}
+	u.playAgentCursor(top, p, marks, bar, card)
 	p.dialog.sync(st.Dialog, p.answering(gtx.Now))
 	head := gtx
-	head.Constraints = layout.Exact(image.Pt(size.X, bar))
+	head.Constraints = layout.Exact(image.Pt(top.Constraints.Max.X, bar))
 	u.browserBar(head, p, session, st, focused)
 	u.browserCard(gtx, p, session, st, frame, card, focused)
 	u.paneFocusTarget(gtx, pane)

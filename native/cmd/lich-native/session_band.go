@@ -49,7 +49,7 @@ func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.N
 	if sv.look != "" && sv.View == api.ViewChat {
 		u.botStrip(strip, th, sv)
 	} else {
-		u.sessionHeader(strip, th, sv, "", "", th.Foreground, nil)
+		u.sessionHeader(strip, th, sv, "", "", th.Foreground, func(gtx C) D { return u.dockOffer(gtx, th, ui.Space(2)) })
 	}
 	defer op.Offset(image.Pt(0, band)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-band, 0)))

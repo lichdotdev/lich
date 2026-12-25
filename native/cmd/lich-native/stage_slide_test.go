@@ -232,7 +232,9 @@ func TestDockExpandCarriesTheChatWithTheStageEdgeOnEveryFrame(t *testing.T) {
 	r.settle(t)
 	tui := i18n.T("chat.switch.tui")
 	// The switch sits at the strip's right end, inset from the island's.
-	inset := rigWindow.X - gtx1(gutter) - labelX(t, r, tui)
+	// The collapsed dock's button stands after it, and leaves as the dock
+	// comes back to stand beside the stage.
+	inset := rigWindow.X - gtx1(gutter) - labelX(t, r, tui) - gtx1(ui.IconActionSize+ui.Space(2))
 	u.dock.setCollapsed(false)
 	frames := 0
 	for range 100 {

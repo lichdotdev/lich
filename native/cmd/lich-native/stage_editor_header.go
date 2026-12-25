@@ -202,6 +202,9 @@ func (f *fileEditor) header(gtx C, th *ui.Theme) D {
 		if isMarkdown(f.rel) && f.kind == blobNone {
 			children = append(children, ui.Gap(2), layout.Rigid(func(gtx C) D { return f.markdownToggles(gtx, th, f.env.root) }))
 		}
+		if f.env.end != nil {
+			children = append(children, layout.Rigid(f.env.end))
+		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
 }

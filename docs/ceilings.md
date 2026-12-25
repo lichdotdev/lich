@@ -3254,6 +3254,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   dock surface adds an icon button, 28px and a 2px gap, to the dock's header, so from the third extension on the
   dock cannot be dragged down to its narrowest and the terminal beside it loses the columns. The title is in the
   tooltip, and beside the icon while the tab is open.
+- **The button that brings the dock over a narrow window lives in a header** (`dock_peek.go`, `dockOffer`): a plain
+  terminal and a screen with no session have none, so there a dock off the stage comes only by the window's edge,
+  the hotkey or a tab opened from elsewhere.
 - **`render` is coalesced, at 30 a second per surface** (`internal/extensions/throttle.go`): the first goes out at
   once, and while the interval has not passed only the newest is kept and sent when it ends, so a loop of renders
   costs the window a frame rate and the newest tree always arrives. The older ones in between never reach the

@@ -2818,7 +2818,7 @@ button opens the sidebar with the keyboard in its field.
 ### The peek
 
 A collapsed panel comes out when the pointer rests on it (`panel_peek.go`): the sidebar from its rail's tree,
-the dock from the window's right gutter once its collapse button took it off the stage. The hover only decides
+the dock from the window's right gutter once it is off the stage (see The narrow window). The hover only decides
 when it opens and closes: it runs the same expansion its button runs, with the same timing and curve, the
 sidebar's morph from the rail and the dock's slide from the edge, and the same collapse back. It is drawn over
 the stage, which keeps its width, so the terminal is not resized and nothing the agent printed rewraps; only
@@ -2837,6 +2837,20 @@ to a click. The button that collapses a panel keeps it open from the peek, in pl
 dock never closes: it is docked or collapsed, and opens on the tab of lich's it was last on (`lich.dock.tab`,
 Code until one is stored; an extension's tab is not stored, as its surface is placed only after the first
 frames). A tab opened from a balloon brings a collapsed dock out until the pointer has been in it.
+
+### The narrow window
+
+The conversation, a terminal, a bot's chat or the editor, never goes under `paneMinWidth` (480) for the dock; in a
+layout the 480 is the whole stage, not each pane. The dock gives first, down to its narrowest (320, more where its
+tabs need it), and past that it leaves the stage as a collapsed one does. Neither touches the person's width or
+collapse: a wider window puts it back as it was, without a slide. The sidebar does not give.
+
+While the dock is off the stage, collapsed or for room, the header of the session, bot, editor or top right pane
+(a browser pane in an island of its own at the bar's end) ends on a `panel-right-open` button that brings it over
+the stage on the tab it was on, raised (`Popover`). Opened by that button or the hotkey it stays until the dock's
+own button, Esc or a press on the stage; by the window's edge it goes as the pointer leaves. A file opened from it
+takes the stage and the dock goes. A plain terminal and a screen with no session have no header, so only the edge
+and the hotkey bring it there. In a narrow window the dock's own button only closes it.
 
 ## Motion
 

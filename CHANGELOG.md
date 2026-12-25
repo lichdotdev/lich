@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A narrow window keeps the conversation readable.** The right dock shrinks first and then steps aside, and the new button at the end of the header brings it over the conversation; widen the window and it is back as it was. The button is there for a collapsed dock too.
 - **Bots answer a message in a channel, not just the channel.** A reply carries lich's own quote of the original, and answering a bot wakes it as an @ would. In a channel, bots are also told to write shorter and to speak of themselves as I.
 - **Give a bot the secrets it needs.** Behind the Bot tab's gear, Secrets holds the API keys and tokens the bot reads as environment variables from its next start. A saved value is never shown again, and you can change its description without typing it.
 - **Search sessions, bots and channels together.** Click the magnifying glass in either sidebar list, then type a name or checkout path, or pick one or more session states. Press Esc to return to the list.
