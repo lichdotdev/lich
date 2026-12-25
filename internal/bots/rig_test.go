@@ -23,6 +23,9 @@ import (
 // fakes stand in for the relay, the terminal and the window: the boundary a
 // bot reaches a session and the person through.
 type fakes struct {
+	// channels and message are the last payloads of their events.
+	channels  []api.Channel
+	message   api.ChannelMessage
 	mu        sync.Mutex
 	delivered map[string][]string
 	files     map[string][]api.DropAttachment
@@ -136,6 +139,12 @@ func (f *fakes) Emit(name string, data any) {
 	}
 	if env, ok := data.(api.BotEnv); ok {
 		f.botEnvs = append(f.botEnvs, env)
+	}
+	if chans, ok := data.([]api.Channel); ok {
+		f.channels = chans
+	}
+	if m, ok := data.(api.ChannelMessage); ok {
+		f.message = m
 	}
 	f.events = append(f.events, name)
 }

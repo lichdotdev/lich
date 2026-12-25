@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -23,6 +24,7 @@ import (
 // MCP tools a channel's wake names.
 const (
 	ToolChannelPost    = "channel_post"
+	ToolChannelReply   = "channel_reply"
 	ToolChannelRead    = "channel_read"
 	ToolChannelHandoff = "channel_handoff"
 )
@@ -261,6 +263,10 @@ func wakeTargets(c api.Channel, m api.ChannelMessage) (all []string, addressed m
 	if m.Kind == api.MessageHandoff && m.To != "" {
 		addressed[m.To] = true
 	}
+	// Answering a member addresses it as naming it does; the person is no member.
+	if m.ReplyTo != nil && m.ReplyTo.Author != "" {
+		addressed[m.ReplyTo.Author] = true
+	}
 	delete(addressed, m.Author)
 	if m.Author == "" && len(addressed) == 0 && c.First != "" {
 		addressed[c.First] = true
@@ -413,7 +419,7 @@ func (s *Service) wakeText(c api.Channel, w *wake) (text string, kept []api.Chan
 func (s *Service) seatBrief(c api.Channel, member string) string {
 	lang, dir := s.relay.Lang(), s.notesDir(member)
 	return fmt.Sprintf(prompt.For(lang).ChannelSeat, c.Name, filepath.Join(dir, instructionsFile),
-		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name)) + " " + s.membersNow(c) + " " + conductNote(lang) + " " + s.envNote(member, lang) + skillsNote(s.homeOf(member), lang)
+		filepath.Join(dir, memoryFile), s.channelFile(member, c.Name), ToolChannelReply) + " " + s.membersNow(c) + " " + conductNote(lang) + " " + s.envNote(member, lang) + skillsNote(s.homeOf(member), lang)
 }
 
 // notesOver is overCeiling for member's memory and its notes on c.
@@ -456,7 +462,7 @@ func (s *Service) unreadBody(unread []api.ChannelMessage, cut int) (body []relay
 func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.Element {
 	budget := wakeBudget
 	for _, m := range kept {
-		budget -= len(m.Text)
+		budget -= lineCost(m)
 	}
 	if budget <= 0 {
 		return nil
@@ -472,8 +478,8 @@ func (s *Service) earlier(channelID string, kept []api.ChannelMessage) []relay.E
 	msgs = slices.DeleteFunc(msgs, func(m api.ChannelMessage) bool { return m.Kind == api.MessageWorked })
 	msgs = s.inWords(msgs[max(0, len(msgs)-seatHistory):])
 	start := len(msgs)
-	for start > 0 && len(msgs[start-1].Text) <= budget {
-		budget -= len(msgs[start-1].Text)
+	for start > 0 && lineCost(msgs[start-1]) <= budget {
+		budget -= lineCost(msgs[start-1])
 		start--
 	}
 	msgs = msgs[start:]
@@ -549,12 +555,35 @@ func (s *Service) SeatThread(sessionID string) (text string, commit func()) {
 	return relay.Notice(relay.TopicChannel, summary, body...), commit
 }
 
+// lineAttrs is what a message's line says of it beside the words: the id
+// channel_reply takes, and the one it answers. A member joining or leaving is
+// lich's own sentence, which nobody answers.
+func lineAttrs(m api.ChannelMessage) []relay.Attr {
+	if m.Kind != api.MessagePost && m.Kind != api.MessageHandoff {
+		return nil
+	}
+	attrs := []relay.Attr{{Name: "id", Value: strconv.FormatInt(m.ID, 10)}}
+	if m.ReplyTo != nil {
+		attrs = append(attrs, relay.Attr{Name: "reply-to", Value: strconv.FormatInt(m.ReplyTo.ID, 10)})
+	}
+	return attrs
+}
+
+// lineCost is what m takes of wakeBudget: its text and its line's attributes.
+func lineCost(m api.ChannelMessage) int {
+	cost := len(m.Text)
+	for _, a := range lineAttrs(m) {
+		cost += len(a.Name) + len(a.Value) + len(` =""`)
+	}
+	return cost
+}
+
 // newestUnder is the newest of msgs whose text fits in budget, oldest first;
 // the newest one always goes.
 func newestUnder(msgs []api.ChannelMessage, budget int) []api.ChannelMessage {
 	start, used := len(msgs), 0
 	for start > 0 {
-		used += len(msgs[start-1].Text)
+		used += lineCost(msgs[start-1])
 		if used > budget && start < len(msgs) {
 			break
 		}
@@ -576,7 +605,7 @@ func (s *Service) messageElement(m api.ChannelMessage) relay.Element {
 	if m.Kind == api.MessageHandoff {
 		author += " → " + s.store.SessionLabel(m.To)
 	}
-	return relay.Element{Tag: "message", Text: author + ": " + m.Text}
+	return relay.Element{Tag: "message", Attrs: lineAttrs(m), Text: author + ": " + m.Text}
 }
 
 // wakeMember delivers a wake, or holds it while the channel has
@@ -897,8 +926,26 @@ func (s *Service) rootOf(seat, channelID string, posted bool) int64 {
 	return w.root
 }
 
-func (s *Service) emitChannels() {
+// shownChannels is every channel as the window draws it: the store's, and who
+// waits on the person, which only this service knows.
+func (s *Service) shownChannels() ([]api.Channel, error) {
 	chans, err := s.store.Channels()
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range chans {
+		for i, m := range c.Members {
+			w := s.waits[wakeKey(c.ID, m.SessionID)]
+			c.Members[i].WaitingOnPerson = w != nil && w.on == ""
+		}
+	}
+	return chans, nil
+}
+
+func (s *Service) emitChannels() {
+	chans, err := s.shownChannels()
 	if err != nil {
 		slog.Warn("bots: read channels", "err", err)
 		return

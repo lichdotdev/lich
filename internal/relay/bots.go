@@ -73,14 +73,14 @@ func (s *Service) Lang() prompt.Lang {
 
 // Notice is a notice envelope of topic: its summary, then each element in order.
 func Notice(topic, summary string, body ...Element) string {
-	env := Envelope{Kind: KindNotice, Topic: topic, Body: append([]Element{{"summary", summary}}, body...)}
+	env := Envelope{Kind: KindNotice, Topic: topic, Body: append([]Element{{Tag: "summary", Text: summary}}, body...)}
 	return env.String()
 }
 
 // RoutineNotice is a routine's notice, titled with the routine's name so a
 // chat names the run without reading a summary written in the agents' language.
 func RoutineNotice(name, summary string, body ...Element) string {
-	env := Envelope{Kind: KindNotice, Topic: TopicRoutine, Title: name, Body: append([]Element{{"summary", summary}}, body...)}
+	env := Envelope{Kind: KindNotice, Topic: TopicRoutine, Title: name, Body: append([]Element{{Tag: "summary", Text: summary}}, body...)}
 	return env.String()
 }
 

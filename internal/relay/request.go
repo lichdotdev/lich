@@ -119,7 +119,7 @@ func requestEnvelope(lang prompt.Lang, opts api.RequestOptions) (Envelope, error
 	default:
 		return Envelope{}, fmt.Errorf("unknown request topic %q", opts.Topic)
 	}
-	env.Body = []Element{{"summary", summary}, {"prompt", task}}
+	env.Body = []Element{{Tag: "summary", Text: summary}, {Tag: "prompt", Text: task}}
 	return env, nil
 }
 

@@ -504,7 +504,7 @@ func (s *Service) Quiet(_ context.Context, o api.FromOptions) (api.None, error) 
 
 // ChannelList is every channel of the open projects.
 func (s *Service) ChannelList(_ context.Context, _ api.None) ([]api.Channel, error) {
-	return s.store.Channels()
+	return s.shownChannels()
 }
 
 // SaveChannel writes a channel: a new one when its id is "".
@@ -699,6 +699,10 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.Channel
 	if err := checkText(o.Text, len(o.Files)); err != nil {
 		return api.ChannelPosted{}, err
 	}
+	quote, err := s.quoteOf(c, o.ReplyTo)
+	if err != nil {
+		return api.ChannelPosted{}, err
+	}
 	on, waits, err := waitTarget(c, member, o.WaitingOn)
 	if err != nil {
 		return api.ChannelPosted{}, err
@@ -711,13 +715,14 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.Channel
 	if err != nil {
 		return api.ChannelPosted{}, err
 	}
-	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: text, Files: files}
+	m := api.ChannelMessage{Author: member, AuthorLabel: s.store.SessionLabel(member), Kind: api.MessagePost, Text: text, Files: files, ReplyTo: quote}
 	// Before the post lands: a reply racing it must find the wait to end.
 	root := s.rootOf(o.From, c.ID, false)
 	undo := s.setWait(c.ID, member, on, waits, root)
 	posted, id, err := s.speak(c, m, o.From)
 	if err != nil {
 		undo()
+		s.emitChannels()
 		removeCopies(files)
 		return posted, err
 	}
@@ -728,6 +733,24 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.Channel
 		s.tell(member, clipTo(firstLine(text), tellLimit))
 	}
 	return posted, nil
+}
+
+// quoteOf is what a reply in c to message to carries of the stored original,
+// nil when to is 0, a message that answers none.
+func (s *Service) quoteOf(c api.Channel, to int64) (*api.ChannelQuote, error) {
+	if to == 0 {
+		return nil, nil
+	}
+	msgs, err := s.store.Messages(c.ID, to+1, 1)
+	if err != nil {
+		return nil, err
+	}
+	if len(msgs) != 1 || msgs[0].ID != to || msgs[0].Kind != api.MessagePost && msgs[0].Kind != api.MessageHandoff {
+		return nil, fmt.Errorf("message %d is no post or handoff of #%s: take the id of one from a wake, %s or what a post "+
+			"answered, or write with %s", to, c.Name, ToolChannelRead, ToolChannelPost)
+	}
+	m := msgs[0]
+	return &api.ChannelQuote{ID: m.ID, Author: m.Author, AuthorLabel: m.AuthorLabel, Text: store.QuoteText(m.Text, m.Files)}, nil
 }
 
 // Read is what the calling agent has not read in a channel, marked read, or

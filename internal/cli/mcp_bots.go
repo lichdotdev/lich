@@ -2,7 +2,9 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
@@ -226,21 +228,22 @@ var botTools = []mcpTool{
 			"it, and correct yourself in the channel if it already said what you posted. A line of kind left there is a member " +
 			"who no longer reads the channel: do not name them with @. Attach screenshots and other " +
 			"files with files: the channel shows them as it shows the person's, so post them there rather than pasting their paths.",
-		Schema: schema(map[string]any{
-			"channel": property("string", "The channel's name, with or without #."),
-			"text":    property("string", "The message. Capped at 8 KB."),
-			"files":   listProperty(fmt.Sprintf("Absolute paths of files to attach, at most %d regular files. They are copied into the channel.", bots.MaxAgentFiles)),
-			"waiting_on": property("string", "Whom this post leaves you waiting on: a member's label, or "+bots.WaitPerson+" for the person. "+
-				"A member is woken as if named with @. When nothing comes from them for a while, you are woken to chase it. "+
-				"Leave it out when you wait on nobody: it ends the wait your earlier post set."),
-		}, "channel", "text"),
+		Schema: schema(channelPostProperties(nil), "channel", "text"),
+		Run:    postInChannel,
+	},
+	{
+		Name: bots.ToolChannelReply,
+		Description: "Answer one message of a channel you are a member of: lich quotes the original above your text, so never " +
+			"quote it by hand. A member you answer is woken as if named with @; answering the person or yourself wakes nobody. " +
+			"Otherwise it behaves as channel_post.",
+		Schema: schema(channelPostProperties(map[string]any{
+			"message_id": property("integer", "The id of the post or handoff you answer, as a wake's <message>, channel_read or a post's answer gives it."),
+		}), "channel", "message_id", "text"),
 		Run: func(ctx context.Context, c *client, args mcpArgs) (string, error) {
-			missed, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"),
-				Text: args.text("text"), Files: args.list("files"), WaitingOn: args.text("waiting_on")}, shortCall)
-			if err != nil {
-				return "", err
+			if id := args.optionalInt("message_id"); id == nil || *id <= 0 {
+				return "", errors.New("message_id is the id of the message you answer; to write without answering one, use " + bots.ToolChannelPost)
 			}
-			return postedOver(c.lang(), "Posted.", missed)
+			return postInChannel(ctx, c, args)
 		},
 	},
 	{
@@ -286,6 +289,34 @@ var botTools = []mcpTool{
 			return postedOver(c.lang(), "Handed over.", missed)
 		},
 	},
+}
+
+// channelPostProperties is what channel_post takes, with extra's beside it.
+func channelPostProperties(extra map[string]any) map[string]any {
+	out := map[string]any{
+		"channel": property("string", "The channel's name, with or without #."),
+		"text":    property("string", "The message. Capped at 8 KB."),
+		"files":   listProperty(fmt.Sprintf("Absolute paths of files to attach, at most %d regular files. They are copied into the channel.", bots.MaxAgentFiles)),
+		"waiting_on": property("string", "Whom this post leaves you waiting on: a member's label, or "+bots.WaitPerson+" for the person. "+
+			"A member is woken as if named with @. When nothing comes from them for a while, you are woken to chase it. "+
+			"Leave it out when you wait on nobody: it ends the wait your earlier post set."),
+	}
+	maps.Copy(out, extra)
+	return out
+}
+
+// postInChannel is channel_post and channel_reply, which adds message_id.
+func postInChannel(ctx context.Context, c *client, args mcpArgs) (string, error) {
+	var replyTo int64
+	if id := args.optionalInt("message_id"); id != nil {
+		replyTo = int64(*id)
+	}
+	missed, err := callMethod(ctx, c, api.ChannelsSend, api.ChannelSendOptions{From: c.sessionID(), Channel: args.text("channel"),
+		Text: args.text("text"), Files: args.list("files"), WaitingOn: args.text("waiting_on"), ReplyTo: replyTo}, shortCall)
+	if err != nil {
+		return "", err
+	}
+	return postedOver(c.lang(), "Posted.", missed)
 }
 
 // postedOver is what a post answers: done, then what the channel said that

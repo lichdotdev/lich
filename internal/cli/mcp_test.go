@@ -287,6 +287,7 @@ func TestMCPListsEveryTool(t *testing.T) {
 		"edit_channel":        {"channel"},
 		"channel_post":        {"channel", "text"},
 		"channel_read":        {"channel"},
+		"channel_reply":       {"channel", "message_id", "text"},
 		"channel_handoff":     {"channel", "to", "task"},
 	}
 	// The read-only ones, which a client may auto-allow. wait_for_answer is
