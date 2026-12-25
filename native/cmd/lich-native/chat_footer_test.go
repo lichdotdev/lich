@@ -472,8 +472,8 @@ func TestTheChangesItemShowsConflicts(t *testing.T) {
 	}
 }
 
-// A chat's chips are cut to the room, never left out as the footer's items
-// are: the mode says what the agent may do without asking.
+// Short of room the model's chip goes before the mode's: the mode says what
+// the agent may do without asking.
 func TestANarrowChatKeepsItsModeChip(t *testing.T) {
 	for _, mode := range []backend.ChatChoice{
 		{ID: "bypassPermissions", Label: "Bypass permissions", Danger: true},

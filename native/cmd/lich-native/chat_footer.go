@@ -39,6 +39,10 @@ const (
 	chipMode   = "option:mode"
 )
 
+// chipYield is the order the composer's chips are left out in for room: the
+// mode, what the agent may do unasked, outlasts the model.
+var chipYield = []string{chipModel, chipMode, chipAttach}
+
 var (
 	// chatFootPad is the room right of and under the composer's tools, where
 	// Send stands concentric in the box; their left is the text's.
@@ -101,7 +105,7 @@ func chatFootSlots(l footerLayout, in footerInput) chatFooter {
 
 // chatChips is the foot of the composer's box: the attach "+", then the
 // provider's chips, on one line, and at the right the context ring and Send or
-// Stop. A chip short of room is cut.
+// Stop. A chip that does not fit whole is left out.
 func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bool, ft chatFooter) func(gtx C) D {
 	f, in := u.footer, u.footer.shown
 	chips := append([]footerSlot{{ID: chipAttach}}, u.model.chat.optionSlots(sv.ID)...)
@@ -158,8 +162,7 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 			t.Pop()
 			chips = nil
 		}
-		items, _ := f.fitCut(gtx, chips, room, gap, itemH, draw)
-		for _, it := range items {
+		for _, it := range f.fitWhole(gtx, chips, chipYield, room, gap, itemH, draw) {
 			t := op.Offset(it.at.Add(image.Pt(left, (h-itemH)/2))).Push(gtx.Ops)
 			it.call.Add(gtx.Ops)
 			t.Pop()

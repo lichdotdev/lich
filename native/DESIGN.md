@@ -1177,8 +1177,9 @@ never makes the Latest pill show.
   less: the search and the effort stay put and the models scroll under the search. A category the provider does not offer has no chip. A
   dangerous choice (`Danger`, Claude Code's bypass mode) wears a bolt in `ToneWait` while it is active. At the
   right end, Send, a `Primary` icon button (arrow up), or Stop, an outline one (square), each named by a
-  tooltip and no word; while the agent works the chips take no click and a tooltip says why. A chip short
-  of room is cut with "…" (`fitCut`), so the mode never leaves a narrow pane, unlike a footer item. The rest of the footer stays out of a chat. Under
+  tooltip and no word; while the agent works the chips take no click and a tooltip says why. A chip that
+  does not fit whole is not drawn, never cut nor under Send or Stop (`fitWhole`): the model's goes first, so the mode
+  outlasts it, and then the mode's and the attach. The rest of the footer stays out of a chat. Under
   the box, outside it with no fill (on the start screen on a patch of the island's own fill, `RadiusLG`, so the line never
   stands on the dots), one line, `Space(1.5)` (`chatCrumbsPad`) under the box and `Space(3)` clear
   of the island's bottom edge, its left on the composer's text, in a lone session and in each pane of a split, its items `chatCrumbGap` (`Space(3)`) apart, one rhythm
