@@ -255,6 +255,8 @@ func (c *fakeCodex) turn(turn, text string) (status, message string) {
 		}})
 	case "tool":
 		c.tools()
+	case "long-output":
+		c.item("item/completed", map[string]any{"type": "commandExecution", "id": "long1", "command": "make", "status": "completed", "aggregatedOutput": fakeLongOutput()})
 	case "question":
 		c.question()
 	case "perm":
