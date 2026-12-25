@@ -65,15 +65,36 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 			f.open, f.turned = !f.open, gtx.Now
 		}
 	}
-	running := r.live && callRunning(r.item)
+	line := chatFileLine{tool: t, file: file, running: r.live && callRunning(r.item), added: added, deleted: deleted, diff: len(body) > 0}
+	return u.chatFileRow(gtx, th, f, line, func(gtx C) D {
+		draw := func(gtx C, well *ui.Theme) D { return u.chatEditDiff(gtx, well, p, f, diff, body, unplaced) }
+		// one of a turn's files stands in their card, any other on the island
+		if r.edits != nil {
+			return chatCardWell(gtx, th, draw)
+		}
+		return draw(gtx, th.On(th.Background))
+	})
+}
+
+// chatFileLine is what a changed file's line says.
+type chatFileLine struct {
+	tool           *backend.ChatToolCall
+	file           string
+	running, diff  bool
+	added, deleted int
+}
+
+// chatFileRow is a changed file's line, the arrow on it under the pointer, and
+// diff under it while f is open.
+func (u *window) chatFileRow(gtx C, th *ui.Theme, f *chatFold, l chatFileLine, diff layout.Widget) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			return chatBleedLine(gtx, th, &f.click, func(gtx C) D {
 				var open layout.Widget
-				if !running && (f.click.Hovered() || f.arrow.Hovered()) {
+				if !l.running && (f.click.Hovered() || f.arrow.Hovered()) {
 					open = func(gtx C) D { return u.chatEditArrow(gtx, th, f) }
 				}
-				return chatEditLine(gtx, th, f, t, file, running, added, deleted, len(body) > 0, open)
+				return chatEditLine(gtx, th, f, l.tool, l.file, l.running, l.added, l.deleted, l.diff, open)
 			})
 		}),
 		layout.Rigid(func(gtx C) D {
@@ -81,10 +102,7 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 				return f.body.Layout(gtx, false, chatNothing)
 			}
 			return f.body.Layout(gtx, f.open, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					ui.VGap(1),
-					layout.Rigid(func(gtx C) D { return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body, unplaced) }),
-				)
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, ui.VGap(1), layout.Rigid(diff))
 			})
 		}),
 	)

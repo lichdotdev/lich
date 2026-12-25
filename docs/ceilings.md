@@ -1834,6 +1834,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   posted later than that, or left outside the loaded list, leaves the line on its own. In a bot's chat a turn of
   text alone has no time beside its name, and one that ran no work has nothing to open, on every provider. A 48dp
   face is 1.5 times its 32px frame, uneven on a 1x screen.
+- **The files under a channel message are what the seat's chat saw its own edits do** (`internal/bots/channel_changes.go`,
+  `internal/chat` `TurnEdits`). Only a seat drawn as a chat has them: Crush has no chat, and a seat in its terminal shows
+  none. A file a shell command changed (`ChatToolCall.Files`) is left out, unlike in the chat's own card, since another
+  session in the same checkout may have written it; so is the bot's own home, and whatever the sessions the seat opened
+  changed. They are kept when the turn ends, on its `worked` line: a turn that left no message, a lich that quit
+  mid-turn and a turn that ran before the upgrade show nothing (a stopped one that posted nothing keeps them on a
+  `worked` line that stands alone and draws none), and one the person starts in the seat's chat is no
+  channel turn. A file keeps 64 KiB of diff and a turn 512 KiB, past which the open row says only the start was kept;
+  paths and counts are always whole. A file is its path as written, so an edit through a symlink lists it twice.
 - **The channel's rail and Work panel show only what a session reports** (`native/cmd/lich-native/channel_work.go`).
   Work lists the open sessions whose `OriginSessionID` is a member's seat in this channel: one closed leaves it,
   there is no history, and a session a member opened from its own chat is not there. An open pull request's

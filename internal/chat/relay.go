@@ -131,6 +131,18 @@ func (s *Service) LastAnswer(id string) string {
 	return c.said
 }
 
+// TurnEdits are the calls of session id's last turn to end that changed a
+// file, and the checkout they ran in (terminal.ChatSink).
+func (s *Service) TurnEdits(id string) (string, []api.ChatToolCall) {
+	c := s.running(id)
+	if c == nil {
+		return "", nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cwd, c.edits
+}
+
 // TurnWasStopped is whether the person stopped session id's last turn
 // (terminal.ChatSink).
 func (s *Service) TurnWasStopped(id string) bool {

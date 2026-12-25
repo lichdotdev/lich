@@ -1062,7 +1062,8 @@ never makes the Latest pill show.
   keeps its edges; a chevron after its folder shows on hover and while open. A click unfolds the diff under it, set apart by space, and a second folds it;
   a Ctrl+click opens the file in the editor instead, and so does the muted
   `arrow-up-right` that shows before the counts under the pointer. The open diff is the Review panel's code view
-  (`chat_edit_diff.go`, `ui/diffview`), unified, in the editors' code font at `TextXS`, a command's size, in a `Background` well, `RadiusLG`: one column of
+  (`chat_edit_diff.go`, `ui/diffview`), unified, in the editors' code font at `TextXS`, a command's size, in a `Background` well, `RadiusLG` (in a turn's card, the chat's or a
+  channel's, `th.CardWell`, as a permission's): one column of
   line numbers, only where they are the file's (`ChatToolCall.Unplaced` hides it; `internal/chat/place.go`), a line
   of the file before and after the change, no separator over the first hunk, the
   code's colors, the words that changed, a bare separator between hunks, never git's header lines. It shows
@@ -2697,6 +2698,13 @@ are one group, 4 apart: the member's name once over it (`TextXS` medium muted, o
 look, still, beside the last one (a bot no more has its provider's mark, centred there). The face takes no height, so
 a row does not move when the face leaves it for a new one. Groups stand 16 apart. Nothing is folded: a long answer
 shows whole.
+
+**The files a turn changed** hang under its message (`channel_changes.go`), on the balloon's own column, 4 under it,
+shut: a conversation of several bots leads with the words. Shut, it is the chat card's head as wide as its words
+("Changed 3 files", the summed `+a -d`, a chevron), and one file is its line instead (type, name, folder, counts,
+chevron). A click opens the chat's card (`chatFilesCard`) the column wide, its head shutting it again; past 6 files the
+first 5 show. A file's diff is read when its row opens, and one lich kept only part of says so in a muted line under it.
+The thread stays put while it opens, so it opens under the pointer.
 
 **Time** is one centred `TextXS` `Dim` line when the thread starts and after a quiet of 15 minutes or more
 (`channelPause`): "Today, 11:02", then the time alone while the day is the same. A handoff is its sender's balloon,

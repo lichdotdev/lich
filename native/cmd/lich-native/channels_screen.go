@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"strconv"
 	"sync"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -69,6 +70,10 @@ type channelsScreen struct {
 	loaded, marked map[string]string
 	// quoted is, by channel, the message a clicked quote is taking the thread to.
 	quoted map[string]int64
+	// diffs are the diffs read for the files opened under worked turns.
+	diffs *channelDiffs
+	// holdUntil ends the holding of a thread while something opens in it.
+	holdUntil time.Time
 	// shown is the channel last drawn, and views each thread's rows as drawn.
 	shown string
 	views map[string]*threadRows
@@ -80,7 +85,8 @@ type channelsScreen struct {
 
 func newChannelsScreen() channelsScreen {
 	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
-		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}, quoted: map[string]int64{}, views: map[string]*threadRows{}}
+		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}, quoted: map[string]int64{}, views: map[string]*threadRows{},
+		diffs: &channelDiffs{read: map[channelFileKey]api.ChannelDiff{}, landed: map[channelFileKey]api.ChannelDiff{}, asked: map[channelFileKey]bool{}}}
 	s.search.SingleLine = true
 	s.rail.faces.Axis, s.rail.body.Axis = layout.Vertical, layout.Vertical
 	return s
@@ -146,6 +152,9 @@ func (u *window) channelsIsland(gtx C) error {
 	u.terms.readLinkKey(gtx)
 	p.slashRoom = gtx.Constraints.Max.Y
 	p.mentions = u.channelMentions(c)
+	// before threadItems: a page landing in this frame keeps its place only in a
+	// list already held
+	s.holdOpening(gtx, p)
 	items := u.threadItems(gtx, th, c, p, msgs)
 	view := s.views[c.ID]
 	head := 0

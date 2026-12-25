@@ -495,7 +495,10 @@ func (s *Service) Messages(channelID string, before int64, limit int) ([]api.Cha
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
 	}
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, s.addChanges(out)
 }
 
 // TakeUnread returns what a member has not read, at most limit of the oldest,

@@ -255,6 +255,10 @@ func (c *fakeCodex) turn(turn, text string) (status, message string) {
 		}})
 	case "tool":
 		c.tools()
+	case "patch":
+		c.item("item/completed", map[string]any{"type": "fileChange", "id": "fc2", "status": "completed", "changes": []any{
+			map[string]any{"path": "a.txt", "kind": map[string]any{"type": "update", "move_path": nil}, "diff": "@@ -1 +1 @@\n-x\n+y\n"},
+		}})
 	case "long-output":
 		c.item("item/completed", map[string]any{"type": "commandExecution", "id": "long1", "command": "make", "status": "completed", "aggregatedOutput": fakeLongOutput()})
 	case "question":

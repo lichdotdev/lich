@@ -168,6 +168,11 @@ func (c *Client) ChannelMessages(ctx context.Context, id string, before int64) (
 	return callMethod(ctx, c, api.ChannelsMessages, api.ChannelMessagesOptions{ID: id, Before: before})
 }
 
+// ChannelDiff is one file's diffs of a worked line's changes.
+func (c *Client) ChannelDiff(ctx context.Context, o api.ChannelDiffOptions) (api.ChannelDiff, error) {
+	return callMethod(ctx, c, api.ChannelsDiff, o)
+}
+
 // PostChannel is the person writing in a channel.
 func (c *Client) PostChannel(ctx context.Context, id, text string, files []Attachment) error {
 	_, err := callMethod(ctx, c, api.ChannelsPost, api.ChannelPostOptions{ID: id, Text: text, Attachments: files})

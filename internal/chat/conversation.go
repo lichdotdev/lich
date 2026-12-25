@@ -333,6 +333,20 @@ func (c *conversation) lastSaid(from int) string {
 	return ""
 }
 
+// editsFrom are the calls among the items from the from-th on that changed a
+// file and ended well.
+func (c *conversation) editsFrom(from int) []api.ChatToolCall {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []api.ChatToolCall
+	for _, it := range c.items[min(from, len(c.items)):] {
+		if it.Tool != nil && it.Tool.Diff != "" && it.Tool.State == api.ToolDone {
+			out = append(out, *it.Tool)
+		}
+	}
+	return out
+}
+
 // snapshot is every item so far.
 func (c *conversation) snapshot() []api.ChatItem {
 	c.mu.Lock()

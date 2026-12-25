@@ -145,6 +145,10 @@ type chatSession struct {
 	// before the relay reads it.
 	from int
 	said string
+	// first is from as the turn began, which disown leaves alone, and edits
+	// the calls of the last turn to end that changed a file (TurnEdits).
+	first int
+	edits []api.ChatToolCall
 	// titled is set once the session's name was asked for (titleAfter).
 	titled bool
 }
@@ -255,7 +259,7 @@ func (c *chatSession) beginTurn() error {
 	}
 	c.running, c.since, c.before, c.stopping = true, time.Now(), nil, false
 	c.why, c.fault = terminal.TurnFault{}, terminal.TurnFault{}
-	c.turns, c.offer, c.from = c.turns+1, 0, from
+	c.turns, c.offer, c.from, c.first = c.turns+1, 0, from, from
 	c.mu.Unlock()
 	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, api.ChatTurn{SessionID: c.id, Running: true})
 	events.Send(c.svc.hub.Emit, api.ChatSuggestionEvent, api.ChatSuggestion{SessionID: c.id})
@@ -281,9 +285,10 @@ func (c *chatSession) endTurn(reason string) {
 		c.mu.Unlock()
 		return
 	}
-	before, from := c.before, c.from
+	before, from, first := c.before, c.from, c.first
 	c.mu.Unlock()
 	said := c.conv.lastSaid(from)
+	edits := c.conv.editsFrom(first)
 	// Read while the turn still counts as running: a message sent once it
 	// does not would open the next turn under this one's end event.
 	changes := turnChanges(before, c.readLines())
@@ -303,7 +308,7 @@ func (c *chatSession) endTurn(reason string) {
 		c.fault.Failed = true
 	}
 	c.fault.Cut = cut
-	c.said = said
+	c.said, c.edits = said, edits
 	c.mu.Unlock()
 	c.offerAfter(reason, followed)
 	c.titleAfter(reason)

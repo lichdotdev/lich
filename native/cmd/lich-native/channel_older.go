@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"slices"
+	"time"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -166,6 +167,7 @@ type threadRows struct {
 	ids     []int64
 	heights map[int]int
 	width   int
+	now     time.Time
 }
 
 // hold keeps the message under the eye where it is when items start on an
@@ -190,6 +192,9 @@ func (v *threadRows) hold(gtx C, list *widget.List, items []layout.Widget, ids [
 			if n := slices.Index(ids, v.ids[i]); n >= 0 {
 				probe := op.Record(gtx.Ops)
 				g := gtx.Disabled()
+				// a fold still opening is measured as the last frame drew it, so
+				// its growth goes under its line, not over it
+				g.Now = v.now
 				// as the list lays a row out: its width, any height
 				g.Constraints = layout.Constraints{Min: image.Pt(v.width, 0), Max: image.Pt(v.width, unboundedHeight)}
 				height := column(g, items[n]).Size.Y
@@ -199,5 +204,5 @@ func (v *threadRows) hold(gtx C, list *widget.List, items []layout.Widget, ids [
 			}
 		}
 	}
-	v.oldest, v.ids = oldest, ids
+	v.oldest, v.ids, v.now = oldest, ids, gtx.Now
 }

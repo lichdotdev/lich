@@ -872,11 +872,8 @@ func (s *Service) postWorked(w wake) {
 	if err != nil {
 		return
 	}
-	m := api.ChannelMessage{Author: w.member, AuthorLabel: s.store.SessionLabel(w.member), Kind: api.MessageWorked,
-		Seconds: int64(s.now().Sub(w.started).Seconds())}
-	if _, err := s.post(c, m, w.root); err != nil {
-		slog.Warn("bots: note a member's work", "err", err)
-	}
+	s.addWorked(c, api.ChannelMessage{Author: w.member, AuthorLabel: s.store.SessionLabel(w.member), Kind: api.MessageWorked,
+		Seconds: int64(s.now().Sub(w.started).Seconds())}, s.turnChanges(w))
 }
 
 // finalOf is a seat's final message to post for it, "" for none or one that

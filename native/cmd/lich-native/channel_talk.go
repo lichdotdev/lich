@@ -225,6 +225,7 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return u.memberMessage(gtx, th, c, p, msgs, r, upTo, n) }),
+		layout.Rigid(func(gtx C) D { return u.channelChanges(gtx, th, c, p, r.worked) }),
 		layout.Rigid(func(gtx C) D {
 			if m.Kind != api.MessageHandoff {
 				return D{}

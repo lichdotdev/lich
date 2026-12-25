@@ -58,6 +58,24 @@ var migrations = []func(*sql.Tx) error{
 	addSidebarActivity,
 	addBotEnvID,
 	addChannelReplyTo,
+	addChannelChanges,
+}
+
+// addChannelChanges is version 42: the files the turn of a worked line changed.
+// Lines written before it have none.
+func addChannelChanges(tx *sql.Tx) error {
+	_, err := tx.Exec(`CREATE TABLE IF NOT EXISTS channel_changes (
+    message_id INTEGER NOT NULL REFERENCES channel_messages(id) ON DELETE CASCADE,
+    position   INTEGER NOT NULL,
+    path       TEXT    NOT NULL,
+    added      INTEGER NOT NULL,
+    removed    INTEGER NOT NULL,
+    diffs      TEXT    NOT NULL,
+    unplaced   INTEGER NOT NULL,
+    cut        INTEGER NOT NULL,
+    PRIMARY KEY (message_id, position)
+) WITHOUT ROWID`)
+	return err
 }
 
 // addChannelReplyTo is version 41: the id of the message a channel line
