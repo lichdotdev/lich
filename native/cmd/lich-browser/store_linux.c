@@ -256,6 +256,44 @@ LichStore *lich_store_open(const char *dir, WebKitWebContext **context) {
 
 void lich_store_close(LichStore *s) { unref(s); }
 
+LichStore *lich_store_hold(const char *dir) {
+	LichStore *s = stores ? g_hash_table_lookup(stores, dir) : NULL;
+	if (s) {
+		s->refs++;
+	}
+	return s;
+}
+
+typedef struct {
+	LichStore *store;
+	uintptr_t handle;
+} Clear;
+
+static void cleared(GObject *manager, GAsyncResult *result, gpointer data) {
+	Clear *c = data;
+	GError *error = NULL;
+	if (!webkit_website_data_manager_clear_finish(WEBKIT_WEBSITE_DATA_MANAGER(manager), result, &error)) {
+		fprintf(stderr, "lich-browser: clear the store: %s\n", error->message);
+		g_error_free(error);
+	}
+	lichStoreReady(c->handle);
+	answered(c->store);
+	g_free(c);
+}
+
+// WebKit's network process writes a store on its own time, past the last
+// view on it; it answers a clear only once it is done with what it held.
+void lich_store_clear(LichStore *s, uintptr_t handle) {
+	if (!s) {
+		lichStoreReady(handle);
+		return;
+	}
+	Clear *c = g_new0(Clear, 1);
+	c->store = s;
+	c->handle = handle;
+	webkit_website_data_manager_clear(s->manager, WEBKIT_WEBSITE_DATA_ALL, 0, NULL, cleared, c);
+}
+
 void lich_store_when_ready(LichStore *s, uintptr_t handle) {
 	if (s && s->restoring) {
 		g_array_append_val(s->waiting, handle);

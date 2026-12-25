@@ -25,7 +25,7 @@ var errNotBlank = errors.New("the page was not blanked")
 
 func init() {
 	handlers[browserwire.Open] = later((*browser).openKept)
-	handlers[browserwire.Blank] = now((*browser).blank)
+	handlers[browserwire.Blank] = later((*browser).blank)
 	handlers[browserwire.Restore] = later((*browser).restore)
 }
 
@@ -47,7 +47,10 @@ func (b *browser) openKept(o browserwire.OpenParams, done func(any, error)) {
 
 // blank takes every page off o.Store: the backend's have every tab put on a
 // blank one that keeps nothing, and remember what they showed.
-func (b *browser) blank(o browserwire.BlankParams) (any, error) {
+func (b *browser) blank(o browserwire.BlankParams, done func(any, error)) {
+	dir := C.CString(o.Store)
+	held := C.lich_store_hold(dir)
+	C.free(unsafe.Pointer(dir))
 	for id, p := range b.pages {
 		if !slices.Contains(o.Pages, id) {
 			if p.store == o.Store {
@@ -62,7 +65,7 @@ func (b *browser) blank(o browserwire.BlankParams) (any, error) {
 		}
 		b.remake(p, "", p.blanked)
 	}
-	return nil, nil
+	C.lich_store_clear(held, C.uintptr_t(cgo.NewHandle(func() { done(nil, nil) })))
 }
 
 // restore has a blanked page show again what it did, on o.Store.
