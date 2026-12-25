@@ -89,12 +89,12 @@ func TestThirdNamedMemberTakesTheNextSlot(t *testing.T) {
 			r.post(t, c, "status?")
 			ada := r.wokeWith(t, c, "ada", "status?")
 			r.Observe(ada, stateBusy)
-			r.say(t, ada, "@grace @hopper look")
-			grace := r.wokeWith(t, c, "grace", "look")
+			r.say(t, ada, "@grace @hopper #m2")
+			grace := r.wokeWith(t, c, "grace", "#m2")
 			r.Observe(grace, stateBusy)
 			eventually(t, "hopper held", func() bool { return r.holds(c, "hopper") })
 			r.Observe(ada, stateDone)
-			hopper := r.wokeWith(t, c, "hopper", "look")
+			hopper := r.wokeWith(t, c, "hopper", "#m2")
 			eventually(t, "linus, next in the round, held", func() bool { return r.holds(c, "linus") })
 			r.post(t, c, "@ada ship it")
 			r.turn(hopper, "", stateDone)
@@ -204,8 +204,10 @@ func TestTheMembersOwnChatLeavesTheRequestToItsSeat(t *testing.T) {
 // message's triage picks nobody before the round reached it.
 func TestNextMessageKeepsThePickedMembers(t *testing.T) {
 	for _, kind := range providerKinds() {
-		for _, next := range []string{"thanks", "@ada thanks"} {
-			t.Run(kind+"/"+next, func(t *testing.T) {
+		// The names leave the message out: the test's folder is named after them,
+		// and the seat's first wake carries its path.
+		for name, next := range map[string]string{"naming nobody": "#m2", "naming ada": "@ada #m2"} {
+			t.Run(kind+"/"+name, func(t *testing.T) {
 				r, c := namedRig(t, kind, &fakeAsker{replies: []string{"@linus"}, reply: triageNone}, "ada", "linus", "grace")
 				r.post(t, c, "why does the login fail?")
 				ada := r.wokeWith(t, c, "ada", "login fail")
@@ -214,7 +216,7 @@ func TestNextMessageKeepsThePickedMembers(t *testing.T) {
 				r.post(t, c, next)
 				r.triaged(t, c)
 				r.Observe(ada, stateDone)
-				r.turn(r.wokeAsTask(t, c, "ada", "thanks"), "", stateDone)
+				r.turn(r.wokeAsTask(t, c, "ada", "#m2"), "", stateDone)
 				r.wokeWith(t, c, "linus", "login fail")
 			})
 		}
