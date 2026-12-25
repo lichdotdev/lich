@@ -73,7 +73,8 @@ type chatTools struct {
 	raised   map[string]bool
 	switches map[string]*panelSwitch
 	// busy is the rows whose change the backend has not yet answered and read
-	// back, and settle what the next read to start clears; both guarded by mu.
+	// back, and settle what the next read to start, or the next open, clears;
+	// both guarded by mu.
 	busy   map[string]bool
 	settle []func()
 	// md draws the text of an unfolded row that can be selected.
@@ -100,7 +101,15 @@ func (t *chatTools) open(kind string) {
 	defer t.mu.Unlock()
 	t.kind, t.loaded, t.detail, t.showTools, t.cursor, t.moved, t.next, t.focus = kind, false, "", false, 0, true, time.Time{}, true
 	t.base, t.failed = 0, ""
-	t.raised, t.busy, t.settle, t.md = nil, map[string]bool{}, nil, markdown.Cache{}
+	// A change that ended while the panel was shut had no read to clear it.
+	// One still running keeps its row busy.
+	for _, done := range t.settle {
+		done()
+	}
+	if t.busy == nil {
+		t.busy = map[string]bool{}
+	}
+	t.raised, t.settle, t.md = nil, nil, markdown.Cache{}
 	t.query.SetText("")
 	t.plug.reset()
 	t.set.reset()
