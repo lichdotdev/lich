@@ -76,7 +76,7 @@ func newPermissions(granted, wanted []string) []string {
 	return added
 }
 
-// permissionList is the uppercase label over one line per permission, the
+// permissionList is the label over one line per permission, the
 // ones that act in the wait tone and the ones in added marked as new.
 func permissionList(gtx C, th *ui.Theme, permissions, added []string) D {
 	children := []layout.FlexChild{

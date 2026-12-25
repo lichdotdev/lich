@@ -67,7 +67,7 @@ func (k kit) text() {
 		l.Disabled = c.Bool("disabled")
 		return l.Layout(c.Gtx)
 	}, str("text", ""), flag("disabled", ""))
-	k.add("SectionHeading", "a group's muted uppercase label", func(c *gockup.Ctx, th *ui.Theme) D {
+	k.add("SectionHeading", "a group's muted label", func(c *gockup.Ctx, th *ui.Theme) D {
 		h := th.SectionHeading(c.String("text"))
 		h.Size = textSizes[c.Enum("size")]
 		return h.Layout(c.Gtx)

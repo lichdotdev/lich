@@ -336,7 +336,7 @@ func artifactAge(gtx C, th *ui.Theme, modified int64) D {
 func artifactGroupLabel(gtx C, th *ui.Theme, text string) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return layout.Inset{Top: ui.Space(3), Bottom: ui.Space(1), Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx,
-		th.Text(ui.Text2XS, text).Weight(font.SemiBold).Muted().Layout)
+		th.SectionHeading(text).Layout)
 }
 
 // artifactSessionLine names the session the rows under it came from: its
@@ -347,7 +347,7 @@ func artifactSessionLine(gtx C, th *ui.Theme, s backend.Session) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return providerIcon(s.Kind).Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
 			ui.Gap(2),
-			layout.Flexed(1, th.Text(ui.Text2XS, s.Label).Weight(font.SemiBold).Muted().Truncated().Layout),
+			layout.Flexed(1, th.Text(ui.TextXS, s.Label).Weight(font.SemiBold).Muted().Truncated().Layout),
 		)
 	})
 }

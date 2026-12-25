@@ -97,9 +97,8 @@ func lineWho(th *ui.Theme, narrow bool, who, when string) []layout.FlexChild {
 // where their glyphs start.
 func pullsHeading(gtx C, th *ui.Theme, label string, count int, top unit.Dp) D {
 	heading := th.SectionHeading(label)
-	heading.Size = ui.Text2XS
 	return layout.Inset{Left: pullsPadX, Top: top, Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 			layout.Rigid(heading.Layout),
 			ui.Gap(1.5),
 			layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(count)).Mono().In(th.Faint()).Layout),

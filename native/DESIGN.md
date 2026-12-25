@@ -40,8 +40,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   a field needs one to read as editable, and the line between a menu's groups; the code editor's gutter
   rule and the split between Settings' nav and content are the lines inside a view (see The editor). An edge of
   a field or a floating surface is `ui.InsetBorder`, which extensions draw with too.
-- **Group labels and heads count in the states' tones.** A group's label is `Text2XS`, uppercase, semibold and
-  `th.Dim` (a panel's RUNNING); what it counts follows it, each part in its state's tone and
+- **Group labels and heads count in the states' tones.** A group's title is sentence case, `TextXS`, semibold and
+  muted (`th.SectionHeading`, the size and gray of the composer panels' `panelHeading`; a panel's Running); what it counts follows it, each part in its state's tone and
   " · " between them (the bell's "1 waiting · 3 done", a zoomed pane's
   "· 1 waiting"), muted when no part carries a state.
 - **State is the glyph.** A check, a dot, a switch, a spinner or a lock says it; a word joins the glyph only
@@ -255,7 +255,7 @@ their text with the tone itself.
 ### Typography
 
 - **Onest** for all interface text, **the system monospace** for code, paths, diffs, counts and dense meta.
-- Body is `TextSM`, meta and paths `TextXS`, a group's uppercase label `Text2XS` semibold in `th.Dim`; headings
+- Body is `TextSM`, meta and paths `TextXS`, a group's title `TextXS` semibold muted, in sentence case; headings
   named per screen.
 - Markdown prose is 15sp: larger than interface body text for sustained reading, while leaving more room for
   long descriptions than `TextBase`. A line of it stands its size times 1.5 under the last (22.5 for 15sp, the
@@ -1520,7 +1520,7 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
   (`browser_newtab.go`): `Background` for the page, `Card` for the address field, `Accent` for a hovered row,
   `Border` for the field's edge and `MutedForeground` for the section labels, the commands and the ages. One
   column, 560px wide, centered, with nothing over it: the address field (42px, 9px radius, an inset `Border`) 104px
-  under the page's top, then the sections, each a 10.5px uppercase `MutedForeground` label over 34px rows with no fill until hovered. The
+  under the page's top, then the sections, each a 12px semibold `MutedForeground` label over 34px rows with no fill until hovered. The
   tab is named New tab, its capsule shows the address placeholder, and there is no Select and Draw bar.
 
 ### Changes
@@ -1595,7 +1595,7 @@ never closes the one being read, and with none to read the right side is blank.
 
 Every tab is one list in that pane, a 28 line a row (`pullsLine`): the state's glyph in the node column (18), the
 text after it (`pullsTextX`), the facts in muted `TextXS`, who and when in columns at the right, the age mono `Dim`.
-No card, rule or zebra separates the rows; a group is a muted uppercase heading with its count (`pullsHeading`) and
+No card, rule or zebra separates the rows; a group is a muted heading with its count (`pullsHeading`) and
 the space over it. A line out of room drops its last facts first and cuts the title last (`lineText`). A line that
 stands for the whole list (loading failed, nothing there, `gh` signed out) starts 16 from the island.
 
@@ -1947,8 +1947,7 @@ it; while the search is open it closes the search first.
 
 ### Settings
 
-The nav sorts its entries under group labels, General, Appearance, Agents and Workspace: `Text2XS`, semibold,
-muted and uppercase, set apart by the space above them (`navHeading`). Updates and Help stay in the foot, set
+The nav sorts its entries under group labels, General, Appearance, Agents and Workspace: `SectionHeading`s, set apart by the space above them (`navHeading`). Updates and Help stay in the foot, set
 apart by space, with no label.
 
 A section whose rows fall into groups gives each group an entry and a page of its own (`settingsSection.pages`):
@@ -2329,7 +2328,7 @@ the selected states and counts each state against the text alone. Any status cle
 Multiple states share a tag showing the first and how many more are checked. A long name yields to the count.
 
 An empty search keeps the current list. Text or a status searches both lists in one scroll area, Sessions
-then Bots. Only groups with hits have an uppercase dim heading and a mono count. Only matches and their
+then Bots. Only groups with hits have a `SectionHeading` and a mono count. Only matches and their
 parents appear. Parents kept for context add nothing to the counts. The active session stays on stage
 even when filtered out of the list. No hits leaves only a muted line where the first row would be.
 From a session outside the results, next picks the first visible session and previous picks the last.

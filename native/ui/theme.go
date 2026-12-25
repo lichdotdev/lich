@@ -444,7 +444,7 @@ func (th *Theme) CodeCard() (fill, edge color.NRGBA) {
 func Space(n float32) unit.Dp { return unit.Dp(4 * n) }
 
 // Tailwind's type scale (text-xs, text-sm, text-base), and Text2XS under it:
-// a group's uppercase label, a caption, a count.
+// a caption, a count.
 const (
 	Text2XS  unit.Sp = 10.5
 	TextXS   unit.Sp = 12

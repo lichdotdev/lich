@@ -100,7 +100,7 @@ func TestCodeSearchListsFilesByNameThenLinesByContentAndOpensEither(t *testing.T
 	c.query.SetText("a.go")
 	r.waitFor(t, "needle")
 	for _, section := range []string{i18n.T("dock.searchResults.files"), i18n.T("dock.searchResults.inContent")} {
-		if !r.shows(strings.ToUpper(section)) {
+		if !r.shows(section) {
 			t.Fatalf("no %q section:\n%s", section, r.drawn())
 		}
 	}

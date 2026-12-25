@@ -118,10 +118,10 @@ func waitCall(t *testing.T, calls func() []string, want string) {
 func TestBotPageAndItsSettings(t *testing.T) {
 	_, rig, calls := pageRig(t, image.Pt(484, 1000), api.Bot{SessionID: "s1", Role: "Team lead", Look: "king", DailyLimit: 48,
 		Routines: []api.Routine{{ID: "r1", SessionID: "s1", Name: "Heartbeat", Every: 30, Prompt: "look"}}})
-	for _, want := range []string{"Atlas", "Team lead", "Asleep", "TODAY", "No runs yet today.", "ROUTINES", "Heartbeat", "Add routine"} {
+	for _, want := range []string{"Atlas", "Team lead", "Asleep", "Today", "No runs yet today.", "Routines", "Heartbeat", "Add routine"} {
 		rig.at(t, want)
 	}
-	for _, gone := range []string{"GIT", "CHANNELS", "Remove bot role"} {
+	for _, gone := range []string{"Git", "Channels", "Remove bot role"} {
 		if rig.shows(gone) {
 			t.Errorf("the page shows %q", gone)
 		}
@@ -129,7 +129,7 @@ func TestBotPageAndItsSettings(t *testing.T) {
 	gear := rig.smallestClickIn(t, image.Rect(440, 0, 484, 80))
 	rig.click(t, gear)
 	rig.frame()
-	for _, want := range []string{"Atlas settings", "Name", "Role", "Runs on", "DAILY LIMITS", "Runs", "0 used today", "GIT", "Push branches"} {
+	for _, want := range []string{"Atlas settings", "Name", "Role", "Runs on", "Daily limits", "Runs", "0 used today", "Git", "Push branches"} {
 		rig.at(t, want)
 	}
 	rig.click(t, rig.at(t, "Remove bot role"))

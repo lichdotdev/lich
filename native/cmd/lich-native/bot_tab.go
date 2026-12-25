@@ -311,7 +311,6 @@ func countMeta(n int) string {
 func botSection(th *ui.Theme, title, meta string) layout.Widget {
 	return func(gtx C) D {
 		heading := th.SectionHeading(title)
-		heading.Size, heading.Leading = ui.Text2XS, text2XSLeading
 		return layout.Inset{Left: botRowPad, Right: botRowPad, Top: ui.Space(4), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 				layout.Flexed(1, heading.Layout),

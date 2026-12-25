@@ -320,7 +320,7 @@ func (p *commandPalette) keepInView(items []paletteItem, v *paletteView) {
 	}
 }
 
-// heading is a group's label, uppercase, and opposite it what the group is
+// heading is a group's label, and opposite it what the group is
 // holding back.
 func (p *commandPalette) heading(gtx C, th *ui.Theme, g paletteGroup) D {
 	trailing := g.note
@@ -329,7 +329,6 @@ func (p *commandPalette) heading(gtx C, th *ui.Theme, g paletteGroup) D {
 	}
 	return layout.Inset{Left: rowInset, Right: rowInset, Top: ui.Space(3), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		label := th.SectionHeading(g.label)
-		label.Leading = text2XSLeading
 		children := []layout.FlexChild{layout.Flexed(1, label.Layout)}
 		if trailing != "" {
 			children = append(children, layout.Rigid(th.Text(ui.Text2XS, trailing).Mono().Muted().Leading(text2XSLeading).Layout))

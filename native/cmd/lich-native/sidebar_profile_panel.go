@@ -64,7 +64,6 @@ func (pf *profileFooter) entryRow(gtx C, th *ui.Theme, key string, e ui.MenuEntr
 				children = append(children, layout.Rigid(func(gtx C) D { return e.Icon.Layout(gtx, ui.Space(3.5), th.MutedForeground) }), ui.Gap(1.5))
 			}
 			heading := th.SectionHeading(e.Label)
-			heading.Leading = text2XSLeading
 			children = append(children, layout.Flexed(1, heading.Layout))
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 		})
