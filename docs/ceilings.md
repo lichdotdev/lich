@@ -1243,7 +1243,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (`native/cmd/lich-native/channel_limit.go`): a member never woken in the channel has no seat, so its card shows
   neither and it joins no line. Context shows where the footer reads it (Claude Code, Codex, Antigravity, Kiro CLI);
   opencode, oh-my-pi, Crush and Cursor CLI report none. A limit shows where the plan gauge reads one: Claude Code,
-  Codex, Antigravity, Cursor CLI and opencode (a Go key alone); oh-my-pi, Crush and Kiro CLI have none. The account
+  Codex, Antigravity, Cursor CLI and opencode (a Go key alone); oh-my-pi, Crush and Kiro CLI have none.
+  Antigravity, Cursor CLI and opencode are read for the machine's login alone, on a server too, so a seat in a profile
+  other than Personal has no line and no limit on its card rather than Personal's numbers. The account
   is the server, the provider and the profile of the seat, since a reading by session needs a terminal's process
   and a seat drawn as a chat has none: a configured binary that switches login is read as the profile's own, and
   two profiles signed in to one login show two lines. A dismissal is per account and channel, in the window's

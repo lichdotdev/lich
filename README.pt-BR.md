@@ -134,7 +134,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Quanto ainda resta do seu plano | sim | sim | sim | só OpenCode Go | não | não | sim | não |
 | Num chat, um aviso na caixa de mensagem diz quanto do limite do seu plano já foi usado quando passa de 80%, com um link para o uso do plano | sim | sim | sim | só OpenCode Go | não | não | não verificado | não |
 | Num canal, o card de um membro mostra quanto do contexto dele está em uso ali | sim | sim | sim | não | não | não | não | sim |
-| Num canal, passados 80% do limite de um plano, uma linha acima da caixa de mensagem, uma por conta, e o card do membro avisam | sim | sim | sim | só OpenCode Go | não | não | sim | não |
+| Num canal, passados 80% do limite de um plano, uma linha acima da caixa de mensagem, uma por conta, e o card do membro avisam | sim | sim | no perfil Personal | só OpenCode Go, no perfil Personal | não | não | no perfil Personal | não |
 | Um chat aberto depois de iniciar o lich mostra a conversa antes de o agente subir | sim | quando o agente sobe | quando o agente sobe | quando o agente sobe | quando o agente sobe | não | quando o agente sobe | quando o agente sobe |
 | No chat, voltar a uma das suas mensagens, editá-la e seguir dali | sim; também pode desfazer o que as ferramentas de edição do Claude Code mudaram nos arquivos desde então, não o que um comando mudou | não | não | não | não | sem chat | não | não |
 | O que você gastou além do plano e o teto disso, no tooltip de uso | sim | não | não | não | não | não | não | não |

@@ -24,13 +24,15 @@ import (
 // which only a terminal's process answers for, never a chat's.
 type limitAccount struct{ server, kind, profile string }
 
-func accountOf(sv sessionView) limitAccount {
+// accountOf is the account sv spends, false for one lich reads no plan of: a
+// seat there has no limit rather than the machine login's.
+func accountOf(sv sessionView) (limitAccount, bool) {
 	a := limitAccount{server: backend.ServerOf(sv.ID), kind: sv.Kind}
 	prov, _ := profileProviderOf(sv.Kind)
 	if profileQuotaKey(prov, sv.Profile) != "" {
 		a.profile = sv.Profile
 	}
-	return a
+	return a, profileReadable(prov, sv.Profile)
 }
 
 // key is the planQuota key of the account's reading.
@@ -81,7 +83,10 @@ func (u *window) accountLimits(c api.Channel) []accountLimit {
 		if !ok {
 			continue
 		}
-		a := accountOf(sv)
+		a, readable := accountOf(sv)
+		if !readable {
+			continue
+		}
 		if members[a] == nil {
 			accounts = append(accounts, a)
 			u.chats.followQuota(u.model.quota, a.key())
@@ -191,8 +196,8 @@ func (u *window) memberUsage(gtx C, th *ui.Theme, m api.ChannelMember) D {
 		block(i18n.T("shell.footerSession.context"), usage.Percent,
 			gauge(usage.Percent, func() usageTone { return contextBarTone(usage.Percent) }))
 	}
-	a := accountOf(sv)
-	if n, ok := limitNoticeOf(planFor(u.model.quota.plans(a.key()), a.kind)); ok {
+	a, readable := accountOf(sv)
+	if n, ok := limitNoticeOf(planFor(u.model.quota.plans(a.key()), a.kind)); readable && ok {
 		title, _, _, args := limitWords(n.window)
 		var under []layout.Widget
 		if reset := limitResetSentence(n, gtx.Now); reset != "" {

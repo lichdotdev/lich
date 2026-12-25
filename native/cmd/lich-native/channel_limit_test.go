@@ -106,7 +106,7 @@ func seat(id, label, kind, profile string) backend.Session {
 
 // One line an account, never one a member: the fullest first. Personal is one
 // account whether it is named or unset, another provider, profile or server is
-// another.
+// another. A profile lich reads no plan of is in none.
 func TestChannelLimitsAreOneAnAccountFullestFirst(t *testing.T) {
 	server := backend.Key("srv", "remote")
 	k := newKeyedQuota(map[string][]backend.QuotaPlan{
@@ -116,8 +116,8 @@ func TestChannelLimitsAreOneAnAccountFullestFirst(t *testing.T) {
 	})
 	u, r, c := limitWindow(t, k,
 		seat("a", "Atlas", claudeKind, ""), seat("b", "Bard", claudeKind, personalProfile), seat("c", "Cleric", claudeKind, "work"),
-		seat("d", "Druid", codexKind, ""), seat(server, "Envoy", claudeKind, ""), seat("f", "Forge", "opencode", "ignored"),
-		seat("g", "Ghost", "crush", ""))
+		seat("d", "Druid", codexKind, ""), seat(server, "Envoy", claudeKind, ""), seat("f", "Forge", opencodeKind, ""),
+		seat("g", "Ghost", "crush", ""), seat("h", "Hermit", opencodeKind, "work"))
 	c.Members = append(c.Members, api.ChannelMember{SessionID: "n", Label: "Never woken"})
 	readIn(t, r, k)
 
@@ -218,7 +218,7 @@ func TestAServerProfileIsReadByTheServer(t *testing.T) {
 	if _, err := client.AddServer("srv", backend.Runtime{Port: port, Token: "tok"}); err != nil {
 		t.Fatal(err)
 	}
-	a := accountOf(sessionView{ID: backend.Key("srv", "s"), Kind: claudeKind, Profile: "work"})
+	a, _ := accountOf(sessionView{ID: backend.Key("srv", "s"), Kind: claudeKind, Profile: "work"})
 	plans, err := quotaReader(client)(a.key())
 	if err != nil || len(plans) != 1 || len(bodies) != 1 || bodies[0] != "quota.ProfilePlan" {
 		t.Fatalf("reading = %+v %v, calls %v", plans, err, bodies)
@@ -314,5 +314,48 @@ func TestAChannelLineGivesUpTheResetThenTheFacesThenTheTitle(t *testing.T) {
 				t.Errorf("stages narrowing = %q, want %q", stages, want)
 			}
 		})
+	}
+}
+
+// lich reads the plan of a provider with no per-profile reading for the
+// machine's login alone, on a server too: a seat in another profile has no
+// limit, not Personal's, and keeps its context.
+func TestAProfileWithNoPlanReadingShowsNoLimit(t *testing.T) {
+	for _, kind := range []string{opencodeKind, cursorKind, antigravityKind} {
+		for _, server := range []string{"", "srv"} {
+			t.Run(kind+" "+server, func(t *testing.T) {
+				worker, personal := backend.Key(server, "w"), backend.Key(server, "p")
+				k := newKeyedQuota(map[string][]backend.QuotaPlan{backend.Key(server, ""): {planOf(kind, 100)}})
+				u, r, c := limitWindow(t, k, seat(worker, "Worker", kind, "work"))
+				id, _ := json.Marshal(worker)
+				if err := u.model.usage.seed(fmt.Appendf(nil, `{"id":%s,"percent":64,"tokens":1,"window":2,"model":"m","effort":""}`, id)); err != nil {
+					t.Fatal(err)
+				}
+				r.frame()
+				if w := k.watched(); len(w) != 0 {
+					t.Errorf("watched %v for a profile with no reading", w)
+				}
+				u.model.projects[0].Sessions = append(u.model.projects[0].Sessions, seat(personal, "Personal", kind, ""))
+				c.Members = append(c.Members, api.ChannelMember{SessionID: "Personal", Label: "Personal", Seat: personal})
+				u.accountLimits(c)
+				for range k.watched() {
+					waitChanged(t, k.changed)
+				}
+				r.settle(t)
+				lines := u.accountLimits(c)
+				if len(lines) != 1 || len(lines[0].members) != 1 || lines[0].members[0].Label != "Personal" {
+					t.Errorf("lines = %+v, want Personal's alone", lines)
+				}
+				r.draw = func(gtx C, th *ui.Theme) {
+					u.theme = th
+					gtx.Constraints = layout.Constraints{Max: image.Pt(280, 600)}
+					u.memberUsage(gtx, th, c.Members[0])
+				}
+				card := r.settle(t)
+				if !strings.Contains(card, "64%") || strings.Contains(card, i18n.T("chat.limit.titleWeekly")) {
+					t.Errorf("the card wants its context and no limit:\n%s", card)
+				}
+			})
+		}
 	}
 }

@@ -45,8 +45,14 @@ func (m *model) focusedAccount() (sidebarAccount, bool) {
 	}
 	a.profile = profileFocus{kind: a.kind, book: book, project: p, choice: m.providers.projectProfile(a.kind, p.ID)}
 	a.key = profileQuotaKey(book.provider, a.profile.choice.shown)
-	a.readable = book.provider.quotaPrefix != "" || effectiveProfile(a.profile.choice.shown) == personalProfile
+	a.readable = profileReadable(book.provider, a.profile.choice.shown)
 	return a, true
+}
+
+// profileReadable is whether lich reads a plan for profile slug: a provider
+// with no per-profile reading is read for the machine's login, Personal, alone.
+func profileReadable(prov profileProvider, slug string) bool {
+	return prov.quotaPrefix != "" || effectiveProfile(slug) == personalProfile
 }
 
 // account is the row to draw: one while there are logins to switch between or
