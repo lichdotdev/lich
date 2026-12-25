@@ -24,10 +24,9 @@ import (
 )
 
 // A file dropped on a chat, or picked with its attach "+", stands over the
-// composer's text as a card, an image as its thumbnail, a document or a video
-// as the OS pictures it with its type over it, and any other file as its name
-// and type, as Claude's web composer draws them, with an × to take it
-// off and a click that shows it whole. It goes with the message, which the
+// composer's text, an image as its miniature and any other file as a low card
+// with its name, type and size, with an × to take it off and a click that
+// shows it whole. It goes with the message, which the
 // backend hands the agent as an image or as the file's path
 // (api.ChatPromptOptions), and the person's message keeps its cards.
 
@@ -38,6 +37,8 @@ var (
 	chatCardGap  = ui.Space(2)
 	// chatCardPad is the room a file's name and type keep from the card's
 	// edge, and chatCardRemoveInset the × from its corner.
+	chatGhostWidth      = ui.Space(21)
+	chatFileMiniature   = ui.Space(10)
 	chatCardPad         = ui.Space(3)
 	chatCardRemoveInset = ui.Space(1.5)
 	// chatCardBadgePadX and chatCardBadgePadY are the room a type keeps in its
@@ -276,87 +277,91 @@ func (p *chatPane) cardActs(gtx C) {
 	p.attached = slices.DeleteFunc(p.attached, func(f backend.Attachment) bool { return p.card(f.Path).remove.Clicked(gtx) })
 }
 
-// attachActs runs the chips' "+" and the add square: each opens the file
-// picker for the pane's own session, as the footer's attach does for the
-// followed one.
+// attachActs runs the chips' "+": it opens the file picker for the pane's own
+// session, as the footer's attach does for the followed one.
 func (u *window) attachActs(gtx C, p *chatPane, sv sessionView) {
-	pick, add := p.attachPick.Clicked(gtx), p.addCard.Clicked(gtx)
-	if pick || add {
+	if p.attachPick.Clicked(gtx) {
 		go u.footer.attach(footerInput{sessionID: sv.ID, checkout: sv.path, sandboxed: sv.sandbox.Confined})
 	}
 }
 
 // composerStrip is the strip of the composer's cards over its text, set
-// apart from it by space: the cards, a ghost card while a file is dragged
-// over the session or a drop on it resolves, and the add square. Nothing
-// without a card or a ghost.
-func (u *window) composerStrip(gtx C, th *ui.Theme, p *chatPane, fill color.NRGBA) D {
+// apart from it by space: a picture as its miniature and any other file as
+// the low card a sent one has, with a ghost card at the end while a file is
+// dragged over the session or a drop on it resolves. Nothing without either.
+func (u *window) composerStrip(gtx C, th *ui.Theme, p *chatPane) D {
 	ghost := p.dragging || p.landing
 	if len(p.attached) == 0 && !ghost {
 		return D{}
 	}
 	files := p.attached
-	n := len(files) + 1
+	n := len(files)
 	if ghost {
 		n++
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Top: chatComposerPadY, Bottom: chatStripPadBottom, Left: chatComposerPadX, Right: chatComposerPadX}.Layout(gtx, func(gtx C) D {
-				return p.cardList.Layout(gtx, n, func(gtx C, i int) D {
-					card := func(gtx C) D {
-						switch {
-						case i < len(files):
-							if p.card(files[i].Path).open.Clicked(gtx) {
-								u.openCard(gtx, p, pictureSource{files: filePaths(files)}, files[i].Path)
-							}
-							return u.fileCard(gtx, th, p.card(files[i].Path), files[i].Path, fill, true)
-						case ghost && i == len(files):
-							return ghostCard(gtx, th)
-						}
-						return addCard(gtx, th, &p.addCard)
-					}
-					if i == n-1 {
-						return card(gtx)
-					}
-					return layout.Inset{Right: chatCardGap}.Layout(gtx, card)
-				})
-			})
-		}),
-	)
+	return layout.Inset{Top: chatComposerPadY, Bottom: chatStripPadBottom, Left: chatComposerPadX, Right: chatComposerPadX}.Layout(gtx, func(gtx C) D {
+		return p.cardList.Layout(gtx, n, func(gtx C, i int) D {
+			card := func(gtx C) D {
+				if i == len(files) {
+					return ghostCard(gtx, th)
+				}
+				path := files[i].Path
+				if p.card(path).open.Clicked(gtx) {
+					u.openCard(gtx, p, pictureSource{files: filePaths(files)}, path)
+				}
+				return u.composerCard(gtx, th, p.card(path), path)
+			}
+			if i == n-1 {
+				return card(gtx)
+			}
+			return layout.Inset{Right: chatCardGap}.Layout(gtx, card)
+		})
+	})
+}
+
+// composerCard is one attached file, with its × while the pointer or the
+// keyboard is on it.
+func (u *window) composerCard(gtx C, th *ui.Theme, c *chatFileCard, path string) D {
+	gtx.Constraints.Min = image.Point{}
+	m := op.Record(gtx.Ops)
+	var d D
+	img := u.thumb(path)
+	switch {
+	case img != nil && previewKindOf(path) == blobImage:
+		d = u.pictureThumb(gtx, th, &c.open, &c.tip, filepath.Base(path), img, func(gtx C) D { return shotAt(gtx, th, img, chatFileRow) })
+	case img != nil:
+		// the OS's picture of the file stands where its icon would
+		d = u.lowCard(gtx, th, c, path, func(gtx C) D { return fileMiniature(gtx, th, img) })
+	default:
+		d = u.sentFile(gtx, th, c, path)
+	}
+	call := m.Stop()
+	call.Add(gtx.Ops)
+	shown := c.open.Hovered() || c.remove.Hovered() || gtx.Focused(&c.remove)
+	over := gtx
+	over.Constraints = layout.Exact(d.Size)
+	layout.NE.Layout(over, func(gtx C) D {
+		return layout.UniformInset(chatCardRemoveInset).Layout(gtx, func(gtx C) D {
+			b := th.Button(&c.remove, "")
+			b.Icon, b.Variant, b.Size = icQueueDrop, ui.VariantSecondary, ui.SizeIconXS
+			return th.Tooltip(&u.root, &c.removeTip, i18n.T("chat.attach.remove")).Layout(gtx, func(gtx C) D { return revealed(gtx, shown, b.Layout) })
+		})
+	})
+	return d
 }
 
 // ghostCard is where a dragged file will stand: a dashed card at
 // chatGhostOpacity with a file's glyph. Gio hands the drag's files over only
 // on the drop, so the ghost names none and stands for them all.
 func ghostCard(gtx C, th *ui.Theme) D {
-	side := gtx.Dp(chatCardSize)
-	size := image.Pt(side, side)
+	size := image.Pt(gtx.Dp(chatGhostWidth), gtx.Dp(chatFileRow))
 	gtx.Constraints = layout.Exact(size)
 	defer paint.PushOpacity(gtx.Ops, chatGhostOpacity).Pop()
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	semantic.DescriptionOp(i18n.T("chat.attach.drop")).Add(gtx.Ops)
 	ui.DashedRing(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), ui.RadiusLG, chatDragRingWidth, th.Foreground, color.NRGBA{})
-	layout.Center.Layout(gtx, func(gtx C) D { return icArtifactFile.Layout(gtx, ui.Space(6), th.MutedForeground) })
+	layout.Center.Layout(gtx, func(gtx C) D { return icArtifactFile.Layout(gtx, chatFileRowIcon, th.MutedForeground) })
 	return D{Size: size}
-}
-
-// addCard is the square that ends the strip: no fill, the hairline and a
-// muted "+", the kit's hover fill under the pointer.
-func addCard(gtx C, th *ui.Theme, click *ui.Clickable) D {
-	side := gtx.Dp(chatCardSize)
-	size := image.Pt(side, side)
-	gtx.Constraints = layout.Exact(size)
-	radius := gtx.Dp(ui.RadiusLG)
-	return click.Layout(gtx, func(gtx C) D {
-		semantic.DescriptionOp(i18n.T("chat.attach.add")).Add(gtx.Ops)
-		ink := th.MutedForeground
-		if click.Hovered() {
-			paint.FillShape(gtx.Ops, th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill)), clip.UniformRRect(image.Rectangle{Max: size}, radius).Op(gtx.Ops))
-			ink = th.Foreground
-		}
-		ui.InsetBorder(gtx, size, radius, th.Over(th.Border))
-		layout.Center.Layout(gtx, func(gtx C) D { return icPlus.Layout(gtx, ui.Space(6), ink) })
-		return D{Size: size}
-	})
 }
 
 // dragRing is the composer's box edge while a file is dragged over the
@@ -436,6 +441,22 @@ func fileFacts(path string) string {
 // sentFile is a sent file with no picture: its icon, name, type and size on a
 // low card. Its caller takes the click.
 func (u *window) sentFile(gtx C, th *ui.Theme, c *chatFileCard, path string) D {
+	return u.lowCard(gtx, th, c, path, th.FileIcon(path, chatFileRowIcon).Layout)
+}
+
+// fileMiniature is the OS's picture of a file, cropped to the card's square.
+func fileMiniature(gtx C, th *ui.Theme, img *previewImage) D {
+	size := image.Pt(gtx.Dp(chatFileMiniature), gtx.Dp(chatFileMiniature))
+	gtx.Constraints = layout.Exact(size)
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusMD)).Push(gtx.Ops).Pop()
+	pic := th.Image(img.src)
+	pic.Fit = widget.Cover
+	pic.Layout(gtx)
+	return D{Size: size}
+}
+
+// lowCard is a file's low card, lead beside its name and facts.
+func (u *window) lowCard(gtx C, th *ui.Theme, c *chatFileCard, path string, lead layout.Widget) D {
 	if c.facts == nil {
 		facts := fileFacts(path)
 		c.facts = &facts
@@ -453,18 +474,18 @@ func (u *window) sentFile(gtx C, th *ui.Theme, c *chatFileCard, path string) D {
 					ui.InsetBorder(gtx, size, radius, th.Over(th.Border))
 					return D{Size: size}
 				},
-				func(gtx C) D { return fileRow(gtx, on, path, name, *c.facts) },
+				func(gtx C) D { return fileRow(gtx, lead, on, name, *c.facts) },
 			)
 		})
 	})
 }
 
-// fileRow is what a sent file's card says, its icon beside its name and facts.
-func fileRow(gtx C, th *ui.Theme, path, name, facts string) D {
+// fileRow is what a low card says, lead beside its name and facts.
+func fileRow(gtx C, lead layout.Widget, th *ui.Theme, name, facts string) D {
 	gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
 	return layout.Inset{Left: chatFileRowPad, Right: chatFileRowPad}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.FileIcon(path, chatFileRowIcon).Layout),
+			layout.Rigid(lead),
 			layout.Rigid(layout.Spacer{Width: chatFileRowGap}.Layout),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Min.Y = 0
@@ -477,9 +498,8 @@ func fileRow(gtx C, th *ui.Theme, path, name, facts string) D {
 	})
 }
 
-// fileCard is one file's card on fill, and its × while the pointer is on it
-// when removable. Its caller takes the click.
-func (u *window) fileCard(gtx C, th *ui.Theme, c *chatFileCard, path string, fill color.NRGBA, removable bool) D {
+// fileCard is one file's card on fill. Its caller takes the click.
+func (u *window) fileCard(gtx C, th *ui.Theme, c *chatFileCard, path string, fill color.NRGBA) D {
 	side := gtx.Dp(chatCardSize)
 	size := image.Pt(side, side)
 	gtx.Constraints = layout.Exact(size)
@@ -500,16 +520,6 @@ func (u *window) fileCard(gtx C, th *ui.Theme, c *chatFileCard, path string, fil
 		return fileCardText(gtx, th.On(fill), filepath.Base(path))
 	})
 	ui.InsetBorder(gtx, size, radius, th.Over(th.Border))
-	if removable {
-		shown := c.open.Hovered() || c.remove.Hovered()
-		layout.NE.Layout(gtx, func(gtx C) D {
-			return layout.UniformInset(chatCardRemoveInset).Layout(gtx, func(gtx C) D {
-				b := th.Button(&c.remove, "")
-				b.Icon, b.Variant, b.Size = icQueueDrop, ui.VariantSecondary, ui.SizeIconXS
-				return th.Tooltip(&u.root, &c.removeTip, i18n.T("chat.attach.remove")).Layout(gtx, func(gtx C) D { return revealed(gtx, shown, b.Layout) })
-			})
-		})
-	}
 	return D{Size: size}
 }
 

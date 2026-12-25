@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"gioui.org/font"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -22,10 +23,13 @@ import (
 var (
 	icEffort = icons.Lucide("brain")
 	icMode   = icons.Lucide("shield-check")
+	icManual = icons.Lucide("hand")
+	icEdits  = icons.Lucide("file-pen")
+	icPlan   = icons.Lucide("list-checks")
 	icDanger = icons.Lucide("zap")
 )
 
-// The chips inside the box are the attach "+" and the provider's: the model
+// The chips at the box's left are the attach "+" and the provider's: the model
 // with its effort, the mode. A slot with one of these ids is drawn by
 // chatChips.
 const (
@@ -43,6 +47,8 @@ var (
 	// under the footer's, on a TextXS line.
 	chatCrumbsPad  = ui.Space(1.5)
 	chatCrumbGlyph = ui.Space(3)
+	// chatAsideGap is the room between Send and what stands before it.
+	chatAsideGap = ui.Space(2.5)
 	// chatChangesPadX and chatChangesPadY are the room the changes item's hover
 	// fill keeps round its text: a ghost button's, which the line's left side has
 	// none of to follow. The fill grows outward; the text does not move.
@@ -93,16 +99,11 @@ func chatFootSlots(l footerLayout, in footerInput) chatFooter {
 }
 
 // chatChips is the foot of the composer's box: the attach "+", then the
-// provider's chips, on one line, and Send or Stop at the right. A chip short
-// of room is cut. In
-// shell mode the chips, which do not apply to a command, give their place to
-// the mode's name.
+// provider's chips, on one line, and at the right the context ring and Send or
+// Stop. A chip short of room is cut.
 func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bool, ft chatFooter) func(gtx C) D {
 	f, in := u.footer, u.footer.shown
 	chips := append([]footerSlot{{ID: chipAttach}}, u.model.chat.optionSlots(sv.ID)...)
-	if ft.context != nil {
-		chips = append(chips, *ft.context)
-	}
 	return func(gtx C) D {
 		pad, left, gap, itemH := gtx.Dp(chatFootPad), gtx.Dp(chatComposerPadX), gtx.Dp(balloonGap), gtx.Dp(balloonItemHeight)
 		width := gtx.Constraints.Max.X
@@ -111,19 +112,6 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 		m := op.Record(gtx.Ops)
 		action := u.chatAction(gtx, th, p, working, shell)
 		actionCall := m.Stop()
-		// a file dragged over the session, or messages waiting in the queue,
-		// are named before the action
-		var hint D
-		var hintCall op.CallOp
-		switch {
-		case p.dragging:
-			m = op.Record(gtx.Ops)
-			hint = th.Text(ui.TextXS, i18n.T("chat.attach.drop")).Layout(gtx)
-			hintCall = m.Stop()
-		}
-		if hint.Size.X > 0 {
-			hint.Size.X += gap
-		}
 		draw := func(gtx C, s footerSlot) D {
 			switch s.ID {
 			case chipAttach:
@@ -137,18 +125,26 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 			}
 			return f.slot(gtx, th, s, in)
 		}
-		room := width - left - pad - action.Size.X - gap - hint.Size.X
+		// before the action stands the context ring, or what a file dragged
+		// over the session does
+		var aside D
+		var asideCall op.CallOp
+		if lead := u.chatLead(th, p, shell); p.dragging || lead == nil && ft.context != nil {
+			m = op.Record(gtx.Ops)
+			if p.dragging {
+				aside = th.Text(ui.TextXS, i18n.T("chat.attach.drop")).Weight(font.Medium).Layout(gtx)
+			} else {
+				aside = f.slot(gtx, th, *ft.context, in)
+			}
+			asideCall = m.Stop()
+		}
+		if aside.Size.X > 0 {
+			aside.Size.X += gtx.Dp(chatAsideGap)
+		}
+		room := width - left - pad - action.Size.X - gap - aside.Size.X
 		// the action sets the row (Send as far from foot as side); chips center on it
 		h := action.Size.Y
-		// while Ctrl+R searches its field takes the chips' place, and in shell
-		// mode the mode's name does, lined up with the text over it
-		var lead func(gtx C) D
-		switch {
-		case p.search.open:
-			lead = func(gtx C) D { return chatSearchLine(gtx, th, &p.search) }
-		case shell:
-			lead = th.Text(ui.TextXS, i18n.T("chat.composer.shell")).In(th.ToneWait).Truncated().Layout
-		}
+		lead := u.chatLead(th, p, shell)
 		if lead != nil {
 			w := max(room, 0)
 			g := gtx
@@ -170,13 +166,26 @@ func (u *window) chatChips(th *ui.Theme, p *chatPane, sv sessionView, working bo
 		t := op.Offset(image.Pt(width-pad-action.Size.X, (h-action.Size.Y)/2)).Push(gtx.Ops)
 		actionCall.Add(gtx.Ops)
 		t.Pop()
-		if hint.Size.X > 0 {
-			t = op.Offset(image.Pt(width-pad-action.Size.X-hint.Size.X, (h-hint.Size.Y)/2)).Push(gtx.Ops)
-			hintCall.Add(gtx.Ops)
+		if aside.Size.X > 0 {
+			t = op.Offset(image.Pt(width-pad-action.Size.X-aside.Size.X, (h-aside.Size.Y)/2)).Push(gtx.Ops)
+			asideCall.Add(gtx.Ops)
 			t.Pop()
 		}
 		return D{Size: image.Pt(width, h+pad)}
 	}
+}
+
+// chatLead is what takes the chips' place, nil for the chips themselves: while
+// Ctrl+R searches its field, and in shell mode, where the chips do not apply
+// to a command, the mode's name.
+func (u *window) chatLead(th *ui.Theme, p *chatPane, shell bool) func(gtx C) D {
+	switch {
+	case p.search.open:
+		return func(gtx C) D { return chatSearchLine(gtx, th, &p.search) }
+	case shell:
+		return th.Text(ui.TextXS, i18n.T("chat.composer.shell")).In(th.ToneWait).Truncated().Layout
+	}
+	return nil
 }
 
 // composerSendIcon is Send's and Stop's glyph.
@@ -253,7 +262,6 @@ func (u *window) chatCrumbs(gtx C, th *ui.Theme, sv sessionView, in footerInput,
 	}
 	left = append(left, tail...)
 	return layout.Inset{Top: chatCrumbsPad, Bottom: chatCrumbsPad, Left: chatComposerPadX, Right: chatComposerPadX}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, left...)
 	})
 }
@@ -456,7 +464,7 @@ func (u *window) modeChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, work
 		return D{}
 	}
 	cur, _ := currentChoice(opt)
-	content := optionContent(icMode, modeLabel(sv.Kind, cur))
+	content := optionContent(modeIcon(sv.Kind, cur), modeLabel(sv.Kind, cur))
 	if cur.Danger {
 		content = rainbowContent(modeLabel(sv.Kind, cur))
 	}

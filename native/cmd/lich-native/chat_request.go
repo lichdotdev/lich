@@ -88,7 +88,7 @@ func (u *window) requestRows(gtx C, th *ui.Theme, p *chatPane, key string, f *ch
 	}
 	if img := env.attrs["image"]; img != "" {
 		rows = append(rows, ui.VGap(1.5), layout.Rigid(func(gtx C) D {
-			return u.fileCard(gtx, th, p.card(key+"\x00"+img), img, th.Background, false)
+			return u.fileCard(gtx, th, p.card(key+"\x00"+img), img, th.Background)
 		}))
 	}
 	if f.open {

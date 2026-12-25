@@ -72,7 +72,7 @@ func TestABrokenDocumentKeepsItsName(t *testing.T) {
 	r.frames(2)
 	awaitRead(t, u, broken)
 	r.frame()
-	if !r.showsAll("contract", "PDF") {
+	if !r.showsAll("contract.pdf", "PDF · "+formatBlobSize(len("not a PDF"))) {
 		t.Errorf("the card does not show its name and type:\n%s", r.drawn())
 	}
 }

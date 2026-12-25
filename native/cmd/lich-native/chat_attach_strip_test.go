@@ -32,40 +32,36 @@ func writePNG(t *testing.T, path string) string {
 	return writeFile(t, path, buf.String())
 }
 
-// addSquare is the bounds of the square that ends the composer's strip, and
-// whether one is drawn.
-func addSquare(r *frameRig) (image.Rectangle, bool) {
+// ghost is the bounds of the ghost card in the composer's strip, and whether
+// one is drawn.
+func ghost(r *frameRig) (image.Rectangle, bool) {
 	for _, n := range r.nodes() {
-		if n.Desc.Description == i18n.T("chat.attach.add") {
+		if n.Desc.Description == i18n.T("chat.attach.drop") {
 			return n.Desc.Bounds, true
 		}
 	}
 	return image.Rectangle{}, false
 }
 
-// The strip, and the add square that ends it, stand only while the composer
-// holds a file; an emptied composer is the box as it was.
+// The strip stands only while the composer holds a file; an emptied composer
+// is the box as it was.
 func TestTheStripStandsOnlyWithFiles(t *testing.T) {
 	u, r, _ := chatFrames(t, api.ViewChat)
 	r.settle(t)
-	if _, ok := addSquare(r); ok {
-		t.Fatal("the add square is drawn with no file attached")
-	}
 	dir := t.TempDir()
 	shot := writePNG(t, filepath.Join(dir, "screen.png"))
 	spec := writeFile(t, filepath.Join(dir, "spec-v2.pdf"), "%PDF")
 	u.chats.attachIn("s1", []backend.Attachment{{Path: shot}, {Path: spec}})
 	r.settle(t)
 	writeShot(t, r, "strip-rest.png")
-	sq, ok := addSquare(r)
-	if !ok {
-		t.Fatalf("no add square after a file was attached:\n%s", r.drawn())
+	if !r.shows("spec-v2.pdf") {
+		t.Fatalf("no card for the attached file:\n%s", r.drawn())
 	}
 	p := u.chats.pane("s1")
 	p.attached = nil
 	r.settle(t)
-	if _, ok := addSquare(r); ok {
-		t.Errorf("the add square at %v stays once the files are gone", sq)
+	if r.shows("spec-v2.pdf") {
+		t.Errorf("a card stays once the files are gone:\n%s", r.drawn())
 	}
 }
 
@@ -79,25 +75,19 @@ func dragFrames(t *testing.T) (*window, *frameRig, *chatBackend, *chatPane, stri
 }
 
 // A file dragged over a chat with a file in it opens a ghost card after the
-// card, before the add square, dashes the box and says the drop attaches,
-// with no terminal hint; dropped, the file's card takes the ghost's place
-// and nothing in the strip moves.
+// card, dashes the box and says the drop attaches, with no terminal hint;
+// dropped, the file's card takes the ghost's place.
 func TestADragShowsAGhostAndTheDropKeepsItsPlace(t *testing.T) {
 	u, r, _, p, notes := dragFrames(t)
 	u.chats.attachIn("s1", []backend.Attachment{{Path: notes}})
 	r.settle(t)
-	cardX := r.at(t, "notes").X
-	rest, ok := addSquare(r)
-	if !ok {
-		t.Fatalf("no add square with a file attached:\n%s", r.drawn())
-	}
-	step := centre(rest).X - cardX
+	first := labelBox(t, r, "notes.md")
 	u.onDrag(enter(300, 300, uriListMIME), r.invalidate)
 	r.settle(t)
-	drag, _ := addSquare(r)
+	held, ok := ghost(r)
 	writeShot(t, r, "strip-drag-one.png")
-	if got := centre(drag).X - cardX; got != 2*step {
-		t.Errorf("the add square stands %v right of the card during the drag, want %v: one ghost between them", got, 2*step)
+	if !ok || held.Min.X <= first.Min.X {
+		t.Fatalf("no ghost after the card: %v, card at %v", held, first)
 	}
 	if !p.dragging || !r.shows(i18n.T("chat.attach.drop")) {
 		t.Errorf("the drag does not say the drop attaches:\n%s", r.drawn())
@@ -109,14 +99,11 @@ func TestADragShowsAGhostAndTheDropKeepsItsPlace(t *testing.T) {
 	u.onDrag(drop(300, 300, fileURI(sales)), r.invalidate)
 	waitCards(t, r, p, notes, sales)
 	r.settle(t)
-	if got := r.at(t, "q4-sales").X - cardX; got != step {
-		t.Errorf("the dropped card stands %v right of the first, want %v: the ghost's place", got, step)
+	if got := labelBox(t, r, "q4-sales.csv").Min.X; got <= held.Min.X || got >= held.Max.X {
+		t.Errorf("the dropped card's name stands at %d, want inside the ghost's place %v", got, held)
 	}
-	if landed, _ := addSquare(r); landed != drag {
-		t.Errorf("the add square moved from %v to %v on the drop", drag, landed)
-	}
-	if r.shows(i18n.T("chat.attach.drop")) {
-		t.Error("the drop hint stays on the chips after the drop")
+	if _, ok := ghost(r); ok || r.shows(i18n.T("chat.attach.drop")) {
+		t.Error("the ghost or its hint stays after the drop")
 	}
 }
 
@@ -126,21 +113,21 @@ func TestTheGhostHoldsWhileTheDropResolves(t *testing.T) {
 	u, r, _, p, notes := dragFrames(t)
 	u.chats.land("s1")
 	r.settle(t)
-	held, ok := addSquare(r)
+	held, ok := ghost(r)
 	if !ok || !p.landing {
-		t.Fatalf("no strip while a drop resolves:\n%s", r.drawn())
+		t.Fatalf("no ghost while a drop resolves:\n%s", r.drawn())
 	}
 	u.chats.landed("s1", []backend.Attachment{{Path: notes}})
 	r.settle(t)
-	if sq, _ := addSquare(r); sq != held || p.landing {
-		t.Errorf("the add square moved from %v to %v when the ghost became the card", held, sq)
+	if got := labelBox(t, r, "notes.md").Min; !got.In(held) || p.landing {
+		t.Errorf("the card's name at %v is not where the ghost was, %v", got, held)
 	}
 	u.chats.land("s1")
 	r.settle(t)
 	u.chats.landed("s1", nil)
 	r.settle(t)
-	if sq, _ := addSquare(r); sq.Min.X >= held.Min.X+held.Dx() {
-		t.Errorf("a drop that resolved to nothing left its ghost: the add square at %v", sq)
+	if _, ok := ghost(r); ok {
+		t.Error("a drop that resolved to nothing left its ghost")
 	}
 }
 
@@ -150,21 +137,21 @@ func TestADragThatLeavesClearsTheStrip(t *testing.T) {
 	u, r, _, p, _ := dragFrames(t)
 	u.onDrag(enter(300, 300, uriListMIME), r.invalidate)
 	r.settle(t)
-	if _, ok := addSquare(r); !ok {
+	if _, ok := ghost(r); !ok {
 		t.Fatalf("a drag over an empty composer opens no strip:\n%s", r.drawn())
 	}
 	writeShot(t, r, "strip-drag-none.png")
 	u.onDrag(app.DropEvent{Kind: app.DropLeave}, r.invalidate)
 	r.settle(t)
-	if _, ok := addSquare(r); ok || p.dragging || r.shows(i18n.T("chat.attach.drop")) {
+	if _, ok := ghost(r); ok || p.dragging || r.shows(i18n.T("chat.attach.drop")) {
 		t.Errorf("the strip stays after the drag left:\n%s", r.drawn())
 	}
 }
 
-// The chips' "+" stands whatever the footer's layout holds, and it and the
-// add square each open the picker, whose file lands as a card; on every
-// provider the rig fakes, whose chips follow the "+".
-func TestThePlusAndTheAddSquareOpenThePicker(t *testing.T) {
+// The foot's "+" stands whatever the footer's layout holds and opens the
+// picker each time, whose file lands as a card; on every provider the rig
+// fakes, whose chips follow the "+".
+func TestThePlusOpensThePickerEveryTime(t *testing.T) {
 	for _, kind := range []string{claudeKind, codexKind, opencodeKind} {
 		t.Run(kind, func(t *testing.T) {
 			u, r, _ := chatFrames(t, api.ViewChat)
@@ -184,11 +171,7 @@ func TestThePlusAndTheAddSquareOpenThePicker(t *testing.T) {
 			r.settle(t)
 			other := writeFile(t, filepath.Join(filepath.Dir(notes), "spec-v2.pdf"), "%PDF")
 			u.footer.client = pickBackend(t, backend.Attachment{Path: other}, &mu, &writes)
-			sq, ok := addSquare(r)
-			if !ok {
-				t.Fatalf("no add square with a file attached:\n%s", r.drawn())
-			}
-			r.click(t, centre(sq))
+			r.click(t, r.smallestClickIn(t, boxPlus))
 			land()
 			waitCards(t, r, p, notes, other)
 		})

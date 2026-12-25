@@ -191,10 +191,9 @@ type chatView struct {
 	attached  []backend.Attachment
 	cardList  layout.List
 	fileCards map[string]*chatFileCard
-	// attachPick is the chips' "+" and addCard the square that ends the
-	// cards, both the file picker.
-	attachPick, addCard ui.Clickable
-	attachTip           ui.Tooltip
+	// attachPick is the chips' "+", the file picker.
+	attachPick ui.Clickable
+	attachTip  ui.Tooltip
 	// dragging is whether a file drag is over the session, and landing
 	// whether a drop on it is still resolving: either draws a ghost card at
 	// the end of the cards.
@@ -881,7 +880,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			m := op.Record(gtx.Ops)
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return p.composerDraft(gtx, on) }),
-				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
+				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
 			)
 			headCall := m.Stop()
@@ -920,11 +919,31 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 					size = chatStartCrumbSize
 				}
 			}
-			d := u.chatCrumbs(gtx, crumbs, sv, in, ft, size)
+			line := func(gtx C) D { return u.chatCrumbs(gtx, crumbs, sv, in, ft, size) }
+			if p.start.empty {
+				line = cleared(th, line)
+			}
+			d := line(gtx)
 			p.start.lineH = d.Size.Y
 			return d
 		}),
 	)
+}
+
+// cleared draws w over a patch of the pane's ground as wide as w is, so
+// small text never lies on the backdrop's dots.
+func cleared(th *ui.Theme, w layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		gtx.Constraints.Min.X = 0
+		m := op.Record(gtx.Ops)
+		d := w(gtx)
+		call := m.Stop()
+		if d.Size.Y > 0 {
+			paint.FillShape(gtx.Ops, th.Surface, clip.UniformRRect(image.Rectangle{Max: d.Size}, gtx.Dp(ui.RadiusLG)).Op(gtx.Ops))
+		}
+		call.Add(gtx.Ops)
+		return d
+	}
 }
 
 // composerFill is the composer's box: Raised, leaning to ToneWait in shell

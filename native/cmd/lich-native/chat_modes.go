@@ -8,6 +8,7 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // acpModeNames is lich's name, by provider, for each mode an ACP server builds
@@ -31,6 +32,20 @@ func modeLabel(kind string, c backend.ChatChoice) string {
 		return i18n.T(key)
 	}
 	return choiceLabel(c)
+}
+
+// modeIcon is the glyph of mode c, a dangerous one's aside: by what lich
+// calls it, the shield for any other.
+func modeIcon(kind string, c backend.ChatChoice) *icons.Icon {
+	switch modeLabel(kind, c) {
+	case i18n.T("chat.choice.manual"), i18n.T("chat.choice.ask"):
+		return icManual
+	case i18n.T("chat.choice.acceptEdits"):
+		return icEdits
+	case i18n.T("chat.choice.plan"), i18n.T("chat.choice.planner"):
+		return icPlan
+	}
+	return icMode
 }
 
 // rainbowContent is optionContent for a dangerous choice: the bolt filled and
