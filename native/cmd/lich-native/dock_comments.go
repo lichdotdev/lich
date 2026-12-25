@@ -104,6 +104,9 @@ func (s *commentStore) add(target, path, lines, text string) {
 func (s *commentStore) addNote(target, text string) { s.add(target, "", "", text) }
 
 func (s *commentStore) remove(target string, id int) {
+	if _, ok := s.find(target, id); !ok {
+		return
+	}
 	s.rev++
 	s.byTarget[target] = slices.DeleteFunc(s.byTarget[target], func(c reviewComment) bool { return c.id == id })
 }

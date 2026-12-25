@@ -312,6 +312,49 @@ func TestTheArrowSendsTheEditorsCommentAlone(t *testing.T) {
 	}
 }
 
+// A dialog opened from the keyboard is not under the box, which comes back with
+// its words and the keyboard once the dialog is gone.
+func TestTheEditorsBoxGivesWayToADialog(t *testing.T) {
+	c := commentFrames(t, image.Pt(900, 700), commentedFile)
+	c.theme.Overlays = &ui.OverlayCount{}
+	var state ui.DialogState
+	open, draw := false, c.draw
+	c.draw = func(gtx C, th *ui.Theme) {
+		th.Overlays.Frame()
+		th.Dialog(&state, open, "Over it", "").Layout(gtx)
+		draw(gtx, th)
+	}
+	c.comment(t, 2, 3)
+	c.write("kept")
+	drawn := func() bool {
+		_, ok := c.router.Source().Origin(&c.f.comment.ground)
+		return ok
+	}
+	open = true
+	c.frames(3)
+	if !c.shows("Over it") || drawn() {
+		t.Fatalf("dialog %v, box %v; want the dialog alone", c.shows("Over it"), drawn())
+	}
+	open = false
+	c.settle(t)
+	if !drawn() || c.f.comment.words() != "kept" || !c.router.Source().Focused(&c.f.comment.editor) {
+		t.Errorf("box %v holding %q; want it back with the keyboard", drawn(), c.f.comment.words())
+	}
+}
+
+// The first comment written can go alone, with no batch ever started.
+func TestTheArrowSendsWithNoBatch(t *testing.T) {
+	c := commentFrames(t, image.Pt(900, 700), commentedFile)
+	c.comment(t, 2, 3)
+	c.write("Say why")
+	c.pressWith(key.NameReturn, key.ModShortcut)
+	c.answers[0](nil)
+	c.frames(2)
+	if n := len(c.store.list("/c")); n != 0 || len(c.store.sending) != 0 {
+		t.Errorf("%d comments wait and %d are on their way, want none", n, len(c.store.sending))
+	}
+}
+
 // With no session to take it the box stays, holding the words.
 func TestTheArrowWithNoSessionKeepsTheBox(t *testing.T) {
 	c := commentFrames(t, image.Pt(900, 700), commentedFile)

@@ -198,6 +198,12 @@ func (f *fileEditor) layoutComment(gtx C, th *ui.Theme, size image.Point) {
 	if b == nil {
 		return
 	}
+	if th.Overlays.Open() {
+		// Laid out before the code, a dialog would be under the box. It gives
+		// the keyboard back once it is gone.
+		b.focus = true
+		return
+	}
 	if b.focus = !gtx.Focused(&b.editor) && b.focus; b.focus {
 		gtx.Execute(key.FocusCmd{Tag: &b.editor})
 		gtx.Execute(op.InvalidateCmd{})

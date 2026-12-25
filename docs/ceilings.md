@@ -268,7 +268,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Code's own queue does (measured on 2.1.331); a fast tool can end before the steer lands, and the message then
   waits for the next tool or becomes the next turn. Steered, it is shown in the chat at once and can no longer
   be edited or dropped. Elsewhere, and with no tool in the turn, it is sent, joined, when the turn ends as
-  anything but stopped, and lost if the window closes before. Crush has no chat.
+  anything but stopped, and lost if the window closes before. Crush has no chat. The arrow on a comment in the file
+  editor goes the same way (`relay.RequestNow`, `Service.SteerRunning`); a session in its terminal, Crush always,
+  has it typed at its prompt like the batch, for the agent's own queue to hold. The batch itself waits for the
+  turn's end in every chat.
 - **A chat runs a line that starts with `!` as the person's own shell command only on Claude Code, Codex and
   opencode 1, and has no `#` memory line on any** (`internal/chat/shell.go`, `claude_shell.go`, `codex.go`
   `shell`, `opencode_shell.go`, `native/cmd/lich-native/chat_shell.go`): each runs it the way its TUI's `!` does,
@@ -3824,11 +3827,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   joined. Claude Code and Kiro CLI, measured at 44 columns, break a path wider than the terminal with a real
   line break, so the click reads only the half under the pointer; the other providers are not measured.
 
-- **The stage editor has no find, and its notes sit over the code** (`native/cmd/lich-native/stage_editor*.go`):
+- **The stage editor has no find, and an agent's note sits over the code** (`native/cmd/lich-native/stage_editor*.go`):
   it is godemirror v0.9.0's `Editor`, which has neither the read-only `View`'s search nor its widgets under a
   line, so Ctrl+F finds nothing in a file (the Code tab's Text search still finds across the checkout), and the
-  agent's `show_code` comment and the session comment box sit in a strip over the code, naming the lines. It
-  writes only a file that is UTF-8 on disk (`project.WriteFile`): another encoding is read decoded as
+  agent's `show_code` comment sits in a strip over the code, naming the lines; the session comment box floats by
+  its lines instead. A comment waiting follows its lines through edits, the agent's included, while its file is
+  open in the editor; a change made with the file closed leaves it on the numbers it had. The editor writes only a file that is UTF-8 on disk (`project.WriteFile`): another encoding is read decoded as
   Windows-1252 and would be written back changed, so saving one fails with a toast. It saves by itself a second
   after the last edit and when it is left (another file, session or node, Close, the window losing the focus),
   so a window that closes loses at most that last second, never asking; a failed save keeps the dot and asks
