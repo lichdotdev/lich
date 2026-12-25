@@ -62,7 +62,7 @@ func railFrames(t *testing.T, size image.Point) (*window, *frameRig, *chatBacken
 
 // faceAt is where the i-th face of the rail stands on a stage of width.
 func faceAt(width, i int) f32.Point {
-	return f32.Pt(float32(width-24), float32(8+32+16+16+38*i))
+	return f32.Pt(float32(width-24), float32(8+32+16+18+42*i))
 }
 
 // Work lists what this channel's seats opened, by what each is at: a session

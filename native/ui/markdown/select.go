@@ -104,6 +104,10 @@ func (c *markdownCell) visibleText(from, to int) string {
 		k := 0
 		for _, r := range s.Content {
 			if at+k >= from && at+k < to && k >= lead && k < n-trail {
+				// the @ the face stands for goes with the name's first rune
+				if k == lead && i < len(c.decor) && c.decor[i].mention != "" {
+					b.WriteByte('@')
+				}
 				b.WriteRune(r)
 			}
 			k++

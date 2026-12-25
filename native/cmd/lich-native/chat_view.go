@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 	"math"
@@ -126,6 +127,8 @@ type chatView struct {
 	paths *markdown.Paths
 	// refs is what marks the #numbers in it this frame.
 	refs *markdown.Refs
+	// mentions marks a channel's @names, nil in a chat.
+	mentions *markdown.Mentions
 	// artifacts is the session's artifact folder, which an image path in an
 	// answer is read from too, and shots the images drawn under the answers.
 	artifacts remote[string]
@@ -451,7 +454,12 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 					defer paint.PushOpacity(gtx.Ops, chatLeavingOpacity).Pop()
 				}
 				dims := p.rows.LayoutFlat(gtx, key, func(gtx C) D {
-					return chatColumn(gtx, u.chatWidth, top, 0, 0, func(gtx C) D { return u.chatRow(gtx, th, p, sv, p.seen[key]) })
+					return chatColumn(gtx, u.chatWidth, top, 0, 0, func(gtx C) D {
+						if sv.look == "" {
+							return u.chatRow(gtx, th, p, sv, p.seen[key])
+						}
+						return u.botRow(gtx, th, p, sv, shown, i, working)
+					})
 				})
 				moved := dims.Size.Y - p.heights[key]
 				resized = resized || max(moved, -moved) > viewport
@@ -515,6 +523,10 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	// A turn of the chat's own, not a hook's report, keeps the start screen
 	// away: a session reports itself busy while its chat opens.
 	if p.start.shows(gtx.Now, p.start.emptyNow(u.model.chat.holds(sv.ID), sv, items) && !u.model.chat.isRunning(sv.ID)) {
+		if sv.look != "" {
+			u.botStartScreen(gtx, th, p, sv, composer)
+			return
+		}
 		u.chatStartScreen(gtx, th, p, sv, list, composer)
 		return
 	}
@@ -810,7 +822,7 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			on := th.On(fill)
 			hint := u.shownSuggestion(p, sv.ID)
 			if hint == "" {
-				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": name})
+				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": cmp.Or(sv.botName(), name)})
 				if c, m, ok := u.model.channels.seatOf(sv.ID); ok {
 					hint = i18n.T("bots.channels.seatComposer", i18n.Args{"name": m.Label, "channel": c.Name})
 				}
@@ -912,7 +924,7 @@ func (u *window) userMarkdown(gtx C, th *ui.Theme, p *chatPane, key, text string
 	quote := u.quoteButton(p, u.theme, gtx.Metric)
 	gtx.Metric.PxPerSp *= float32(ui.TextSM) / float32(markdown.BodySize)
 	notify := func(t ui.Toast) { u.toaster.Show(t) }
-	links := markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs, Quote: quote}
+	links := markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs, Mentions: p.mentions, Quote: quote}
 	dims := p.md.LayoutLinksWindow(gtx, th, "user:"+key, hardBreaks(text), links, p.window)
 	// the message as typed, for whoever reads the window without seeing it
 	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()

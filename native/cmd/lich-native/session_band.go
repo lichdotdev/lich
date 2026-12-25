@@ -8,6 +8,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -27,6 +28,11 @@ func (u *window) sessionBand(gtx C, v stageView) int {
 	if v.home || v.hasConsole || v.hasLayout || !v.hasActive || v.active.Kind == "shell" {
 		return 0
 	}
+	if v.active.View == api.ViewChat {
+		if v.active.look != "" {
+			return gtx.Dp(botHeadHeight)
+		}
+	}
 	return gtx.Dp(sessionBandHeight)
 }
 
@@ -40,7 +46,11 @@ func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.N
 	strip := gtx
 	strip.Constraints = layout.Exact(image.Pt(size.X, band))
 	th := u.theme.Grounded(bg)
-	u.sessionHeader(strip, th, sv, "", "", th.Foreground, nil)
+	if sv.look != "" && sv.View == api.ViewChat {
+		u.botStrip(strip, th, sv)
+	} else {
+		u.sessionHeader(strip, th, sv, "", "", th.Foreground, nil)
+	}
 	defer op.Offset(image.Pt(0, band)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(size.X, max(size.Y-band, 0)))
 	err := u.content(gtx, sv, terminalInset(band, foot), keys)

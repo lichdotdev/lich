@@ -21,6 +21,8 @@ type Links struct {
 	Paths *Paths
 	// Refs, when set, marks the #numbers written in prose.
 	Refs *Refs
+	// Mentions, when set, marks the @names written in prose.
+	Mentions *Mentions
 	// Quote, when set, draws a control for the body's selection while there
 	// is one and no press is still making it, text being what Ctrl+C copies.
 	// The body stands it over the selection's first line, outside its

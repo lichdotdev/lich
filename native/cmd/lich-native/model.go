@@ -936,6 +936,14 @@ type sessionView struct {
 	ofBot  bool
 }
 
+// botName is the session's name when it is a bot, "" otherwise.
+func (sv *sessionView) botName() string {
+	if sv.look == "" {
+		return ""
+	}
+	return sv.Label
+}
+
 // pose is what a bot's look plays at now.
 func (sv *sessionView) pose(now time.Time) botPose {
 	return poseOf(sv.status, sv.age, sv.paused, sv.idle, sv.idled, sv.quietAt, now)

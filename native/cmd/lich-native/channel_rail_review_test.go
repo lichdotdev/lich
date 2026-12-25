@@ -164,10 +164,10 @@ func TestADraggedFaceLiftsOffTheRail(t *testing.T) {
 	th := u.theme.On(u.theme.Popover)
 	// under the pointer it may take the ghost fill, over the popover
 	hover := th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill))
-	if got := img.RGBAAt(int(to.X)-13, int(to.Y)); got != rgba(th.Popover) && got != rgba(hover) {
+	if got := img.RGBAAt(int(to.X)-15, int(to.Y)); got != rgba(th.Popover) && got != rgba(hover) {
 		t.Errorf("inside the lifted face is %v, want the popover %v or its hover %v", got, th.Popover, hover)
 	}
-	if got, want := img.RGBAAt(int(to.X)-16, int(to.Y)), rgba(th.Over(th.Border)); got != want {
+	if got, want := img.RGBAAt(int(to.X)-18, int(to.Y)), rgba(th.Over(th.Border)); got != want {
 		t.Errorf("the lifted face's edge is %v, want the hairline %v", got, want)
 	}
 }

@@ -51,9 +51,9 @@ type markdownText struct {
 	// heights is each block's height as last laid out, 0 for one never laid
 	// out.
 	heights []int
-	// linked is the Paths.Version the path marks were checked against, and
-	// the Refs.Version the #numbers were marked from.
-	linked [2]any
+	// linked is the Paths.Version the path marks were checked against, the
+	// Refs.Version the #numbers were marked from, and the Mentions' names.
+	linked [3]any
 	// highlight is the style the code blocks were highlighted with.
 	highlight *godemirror.HighlightStyle
 	// copies is each code block's copy button, in the order they are written.
@@ -221,12 +221,15 @@ func (m Cache) text(th *ui.Theme, key, src string, l Links, lk look) *markdownTe
 	}
 	fg := [3]color.NRGBA{markdownProseColor(th), th.Foreground, th.TonePass}
 	fonts := [2]font.Typeface{th.Sans, th.Mono}
-	var linked [2]any
+	var linked [3]any
 	if l.Paths != nil {
 		linked[0] = l.Paths.Version
 	}
 	if l.Refs != nil {
 		linked[1] = l.Refs.Version
+	}
+	if l.Mentions != nil {
+		linked[2] = strings.Join(l.Mentions.Names, "\n")
 	}
 	if t.src != src || t.fg != fg || t.fonts != fonts || t.shaper != th.Shaper || t.blocks == nil || t.linked != linked || t.highlight != th.Code.Highlight || t.look != lk {
 		// A body streamed in only grows at its last block: every block keeps
@@ -249,6 +252,9 @@ func (m Cache) text(th *ui.Theme, key, src string, l Links, lk look) *markdownTe
 		}
 		if l.Refs != nil {
 			markRefs(th, t.blocks, l.Refs.Look)
+		}
+		if l.Mentions != nil {
+			markMentions(th, t.blocks, l.Mentions.Names)
 		}
 		t.keepSelections()
 	}
