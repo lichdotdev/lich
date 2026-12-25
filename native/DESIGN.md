@@ -1369,6 +1369,9 @@ never makes the Latest pill show.
     resets in muted `TextXS`, then the buttons, `SizeXS`: near the limit Plan usage (secondary) and ×; reached, Plan
     usage and Use reset (ghost) and Continue in (secondary), with no ×. Short of room the reset time goes to the
     row's tooltip, and only then is the title cut with "…"; a button never gives way.
+  - **A channel's usage limit** (`channel_limit.go`): the same tray and row over the channel's box, one row an
+    account its members' seats spend, the fullest first, with the faces of those members (18, `Space(0.5)` apart,
+    their names in the tooltip) before the buttons. No Continue in: it moves one bot, not the channel.
   - **The tasks** (`chat_plan.go`): the task in progress behind a 14dp 3x3, in semibold `Foreground` and
     shimmering as the live line's verb does, then "2 of 5" in muted `TextXS` and the chevron at the row's end; a click
     unfolds the task before it and the next, with a muted `TextXS` line under them counting the rest ("+2 more ·
@@ -2806,7 +2809,9 @@ the channel it was opened on.
   GitLab keep), with the clock in `ToneWait` while it waits, or else its corner while it works and a faint check
   once done. No session is one `Dim` line where the first row would start.
 - **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it
-  does and for how long, a Work row per session it opened from this channel, scrolling in the room left, and always
+  does and for how long, then `Space(3)` apart its seat's context and, from 80%, its account's limit, each as the
+  context tooltip draws a block (title and share, `GaugeBar`, the limit's reset muted under it) in the bar's own
+  tones, then a Work row per session it opened from this channel, scrolling in the room left, and always
   under them the order line ("Answers first.
   Drag to change the order." on the first alone) and Open conversation (`VariantSecondary`), its seat or, before
   it has one, the bot's own session.

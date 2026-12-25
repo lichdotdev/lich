@@ -51,12 +51,14 @@ type channelsScreen struct {
 	// order drags the rail's faces; reordered is a channel's order
 	// dropped there, shown until the channel the backend sends holds it or
 	// the backend refuses it.
-	order      ui.Sortable
-	reorderMu  *sync.Mutex
-	reordered  map[string][]string
-	addMember  ui.DropdownPanelState
-	addButton  ui.Clickable
-	rail       channelRail
+	order     ui.Sortable
+	reorderMu *sync.Mutex
+	reordered map[string][]string
+	addMember ui.DropdownPanelState
+	addButton ui.Clickable
+	rail      channelRail
+	// limits are the usage lines over a channel's composer, one an account.
+	limits     map[channelLimit]*chatLimit
 	search     widget.Editor
 	pickRows   widget.List
 	picks      map[string]*ui.Bool
@@ -155,7 +157,12 @@ func (u *window) channelsIsland(gtx C) error {
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {
-			return chatColumn(gtx, u.chatWidth, chatComposerGap, channelComposerBottom, 0, func(gtx C) D { return u.channelComposer(gtx, th, p, c) })
+			return chatColumn(gtx, u.chatWidth, chatComposerGap, channelComposerBottom, 0, func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return u.channelLimits(gtx, th, c) }),
+					layout.Rigid(func(gtx C) D { return u.channelComposer(gtx, th, p, c) }),
+				)
+			})
 		}),
 	)
 	return nil

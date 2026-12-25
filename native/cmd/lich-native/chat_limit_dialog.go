@@ -13,6 +13,8 @@ type usageDialog struct {
 	state ui.DialogState
 	open  bool
 	panel profileFooter
+	// of is the account a channel's line named, nil for the focused one.
+	of *limitAccount
 }
 
 // layoutUsageDialog draws the dialog while it is open or fading, and answers
@@ -26,13 +28,17 @@ func (u *window) layoutUsageDialog(gtx C, th *ui.Theme) sidebarAction {
 		d.panel.reset.pending = ""
 		return act
 	}
-	a, ok := d.panel.account(u.model)
+	a, exists := u.model.focusedAccount()
+	if d.of != nil {
+		a, exists = d.of.sidebarAccount(), true
+	}
+	a, ok := d.panel.read(u.model, a, exists)
 	on := th.On(th.Popover)
 	d.panel.reset.act, d.panel.reset.profile, d.panel.reset.key = &act, effectiveProfile(a.profile.choice.shown), a.key
 	dlg := th.Dialog(&d.state, d.open && ok, i18n.T("shell.planQuota.planUsage"), "")
 	dlg.Root = &u.root
 	dlg.Body = func(gtx C) D { return d.panel.panelBody(gtx, on, u.model, a, &act) }
-	if dlg.Layout(gtx) || nothingToShow(u.model, a, ok) || act.profilePick.key != "" || act.useReset != (resetRequest{}) {
+	if dlg.Layout(gtx) || nothingToShow(exists, a, ok) || act.profilePick.key != "" || act.useReset != (resetRequest{}) {
 		d.open = false
 	}
 	return act
@@ -41,8 +47,8 @@ func (u *window) layoutUsageDialog(gtx C, th *ui.Theme) sidebarAction {
 // nothingToShow is whether the dialog has given up on its account: there is
 // none, or its reading landed with nothing to offer. A reading still in
 // flight keeps it waiting, drawn once the reading lands.
-func nothingToShow(m *model, a sidebarAccount, shows bool) bool {
-	if _, exists := m.focusedAccount(); !exists {
+func nothingToShow(exists bool, a sidebarAccount, shows bool) bool {
+	if !exists {
 		return true
 	}
 	return !shows && (a.loaded || !a.readable)

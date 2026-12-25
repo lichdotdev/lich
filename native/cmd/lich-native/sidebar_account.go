@@ -54,6 +54,11 @@ func (m *model) focusedAccount() (sidebarAccount, bool) {
 // show it, since with one login nothing else follows it.
 func (pf *profileFooter) account(m *model) (sidebarAccount, bool) {
 	a, ok := m.focusedAccount()
+	return pf.read(m, a, ok)
+}
+
+// read is a, false for no account, with its reading, watched while it may show.
+func (pf *profileFooter) read(m *model, a sidebarAccount, ok bool) (sidebarAccount, bool) {
 	pf.follow(m.quota, a.key, ok && a.readable)
 	if !ok {
 		return a, false

@@ -131,6 +131,8 @@ what lich can read back out of it, since each CLI records different things.
 | A conversation branched inside the agent's own terminal is billed once for the history it copies | yes, unless the cost is the one Claude Code measured itself | no | not verified | yes | yes, except a turn saved without a response id | cannot branch | no cost readout | no cost readout |
 | How much of your plan is left | yes | yes | yes | OpenCode Go only | no | no | yes | no |
 | In a chat, a notice in the message box says how much of your plan's limit is spent once it passes 80%, with a link to your plan usage | yes | yes | yes | OpenCode Go only | no | no | not verified | no |
+| In a channel, a member's card shows how much of its context is in use there | yes | yes | yes | no | no | no | no | yes |
+| In a channel, past 80% of a plan's limit a line over the message box, one an account, and the member's card say so | yes | yes | yes | OpenCode Go only | no | no | yes | no |
 | A chat you open after starting lich shows its conversation before its agent is up | yes | once the agent is up | once the agent is up | once the agent is up | once the agent is up | no | once the agent is up | once the agent is up |
 | In the chat, go back to one of your messages, edit it and carry on from there | yes; it can also put back the files Claude Code's own edit tools changed since, not what a command changed | no | no | no | no | no chat | no | no |
 | What you have spent past your plan, and its cap, in the usage tooltip | yes | no | no | no | no | no | no | no |
