@@ -10,6 +10,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/input"
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -213,6 +214,47 @@ func TestTheTreesBarsComeWithoutAnyInput(t *testing.T) {
 	}
 	r.frame()
 	dockBar(t, r, dockTall, true)
+}
+
+// A caller that replays its frame, as the Code tab does, only lays the tree
+// out again when the tree asks: a listing that starts or stops overflowing,
+// its widest row unchanged, has to ask, and then go still.
+func TestAReplayedTreeAsksForItsBarAndThenGoesStill(t *testing.T) {
+	for name, margin := range map[string]unit.Dp{"a margin": botMargin, "a lane": 0} {
+		t.Run(name, func(t *testing.T) {
+			rows := filetree.Rows{BarMargin: margin}
+			rows.List.Axis = layout.Vertical
+			long := strings.Repeat("long-name-", 12)
+			var visible []filetree.Row
+			var memo ui.Memo
+			var version uint64
+			r := newFrameRig(image.Pt(dockWide, dockTall), func(gtx C, th *ui.Theme) {
+				memo.Layout(gtx, ui.MemoKey{Constraints: gtx.Constraints, Version: version}, func(gtx C) D {
+					return rows.Layout(gtx, th, visible, "")
+				})
+			})
+			list := func(files []string) {
+				rows.Tree = filetree.Build(files)
+				visible = filetree.VisibleRows(rows.Tree, func(string) bool { return false })
+				version++
+			}
+			one := []string{long + "10.go"}
+			list(one)
+			r.settle(t)
+			list(longTree(long))
+			if _, redraw := r.frame(); !redraw {
+				t.Fatal("the rows overflow and no other frame was asked for")
+			}
+			r.settle(t)
+			dockBar(t, r, dockWide, false)
+			dockBar(t, r, dockTall, true)
+			list(one)
+			if _, redraw := r.frame(); !redraw {
+				t.Fatal("the rows fit again and no other frame was asked for")
+			}
+			r.settle(t)
+		})
+	}
 }
 
 func TestTheSearchResultsBarStandsInTheMargin(t *testing.T) {

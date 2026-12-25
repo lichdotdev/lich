@@ -130,7 +130,7 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 		style.Track.MinorPadding = (t.BarMargin - style.Indicator.MinorWidth) / 2
 		content = content.Sub(image.Pt(margin, margin))
 	}
-	overflowsY := t.List.Position.Length > content.Y && len(rows) > 0
+	overflowsY := t.overflows(content.Y, len(rows))
 	if overflowsY && margin == 0 {
 		content.X -= gtx.Dp(style.Width())
 	}
@@ -152,17 +152,24 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 	})
 	stack.Pop()
 	rowsClip.Pop()
-	// The sideways scroll is sized by the rows just measured, which a caller
-	// that replays its frame would otherwise never draw.
-	if t.measure != t.widest {
-		t.widest = t.measure
+	// The lane and the sideways scroll were sized by the frame before, and a
+	// caller that replays its frame draws no other unless asked.
+	measured := t.overflows(content.Y, len(rows))
+	if measured != overflowsY || t.measure != t.widest {
 		gtx.Execute(op.InvalidateCmd{})
 	}
+	t.widest = t.measure
+	// With a margin the vertical bar takes no room from the rows just drawn.
 	if margin > 0 {
-		overflowsY = t.List.Position.Length > content.Y && len(rows) > 0
+		overflowsY = measured
 	}
 	t.bars(gtx, style, view, content, width, len(rows), overflowsY)
 	return D{Size: view}
+}
+
+// overflows is whether the list, as last laid out, runs past height.
+func (t *Rows) overflows(height, rows int) bool {
+	return rows > 0 && t.List.Position.Length > height
 }
 
 // bars draws the sideways bar along the bottom and the vertical one on the
