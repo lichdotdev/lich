@@ -68,10 +68,8 @@
     "filterStatus": "状態で絞り込む",
     "closeSearch": "検索を閉じる",
     "noResults": "結果なし",
+    "expand": "サイドバーを展開",
     "collapse": "サイドバーを折りたたむ"
-  },
-  "sidebarRail": {
-    "expand": "サイドバーを展開"
   },
   "sessionPhaseChips": {
     "all": "すべての状態",

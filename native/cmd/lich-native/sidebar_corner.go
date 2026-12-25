@@ -1,14 +1,10 @@
 package main
 
 import (
-	"image"
 	"image/color"
 	"time"
 
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
-	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -312,8 +308,8 @@ func (s *sidebar) statusCorner(gtx C, th *ui.Theme, sv *sessionView) (D, bool) {
 }
 
 // cornerAt is the session's corner advanced to the frame, false for a status
-// it has nothing for. The card and the rail's badge share it, so a session
-// keeps its motion across the morph.
+// it has nothing for. Every surface showing the session
+// shares it, so it keeps its motion between them.
 func (s *sidebar) cornerAt(gtx C, th *ui.Theme, sv *sessionView) (*corner, bool) {
 	want, ok := cornerWant(sv)
 	if !ok {
@@ -331,32 +327,6 @@ func (s *sidebar) cornerAt(gtx C, th *ui.Theme, sv *sessionView) (*corner, bool)
 	}
 	return c, true
 }
-
-// railBadge is the session's corner on a rail node's bottom right, at
-// railBadgeSize on a plate of the node's ground that cuts it off the
-// provider mark under it.
-func (s *sidebar) railBadge(gtx C, th *ui.Theme, sv *sessionView, ground color.NRGBA) D {
-	box := gtx.Constraints.Min
-	c, ok := s.cornerAt(gtx, th, sv)
-	if !ok {
-		return D{Size: box}
-	}
-	side := gtx.Dp(railBadgeSize)
-	plate := side + 2*gtx.Dp(railBadgePlate)
-	at := box.Sub(image.Pt(plate, plate))
-	defer op.Offset(at).Push(gtx.Ops).Pop()
-	paint.FillShape(gtx.Ops, ground, clip.UniformRRect(image.Rectangle{Max: image.Pt(plate, plate)}, gtx.Dp(railBadgePlate)*2).Op(gtx.Ops))
-	defer op.Offset(image.Pt(gtx.Dp(railBadgePlate), gtx.Dp(railBadgePlate))).Push(gtx.Ops).Pop()
-	drawCells(gtx, side, ground, c.color(th, gtx.Now), c.alphas(gtx.Now))
-	return D{Size: box}
-}
-
-// railBadgeSize is the rail's corner: small enough to leave the provider
-// mark readable, large enough that the snake still reads as one.
-var (
-	railBadgeSize  = unit.Dp(12)
-	railBadgePlate = unit.Dp(1.5)
-)
 
 // nextFrame asks for the frame after left, or a still window's slower look.
 // Every corner and glyph steps on a clock of its own, so each frame waits for

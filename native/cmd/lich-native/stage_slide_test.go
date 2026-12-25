@@ -92,7 +92,7 @@ func onCurve(t *testing.T, way string, edges []int, out bool, at func(share floa
 		t.Fatalf("%s: the stage's edge moved on %d frames of a 180ms slide, want one a frame", way, len(edges))
 	}
 	for i, x := range edges {
-		share := sidebarMorphCurve(float32(i*int(frameStep)) / float32(sidebarMorphDuration))
+		share := slideCurve(float32(i*int(frameStep)) / float32(slideDuration))
 		if !out {
 			share = 1 - share
 		}

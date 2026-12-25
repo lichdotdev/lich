@@ -520,9 +520,10 @@ project tabs start at the island's left edge, over the screen; where the window'
 (macOS), they stay clear of those first. Changes keeps the sidebar, since it belongs to a session. A dropped
 server's cover takes Pulls' place with the sidebar beside it, as over the sessions.
 
-- **The sidebar slides out under the rail and back**, in its collapse's time and curve, and the tabs ride the
-  stage's edge with it. The stage takes its new width at once and slides, so a terminal is never resized to a
-  width in between. Nothing of a sliding or hidden sidebar takes the pointer or a key, its peek included.
+- **The sidebar slides out under the rail and back**, as when it is collapsed, and the tabs ride the stage's
+  edge with it. The stage takes its new width at once and slides, so a terminal is never resized to a
+  width in between. Nothing of a sliding sidebar takes the pointer or a key, and nothing brings a collapsed one
+  out over a full screen.
 - **A shortcut on the session where it stands does nothing** there, and is not in the palette: rename, close,
   pin, the pane's zoom, unsplit and rotate, the sidebar and dock toggles. It would act on what nobody sees. What
   leads to a session (a card, pane or terminal shortcut, Search in files, a split, a notification, the palette, a
@@ -2840,36 +2841,43 @@ the top, and one that left keeps its place.
 
 ### The collapsed sidebar
 
-The collapsed sidebar is an island like the open one (`sidebar_rail.go`), 48 wide: New (white, square) and Expand
-under it, then the tree in one column, and at its foot the filter and the account; blocks stand `Space(1.5)` apart
-as the open ones do, and every node keeps its place across the morph. The list is
-the open one in one column: rows of the same heights, a folder or the pinned block led by its glyph, named in a
-tooltip, a bot drawn as its look, a child's mark drawn smaller (a child bot keeps its look's size), and a folder on its tray, with no line between the nodes. A folded
-block or mother keeps only its node. A session's row is lit whole, `Accent` while active. The filter's
-button opens the sidebar with the keyboard in its field.
+Collapsed, the sidebar leaves the window whole: only the app rail stays and the stage starts where the sidebar
+did. It slides out under the rail and back, in the full screen's time and curve, and the stage takes its new
+width at once. It is stored (`lich.sidebar.open`), and starts out of sight with no slide.
+
+- **The pointer at rest on the rail's Sessions or Bots** (`sidebar_peek.go`) brings that list out over the stage,
+  as wide and where the open sidebar stands, with the 1px floating edge and a shadow. With one list out, the
+  other button swaps it at once. The lit button stays the screen's, and the two have no hint while they do this.
+- **A click** on either goes to its screen, the sidebar still collapsed. On the screen already open it keeps the
+  list open, as the button at the list's top right and the hotkey do; a list kept open that was not the screen's
+  takes the stage to it.
+- **A layout's sidebar** is what either button brings out while a layout is on screen.
+- **A full screen** brings nothing out.
+- **A guide** whose step is on a card or on New brings the list out.
+- **A search** closes once the list is out of sight: an unseen filter would narrow what the next and previous
+  session shortcuts walk.
+- **The amber dot** on Sessions and Bots says someone in that list waits on the person, collapsed or open.
 
 ### The peek
 
-A collapsed panel comes out when the pointer rests on it (`panel_peek.go`): the sidebar from its rail's tree,
-the dock from the window's right gutter once it is off the stage (see The narrow window). The hover only decides
-when it opens and closes: it runs the same expansion its button runs, with the same timing and curve, the
-sidebar's morph from the rail and the dock's slide from the edge, and the same collapse back. It is drawn over
-the stage, which keeps its width, so the terminal is not resized and nothing the agent printed rewraps; only
-keeping the panel open, from its button or the hotkey, gives it the stage's room. While it floats the island
-wears the 1px floating edge (`peekEdge`), which it drops once docked. Through the dock's slide
-beside the stage, the chat follows the stage's edge on every frame and a terminal keeps its grid until the slide
-lands, so the agent redraws once, after the motion. A page in the stage is a window of the system's that nothing
-the window draws covers, so the panel's box each frame (`floatingBoxes`) is what the page will cut out of itself
-once `internal/webview` can. The sidebar comes out after `peekOpenDelay` (150ms) of rest on the rail; the
-dock comes out the moment the pointer touches the window's edge, even a flick that goes on past it within one frame,
-since the edge is somewhere you throw the pointer, not something it crosses on its way. A pointer gone out of the
-window across that edge still counts as on it until it comes back onto the stage. A panel goes back
-`peekCloseDelay` (300ms) after the pointer left it, never while a menu, a field or a drag in it is in use. Only
-the rail's tree brings the sidebar out: over expand or the footer's buttons it would cover the button on its way
-to a click. The button that collapses a panel keeps it open from the peek, in place, with no morph or slide. The
-dock never closes: it is docked or collapsed, and opens on the tab of lich's it was last on (`lich.dock.tab`,
-Code until one is stored; an extension's tab is not stored, as its surface is placed only after the first
-frames). A tab opened from a balloon brings a collapsed dock out until the pointer has been in it.
+A collapsed panel comes out over the stage when the pointer rests (`panel_peek.go`): the sidebar on the rail's
+Sessions or Bots, the dock from the window's right gutter once it is off the stage (see The narrow window). The
+stage keeps its width, so the terminal is not resized and nothing the agent printed rewraps; only keeping the
+panel open, from its button or the hotkey, gives it the stage's room. Both slide in and out on the same curve
+(`dockSlide`), take no input while moving, and wear the 1px floating edge (`peekEdge`), which they drop once
+docked. Through the dock's slide beside the stage, the chat follows the stage's edge on every frame and a
+terminal keeps its grid until the slide lands, so the agent redraws once, after the motion. A page in the stage
+is a window of the system's that nothing the window draws covers, so the panel's box each frame
+(`floatingBoxes`) is what the page cuts out of itself. The sidebar comes out after `peekOpenDelay` (150ms) of
+rest; the dock comes out the moment the pointer touches the window's edge, even a flick that goes on past it
+within one frame, since the edge is somewhere you throw the pointer, not something it crosses on its way. A
+pointer gone out of the window across that edge still counts as on it until it comes back onto the stage. A panel
+goes back `peekCloseDelay` (300ms) after the pointer left it, never while a menu, a field or a drag in it is in
+use. A press on the stage beside a list out by the pointer alone reaches the stage. Escape goes to a field or
+menu in the list before it sends a pinned dock back. The dock never closes: it is docked or collapsed, and opens
+on the tab of lich's it was last on (`lich.dock.tab`, Code until one is stored; an extension's tab is not stored,
+as its surface is placed only after the first frames). A tab opened from a balloon brings a collapsed dock out
+until the pointer has been in it.
 
 ### The narrow window
 

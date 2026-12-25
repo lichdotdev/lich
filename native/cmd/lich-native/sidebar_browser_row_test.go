@@ -57,13 +57,6 @@ func TestACarriedCardLeavesItsBrowserOutOfTheList(t *testing.T) {
 	}
 }
 
-func TestTheRailLeavesBrowsersOut(t *testing.T) {
-	b := blockView{sessions: []sessionView{browsing(treeSession("a", "", "/repo"))}}
-	if items := railRows(b); len(items) != 1 || items[0].kind != railCard {
-		t.Fatalf("rail items %+v, want the session alone", items)
-	}
-}
-
 func TestBrowserRowNamesThePageAndWhereItIs(t *testing.T) {
 	cases := []struct {
 		web          webView

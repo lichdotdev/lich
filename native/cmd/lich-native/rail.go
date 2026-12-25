@@ -56,6 +56,9 @@ type railEntry struct {
 	// news is something not seen behind the button, a smaller dot in the text's
 	// color where no dot says more.
 	news bool
+	// bare is a button with no hint of its own: what the pointer brings out
+	// says more.
+	bare bool
 }
 
 // rail draws the app rail under the strip, into the strip's action: two groups
@@ -160,9 +163,13 @@ func (t *topbar) railSlot(gtx C, th *ui.Theme, f topbarFrame, it railScreen, act
 }
 
 func (t *topbar) railButton(gtx C, th *ui.Theme, e railEntry) D {
+	face := func(gtx C) D { return e.click.Layout(gtx, func(gtx C) D { return railFace(gtx, th, e) }) }
+	if e.bare {
+		return face(gtx)
+	}
 	tip := th.Tooltip(t.root, t.hint("rail:"+cmp.Or(e.key, e.hint)), e.hint)
 	tip.Side = ui.SideRight
-	return tip.Layout(gtx, func(gtx C) D { return e.click.Layout(gtx, func(gtx C) D { return railFace(gtx, th, e) }) })
+	return tip.Layout(gtx, face)
 }
 
 // railFace is a rail button's box: filled while its screen or popup is open.

@@ -165,6 +165,7 @@ func TestOneRailButtonIsLitAroundAnExtensionsScreen(t *testing.T) {
 			continue
 		}
 		u, _, _ := welcomeRig(t, installedClaude)
+		u.sidebar = newSidebar(&u.root)
 		u.model.projects, u.model.activeProject = []backend.Project{{ID: "p", Name: "lich"}}, "p"
 		u.extension = newExtensionScreen(&u.model.extensions, &u.root, func(string, extension.Message) {})
 		u.pulls = newPullsScreen(newPullsStore(u.ctx, u.client, u.model.forges, func() {}), &u.root)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"math"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -49,16 +50,19 @@ func (u *window) leaveFullScreen() {
 	}
 }
 
-// sidebarColumn lays the sidebar out and answers the stage's left edge. A
-// full screen slides it out under the app rail, in the collapse's own time,
-// and leaving brings it back.
+// sidebarColumn lays the sidebar out and answers the stage's left edge.
+// Collapsed, or under a full screen, it slides out under the app rail, and
+// coming back it slides in; the stage takes its new width at once, so a
+// terminal is resized once.
 func (u *window) sidebarColumn(gtx C, v stageView) (int, sidebarAction) {
 	s := u.sidebar
 	full := u.fullScreen()
-	gone := s.away.at(gtx, full)
+	gone := s.away.at(gtx, full || !s.open)
 	bare := gtx.Dp(appRailWidth + gutter)
 	if full {
 		s.leave()
+	} else {
+		s.peekDecide(gtx, u.model.botsListShown())
 	}
 	if gone == 1 {
 		return bare, sidebarAction{}
@@ -67,7 +71,7 @@ func (u *window) sidebarColumn(gtx C, v stageView) (int, sidebarAction) {
 	column.Constraints.Min = image.Point{}
 	shift := 0
 	if gone > 0 {
-		beside := bare + s.boxWidth(gtx, s.open) + gtx.Dp(gutter)
+		beside := bare + s.boxWidth(gtx) + gtx.Dp(gutter)
 		shift = lerpInt(beside, bare, gone) - beside
 		defer clip.Rect{Min: image.Pt(gtx.Dp(appRailWidth), 0), Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
 		defer op.Offset(image.Pt(shift, 0)).Push(gtx.Ops).Pop()
@@ -82,16 +86,29 @@ func (u *window) sidebarColumn(gtx C, v stageView) (int, sidebarAction) {
 	return d.Size.X + shift, act
 }
 
-// leave puts down what the sidebar was doing as a full screen takes its
-// place: a peek or a morph would draw over the screen, and a focused filter or
-// a menu open in it would keep the keyboard off it for good, since only the
-// sidebar draws them. Its dialogs are the window's, and stay.
+func lerpInt(a, b int, p float32) int {
+	return a + int(math.Round(float64(float32(b-a)*p)))
+}
+
+// rest is the collapsed sidebar wholly out of sight. A search left in it
+// would narrow what the next-session shortcuts walk with nothing on screen to
+// say why, and what its lists held or were moving is not news when one comes
+// back out.
+func (s *sidebar) rest() {
+	s.header.escape()
+	s.holding, s.held, s.motion, s.botsSettled, s.splitShown = false, nil, blockPresence{}, "", ""
+}
+
+// leave puts down what the sidebar was doing as it is taken off the window: a
+// peek would draw over a full screen, and a focused filter or a menu open in
+// it would keep the keyboard off the stage for good, since only the sidebar
+// draws them. Its dialogs are the window's, and stay.
 func (s *sidebar) leave() {
-	s.peek, s.morph.phase, s.header.searchFocused = sidebarPeek{}, morphIdle, false
+	s.peek, s.header.searchFocused = sidebarPeek{}, false
 	clear(s.menus)
 	clear(s.moreMenus)
 	s.header.status.Close()
-	s.header.newMenu, s.rail.foot.newMenu = ui.MenuState{}, ui.MenuState{}
+	s.header.newMenu = ui.MenuState{}
 	s.profile.panel.Close()
 	for _, b := range s.blocks {
 		b.options, b.context = ui.MenuState{}, ui.MenuState{}

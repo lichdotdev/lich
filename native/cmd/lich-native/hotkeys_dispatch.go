@@ -230,8 +230,8 @@ func (u *window) canRename() bool {
 	return slices.ContainsFunc(u.hotkeyCards(), func(c hotkeyCard) bool { return c.id == id && c.shown })
 }
 
-// hotkeyRename opens the sidebar first when it is the rail, which carries no
-// card to rename.
+// hotkeyRename opens a collapsed sidebar first, which has no card on screen
+// to rename.
 func (u *window) hotkeyRename(gtx C) {
 	sv, ok := u.model.activeSession()
 	if !ok || !u.canRename() {
@@ -275,7 +275,7 @@ func (u *window) hotkeyTerminal(C) {
 // a folded block or under a folded mother marked hidden.
 func (u *window) hotkeyCards() []hotkeyCard {
 	view := u.model.sidebarBlocks(u.sidebar.header.filter())
-	if len(view.order) > 0 && u.sidebar.holding {
+	if len(view.order) > 0 && u.sidebar.holding && u.sidebar.wide() {
 		order := heldOrder(u.sidebar.held, view.order)
 		slices.SortStableFunc(view.blocks, func(a, b blockView) int {
 			return cmp.Compare(slices.Index(order, a.key), slices.Index(order, b.key))
@@ -382,17 +382,15 @@ func (u *window) hotkeyTab(step int) {
 	u.showStripTab(target)
 }
 
-// setSidebarOpen is the sidebar's own toggle, stored and morphed to.
+// setSidebarOpen is the sidebar's own toggle, stored.
 func (u *window) setSidebarOpen(gtx C, open bool) {
 	var act sidebarAction
 	u.sidebar.setOpen(gtx, open, &act)
-	u.applySidebarWrites(act.sidebarWrites)
+	u.apply(act)
 }
 
 func (u *window) hotkeySidebar(gtx C) {
-	if !u.sidebar.morph.active() {
-		u.setSidebarOpen(gtx, !u.sidebar.open)
-	}
+	u.setSidebarOpen(gtx, !u.sidebar.open)
 }
 
 // hotkeyDock collapses the dock off the stage, or puts it back beside the

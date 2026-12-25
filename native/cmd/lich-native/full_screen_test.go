@@ -67,7 +67,7 @@ func bodyRigIn(t *testing.T, view string) (*window, *frameRig, *chatBackend, *in
 func slid(t *testing.T, r *frameRig) {
 	t.Helper()
 	r.frame()
-	r.now = r.now.Add(sidebarMorphDuration + time.Millisecond)
+	r.now = r.now.Add(slideDuration + time.Millisecond)
 	r.frames(3)
 }
 
@@ -98,7 +98,7 @@ func TestAScreenOfTheRailTakesTheWindowAndGivesItBack(t *testing.T) {
 			u.dock.tab = dockArtifacts
 			open(u)
 			r.frame()
-			r.now = r.now.Add(sidebarMorphDuration / 2)
+			r.now = r.now.Add(slideDuration / 2)
 			r.frame()
 			if *edge <= bareEdge || *edge >= beside {
 				t.Errorf("halfway the stage starts at %d, want between %d and %d", *edge, bareEdge, beside)
@@ -271,10 +271,9 @@ func TestTheLitTabLeavesAnExtensionsScreen(t *testing.T) {
 // again there to be dismissed, and would keep the keyboard off the screen.
 func TestAFullScreenShutsTheSidebarsMenus(t *testing.T) {
 	for name, open := range map[string]func(*sidebar){
-		"card":     func(s *sidebar) { s.menus["s1"].OpenAt(image.Pt(80, 200)) },
-		"new":      func(s *sidebar) { s.header.newMenu.OpenAt(image.Pt(80, 100)) },
-		"rail new": func(s *sidebar) { s.open = false; s.rail.foot.newMenu.OpenAt(image.Pt(60, 100)) },
-		"account":  func(s *sidebar) { s.profile.panel.OpenAt(image.Pt(80, 700)) },
+		"card":    func(s *sidebar) { s.menus["s1"].OpenAt(image.Pt(80, 200)) },
+		"new":     func(s *sidebar) { s.header.newMenu.OpenAt(image.Pt(80, 100)) },
+		"account": func(s *sidebar) { s.profile.panel.OpenAt(image.Pt(80, 700)) },
 	} {
 		u, r, _ := bodyRig(t)
 		open(u.sidebar)
@@ -318,7 +317,7 @@ func TestACollapsedSidebarStaysInUnderAFullScreen(t *testing.T) {
 	r.hover(f32.Pt(float32(bareEdge+10), 400))
 	r.now = r.now.Add(peekOpenDelay)
 	r.settle(t)
-	if u.sidebar.peek.out {
+	if u.sidebar.peek.shown {
 		t.Fatal("the collapsed sidebar came out over the screen")
 	}
 	u.showAgents()

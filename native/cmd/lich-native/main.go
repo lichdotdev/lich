@@ -513,7 +513,6 @@ func run(w *app.Window, rt backend.Runtime) error {
 			}
 			keyboardFromPages(gtx)
 			u.reportShown()
-			u.sidebar.morph.capture(gtx.Ops)
 			if *flagShot != "" {
 				gtx.Execute(op.InvalidateCmd{At: started.Add(*flagAfter)})
 				if time.Since(started) > *flagAfter {
@@ -788,7 +787,6 @@ func (u *window) layout(gtx C) error {
 		u.reconnectingNotice(gtx)
 		return nil
 	}
-	u.sidebar.morph.advance(gtx)
 	if *flagCardMenu != "" {
 		u.openShotMenu()
 	}
@@ -865,10 +863,10 @@ func (u *window) layout(gtx C) error {
 		var edge int
 		edge, act, contentErr = u.body(gtx, v)
 		peekAct = u.sidebar.peekLayout(gtx, u.theme, u.model, sidebarActive(v), image.Pt(gtx.Dp(appRailWidth+gutter), gtx.Dp(topbarHeight)))
-		u.sidebar.flight(gtx, u.theme, u.model)
 		frame := u.topbarFrame(gtx, v, edge)
 		top = u.topbar.layout(gtx, u.theme, frame)
 		u.topbar.rail(gtx, u.theme, frame, &top)
+		u.watchRailLists(gtx)
 		u.drawCarried(gtx)
 		top.close = closed
 		u.settings.layoutThemeTrial(gtx, u.theme)
@@ -1135,8 +1133,8 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 }
 
 // loneSession is the active session alone on the island, laid out termWidth
-// wide, which a sidebar morph sets to where the box is going and the dock's
-// slide, for a terminal, to where the box came from: wider, the box clips it;
+// wide, which the dock's slide, for a terminal, sets to where the box came
+// from: wider, the box clips it;
 // narrower, its fill shows past it. The Git panel's slide sets termHeight the
 // same way.
 func (u *window) loneSession(gtx C, v stageView, fill color.NRGBA, termWidth, termHeight int) error {
@@ -1231,7 +1229,8 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 	sessions, bots := u.model.listMarks(rowed)
 	// A list in sight says its news on its rows. A layout's sidebar stands in
 	// for both, with rows for its panes alone.
-	seen := !u.fullScreen() && rowed == nil
+	seen := !u.fullScreen() && rowed == nil && u.sidebar.wide()
+	f.peeks = !u.sidebar.open && !u.fullScreen()
 	f.sessionsWait, f.sessionsNews = sessions.waits, sessions.news && (!seen || f.bots)
 	f.botsWait, f.botsNews = bots.waits, bots.news && (!seen || !f.bots)
 	switch {
@@ -1242,6 +1241,27 @@ func (u *window) topbarFrame(gtx C, v stageView, edge int) topbarFrame {
 		f.extension = u.extension.shown
 	}
 	return f
+}
+
+// watchRailLists lays the collapsed sidebar's hover areas over the rail's
+// Sessions and Bots. A full screen brings nothing out, and neither does a
+// button being dragged.
+func (u *window) watchRailLists(gtx C) {
+	var sessions, bots image.Rectangle
+	a := &u.topbar.arrange
+	if !u.sidebar.open && !u.fullScreen() {
+		for _, spot := range a.spots {
+			box := spot.box.Add(image.Pt(0, gtx.Dp(topbarHeight)))
+			switch {
+			case a.dragging(spot.id):
+			case spot.id == railSessions:
+				sessions = box
+			case spot.id == railBots:
+				bots = box
+			}
+		}
+	}
+	u.sidebar.watchLists(gtx, sessions, bots)
 }
 
 // layoutRows are the sessions with a row on a layout's sidebar, nil when none
@@ -1265,7 +1285,7 @@ func (u *window) layoutRows() map[string]bool {
 // to show.
 func (u *window) stageRow(gtx C, v stageView) error {
 	d := u.dock
-	d.letGo(gtx, u.theme, &u.root)
+	d.letGo(gtx, u.theme, &u.root, u.sidebar.holdsKeys())
 	d.act(gtx)
 	d.offer = false
 	if d.saveCollapsed {
@@ -1290,10 +1310,8 @@ func (u *window) stageRow(gtx C, v stageView) error {
 		d.shown = d.tab
 	}
 	size := gtx.Constraints.Max
-	// the width the sidebar's morph ends at, which the session takes already
-	overhang := u.sidebar.stageOverhang(gtx)
 	was := d.narrow
-	d.fit(gtx, size.X-overhang-gtx.Dp(gutter))
+	d.fit(gtx, size.X-gtx.Dp(gutter))
 	d.offer = d.tab != dockClosed && !v.noProject && d.off() && !d.fullscreen
 	open := d.docked(v.noProject)
 	// a window resized under it moves the dock at once
@@ -1301,19 +1319,18 @@ func (u *window) stageRow(gtx C, v stageView) error {
 		d.slide.snap(open)
 	}
 	share := d.slide.at(gtx, open)
-	u.terms.refitNow = d.slide.landed || u.sidebar.morph.holdsStage() || u.extPanel.moved()
+	u.terms.refitNow = d.slide.landed || u.sidebar.away.moving() || u.sidebar.away.landed || u.extPanel.moved()
 	defer func() { u.terms.refitNow = false }()
 	slot := 0
 	if !d.fullscreen {
 		slot = int(share * float32(d.column(gtx)+gtx.Dp(gutter)))
 	}
-	// The session takes the width the sidebar's morph ends at from its
-	// first frame. While the dock's slide moves the stage's edge, the chat
+	// While the dock's slide moves the stage's edge, the chat
 	// follows the island on every frame, and a terminal keeps its grid,
 	// clipped by the island or short of its edge, until the slide lands: a
 	// resize reaches the agent, which redraws everything it printed, too slow
 	// for the slide's frames.
-	termWidth := size.X - overhang
+	termWidth := size.X
 	if open && !d.fullscreen {
 		termWidth -= d.column(gtx) + gtx.Dp(gutter)
 	}
@@ -1412,13 +1429,13 @@ func (u *window) layoutGit(gtx C, v stageView) {
 // gutter is the canvas around the sidebar.
 const gutter = unit.Dp(6)
 
-// stage lays the main column out from x, the sidebar's edge, at the width the
-// sidebar leaves it (sidebar.stageReserve), clipped to the window. A full
-// screen takes its width at once and slides with that edge.
+// stage lays the main column out from x, the sidebar's edge, clipped to the
+// window. Its width is the one the sidebar leaves once it lands, taken at
+// once: it slides with that edge.
 func (u *window) stage(gtx C, x int, w layout.Widget) {
-	width := gtx.Constraints.Max.X - u.sidebar.stageReserve(gtx) - 2*gtx.Dp(gutter) - gtx.Dp(appRailWidth)
-	if u.sidebar.away.open {
-		width = gtx.Constraints.Max.X - gtx.Dp(appRailWidth+gutter)
+	width := gtx.Constraints.Max.X - gtx.Dp(appRailWidth+gutter)
+	if !u.sidebar.away.open {
+		width -= u.sidebar.boxWidth(gtx) + gtx.Dp(gutter)
 	}
 	defer clip.Rect{Min: image.Pt(x, 0), Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
 	defer op.Offset(image.Pt(x, 0)).Push(gtx.Ops).Pop()
@@ -1435,6 +1452,8 @@ func (u *window) loadSidebar() error {
 		return err
 	}
 	u.sidebar.widthRem, u.sidebar.open = l.widthRem, l.open
+	// Stored collapsed, it starts out of sight rather than sliding out.
+	u.sidebar.away.snap(!l.open)
 	if err := u.model.loadFolds(u.ctx); err != nil {
 		return err
 	}
@@ -1497,6 +1516,9 @@ func (u *window) uncoverForProject() {
 }
 
 func (u *window) apply(act sidebarAction) {
+	if act.keepList {
+		u.keepList(act.keepBots)
+	}
 	u.applyService(act.service)
 	if act.activate != "" {
 		u.uncoverStage()
