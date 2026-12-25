@@ -15,7 +15,7 @@ package main
 //	c.open(path, lines)                           // "Comment for the session" chosen on lines "12-30"
 //	c.isOpen() / c.at()                           // where to place it (the selection's last new-file line)
 //	c.holdsKeys(gtx)                              // keep the terminal off it; ask before layout
-//	c.layout(gtx, th, comments, target)           // the box; files into comments on Add, closes itself
+//	c.write(gtx, th, comments, target)            // the box; files into comments on Add, closes itself
 //
 //	var b commentBatch                            // the bar at a panel's foot
 //	b.layout(gtx, th, comments, target, submit, notify)
@@ -67,6 +67,17 @@ type commentStore struct {
 	rev int
 	// editing is the comment the window's commentEditDialog is open on.
 	editing commentRef
+	// sending are the comments on their way to a session alone, each kept until
+	// the session took it.
+	sending []loneSend
+}
+
+// loneSend is one comment sent alone: c has no id when it is not in the
+// batch.
+type loneSend struct {
+	target string
+	c      reviewComment
+	result chan error
 }
 
 // commentRef names one comment of one checkout's batch; id 0 is none.
@@ -107,6 +118,71 @@ func (s *commentStore) edit(target string, id int, text string) {
 	}
 }
 
+// moveLines points a comment at lines, where an edit of its file left them.
+func (s *commentStore) moveLines(target string, id int, lines string) {
+	s.rev++
+	for i, c := range s.byTarget[target] {
+		if c.id == id {
+			s.byTarget[target][i].lines = lines
+		}
+	}
+}
+
+// find is comment id of target's batch.
+func (s *commentStore) find(target string, id int) (reviewComment, bool) {
+	i := slices.IndexFunc(s.byTarget[target], func(c reviewComment) bool { return c.id == id })
+	if i < 0 {
+		return reviewComment{}, false
+	}
+	return s.byTarget[target][i], true
+}
+
+// keep files c with its words: over the comment it is in the batch, or as a
+// new one.
+func (s *commentStore) keep(target string, c reviewComment) {
+	if _, ok := s.find(target, c.id); ok {
+		s.edit(target, c.id, c.txt)
+		return
+	}
+	s.add(target, c.path, c.lines, c.txt)
+}
+
+// sendAlone hands c to submit, leaving the rest of target's batch as it is, and
+// reports whether a session could take it.
+func (s *commentStore) sendAlone(target string, c reviewComment, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) bool {
+	result := make(chan error, 1)
+	if !submit(reviewCommentsRequest([]reviewComment{c}, ""), func(err error) { result <- err }) {
+		notify(noSessionToast())
+		return false
+	}
+	s.sending = append(s.sending, loneSend{target, c, result})
+	return true
+}
+
+// settle drops the comments sent alone that their session took, and keeps in
+// the batch those it refused. The window calls it every frame: the file a
+// comment was written in may be closed by then.
+func (s *commentStore) settle() {
+	s.sending = slices.DeleteFunc(s.sending, func(sent loneSend) bool {
+		select {
+		case err := <-sent.result:
+			if err != nil {
+				s.keep(sent.target, sent.c)
+			} else {
+				s.remove(sent.target, sent.c.id)
+			}
+			return true
+		default:
+			return false
+		}
+	})
+}
+
+// noSessionToast says no session can take the comments.
+func noSessionToast() ui.Toast {
+	return ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.commentBatch.openSession")}
+}
+
 func (s *commentStore) clear(target string) {
 	s.rev++
 	delete(s.byTarget, target)
@@ -136,12 +212,7 @@ func (s *commentStore) isEditing() bool { return s.editing.id != 0 }
 
 // edited is the comment being edited, if it is still in its batch.
 func (s *commentStore) edited() (reviewComment, bool) {
-	for _, c := range s.byTarget[s.editing.target] {
-		if c.id == s.editing.id {
-			return c, true
-		}
-	}
-	return reviewComment{}, false
+	return s.find(s.editing.target, s.editing.id)
 }
 
 // list is target's batch in the order it was written. The slice is the
@@ -167,7 +238,6 @@ type commentComposer struct {
 	review      bool
 	path, lines string
 	editor      widget.Editor
-	resize      ui.TextareaResize
 	add, cancel ui.Clickable
 	focus       bool
 	// toReview files the comment into a pull request's pending review; nil
@@ -293,29 +363,6 @@ func (c *commentComposer) heading() string {
 	return i18n.T("diff.reviewSlots.forSession", i18n.Args{"lines": c.lines})
 }
 
-// box is the field (max-h-64), then Add and Cancel, as the Code editor's strip
-// holds it.
-func (c *commentComposer) box(th *ui.Theme) layout.Widget {
-	return func(gtx C) D {
-		label, prompt, keys := c.words()
-		add := th.Button(&c.add, label)
-		add.Size, add.Disabled, add.Keys = ui.SizeSM, strings.TrimSpace(c.editor.Text()) == "", keys
-		cancel := th.Button(&c.cancel, i18n.T("common.action.cancel"))
-		cancel.Size, cancel.Variant = ui.SizeSM, ui.VariantGhost
-		buttons := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }), layout.Rigid(cancel.Layout), ui.Gap(2), layout.Rigid(add.Layout)}
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(ui.Space(64)))
-				ta := th.Textarea(&c.editor, prompt)
-				ta.Resize = &c.resize
-				return ta.Layout(gtx)
-			}),
-			ui.VGap(2),
-			layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, buttons...) }),
-		)
-	}
-}
-
 // commentBatch is the bar at the foot of a review panel: how many comments
 // wait, and the one action that hands them all to the session as one prompt.
 // A click on the count unfolds them over it, with a note about the whole
@@ -360,37 +407,48 @@ var (
 	batchPadY  = ui.Space(1.5)
 )
 
-// layout draws the bar for target's batch, or nothing while it is empty.
-// submit sends the batch as the session's prompt and reports whether one took
-// it; the comments are the one thing here the user typed, so they stay until
-// the session has taken them.
+// layout draws the bar for target's batch, batchInset from its panel's edges,
+// or nothing while it is empty.
 func (b *commentBatch) layout(gtx C, th *ui.Theme, store *commentStore, target string, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) D {
-	b.update(gtx, store, target, submit, notify)
-	comments := store.list(target)
-	if len(comments) == 0 {
-		b.open = false
+	if !b.waiting(gtx, store, target, submit, notify) {
 		return D{}
 	}
+	return layout.UniformInset(batchInset).Layout(gtx, func(gtx C) D { return b.card(gtx, th, store.list(target)) })
+}
+
+// waiting takes the frame's input and answers whether target's batch holds
+// anything to draw. submit sends the batch as the session's prompt and reports
+// whether one took it; the comments are the one thing here the user typed, so
+// they stay until the session has taken them.
+func (b *commentBatch) waiting(gtx C, store *commentStore, target string, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) bool {
+	b.update(gtx, store, target, submit, notify)
+	if len(store.list(target)) == 0 {
+		b.open = false
+		return false
+	}
+	return true
+}
+
+// card is the bar itself, over comments.
+func (b *commentBatch) card(gtx C, th *ui.Theme, comments []reviewComment) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	ground := th.Card
 	on := th.On(ground)
 	// The theme's Muted, a ghost button's hover, can be Card itself.
 	on.Muted = th.Over(ui.Alpha(th.Foreground, batchHoverInk))
-	return layout.UniformInset(batchInset).Layout(gtx, func(gtx C) D {
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusLG) },
-			func(gtx C) D {
-				return layout.Inset{Left: batchPadX, Right: batchPadX, Top: batchPadY, Bottom: batchPadY}.Layout(gtx, func(gtx C) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D {
-							return b.fold.Layout(gtx, b.open, func(gtx C) D { return b.comments(gtx, on, comments) })
-						}),
-						layout.Rigid(func(gtx C) D { return b.bar(gtx, on, len(comments)) }),
-					)
-				})
-			},
-		)
-	})
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusLG) },
+		func(gtx C) D {
+			return layout.Inset{Left: batchPadX, Right: batchPadX, Top: batchPadY, Bottom: batchPadY}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D {
+						return b.fold.Layout(gtx, b.open, func(gtx C) D { return b.comments(gtx, on, comments) })
+					}),
+					layout.Rigid(func(gtx C) D { return b.bar(gtx, on, len(comments)) }),
+				)
+			})
+		},
+	)
 }
 
 // comments is what the bar unfolds over it: the comments and the note.
@@ -456,7 +514,7 @@ func (b *commentBatch) sendBatch(store *commentStore, target string, submit func
 		send.ids = append(send.ids, c.id)
 	}
 	if !submit(reviewCommentsRequest(comments, send.note), func(err error) { send.result <- err }) {
-		notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.commentBatch.openSession")})
+		notify(noSessionToast())
 		return
 	}
 	b.sending = send

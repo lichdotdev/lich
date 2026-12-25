@@ -132,6 +132,7 @@ func (f *fileEditor) reloadFrom(text string) {
 	if err := f.setText(text); err != nil {
 		return
 	}
+	f.followLines(st.Doc(), f.ed.State().Doc())
 	st = f.ed.State()
 	at := st.Line(min(line, st.Lines())).From
 	_ = f.ed.Dispatch(godemirror.TransactionSpec{Selection: godemirror.SingleSelection(at, at), UserEvent: "select"})

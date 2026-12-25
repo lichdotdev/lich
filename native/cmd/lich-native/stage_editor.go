@@ -22,6 +22,7 @@ import (
 	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/godemirror"
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -102,11 +103,15 @@ type fileEditor struct {
 	// edge is the side padding of what is only read, 0 for each state's own;
 	// the dock sets it, so they stand on its rows' column. Its area then runs
 	// artifactWell further right, to the island's edge.
-	edge     unit.Dp
-	menu     ui.MenuState
-	composer commentComposer
-	env      editorEnv
-	th       *ui.Theme
+	edge unit.Dp
+	menu ui.MenuState
+	// comment is the open comment box, nil for none, unfiled the ones shut with
+	// words the batch does not have.
+	comment *editorComment
+	unfiled []*editorComment
+	markTap markTap
+	env     editorEnv
+	th      *ui.Theme
 }
 
 // editorEnv is what the editor reads of the window each frame.
@@ -115,8 +120,12 @@ type editorEnv struct {
 	code     godemirror.Theme
 	inject   func(string) bool
 	comments *commentStore
-	notify   func(ui.Toast)
-	vim      *vimHost
+	// batch is the bar of the comments waiting, the one the dock's Code tab
+	// draws with no file open; submit sends them, and steer one alone.
+	batch         *commentBatch
+	submit, steer func(api.RequestOptions, func(error)) bool
+	notify        func(ui.Toast)
+	vim           *vimHost
 	// lsp runs the language servers while Vim is off.
 	lsp *lspHost
 	// relative numbers the lines by their distance from the cursor's.
@@ -174,7 +183,7 @@ func (f *fileEditor) openFrom(dir, rel string, line, end int, note agentNote) {
 		f.dir, f.rel, f.kind = dir, rel, previewKindOf(rel)
 		f.opens++
 		f.md.mode = markdownModeFor(rel, line, note)
-		f.composer.close()
+		f.comment, f.unfiled = nil, nil
 		f.disk.read.stop()
 		f.disk.seen, f.disk.theirs = "", nil
 		f.setDirty(false)
@@ -295,6 +304,7 @@ func (f *fileEditor) updated(u godemirror.Update) {
 		}
 		return
 	}
+	f.followLines(u.StartState.Doc(), u.State.Doc())
 	f.gen++
 	f.editedAt = f.now()
 	f.setDirty(u.State.Doc() != f.base)
@@ -307,8 +317,8 @@ func (f *fileEditor) setDirty(dirty bool) {
 	}
 }
 
-// redecorate marks, in the margin, the lines that differ from base, and
-// hangs the blame at the end of the cursor's line.
+// redecorate marks, in the margin, the lines that differ from base, marks the
+// commented ones, and hangs the blame at the end of the cursor's line.
 func (f *fileEditor) redecorate(th *ui.Theme, now time.Time) {
 	if f.ed == nil || f.loaded != f.opens {
 		return
@@ -323,7 +333,8 @@ func (f *fileEditor) redecorate(th *ui.Theme, now time.Time) {
 		text, hash = blameLine(b, f.lines.kept, cursor.Number-1, now)
 		f.blame.commit = b.Commits[hash]
 	}
-	key := fmt.Sprint(f.gen, cursor.Number, text, th.ToneWait)
+	marked := f.marked()
+	key := fmt.Sprint(f.gen, cursor.Number, text, th.ToneWait, marked, f.env.code.Selection)
 	if key == f.decoKey {
 		return
 	}
@@ -335,6 +346,7 @@ func (f *fileEditor) redecorate(th *ui.Theme, now time.Time) {
 			deco.Lines = append(deco.Lines, godemirror.LineDecorationAt{Pos: st.Line(i + 1).From, Decoration: godemirror.LineDecoration{GutterStrip: th.ToneWait}})
 		}
 	}
+	deco.Lines = append(deco.Lines, commentMarks(st, marked, f.env.code.Selection)...)
 	if text != "" {
 		deco.Widgets = []godemirror.LineWidgetAt{{Pos: cursor.From, Placement: godemirror.AfterText, Widget: f.blameWidget}}
 	}
@@ -354,6 +366,7 @@ func (f *fileEditor) layout(gtx C, th *ui.Theme, env editorEnv) error {
 	f.actions(gtx)
 	f.autoSave(gtx)
 	f.watchDisk(gtx)
+	waiting := f.commentActs(gtx, th)
 	f.readBlame()
 	f.redecorate(th, gtx.Now)
 	if f.focus && f.ed != nil && f.kind == blobNone {
@@ -364,7 +377,7 @@ func (f *fileEditor) layout(gtx C, th *ui.Theme, env editorEnv) error {
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return f.header(gtx, th) }),
 		layout.Rigid(func(gtx C) D { return f.diskBanner(gtx, th) }),
-		layout.Rigid(func(gtx C) D { return f.notes(gtx, th) }),
+		layout.Rigid(func(gtx C) D { return f.notes(gtx) }),
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			var d D
@@ -372,6 +385,12 @@ func (f *fileEditor) layout(gtx C, th *ui.Theme, env editorEnv) error {
 			return d
 		}),
 		layout.Rigid(func(gtx C) D { return f.vimStatus(gtx, th) }),
+		layout.Rigid(func(gtx C) D {
+			if !waiting {
+				return D{}
+			}
+			return editorStrip(gtx, func(gtx C) D { return f.env.batch.card(gtx, th, f.env.comments.list(f.checkout)) })
+		}),
 	)
 	return err
 }
@@ -505,7 +524,7 @@ func (f *fileEditor) source(gtx C, th *ui.Theme) (D, error) {
 		return code(gtx), viewErr
 	}
 	lines := f.selectedLines()
-	entries := injectEntries(f.rel, lines, f.env.inject, func() { f.composer.open(f.rel, lines) })
+	entries := injectEntries(f.rel, lines, f.env.inject, func() { f.openComment(0, lines, "") })
 	dims := th.ContextMenu(f.env.root, &f.menu, entries).Layout(gtx, code)
 	return dims, viewErr
 }
@@ -526,6 +545,8 @@ func (f *fileEditor) well(gtx C, th *ui.Theme) (D, error) {
 			paint.FillShape(gtx.Ops, th.On(ground).Over(th.Border), clip.Rect(gutterRule(f.ed.Geometry(), d.Size.Y)).Op())
 			f.paintVimCursor(gtx)
 			f.vimResize(d.Size)
+			f.tapMarks(gtx, d.Size)
+			f.layoutComment(gtx, th, d.Size)
 		}
 		return D{Size: size}
 	})
@@ -544,12 +565,6 @@ func (f *fileEditor) selectedLines() string {
 		to = st.Line(to.Number - 1)
 	}
 	return formatLineRef(from.Number, to.Number)
-}
-
-// holdsKeys is whether the comment box or the menu has the keyboard; the
-// editor itself has it whenever it is on the stage.
-func (f *fileEditor) holdsKeys(gtx C) bool {
-	return f.composer.holdsKeys(gtx) || f.menu.Opened()
 }
 
 // setFont swaps the editor for one in family at size on the next read,

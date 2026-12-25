@@ -71,6 +71,47 @@ func TestARequestIsSubmittedAsItsEnvelope(t *testing.T) {
 	}
 }
 
+// RequestNow goes into the turn the session's chat is running, and where none
+// runs, or in a terminal, by the path of a request.
+func TestARequestNowGoesIntoTheTurnRunning(t *testing.T) {
+	t.Parallel()
+	opts := api.RequestOptions{SessionID: "s2", Topic: api.RequestReviewComments, Items: []api.RequestItem{{Path: "a.go", Lines: "4-6", Text: "Check it."}}}
+	env, _ := requestEnvelope(prompt.English, opts)
+	want := env.String()
+	cases := map[string]struct {
+		chat                     *fakeChat
+		steered, prompted, typed bool
+		refused                  bool
+	}{
+		"a turn running":     {chat: &fakeChat{running: true}, steered: true},
+		"no turn running":    {chat: &fakeChat{receipts: []PromptReceipt{acked}}, prompted: true},
+		"a terminal":         {typed: true},
+		"refused mid-switch": {chat: &fakeChat{running: true, steerErr: errors.New("busy")}, refused: true},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			term := newFakeTerminal("s2")
+			if c.chat != nil {
+				term.openChat("s2")
+				term.takes["s2"] = c.chat
+			}
+			_, err := newRelay(workspace(), term, nil).RequestNow(context.Background(), opts)
+			if (err != nil) != c.refused {
+				t.Fatalf("RequestNow: %v, want refused %v", err, c.refused)
+			}
+			chat := c.chat
+			if chat == nil {
+				chat = &fakeChat{}
+			}
+			got := [3]bool{slices.Equal(chat.steered, []string{want}), slices.Equal(chat.prompts, []string{want}), strings.Contains(term.written("s2"), want)}
+			if got != [3]bool{c.steered, c.prompted, c.typed} {
+				t.Errorf("steered, prompted, typed = %v (%q, %q, %q)", got, chat.steered, chat.prompts, term.written("s2"))
+			}
+		})
+	}
+}
+
 // A topic the contract does not name is refused before anything is typed.
 func TestARequestOfAnUnknownTopicIsRefused(t *testing.T) {
 	t.Parallel()

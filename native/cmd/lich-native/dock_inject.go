@@ -71,13 +71,22 @@ func (ts *terminals) injector(id string) func(string) bool {
 // send runs off the UI goroutine; done gets its outcome, and what the backend
 // refuses (a session that stopped) is also told in a toast.
 func (ts *terminals) submitter(id string) func(api.RequestOptions, func(error)) bool {
+	return ts.sender(id, (*backend.Client).Request)
+}
+
+// steerer is submitter into the turn session id's chat is running.
+func (ts *terminals) steerer(id string) func(api.RequestOptions, func(error)) bool {
+	return ts.sender(id, (*backend.Client).RequestNow)
+}
+
+func (ts *terminals) sender(id string, send func(*backend.Client, context.Context, api.RequestOptions) error) func(api.RequestOptions, func(error)) bool {
 	return func(req api.RequestOptions, done func(error)) bool {
 		if id == "" || ts.kindOf(id) == "shell" {
 			return false
 		}
 		req.SessionID = id
 		go func() {
-			err := ts.client.For(req.SessionID).Request(context.Background(), req)
+			err := send(ts.client.For(req.SessionID), context.Background(), req)
 			if err != nil {
 				ts.toaster.Show(ui.Toast{ID: "diff.commentBatch.sendFailed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("diff.commentBatch.sendFailed"), Description: backend.ErrorText(err)})
 			}

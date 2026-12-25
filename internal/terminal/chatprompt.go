@@ -22,6 +22,9 @@ type ChatSink interface {
 	// Take sends text and files as session id's next message, at once or
 	// after the turn running, and waits on that turn's start.
 	Take(id, text string, files []api.DropAttachment) (relay.HandedPrompt, error)
+	// SteerRunning sends text into the turn session id's chat is running, and
+	// reports whether one was.
+	SteerRunning(id, text string) (bool, error)
 	// LastAnswer is the final message of session id's last turn, "" when that
 	// turn wrote none.
 	LastAnswer(id string) string
@@ -55,6 +58,16 @@ func (s *Service) ChatPrompt(id, text string, files []api.DropAttachment) (relay
 		return relay.HandedPrompt{}, relay.ErrNoChat
 	}
 	return sink.Take(id, text, files)
+}
+
+// ChatSteer sends text into the turn session id's chat is running
+// (relay.Terminal).
+func (s *Service) ChatSteer(id, text string) (bool, error) {
+	sink := s.chatSink(id)
+	if sink == nil {
+		return false, nil
+	}
+	return sink.SteerRunning(id, text)
 }
 
 // ChatOpened is whether session id's chat has opened its conversation

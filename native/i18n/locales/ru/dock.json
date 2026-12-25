@@ -52,6 +52,7 @@
     "keepMine": "Оставить мои",
     "reload": "Перезагрузить",
     "saveFailed": "Не удалось сохранить {name}",
+    "commentPlaceholder": "Что здесь нужно изменить?",
     "noteOn": "{author} о строках {lines}",
     "blame": "{author}, {age} · {summary}",
     "blameUncommitted": "Вы · Незакоммиченные изменения",

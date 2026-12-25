@@ -49,6 +49,8 @@ func (f *fakeChat) Take(id, text string, _ []api.DropAttachment) (relay.HandedPr
 	}}, nil
 }
 
+func (f *fakeChat) SteerRunning(string, string) (bool, error) { return false, nil }
+
 func (f *fakeChat) Cancel(_ context.Context, opts api.SessionIDOptions) (api.None, error) {
 	f.calls = append(f.calls, "cancel "+opts.ID)
 	return api.None{}, f.err

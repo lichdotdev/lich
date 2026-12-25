@@ -17,7 +17,11 @@
     },
     "clear": "Clear",
     "send": "Send",
-    "sendFailed": "Couldn't send the comments"
+    "sendFailed": "Couldn't send the comments",
+    "sent": {
+      "one": "Sent {count} comment to {name}",
+      "other": "Sent {count} comments to {name}"
+    }
   },
   "commentEdit": {
     "title": "Edit comment",

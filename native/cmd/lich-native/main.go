@@ -844,6 +844,7 @@ func (u *window) layout(gtx C) error {
 		u.editors.layoutAsk(gtx, u.theme, &u.root)
 		u.review.layoutDialogs(gtx, u.theme)
 		u.git.layoutDialogs(gtx, u.theme)
+		u.comments.settle()
 		u.commentEdit.layout(gtx, u.theme, &u.comments)
 		u.settings.layoutThemesDialogs(gtx, u.theme)
 		u.settings.layoutExtensionDialogs(gtx, u.theme)

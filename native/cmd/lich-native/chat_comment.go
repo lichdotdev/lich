@@ -9,6 +9,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/op"
 
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/markdown"
 )
@@ -142,7 +143,7 @@ func (p *chatPane) openComment(c *chatComment) {
 		text = *c.unsaved
 	}
 	b := &chatCommentBox{comment: c}
-	b.start(text)
+	b.start(text, i18n.T("chat.comment.placeholder"), i18n.T("chat.comment.attach"))
 	p.commentBox = b
 }
 

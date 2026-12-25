@@ -24,6 +24,24 @@ type fakeChat struct {
 	// starts (queueWorker), nil for one that does not.
 	began []chan struct{}
 	turns bool
+	// running is a turn in flight, which takes what is steered, unless it
+	// answers steerErr.
+	running  bool
+	steerErr error
+	steered  []string
+}
+
+func (f *fakeTerminal) ChatSteer(id, text string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	chat := f.takes[id]
+	if chat == nil || !chat.running {
+		return false, nil
+	}
+	if chat.steerErr == nil {
+		chat.steered = append(chat.steered, text)
+	}
+	return true, chat.steerErr
 }
 
 func (f *fakeTerminal) ChatPrompt(id, text string, files []api.DropAttachment) (HandedPrompt, error) {

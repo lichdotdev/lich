@@ -43,7 +43,11 @@ const commentElsewhere = 1 << 20
 // commentBox is the box a comment is written in. Whoever opens it says where
 // what it is about stands, and does what the person chose.
 type commentBox struct {
-	editor            widget.Editor
+	editor widget.Editor
+	// prompt is what the empty box asks, adds what its + does, and wordsOnly
+	// whether + waits for words as the arrow does.
+	prompt, adds      string
+	wordsOnly         bool
 	undo              ui.EditHistory
 	bar               widget.Scrollbar
 	add, send         ui.Clickable
@@ -55,7 +59,8 @@ type commentBox struct {
 }
 
 // commentAct is what the person did in the box: commentLeft is a press outside
-// it, commentSend comes only with words.
+// it, commentSend comes only with words, and so does commentAdd where the box
+// is wordsOnly.
 type commentAct int
 
 const (
@@ -66,8 +71,10 @@ const (
 	commentLeft
 )
 
-// start puts text in the box, the caret at its end.
-func (b *commentBox) start(text string) {
+// start puts text in the box, the caret at its end, with what it asks and what
+// its + does.
+func (b *commentBox) start(text, prompt, adds string) {
+	b.prompt, b.adds = prompt, adds
 	b.editor.Submit = true
 	b.editor.SetText(text)
 	b.editor.SetCaret(b.editor.Len(), b.editor.Len())
@@ -113,7 +120,7 @@ func (b *commentBox) acts(gtx C, overlays *ui.OverlayCount) commentAct {
 	switch {
 	case send && b.words() != "":
 		return commentSend
-	case add:
+	case add && (b.words() != "" || !b.wordsOnly):
 		return commentAdd
 	case shut:
 		return commentShut
@@ -190,7 +197,7 @@ func (b *commentBox) panel(gtx C, th *ui.Theme, root *ui.Root) D {
 		m := op.Record(gtx.Ops)
 		foot := layout.Inset{Right: commentFootPad, Bottom: commentFootPad}.Layout(gtx, func(gtx C) D { return b.foot(gtx, th, root) })
 		footCall := m.Stop()
-		ta := th.Textarea(&b.editor, i18n.T("chat.comment.placeholder"))
+		ta := th.Textarea(&b.editor, b.prompt)
 		ta.Bare, ta.History, ta.Scrollbar = true, &b.undo, &b.bar
 		ta.MinHeight = commentTextMin
 		ta.MaxHeight = min(commentTextMax, gtx.Metric.PxToDp(max(gtx.Constraints.Max.Y-foot.Size.Y, 1)))
@@ -211,11 +218,12 @@ func (b *commentBox) foot(gtx C, th *ui.Theme, root *ui.Root) D {
 	send.Icon, send.Variant, send.Size = icChatSend, ui.VariantPrimary, ui.SizeIconSM
 	if b.words() == "" {
 		send.Variant, send.Disabled = ui.VariantDefault, true
+		add.Disabled = b.wordsOnly
 	}
 	add.Radius, send.Radius = composerSendRadius, composerSendRadius
 	add.IconSize, send.IconSize = composerSendIcon, composerSendIcon
 	enter := formatCombo(combo{Key: "Enter"}, runtime.GOOS == "darwin")
-	addTip := th.TooltipCard(root, &b.addTip, commentTip(th, i18n.T("chat.comment.attach"), enter))
+	addTip := th.TooltipCard(root, &b.addTip, commentTip(th, b.adds, enter))
 	sendTip := th.TooltipCard(root, &b.sendTip, commentTip(th, i18n.T("chat.queue.sendNow"), ctrlEnterCap()))
 	addTip.Side, addTip.Offset = ui.SideLeft, commentTipGap
 	sendTip.Side, sendTip.Offset = ui.SideLeft, commentTipGap+ui.Space(7)+commentSendGap

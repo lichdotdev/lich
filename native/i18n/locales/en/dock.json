@@ -50,6 +50,7 @@
     "keepMine": "Keep mine",
     "reload": "Reload",
     "saveFailed": "Could not save {name}",
+    "commentPlaceholder": "What should change here?",
     "noteOn": "{author} on lines {lines}",
     "blame": "{author}, {age} · {summary}",
     "blameUncommitted": "You · Uncommitted changes",

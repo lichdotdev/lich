@@ -50,6 +50,7 @@
     "keepMine": "Conservar los míos",
     "reload": "Recargar",
     "saveFailed": "No se pudo guardar {name}",
+    "commentPlaceholder": "¿Qué debería cambiar aquí?",
     "noteOn": "{author} sobre las líneas {lines}",
     "blame": "{author}, {age} · {summary}",
     "blameUncommitted": "Tú · Cambios sin confirmar",

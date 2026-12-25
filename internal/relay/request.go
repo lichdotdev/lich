@@ -38,6 +38,16 @@ func (s *Service) Request(ctx context.Context, opts api.RequestOptions) (api.Non
 	return s.Submit(ctx, submit)
 }
 
+// RequestNow is Request, but the session's chat takes the request into the
+// turn it is running instead of after it (deliverNow).
+func (s *Service) RequestNow(ctx context.Context, opts api.RequestOptions) (api.None, error) {
+	env, err := requestEnvelope(s.lang(), opts)
+	if err != nil {
+		return api.None{}, err
+	}
+	return s.submitBy(ctx, api.SubmitOptions{SessionID: opts.SessionID, Message: env.String()}, s.deliverNow)
+}
+
 // continueCut submits the continuation of a turn lich ended under, once: the
 // mark comes down before the write, so a second click finds none and sends
 // nothing. One that never reached the session puts it back; an agent that took

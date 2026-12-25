@@ -21,6 +21,21 @@ func (s *Service) deliver(sessionID, message string) error {
 	return nil
 }
 
+// deliverNow is deliver into the turn the session's chat is running, where it
+// runs one.
+func (s *Service) deliverNow(sessionID, message string) error {
+	whole, read := s.withThread(sessionID, message)
+	taken, err := s.term.ChatSteer(sessionID, whole)
+	if err != nil {
+		return err
+	}
+	if !taken {
+		return s.deliver(sessionID, message)
+	}
+	read()
+	return nil
+}
+
 // deliverFiles is deliver with files: a chat takes them as its prompt's
 // attachments, a terminal their paths under the message.
 func (s *Service) deliverFiles(sessionID, message string, files []api.DropAttachment) error {

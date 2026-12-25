@@ -84,6 +84,30 @@ func TestACPSteerStopsTheTurnAndSendsAfter(t *testing.T) {
 	r.mustItem(api.ItemUser, "hi")
 }
 
+// SteerRunning takes text only into a turn running, on every driver.
+func TestSteerRunningAnswersWhetherATurnTookIt(t *testing.T) {
+	for _, kind := range []string{providers.Claude, providers.Codex, providers.OMP} {
+		t.Run(kind, func(t *testing.T) {
+			r := newRig(t, kind)
+			if err := r.setView(api.ViewChat); err != nil {
+				t.Fatalf("SetView: %v", err)
+			}
+			if taken, err := r.svc.SteerRunning("s1", "too early"); taken || err != nil {
+				t.Fatalf("with no turn: %v, %v; want it left to the caller", taken, err)
+			}
+			r.prompt("slow")
+			r.mustItem(api.ItemAgent, "counting")
+			if taken, err := r.svc.SteerRunning("s1", "hi"); !taken || err != nil {
+				t.Fatalf("mid-turn: %v, %v; want the turn to take it", taken, err)
+			}
+			r.mustItem(api.ItemUser, "hi")
+			if _, err := r.svc.Cancel(t.Context(), api.SessionIDOptions{ID: "s1"}); err != nil {
+				t.Fatalf("Cancel: %v", err)
+			}
+		})
+	}
+}
+
 // With no turn running, a steered message is a prompt.
 func TestSteerWithNoTurnIsAPrompt(t *testing.T) {
 	r := newRig(t, providers.Claude)

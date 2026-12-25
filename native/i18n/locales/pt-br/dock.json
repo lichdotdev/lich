@@ -50,6 +50,7 @@
     "keepMine": "Manter a minha",
     "reload": "Recarregar",
     "saveFailed": "Não foi possível salvar {name}",
+    "commentPlaceholder": "O que deve mudar aqui?",
     "noteOn": "{author} sobre as linhas {lines}",
     "blame": "{author}, {age} · {summary}",
     "blameUncommitted": "Você · Alterações não commitadas",

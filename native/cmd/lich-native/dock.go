@@ -86,7 +86,9 @@ type dockInput struct {
 	checkout  string
 	git       backend.DiffStats
 	isGit     bool
-	code      godemirror.Theme
+	// fileOpen is a file on the stage, whose editor has the comments' bar.
+	fileOpen bool
+	code     godemirror.Theme
 	// placed is the extensions' dock surfaces, a tab each after lich's.
 	placed []placedSurface
 }
