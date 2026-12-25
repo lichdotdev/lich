@@ -131,6 +131,18 @@ func (s *Service) LastAnswer(id string) string {
 	return c.said
 }
 
+// TurnWasStopped is whether the person stopped session id's last turn
+// (terminal.ChatSink).
+func (s *Service) TurnWasStopped(id string) bool {
+	c := s.running(id)
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stopping
+}
+
 // TurnFault is how session id's last turn failed (terminal.ChatSink).
 func (s *Service) TurnFault(id string) terminal.TurnFault {
 	c := s.running(id)

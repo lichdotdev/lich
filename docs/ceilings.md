@@ -1836,6 +1836,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   its turn (`chat.Cancel`). A seat in its terminal keeps the row that opens it, where its provider reports the
   wait (Claude Code, Codex, opencode and Crush from 0.99.0), and has no Stop; Antigravity, oh-my-pi, Kiro CLI and
   Cursor CLI report none there, so their channel shows nothing. Crush has no chat, so neither reaches it.
+- **A stopped turn posts none of its words in its channel**, only how long it worked, an answer it had all but
+  finished included (`observeWake`, `internal/bots/channels.go`). A chat ends such a turn as `done`, which the
+  relay reads, so `observeWake` asks `TurnWasStopped` apart. Nothing else does: a routine run stopped in its chat
+  is filed as reported with the half sentence, and a task's sender is still handed it.
 - **A member's turn enters a channel's thread only from its first step that is not reading**
   (`native/cmd/lich-native/channel_live.go`, `reads`). Reading is a tool the chat counts as a read or a search
   (`kindOf`), a step that only plans (Claude Code's `ToolSearch` and `TodoWrite`, ACP's `think`), and lich's
