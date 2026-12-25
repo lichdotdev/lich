@@ -52,8 +52,8 @@ func TestWorkedOnFindsTheTurnsMessage(t *testing.T) {
 	}
 }
 
-// A turn that left a message draws no line of its own: the head of the message
-// says how long it worked. A turn that left none keeps its line.
+// A turn that left a message draws no line of its own: the message's details
+// say how long it worked. A turn that left none keeps its line.
 func TestChannelHeadSaysHowLongItWorked(t *testing.T) {
 	u, r, _ := channelFrames(t,
 		api.ChannelMessage{ID: 1, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessagePost, Text: "Done.", At: 100},
@@ -63,7 +63,7 @@ func TestChannelHeadSaysHowLongItWorked(t *testing.T) {
 	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: []api.ChannelMember{{SessionID: "s1", Label: "Atlas"}, {SessionID: "s2", Label: "Scout"}}}})
 	drawn := r.settle(t)
 	if !r.shows("worked 3m") || strings.Contains(drawn, "Atlas worked 3m in its session") {
-		t.Errorf("the turn's time is not in the message's head:\n%s", drawn)
+		t.Errorf("the turn's time is not in the message's details:\n%s", drawn)
 	}
 	if !r.shows("Scout worked 6s in its session") {
 		t.Errorf("a turn with no message lost its line:\n%s", drawn)

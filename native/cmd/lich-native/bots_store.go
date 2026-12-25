@@ -300,6 +300,8 @@ type channelsStore struct {
 	mu      sync.Mutex
 	list    []api.Channel
 	threads map[string][]api.ChannelMessage
+	// lost are the quoted messages no page of their thread holds any more.
+	lost map[int64]bool
 }
 
 func (s *channelsStore) set(server string, list []api.Channel) {
@@ -408,6 +410,30 @@ func (s *channelsStore) setThread(id string, msgs []api.ChannelMessage) {
 		s.threads = map[string][]api.ChannelMessage{}
 	}
 	s.threads[id] = msgs
+}
+
+// prepend puts older, the pages before the thread read so far, over it.
+func (s *channelsStore) prepend(id string, older []api.ChannelMessage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if t, ok := s.threads[id]; ok && len(older) > 0 && len(t) > 0 && older[len(older)-1].ID < t[0].ID {
+		s.threads[id] = append(older, t...)
+	}
+}
+
+func (s *channelsStore) lose(msg int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.lost == nil {
+		s.lost = map[int64]bool{}
+	}
+	s.lost[msg] = true
+}
+
+func (s *channelsStore) isLost(msg int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lost[msg]
 }
 
 // botMoved has the threads read so far name the session a bot runs in now, as

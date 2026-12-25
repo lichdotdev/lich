@@ -114,7 +114,7 @@ the menu row's 26.
 | a list row's padding, left and right | 8 |
 | inside a row: mark to text, text to meta, meta to the end column | 8 |
 | between two rows of a list | 0 |
-| between two members' messages in a channel (`channelMessageGap`), off the scale by the drawing | 20 |
+| in a channel, between two balloons of a group; between two groups | 4; 16 |
 | over a group's label, and between two groups with none | 12 |
 | under a group's label; a label's left and right are the row's | 4; 8 |
 | a screen's header: left, right, top and bottom | 16, 8, 8, 8 |
@@ -2407,9 +2407,8 @@ active one.
   checkout is on its branch. The forge is the checkout's, from the window's forge store; while it is unknown
   no pull request is drawn, so the wrong logo never flashes.
 - **A bot's row**: its look in the 36 picture, the name with the shield, fork and `pause` marks, and the status
-  in the corner slot; under it the role in `TextXS` `th.Dim`. No provider mark: the look names it. A folded bot
-  counts what it hides at the end of the second line. Nothing on the row says a routine is running: the status is
-  the session's.
+  in the corner slot; under it the role in `TextXS` `th.Dim`. No provider mark: the look names it. Nothing on the
+  row says a routine is running: the status is the session's.
 - **A channel row**: its picture, the name in medium with the time of the last message at the end, and under it
   "Author: text" (You for the person's) cut to the line; with no message yet, its topic, else "No messages yet".
   The end of that line holds one thing: the waiting corner while a member waits for the person, else a gray pill
@@ -2489,14 +2488,17 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
 ### The node
 
 - A child is indented `sessionTreeIndent` (16px) a generation, with no line to its mother.
-- A node that folds (a mother, a group header) shows the fold's chevron in place of its glyph under the
+- A node that folds (a mother of the Sessions list, a group header) shows the fold's chevron in place of its glyph under the
   pointer; there is no separate disclosure column. A folded node keeps a count and the mark of what it hides:
   `ToneWait` for a session waiting, `TonePass` for an unread turn.
 - A bot is never a child: it stands on its own whoever opened it, and its row leads with its
-  look (`botFaceSize`) in place of the ring, children or not. A session under a bot is indented so its mark stands
-  under the middle of the face (`underBotInset`). A bot with children shows the chevron in the look's
-  box under the pointer, so the label does not move. The bots it opened are not its descendants: Close child
-  sessions, a folder's count (`sessionView.treeMother`), the chat's group of sessions it opened and the layout's delegates
+  look (`botFaceSize`) in place of the ring, children or not. A session under a bot stands under its name: its
+  mark (`underBotMark`, 14) starts where the name does, 52 from the row's edge, and its own name 22 after
+  (`underBotInset`, `underBotGap`); one it opened goes `sessionTreeIndent` further. A browser or an editor row
+  there keeps to its own session's name. Nothing folds in the Bots list, or in a layout's sidebar: a bot's
+  sessions and the ones those opened are always shown, a fold stored for one is not read, and neither the face nor
+  a mark turns into a chevron, a click on it being the row's. The bots it opened are not its descendants: Close
+  child sessions, a folder's count (`sessionView.treeMother`), the chat's group of sessions it opened and the layout's delegates
   (`model.childOf`) leave them out.
 
 ### The folder tray
@@ -2663,39 +2665,63 @@ A channel is a row of the Bots list (`sidebar_channel_row.go`, A row above); no 
 Opening it puts the channel on the stage in the session's place and its rail in the dock's
 (`channelStage`, The channel's rail below). The island's header (`botHead`) is the channel's picture at 36, 12 from
 the island's edge and 8 over and under it, the name in `TextBase` semibold and the topic muted in `TextXS`, edited where it stands ("Add topic" with
-none). No provider mark stands in the header or on a message. The thread (`channels_screen.go`) is the chat's own reading: the
-person's words in the chat's balloon, its file cards over it at the right (`sentCards`) and the time under it; a
-member's message under its 48dp look, still, in a 60dp column (one that is a bot no more has its provider's mark,
-centred in the look's box), the name in `TextBase` `SemiBold`, role in `Dim`, the time muted, "worked *3m* ›" in
-`TextXS` `th.Dim` after it when the message ends a turn (`workedOn`; a click opens the seat), 4 over the text as an answer's Markdown (paths, `#` refs and
-the images they name, `chatShots`), the file cards it attached under the text at the left (`memberCards`, the
-person's cards on the other side), and the copy button after those on hover or keyboard focus. Members' messages stand 20 apart. A member called with
+none). No provider mark stands in the header or on a message.
+
+**A channel reads as a group conversation** (`channel_talk.go`). The person's messages are the chat's balloon at
+the right, their file cards over it. A member's are balloons of the same tone (`Accent`, `RadiusXL`, 12 by 8) at the
+left, `TextSM` as the person's, stopping 80 short of the column's right: the text as an answer's Markdown (paths,
+`#` refs and the images they name, `chatShots`), then the file cards it attached. Messages in a row from one author
+are one group, 4 apart: the member's name once over it (`TextXS` medium muted, on the balloons' text) and its 36dp
+look, still, beside the last one (a bot no more has its provider's mark, centred there). The face takes no height, so
+a row does not move when the face leaves it for a new one. Groups stand 16 apart. Nothing is folded: a long answer
+shows whole.
+
+**Time** is one centred `TextXS` `Dim` line when the thread starts and after a quiet of 15 minutes or more
+(`channelPause`): "Today, 11:02", then the time alone while the day is the same. A handoff is its sender's balloon,
+with a centred line under it, "Handed to", the member's face at 18, its name and the time; the line ends the group. A task handed to a bot since deleted has no
+name left and draws no line.
+
+**A balloon's details** show beside it, to its right (to its left for the person's), never over its text or past its
+top: a popover-toned strip with the float edge, `TextXS`, 8 between items, that moves nothing. Only what stands whole
+in the free width is in it, nothing cut: the time (the time line's face) and the copy button always, "worked *3m* ›"
+(`workedOn`; a click opens the seat) when it fits, the author's role last. A member's balloon stops 80 short of the
+column's right, or as far as the time and copy button take where a larger text needs more (`messageDetails.room`).
+The strip shows under the pointer or while the keyboard is on one of its buttons, which stay laid out unseen for Tab.
+The message's menu always has the role and time as a label, and the worked row with the same click.
+
+**A reply** draws the message it answers inside its balloon, over its text (`channel_quote.go`): the bar of a quote
+in a message, the author in semibold ("You" for the person) and the text, muted, two lines at most, broken between
+words. A click takes the thread to the original, reading older pages until one holds it; an original that is gone
+still draws and does not click.
+
+**Waiting on the person** says nothing in words: the member's last face in the thread, its face on the channel's rail,
+the channel's row and the rail's Bots dot take the marks of a bot that waits (`onPerson`).
+
+A member called with
 @ reads as its face at 18, still, and its name in medium (`markdown.Mentions`), a bot's look or a plain session's
 provider mark, in members' messages and the person's; code, links and addresses keep what was typed, a name that is
 no member's stays written, and what is selected and copied is still @name. Both take the chat's
 right-click menu, its Comment over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
-on a `chatPane` per channel). A handoff is its sender's message, whole, like any member's, and
-nothing more: the @ in it names who takes the task. What is no message is a thread event, its
-glyph where the look stands and its words on the messages' column (`threadGap` sets the room between rows): the member's look, still, and "*name*
+on a `chatPane` per channel). What is no message is a thread event, its glyph centred where the look stands and its
+words on the balloons' column: the member's look, still, and "*name*
 worked *3m* in its session" when a woken member's turn ended with no message of its own to say it (the look in an 18dp box that takes the glyph's height,
 so the row stays as tall as the others; one that is a bot no more has its provider's mark), the same face and "*name*
 joined" or "*name* left" with no chevron when a member comes or goes, `octagon-pause` for a handed-on request stopped, and
-a chevron
-opens the seat it names. Every event's glyph is centred in that 48dp lead, so their words start at one x. Under
-the messages each member whose seat waits on the person has a raised row, 36 tall at `RadiusLG`, on the messages'
-column, 12 under what is over it: `clock` and "*name* is waiting for you" in `ToneWait`, what it asks in medium when
+a chevron opens the seat it names. Under
+the messages each member whose seat waits on a permission or a question has a raised row, 36 tall at `RadiusLG`, on
+the balloons' column, 12 under what is over it: `clock` and "*name* is waiting for you" in `ToneWait`, what it asks in medium when
 its agent says, a chevron, the whole row opening the seat. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
-the earliest woken first (`channel_live.go`): its look playing its seat's state in the 60dp column, its name alone,
-then its step in the chat's running-call words, shimmering,
+the earliest woken first (`channel_live.go`): a balloon with its step, its look playing its seat's state beside it,
+going on the member's group when the last message is its own. The step is in the chat's running-call words, shimmering,
+at the messages' `TextSM`, its time alone at `TextXS` on the same baseline,
 with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children
-work). Under it a 28dp `NavRow` per session the seat opened that still works or waits, its mark on the text's column and its
+work). Under it a 28dp `NavRow` per session the seat opened that still works or waits, its mark on the balloon's text and its
 fill reaching 8 past it: the name in
 `TextXS` medium, its step muted and truncated, `arrow-up-right` at the end, the row opening the session. Who it
 handed to is no row: a handoff is the member's own message in the thread. The block goes when the turn ends. A turn that only reads shows on the member's face on the rail alone, so a member that reads and stays
 quiet never flickers in. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, a member's card and the Bot tab, titled "*name* in *channel*" in the band, the bot's tab
-in its dock. The thread and the composer stand in the chat's column (`chatColumn`), and a message's time is the
-chat's. The composer is the chat's box without its model and mode chips: cards and comments over the text,
+in its dock. The thread and the composer stand in the chat's column (`chatColumn`). The composer is the chat's box without its model and mode chips: cards and comments over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. New channel follows Worktree in New: name (taken: `Destructive`
 ring and line), topic, the project's bots as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and, from two checked on, the First select with its line. A bot to check is a 32dp row
@@ -2713,8 +2739,8 @@ filled, and a failure is a toast with the dialog still open.
 A bot lives in the Bots list, never under a folder or the pinned block: a bot filed or pinned before it had its
 role stays there in the store and shows in Bots, its unfiled children with it, and no card is dropped into the
 list or filed from it. A bot's row or session is still dragged onto a pane.
-A bot's own chat leads with it (`bot_chat.go`), on every provider's chat: the agent's rows stand in the channel's
-60dp column, the first after the person under the face at 48, the name in `TextBase` semibold and the time, no role.
+A bot's own chat leads with it (`bot_chat.go`), on every provider's chat: the agent's rows stand in a
+60dp column (`channelMarkColumn`), the first after the person under the face at 48, the name in `TextBase` semibold and the time, no role.
 A finished turn's "Worked for" line is that head's "worked *48s* ›", a stopped or failed one its own words. Only the
 answer under way plays a state, and its face takes the place of the working spinner. Whatever leads an answer (text,
 a call, a fold, a file) stands 4 under the name: under a finished turn's head the face takes no height, the rows

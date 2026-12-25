@@ -603,6 +603,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   images alone read back from Claude Code or replayed by an ACP agent shows no message at all. So going back to a
   message of a Claude Code chat opened again hands its text back without its images, with nothing said, and one of
   images alone, a turn all the same (`skipTurn`), can be gone back past but not to. Crush has no chat.
+- **A channel's thread shows its newest 100 messages** (`native/cmd/lich-native/channels_screen.go`): scrolling up
+  reads nothing older. Only a click on a reply's quote does, page by page back to the original, and what it loaded
+  goes when the window reconnects.
 - **A file attached in a channel is a copy, and reaches a member as a chat prompt's attachment only where its seat
   is drawn as a chat** (`internal/bots/channels.go`, `internal/drop`, `internal/relay/deliver.go`): the window uploads
   every file, pasted, dropped or picked, to the channel's own folder in the dropped files' directory (`channel-<id>`), so a file over 32 MB
@@ -3330,7 +3333,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   project, is a root again. A child pinned or filed in a folder on its own leaves the tree for that block.
   How rich the tree is depends on the provider: only Claude Code, Codex and opencode fork, a subagent card
   exists only on Claude Code with lich-plugin, and `open_session` reaches the providers with lich's MCP. A mother's fold is stored per session (`lich.sidebar.collapsed.__session__:<id>`)
-  and stays stored after the session closes.
+  and stays stored after the session closes. The Bots list folds nothing and reads none of them, so a fold stored
+  for a bot's session comes back only if that session ever moves to Sessions.
 - **A checkout row reads the facts of its path, not of the sessions under it** (`checkoutFactsOf`,
   `native/cmd/lich-native/sidebar_blocks.go`): the row shows the branch, pull request and changes of the
   checkout's own path, which the git reader polls only while some session shows it. A checkout every

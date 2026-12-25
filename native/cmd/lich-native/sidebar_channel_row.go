@@ -65,7 +65,8 @@ func (m *model) channelViews(projectID string) []channelView {
 // whose live block it draws first. Callers hold m.mu.
 func (m *model) channelMembersAt(c api.Channel) (waiting, working *sessionView) {
 	for _, member := range c.Members {
-		if sv, ok := m.sessionViewLocked(cmp.Or(member.Seat, member.SessionID)); ok && sv.status == statusWaiting {
+		sv, _ := m.sessionViewLocked(cmp.Or(member.Seat, member.SessionID))
+		if sv = onPerson(sv, member); sv.status == statusWaiting {
 			waiting = &sv
 			break
 		}

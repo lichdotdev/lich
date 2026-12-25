@@ -228,7 +228,9 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	}
 	v.motherFolds = map[string]bool{}
 	for _, sv := range v.sessions {
-		if m.folds[foldKey(p.ID, motherKey(sv.ID))] {
+		// Nothing folds in the Bots list: a fold stored for one of its rows is
+		// not read.
+		if b.kind != blockBots && m.folds[foldKey(p.ID, motherKey(sv.ID))] {
 			v.motherFolds[sv.ID] = true
 		}
 	}

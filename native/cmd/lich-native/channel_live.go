@@ -113,40 +113,31 @@ func liveStep(seat sessionView, workers int) string {
 	return words + " " + chatShort(detail)
 }
 
-// liveItems are the thread's rows for its members at work, one block each.
-func (u *window) liveItems(th *ui.Theme, c api.Channel, now time.Time) []layout.Widget {
-	var items []layout.Widget
-	for _, l := range liveMembers(c, u.model.sessionViewOf, func(id string) []sessionView { return u.model.childrenOf(id, now) }, now) {
-		items = append(items, func(gtx C) D {
-			return layout.Inset{Top: channelMessageGap}.Layout(gtx, func(gtx C) D { return u.liveBlock(gtx, th, l) })
-		})
-	}
-	return items
-}
-
-// liveBlock is a member at work: its face playing its seat's state, its name,
-// the step its seat is on and for how long, and a row per session it opened.
-func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember) D {
+// liveBlock is a member at work: a balloon with the step its seat is on and
+// for how long, its face playing the seat's state, and a row per session it
+// opened. joined goes on the member's group over it.
+func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember, joined bool) D {
 	owner, _ := u.model.sessionViewOf(l.member.SessionID)
-	rows := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return u.memberLineHead(gtx, th, l.member.Label, "", "") }),
-		ui.VGap(1),
-		layout.Rigid(func(gtx C) D { return u.liveStepRow(gtx, th, l) }),
+	playing := onPerson(l.seat, l.member)
+	name := l.member.Label
+	if joined {
+		name = ""
 	}
+	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+		face := func(gtx C) D { return memberFace(gtx, th, owner.look, playing, gtx.Now, bubbleFace) }
+		box := memberColumn(gtx, th, name, gtx.Dp(bubbleRoom), face, func(gtx C) D { return u.liveStepRow(gtx, th.On(th.Accent), l) })
+		return D{Size: image.Pt(gtx.Constraints.Max.X, box.Max.Y)}
+	})}
 	if len(l.workers) > 0 {
 		rows = append(rows, ui.VGap(1))
 	}
 	for _, k := range l.workers {
-		rows = append(rows, layout.Rigid(func(gtx C) D { return u.workerLine(gtx, th, k) }))
+		// their names start on the balloons' text
+		rows = append(rows, layout.Rigid(func(gtx C) D {
+			return layout.Inset{Left: bubbleColumn + bubblePadX, Right: bubbleRoom}.Layout(gtx, func(gtx C) D { return u.workerLine(gtx, th, k) })
+		}))
 	}
-	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			d := chatFace(gtx, th, owner.look, l.seat, gtx.Now)
-			d.Size.X = gtx.Dp(channelMarkColumn)
-			return d
-		}),
-		layout.Flexed(1, func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...) }),
-	)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
 // liveStepRow is the seat's step shimmering and how long its turn has run.
@@ -155,7 +146,8 @@ func (u *window) liveStepRow(gtx C, th *ui.Theme, l liveMember) D {
 	if l.seat.aged {
 		since = gtx.Now.Add(-l.seat.age)
 	}
-	return chatLiveLabel(gtx, th, liveStep(l.seat, len(l.workers)), th.MutedForeground, since)
+	// the step reads as the messages do, only its time smaller
+	return liveLabel(gtx, th, ui.TextSM, liveStep(l.seat, len(l.workers)), th.MutedForeground, since)
 }
 
 // workerLine is a session the member opened: its name, its step, and a click

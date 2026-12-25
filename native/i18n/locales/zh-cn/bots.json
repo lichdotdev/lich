@@ -170,6 +170,8 @@
     "first": "首位",
     "worked": "{name} 在自己的会话里工作了 {duration}",
     "workedShort": "用时 {duration}",
+    "handedTo": "已交给 {name}",
+    "dayTime": "{day} {time}",
     "joined": "{name} 加入了频道",
     "left": "{name} 离开了频道",
     "waitingOn": {

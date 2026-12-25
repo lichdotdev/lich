@@ -368,7 +368,7 @@ func (u *window) memberSessions(m api.ChannelMember) (member, answers sessionVie
 	if !alive {
 		answers = member
 	}
-	return member, answers
+	return member, onPerson(answers, m)
 }
 
 func (u *window) addMemberPanel(gtx C, c api.Channel, at image.Point) {

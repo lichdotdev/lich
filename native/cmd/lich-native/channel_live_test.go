@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"strconv"
 	"testing"
 	"time"
 
@@ -167,33 +166,24 @@ func TestChannelSaysWhoJoinedAndLeft(t *testing.T) {
 }
 
 // A long thread takes a column for its scrollbar instead of laying it over
-// the messages, whose time stamps end at the right. Drawn for a look
+// the person's balloons, which end at the right. Drawn for a look
 // (LICH_SHOT_DIR).
-func TestChannelThreadBarLeavesTheTimesVisible(t *testing.T) {
+func TestChannelThreadBarLeavesTheBalloonsVisible(t *testing.T) {
 	at := time.Date(2026, 12, 9, 14, 23, 0, 0, time.Local).Unix()
-	stampEdge := func(n int) (int, *frameRig) {
+	edgeOf := func(n int) (int, *frameRig) {
 		t.Helper()
 		msgs := make([]api.ChannelMessage, n)
 		for i := range msgs {
-			msgs[i] = api.ChannelMessage{ID: int64(i + 1), Kind: api.MessagePost, Text: "Is the banner done? " + strconv.Itoa(i), At: at}
+			msgs[i] = api.ChannelMessage{ID: int64(i + 1), Kind: api.MessagePost, Text: "Is the banner done?", At: at}
 		}
 		_, r, _ := channelFrames(t, msgs...)
 		r.settle(t)
-		edge := 0
-		for _, node := range r.nodes() {
-			if node.Desc.Label == "14:23" {
-				edge = max(edge, node.Desc.Bounds.Max.X)
-			}
-		}
-		if edge == 0 {
-			t.Fatalf("no time stamp drawn:\n%s", r.drawn())
-		}
-		return edge, r
+		return r.boundsOf(t, "Is the banner done?").Max.X, r
 	}
-	short, _ := stampEdge(1)
-	long, r := stampEdge(60)
+	short, _ := edgeOf(1)
+	long, r := edgeOf(60)
 	if long >= short {
-		t.Fatalf("a long thread's stamps end at %d, want left of %d, where a short one's do: the bar covers them", long, short)
+		t.Fatalf("a long thread's balloons end at %d, want left of %d, where a short one's do: the bar covers them", long, short)
 	}
 	writeShot(t, r, "channel-thread-bar.png")
 }
