@@ -36,6 +36,8 @@ type chatChildGroup struct {
 	rows         []ui.Clickable
 	tips         []ui.Tooltip
 	list         widget.List
+	// hidden while the waiting line stands for the group, which then takes no key.
+	hidden bool
 }
 
 var (
@@ -222,7 +224,7 @@ func (u *window) childrenActs(gtx C, p *chatPane, id string) {
 		}
 	}
 	g.armed = g.armed && p.editor.Len() == g.base
-	if len(kids) == 0 || p.tools.opened() || p.search.open {
+	if g.hidden || len(kids) == 0 || p.tools.opened() || p.search.open {
 		return
 	}
 	filters := []event.Filter{key.Filter{Focus: &p.editor, Name: key.NameEscape}}

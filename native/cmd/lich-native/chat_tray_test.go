@@ -78,10 +78,10 @@ func TestTheSlashListOpensOverTheTray(t *testing.T) {
 	head := i18n.T("chat.children.count", i18n.Args{"count": 3})
 	u.chats.pane("s1").editor.Insert("/")
 	r.frames(10)
-	list, tray := labelBox(t, r, "/resume"), labelBox(t, r, head)
+	list, tray := labelBox(t, r, chatAgentsCommand), labelBox(t, r, head)
 	// a label's bounds run to its constraints: a row is what it takes
 	if list.Min.Y+int(ui.RowHeight) > tray.Min.Y {
-		t.Errorf("the list at %v covers the tray's head at %v", list, tray)
+		t.Errorf("the list's last row at %v covers the tray's head at %v", list, tray)
 	}
 }
 
@@ -109,4 +109,32 @@ func TestTheTraysCrossesShareOneColumn(t *testing.T) {
 	if len(rights) != 2 || rights[0] != rights[1] {
 		t.Errorf("the ×s end at %v, want both in one column:\n%s", rights, r.drawn())
 	}
+}
+
+// A group the waiting line stands for takes no key: Esc stops the turn the
+// first time, and Enter opens the session waited for, not the hidden cursor's.
+func TestAGroupBehindTheWaitingLineTakesNoKeys(t *testing.T) {
+	unfolded := func(t *testing.T, on string) (*window, *frameRig, *chatBackend) {
+		u, r, f := childFrames(t)
+		r.click(t, r.at(t, i18n.T("chat.children.count", i18n.Args{"count": 3})))
+		u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true})
+		send(u.model, api.SessionAwaitingEvent.Name, api.SessionAwaiting{ID: "s1", On: []string{on}})
+		r.frames(3)
+		return u, r, f
+	}
+	t.Run("esc", func(t *testing.T) {
+		_, r, f := unfolded(t, "k2")
+		r.press(key.NameEscape)
+		r.frames(3)
+		f.waitCall(t, api.ChatCancel.Name)
+	})
+	t.Run("enter", func(t *testing.T) {
+		u, r, _ := unfolded(t, "k3")
+		r.press(key.NameDownArrow)
+		r.press(key.NameReturn)
+		r.frames(3)
+		if sv, ok := u.model.activeSession(); !ok || sv.ID != "k3" {
+			t.Errorf("Enter opened %q, want k3, the one waiting", sv.ID)
+		}
+	})
 }

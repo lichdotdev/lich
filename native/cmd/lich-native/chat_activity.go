@@ -66,6 +66,7 @@ func (u *window) trayRows(gtx C, th *ui.Theme, p *chatPane, sv sessionView, work
 	if len(awaited) > 0 && awaited[0].status == statusWaiting {
 		p.openOnEnter = &awaited[0]
 	}
+	p.children.hidden = len(awaited) > 0
 	// while the turn waits on sessions, its line stands for what else runs
 	alone := func(w layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
