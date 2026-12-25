@@ -64,6 +64,8 @@ type channelsScreen struct {
 	// loaded is the channels whose thread was read, marked the unread count a
 	// channel was last marked read at.
 	loaded, marked map[string]string
+	// quoted is, by channel, the message a clicked quote is taking the thread to.
+	quoted map[string]int64
 	// topic is the head's topic field, of channel topicFor.
 	topic      ui.InlineEdit
 	topicFor   string
@@ -72,7 +74,7 @@ type channelsScreen struct {
 
 func newChannelsScreen() channelsScreen {
 	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
-		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}}
+		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}, quoted: map[string]int64{}}
 	s.search.SingleLine = true
 	s.rail.faces.Axis, s.rail.body.Axis = layout.Vertical, layout.Vertical
 	return s
@@ -168,7 +170,7 @@ func (u *window) readThread(id string) {
 	s.loaded[id] = "1"
 	client := u.client.For(id)
 	go func() {
-		if msgs, err := client.ChannelMessages(u.ctx, id); err == nil {
+		if msgs, err := client.ChannelMessages(u.ctx, id, 0); err == nil {
 			u.model.channels.setThread(id, msgs)
 			u.model.invalidate()
 		}

@@ -118,12 +118,13 @@ func liveStep(seat sessionView, workers int) string {
 // opened. joined goes on the member's group over it.
 func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember, joined bool) D {
 	owner, _ := u.model.sessionViewOf(l.member.SessionID)
+	playing := onPerson(l.seat, l.member)
 	name := l.member.Label
 	if joined {
 		name = ""
 	}
 	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
-		face := func(gtx C) D { return memberFace(gtx, th, owner.look, l.seat, gtx.Now, bubbleFace) }
+		face := func(gtx C) D { return memberFace(gtx, th, owner.look, playing, gtx.Now, bubbleFace) }
 		box := memberColumn(gtx, th, name, face, func(gtx C) D { return u.liveStepRow(gtx, th.On(th.Accent), l) })
 		return D{Size: image.Pt(gtx.Constraints.Max.X, box.Max.Y)}
 	})}

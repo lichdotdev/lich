@@ -162,9 +162,10 @@ func (c *Client) DeleteChannel(ctx context.Context, id string) error {
 	return err
 }
 
-// ChannelMessages is the newest page of a channel's thread, oldest first.
-func (c *Client) ChannelMessages(ctx context.Context, id string) ([]api.ChannelMessage, error) {
-	return callMethod(ctx, c, api.ChannelsMessages, api.ChannelMessagesOptions{ID: id})
+// ChannelMessages is a page of a channel's thread, oldest first: the newest
+// one when before is 0, else the one older than message before.
+func (c *Client) ChannelMessages(ctx context.Context, id string, before int64) ([]api.ChannelMessage, error) {
+	return callMethod(ctx, c, api.ChannelsMessages, api.ChannelMessagesOptions{ID: id, Before: before})
 }
 
 // PostChannel is the person writing in a channel.

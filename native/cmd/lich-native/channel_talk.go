@@ -42,12 +42,43 @@ const channelPause = 15 * time.Minute
 
 // bubbleTurn is message i of a thread as the conversation draws it: joined goes
 // on the group of the row over it, ends has no row joining it, stamp is the
-// time line over it and worked the turn it ends.
+// time line over it, worked the turn it ends and waits that its face shows a
+// member waiting on the person.
 type bubbleTurn struct {
-	i            int
-	stamp        string
-	joined, ends bool
-	worked       *api.ChannelMessage
+	i                   int
+	stamp               string
+	joined, ends, waits bool
+	worked              *api.ChannelMessage
+}
+
+// onPerson is sv, what member m answers its channel from, shown as waiting
+// while m's last post there waits on the person: that wait outlives the turn,
+// whose state no longer says it.
+func onPerson(sv sessionView, m api.ChannelMember) sessionView {
+	if m.WaitingOnPerson && sv.status != statusWaiting {
+		sv.status, sv.aged, sv.idled, sv.quietAt, sv.paused = statusWaiting, false, false, time.Time{}, false
+	}
+	return sv
+}
+
+// lightWaiting marks the last face of each member that waits on the person.
+// One at work shows it on its live block instead.
+func (u *window) lightWaiting(c api.Channel, msgs []api.ChannelMessage, rows []bubbleTurn, live []liveMember) {
+	waiting := map[string]bool{}
+	for _, m := range c.Members {
+		sv, _ := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
+		waiting[m.SessionID] = onPerson(sv, m).status == statusWaiting
+	}
+	for _, l := range live {
+		delete(waiting, l.member.SessionID)
+	}
+	for n := len(rows) - 1; n >= 0; n-- {
+		m := msgs[rows[n].i]
+		if said(m) && rows[n].ends && waiting[m.Author] {
+			rows[n].waits = true
+			delete(waiting, m.Author)
+		}
+	}
 }
 
 func bubbleTurns(msgs []api.ChannelMessage, now time.Time) []bubbleTurn {
@@ -100,19 +131,10 @@ func (u *window) threadItems(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 			rows[len(rows)-1].ends = false
 		}
 	}
+	u.lightWaiting(c, msgs, rows, live)
+	u.goToQuoted(c, p, msgs, rows)
 	for n, r := range rows {
-		m := msgs[r.i]
-		gap := bubbleGroupGap
-		switch {
-		case n == 0 && r.stamp != "", r.joined:
-			gap = bubbleRunGap
-		case r.stamp != "":
-		case !said(m) && !said(msgs[rows[n-1].i]):
-			gap = 0
-		case !said(m) || !said(msgs[rows[n-1].i]):
-			// an event is padded by bubbleRunGap as it is drawn
-			gap -= bubbleRunGap
-		}
+		gap := bubbleGap(msgs, rows, n)
 		items = append(items, func(gtx C) D {
 			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -133,6 +155,25 @@ func (u *window) threadItems(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		})
 	}
 	return append(items, u.waitItems(th, c)...)
+}
+
+// bubbleGap is the room over row n.
+func bubbleGap(msgs []api.ChannelMessage, rows []bubbleTurn, n int) unit.Dp {
+	r := rows[n]
+	switch {
+	case n == 0 && r.stamp != "", r.joined:
+		return bubbleRunGap
+	case n == 0 || r.stamp != "":
+		return bubbleGroupGap
+	}
+	switch here, over := said(msgs[r.i]), said(msgs[rows[n-1].i]); {
+	case !here && !over:
+		return 0
+	case !here || !over:
+		// an event is padded by bubbleRunGap as it is drawn
+		return bubbleGroupGap - bubbleRunGap
+	}
+	return bubbleGroupGap
 }
 
 // timeLine is the centred line that dates what follows it.
@@ -168,7 +209,7 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		return u.personMessage(gtx, th, p, m, upTo)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.memberMessage(gtx, th, c, p, m, r, upTo, n) }),
+		layout.Rigid(func(gtx C) D { return u.memberMessage(gtx, th, c, p, msgs, r, upTo, n) }),
 		layout.Rigid(func(gtx C) D {
 			if m.Kind != api.MessageHandoff {
 				return D{}
@@ -215,22 +256,18 @@ func memberColumn(gtx C, th *ui.Theme, name string, face, w layout.Widget) image
 
 // memberMessage is a member's balloon: its text as an answer's Markdown and
 // the files it attached.
-func (u *window) memberMessage(gtx C, th *ui.Theme, c api.Channel, p *chatPane, m api.ChannelMessage, r bubbleTurn, upTo func() string, n int) D {
+func (u *window) memberMessage(gtx C, th *ui.Theme, c api.Channel, p *chatPane, msgs []api.ChannelMessage, r bubbleTurn, upTo func() string, n int) D {
+	m := msgs[len(msgs)-1]
 	key := channelKey(m)
 	sv := u.model.authorView(m.Author)
 	// An avatar holds still: a thread of moving characters reads as noise.
 	still := sv
 	still.status, still.paused, still.quietAt, still.idled = "", false, time.Time{}, false
-	cp := p.copyOf(key)
-	details := messageDetails{role: sv.role, at: m.At}
-	if w := r.worked; w != nil {
-		seat, alive := u.model.sessionViewOf(seatOf(c, w.Author))
-		details.worked = i18n.T("bots.channels.workedShort", i18n.Args{"duration": formatAge(time.Duration(w.Seconds) * time.Second)})
-		details.open = clickable(u.channels.opens, "worked:"+strconv.FormatInt(w.ID, 10))
-		if alive {
-			details.seat = func() { u.openSession(seat.projectID, seat.ID) }
-		}
+	if r.waits {
+		still.status = statusWaiting
 	}
+	cp := p.copyOf(key)
+	details := u.detailsOf(c, sv.role, m, r.worked)
 	return u.messageMenu(gtx, th, p, cp, upTo, key, m.Text, details.menu, func(gtx C) D {
 		return cp.hover(gtx, func(gtx C, over bool) D {
 			var face layout.Widget
@@ -244,6 +281,7 @@ func (u *window) memberMessage(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 			box := memberColumn(gtx, th, name, face, func(gtx C) D {
 				p.source = pictureSource{files: m.Files}
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return u.quote(gtx, th.On(th.Accent), c, msgs, m) }),
 					layout.Rigid(func(gtx C) D {
 						if m.Text == "" {
 							return D{}
@@ -257,6 +295,22 @@ func (u *window) memberMessage(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 			return D{Size: image.Pt(gtx.Constraints.Max.X, box.Max.Y)}
 		})
 	})
+}
+
+// detailsOf is what member message m says when asked, worked the turn it
+// ends.
+func (u *window) detailsOf(c api.Channel, role string, m api.ChannelMessage, worked *api.ChannelMessage) messageDetails {
+	details := messageDetails{role: role, at: m.At}
+	if worked == nil {
+		return details
+	}
+	seat, alive := u.model.sessionViewOf(seatOf(c, worked.Author))
+	details.worked = i18n.T("bots.channels.workedShort", i18n.Args{"duration": formatAge(time.Duration(worked.Seconds) * time.Second)})
+	details.open = clickable(u.channels.opens, "worked:"+strconv.FormatInt(worked.ID, 10))
+	if alive {
+		details.seat = func() { u.openSession(seat.projectID, seat.ID) }
+	}
+	return details
 }
 
 // memberCards is the cards a member's message attached, under its text.

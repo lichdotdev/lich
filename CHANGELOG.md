@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A channel reads as a group conversation.** Each member's messages stand in balloons under its name, a handoff says who took it, and a reply shows the message it answers, which a click takes you to. Point at a message for its role, time and copy button; a bot waiting on you lights its face, the channel and the rail.
+
 - **Give a bot the secrets it needs.** Behind the Bot tab's gear, Secrets holds the API keys and tokens the bot reads as environment variables from its next start. A saved value is never shown again, and you can change its description without typing it.
 - **Search sessions, bots and channels together.** Click the magnifying glass in either sidebar list, then type a name or checkout path, or pick one or more session states. Press Esc to return to the list.
 - **Close a browser tab without opening it first.** Middle-click it, or right-click it for Close tab and Close others. Closing the last tab now closes the browser.

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 )
 
@@ -246,6 +247,7 @@ func (m *model) listMarks(rowed map[string]bool) (sessions, bots listMark) {
 	}
 	for _, c := range m.channels.of(p.ID) {
 		bots.news = bots.news || c.Unread > 0
+		bots.waits = bots.waits || slices.ContainsFunc(c.Members, func(m api.ChannelMember) bool { return m.WaitingOnPerson })
 	}
 	return sessions, bots
 }
