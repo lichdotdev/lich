@@ -105,6 +105,14 @@ jobs:
           go build ./...
           go vet ./...
 
+      # The emoji tests download the font the window does, from GitHub, whose 503s failed
+      # whole runs. Each hash is checked again on reading, so a stale cache only downloads.
+      - name: Cache the fonts the tests download
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/lich/fonts
+          key: lich-fonts-${{ runner.os }}-${{ hashFiles('native/fonts/download.go') }}
+
       # The render tests skip where no GPU answers, which on a laptop is a
       # shrug and here would be a gate that checks nothing: a skip fails the job.
       # -noreset: each headless window holds the only X connection and drops it
@@ -203,6 +211,12 @@ jobs:
           name: native-windows-build
           path: ${{ runner.temp }}/out
 
+      - name: Cache the fonts the tests download
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/lich/fonts
+          key: lich-fonts-${{ runner.os }}-${{ hashFiles('native/fonts/download.go') }}
+
       # Like the Linux job, a render test that skips for want of a GPU fails
       # the job: Windows always has one, WARP's software one at least. The
       # lich-browser wire tests drive the lich-browser.exe windows-build made,
@@ -300,6 +314,12 @@ jobs:
 
       - name: go fix
         run: go fix -diff ./...
+
+      - name: Cache the fonts the tests download
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/lich/fonts
+          key: lich-fonts-${{ runner.os }}-${{ hashFiles('native/fonts/download.go') }}
 
       # The render tests skip where no GPU answers; the Linux job is the one
       # that fails on a skip, this one lists them.
