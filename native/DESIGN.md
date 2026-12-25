@@ -1896,12 +1896,25 @@ else changes: a remote project has no color, badge or border of its own.
   "Install an agent on <server>", which opens Settings › Providers in that server's scope (`noAgentOnView`). It
   stands where "No session open" would, and goes the moment one provider is installed there; a local project
   never shows it.
-- **The Open project menu** (the `+`) always opens, in this order: Recent (the closed projects of every server the
-  window holds, a server's row with its name in the mark's mono at its end, before the "relocate" note), Open
-  folder…, then a **Servers** group. A saved server is a row with the `server` glyph, its name and at its end a
-  `TonePass` dot once connected or a spinner while it connects, nothing otherwise; a click opens Open folder on
-  it. Add server… closes the group with a plus. Where ssh cannot do it (`serversOff`) the row stays at
-  `rowOffOpacity` with the reason in its tooltip, instead of a connect that fails with a toast.
+- **The Open project menu** (the `+`, `topbar_open_menu.go`) is 360 wide, 240 with nothing closed. A search field comes first, 32 high and
+  bare with the `search` glyph, with the focus on it; a full-width rule; the closed projects, the five newest while
+  the field is empty and every match of every server while it is not; a rule; then Open folder…, one "Open folder
+  on <server>…" per saved server and Add server…. No group has a title. With nothing closed the field and the
+  project rows are gone. A search that finds nothing says so in one muted `TextXS` line where the first row was.
+- **A project row** is one `NavRow`, `RowHeight`: the `folder`, `server` or `folder-x` glyph at 14, the name, and
+  at the end, in `TextXS` `Dim`, the folder it is in, or the whole path where the last folder is not its name,
+  behind "<server> · " for one on a server. A place that does not fit is cut in the middle and whole in a tooltip.
+  A project whose folder is gone is in `Dim`, "relocate" in medium after its place.
+- **What a search finds** stands in this order: names starting with what is typed, names holding it, matches in
+  the path alone, and folders that are gone always last; within each, the last closed first. Case folds as the
+  store's does. With nothing typed the order is the closing one.
+- **The lit row** is the accent fill, on the first project until the arrows or a moving pointer choose another, which
+  a late server answer then leaves lit. A project's carries the `↵` cap, and a gone one's name takes the place's
+  tone there. The arrows go round every row, actions included, and Enter opens the lit one, a project only once
+  the list answers what is typed. The command palette closes the menu.
+- A server's row carries at its end a `TonePass` dot once connected or a spinner while it connects. Where ssh
+  cannot do it (`serversOff`) Add server… stays at `rowOffOpacity` with the reason in its tooltip, instead of a
+  connect that fails with a toast.
 - **The bell** opens beside the rail, 320 wide.
 - **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item
   has none. The needs-your-input toast ends its lines with the mark, the `server` glyph and the name, after the

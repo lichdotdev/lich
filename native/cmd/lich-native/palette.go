@@ -39,6 +39,8 @@ type closedAnswer struct {
 	rows    []paletteProject
 	total   int
 	missing map[string]bool
+	// landed is that every backend answered, so no row means no match.
+	landed bool
 }
 
 // historyAnswer is the store's page of parked sessions matching a term and

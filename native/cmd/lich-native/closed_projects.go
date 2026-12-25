@@ -82,6 +82,7 @@ func (b *closedProjects) fetch(term string, e *closedEntry) {
 	e.fetching = false
 	if err == nil {
 		e.answer = b.withHere(term, answer)
+		e.answer.landed = true
 	}
 	b.mu.Unlock()
 	b.invalidate()
