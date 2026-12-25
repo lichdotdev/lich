@@ -213,7 +213,7 @@ func TestAServerProfileIsReadByTheServer(t *testing.T) {
 	if _, err := client.AddServer("srv", backend.Runtime{Port: port, Token: "tok"}); err != nil {
 		t.Fatal(err)
 	}
-	a := accountOf(sessionView{Session: backend.Session{ID: backend.Key("srv", "s"), Kind: claudeKind, Profile: "work"}})
+	a := accountOf(sessionView{ID: backend.Key("srv", "s"), Kind: claudeKind, Profile: "work"})
 	plans, err := quotaReader(client)(a.key())
 	if err != nil || len(plans) != 1 || len(bodies) != 1 || bodies[0] != "quota.ProfilePlan" {
 		t.Fatalf("reading = %+v %v, calls %v", plans, err, bodies)
