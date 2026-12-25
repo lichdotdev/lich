@@ -181,7 +181,7 @@ a theme without it gets its canvas from its background.
 | the edge of a field, a checkbox and a select (`Input`) | Foreground at 20%, translucent, in dark and light alike: `#484848` on a dialog. A field's own fill washes by half as much, which is raised |
 | a well: code, a diff, a web page | `#101010` |
 | text | `#fafafa` for a title and the active row, `#d4d4d4` for body |
-| muted | `#a3a3a3`, then `#6b6b6b` for meta and `#525252` for the faintest (a time, a chevron) |
+| muted | `#a3a3a3`, then `#8a8a8a` (`th.Dim`) for meta, a count and a time; `#525252` (`th.Faint`) only for what is not read: decoration, a disabled control |
 | primary | `#f4f4f5` under `#0a0a0a` |
 | pass, wait, destructive | `#4ade80`, `#f59e0b`, `#f87171` |
 
@@ -200,9 +200,17 @@ lightest surface and the canvas the gray between them.
 | an edge | `#dcdcdf` |
 | a well: code, a diff; inside a card, where that is lost, `#ffffff` with the `#dcdcdf` edge (`th.CardWell`) | `#f6f6f7` |
 | text | `#0a0a0a`, `#262626` for a row at rest |
-| muted | `#525252`, `th.Dim` and `th.Faint` derived toward the island |
+| muted | `#525252`, then `#6b6b6b` (`th.Dim`), `th.Faint` derived toward the island |
 | primary | `#18181b` under `#fafafa` |
 | pass, wait, destructive | `#16a34a`, `#d97706`, `#dc2626` for dots and icons |
+
+A switch that is off has its knob in `MutedForeground`, on every screen; on, it is `PrimaryForeground`, and a
+locked one is the same switch faded to half.
+
+**Text reads at 4.5:1** on the surface it stands on, in dark and light alike, and a glyph that carries meaning at
+3:1. Only decoration and a disabled control go lower, so no text is `th.Faint`. `th.Dim` is measured against
+`th.Surface` as `th.Soft` is: on the active row it is `th.On(fill).Dim()`. A published theme's own tokens stay as its
+author wrote them: where its `MutedForeground` reads under 4.5:1, `Dim` stops at it.
 
 As text a light theme's pass, wait and destructive are `th.Ink`, deepened until they read at 4.5:1 on the
 active row; `th.Text` applies it by itself. Godemirror's light diff tints are kept at 70%.
@@ -212,7 +220,7 @@ A filled button's gray is Foreground over the surface it stands on (`th.Over`), 
 | Button | Fill | On a dark dialog |
 | --- | --- | --- |
 | `VariantDefault` (`th.Strong`), its text Foreground semibold | 20%, less where the label needs it | `#484848` |
-| `VariantDefault` disabled, its text `th.Dim`, moved toward Foreground where it would read under 2.47:1 on the fill | 10% | `#313131` |
+| `VariantDefault` disabled, its text `th.Faint`, moved toward Foreground where it would read under 2.47:1 on the fill | 10% | `#313131` |
 | `VariantSecondary`, `VariantOutline` (`th.Lifted`) | 8% | `#2d2d2d` |
 | a ghost under the pointer (`th.Raised`) | 3% | `#222222` |
 
@@ -395,6 +403,19 @@ Anything that answers a click shows the hand (`ui.Clickable`, `ui.Bool` and `ui.
 
 In the browser's drawing toolbar, the shape picker uses the outline variant so
 the current tool reads as a button that can switch tools.
+
+### The keyboard's focus
+
+- **Every button shows it**, whatever its variant, with one ring: 1.5px, outside the button and 1.5 clear of its
+  edge, concentric with its radius. `#7a7a7a` in dark, `#8a8a8a` in light. It takes no room: nothing moves when it
+  appears, and it is drawn deferred, over what holds the button, so no list or bar cuts it. A segmented control's
+  option, a tab, a chip and a toggle wear the same one; a switch and a checkbox keep a field's own.
+- **Only the keyboard draws it**, on one control at a time. A click leaves no ring and clears the one that is up.
+- **It reads at 3:1** on the surface around the button; where it would not (a light active row, a published theme) it
+  moves toward `Foreground` until it does.
+- Fields and lists keep the focus they have: a field its edge, a list the arrows walk its row's fill, the chat's
+  composer neither (see The chat view).
+- The focused control is scrolled into view and nothing floating covers it.
 
 ### What goes where
 
@@ -1383,7 +1404,7 @@ never makes the Latest pill show.
   the files stay, which the strip says in the count's place and the notice after. A refusal that
   changed nothing is a muted `TextSM` line in the strip's place until Esc or the next turn; one that did change the
   conversation is a muted notice at its end, until the next turn.
-- **A message's time** is a `Text2XS` mono line in `Faint`, the window's short clock ("14:32") under a tooltip that holds
+- **A message's time** is a `Text2XS` mono line in `Dim`, the window's short clock ("14:32") under a tooltip that holds
   the footer clock's full date: under the person's box at the right edge, always, led by its day when that is
   not today ("Nov 17 · 23:05", the year too past this one); under an answer's text at the
   left, its foot, only while the pointer is over the answer (with the copy button before it; the line is there at
@@ -1705,7 +1726,7 @@ takes the `Space(4)` at the figures' right, so on a narrow body it stands on the
   `ui.RowHeight` with no fill and no side inset, its mark on the title's 16: the mark (a provider's, a bot's
   look, whose column a bot with none keeps), the name, the share, then sessions, tokens and cost in `TextXS`
   mono, right-aligned in 90dp columns under `SectionHeading`s. A figure the provider never reports is a
-  `th.Faint` "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
+  `th.Dim` "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
 - **Plans** is a `SectionHeading` and a card per signed-in account, `Space(2)` apart: `th.Card`, `RadiusXL`,
   `Space(3)` of padding and between its lines. The mark, the name, the plan muted, then a `ui.GaugeRowStyle`
   per window, its reading and time left in `Text2XS` mono. The window names share one column on every card,
@@ -1935,6 +1956,22 @@ toast comes in and leaves by the bottom edge. A screen keeps its actions at the 
 window raises stands in the top-right corner; a question that waits for an answer goes on the same stack as a passing
 note, not in a corner of its own. The stack stands over a session's browser page too: the page, a window of the
 system's, is cut under it (`floatingBoxes`), as under the sidebar's and the dock's peeks.
+
+**An error stays until it is closed** when what the person asked for did not happen, or when it leaves them something
+to do: a push that failed, a branch that was not checked out. It carries a × (`SizeIconXS`, ghost, muted) at its top right,
+level with the title, unless one of its buttons already dismisses it. It goes by itself only once its cause is solved.
+The same failure again updates the toast that is up and never stacks a second: a toast with no `ID` is matched by its
+title, and one whose title does not name what failed takes an `ID` with the reason in it, so that two different
+failures both stay. An error lich retries by itself still runs out, and the other kinds of toast keep the time their
+caller gives them.
+
+**A toast saying a channel's member needs you** is not raised over that member's wait row: while the row is on
+screen, nothing covers it and the window has the focus, the toast goes.
+
+**Errors that pile up** stand behind the newest, two edges showing over it. Under the pointer the pile opens every
+toast, not only three, and so does the keyboard on one of its buttons; one that does not fit the window's height
+comes forward as those in front are closed, and the three it shows at rest are always among them. Closing
+the front one from the keyboard brings the next forward with the focus on its ×.
 
 ### Body
 

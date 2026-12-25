@@ -153,7 +153,7 @@ func (u *window) postChannel(gtx C, p *chatPane, id string) {
 			p.mu.Lock()
 			p.unsent = m
 			p.mu.Unlock()
-			u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+			u.toaster.Show(ui.Toast{ID: "bots.failed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 			u.model.invalidate()
 		}
 	}()

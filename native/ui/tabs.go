@@ -326,12 +326,10 @@ func (t TabsStyle) tabsTrigger(gtx C, i int, size image.Point, geo tabsGeometry)
 	if tr.Disabled {
 		d = draw(gtx)
 	} else {
+		click.ring.radius, click.ring.ground = RadiusMD, t.theme.Surface
 		d = click.Layout(gtx, draw)
 	}
-	// Outside the clickable, whose clip would cut them off.
-	if !tr.Disabled && click.Focused(gtx) {
-		t.tabsFocusRing(gtx, d.Size)
-	}
+	// Outside the clickable, whose clip would cut it off.
 	if active && t.Variant == TabsVariantLine {
 		t.tabsIndicator(gtx, d.Size, tr.Disabled)
 	}
@@ -380,18 +378,6 @@ func (t TabsStyle) tabsContent(gtx C, i int, geo tabsGeometry, fg color.NRGBA) D
 		children = append(children, layout.Rigid(layout.Spacer{Width: geo.gap}.Layout), layout.Rigid(tr.Trailing))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-}
-
-// tabsFocusRing is focus-visible: border-ring, a 1px outline-ring and the
-// ring-ring/50 band, drawn as strokes straddling the border box.
-func (t TabsStyle) tabsFocusRing(gtx C, size image.Point) {
-	band := func(offset unit.Dp, c color.NRGBA) {
-		off := gtx.Dp(offset)
-		rect := clip.UniformRRect(image.Rectangle{Max: size}.Inset(-off), gtx.Dp(RadiusMD)+off)
-		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: rect.Path(gtx.Ops), Width: float32(gtx.Dp(tabsFocusBand))}.Op())
-	}
-	band(tabsFocusBand, t.theme.Over(Alpha(t.theme.Ring, tabsFocusRingOpacity)))
-	band(0, t.theme.Ring)
 }
 
 // tabsIndicator is the line variant's after: a 2px bg-foreground bar, h-0.5

@@ -246,14 +246,21 @@ func TestTabsDefaultActiveTriggerIsFilled(t *testing.T) {
 func TestTabsFocusRingAppearsAroundFocusedTrigger(t *testing.T) {
 	th := testTheme()
 	var r input.Router
+	// Contract change: the ring is the window's (Root), one for every button.
+	root := Root{Theme: th}
 	s := th.Tabs(&TabsState{Selected: 0}, tabsNames("One", "Two")...)
-	w := func(gtx C) D { return s.Layout(gtx) }
+	w := func(gtx C) D {
+		return root.Layout(gtx, func(gtx C) D {
+			defer op.Offset(image.Pt(3, 0)).Push(gtx.Ops).Pop()
+			return s.Layout(gtx)
+		})
+	}
 	tabsFrame(&r, time.Unix(0, 0), w)
-	// The list's padding is where the ring lands, on the left of the first trigger.
-	before := tabsPixel(tabsRender(t, tabsFrame(&r, time.Unix(0, 0), w)), 1, 18)
+	// The ring stands 1.5 clear of the first trigger, 2 into the list's padding.
+	before := tabsPixel(tabsRender(t, tabsFrame(&r, time.Unix(0, 0), w)), 2, 18)
 	r.MoveFocus(key.FocusForward)
 	tabsFrame(&r, time.Unix(0, 0), w)
-	after := tabsPixel(tabsRender(t, tabsFrame(&r, time.Unix(0, 0), w)), 1, 18)
+	after := tabsPixel(tabsRender(t, tabsFrame(&r, time.Unix(0, 0), w)), 2, 18)
 	if before == after {
 		t.Errorf("pixel left of the first trigger stayed %v, want the focus ring", after)
 	}

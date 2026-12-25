@@ -115,7 +115,7 @@ func workGroup(th *ui.Theme, label string, count int, spaced bool) layout.Widget
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.SectionHeading(label).Layout),
 				ui.Gap(1.5),
-				layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(count)).Mono().In(th.Faint()).Layout),
+				layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(count)).Mono().In(th.Dim()).Layout),
 			)
 		})
 	}
@@ -154,7 +154,7 @@ func (u *window) workRow(gtx C, th *ui.Theme, key string, w channelSession) D {
 				return d
 			}
 		case k.status == statusDone || k.idled:
-			glyph = iconGlyph(icPullCheck, th.Faint())
+			glyph = iconGlyph(icPullCheck, th.Dim())
 		}
 		if glyph != nil {
 			row = append(row, ui.Gap(2), layout.Rigid(func(gtx C) D {

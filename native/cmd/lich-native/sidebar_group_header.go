@@ -237,7 +237,7 @@ func headerWords(th *ui.Theme, b blockView, hovered bool, fade func(color.NRGBA,
 	words := []layout.FlexChild{
 		layout.Rigid(th.Text(ui.TextSM, b.title).In(name).Weight(font.SemiBold).Layout),
 		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(rootCount(b.sessions))).In(fade(th.Faint(), 1)).Mono().Layout),
+		layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(rootCount(b.sessions))).In(fade(th.Dim(), 1)).Mono().Layout),
 	}
 	if dot, ok := markColor(th, b); ok {
 		words = append(words, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return ui.MarkDot(gtx, fade(dot, 1)) }))

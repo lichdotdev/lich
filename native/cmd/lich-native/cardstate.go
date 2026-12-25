@@ -178,6 +178,12 @@ func (m *model) setFocused(ctx context.Context, focused bool) {
 	}
 }
 
+func (m *model) windowFocused() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.focused
+}
+
 // markRead takes down the backend's unread mark of a turn this window just
 // read, so a restart does not bring the ring back.
 func (m *model) markRead(ctx context.Context, id string) {

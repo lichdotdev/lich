@@ -833,7 +833,7 @@ func (u *window) chatFailed(err error) {
 	if err == nil {
 		return
 	}
-	u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("chat.view.failed"), Description: backend.ErrorText(err)})
+	u.toaster.Show(ui.Toast{ID: "chat.view.failed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("chat.view.failed"), Description: backend.ErrorText(err)})
 	u.model.invalidate()
 }
 

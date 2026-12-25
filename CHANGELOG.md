@@ -64,6 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Bots wear a flame with eyes instead of a robot.** It marks them on the app rail, the dock's Bot tab, New and a session's menu; a subagent keeps the robot.
+- **Quiet text is easier to read.** Times, counts and folder paths are brighter in lich's own dark and light themes, and a switch that is off no longer outshines one that is on.
+- **An error stays on screen until you close it.** It has a × at its top right, the same failure updates it instead of stacking another, and pointing at a pile shows every error that fits.
+- **See where the keyboard is.** Tabbing through buttons rings the one you are on; a click leaves no ring.
+- **No "needs your input" notice for a channel you are looking at.** While the member's waiting line is on screen and lich has the focus, the toast is not shown.
 - **The message box keeps what is running above it in one place, and its menus say more.** The usage limit, tasks, subagents, commands, sessions it opened and queued messages share one panel over the box. The mode menu says what each mode does on your agent, where lich knows or the agent says.
 - **The Welcome puts the agents you already have first.** An agent that signs in through a terminal says when it will, and the button reads Skip for now until one is ready.
 - **With no project open, pick up a recent one from the screen itself.** Open folder, Add server and your recent projects, servers included, are there. A new workspace starts on it instead of a shell in Home, and Home shows it whenever it has no session.

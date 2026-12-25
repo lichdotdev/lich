@@ -33,12 +33,13 @@ func TestToastWithAnUpIDIsReplacedInPlaceAndItsTimerRestarts(t *testing.T) {
 	var s toastStack
 	s.show(Toast{ID: "x", Title: "first"}, toastT0)
 	s.show(Toast{ID: "y", Title: "other"}, toastT0)
-	s.show(Toast{ID: "x", Title: "second", Variant: ToastError}, toastT0.Add(3*time.Second))
+	// Contract change: an error no longer runs out, so the replacement is a warning.
+	s.show(Toast{ID: "x", Title: "second", Variant: ToastWarning}, toastT0.Add(3*time.Second))
 
 	if got := liveIDs(&s); len(got) != 2 || got[0] != "y" || got[1] != "x" {
 		t.Fatalf("live = %v, want [y x]: a replace keeps its place", got)
 	}
-	if e := s.live("x"); e.Title != "second" || e.Variant != ToastError {
+	if e := s.live("x"); e.Title != "second" || e.Variant != ToastWarning {
 		t.Fatalf("x = %q %v, want the new content", e.Title, e.Variant)
 	}
 	s.advance(toastT0.Add(5 * time.Second))
