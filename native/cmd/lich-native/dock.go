@@ -250,9 +250,6 @@ func (d *dock) drag(gtx C) (released bool) {
 	if !d.off() && d.limit > 0 {
 		most = min(most, gtx.Metric.PxToDp(d.limit))
 	}
-	if !d.resize.Dragging() {
-		shown = unit.Dp(max(d.widthRem, d.minRem) * remDp)
-	}
 	w, released := d.resize.Update(gtx, shown, unit.Dp(d.minRem*remDp), most)
 	if w != shown {
 		d.widthRem = float64(w) / remDp

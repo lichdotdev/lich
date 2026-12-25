@@ -1479,7 +1479,7 @@ from more than one project, the project leads the muted run, "lich · Claude Cod
 the part cut first; a layout of one project names none.
 
 The name always stays, cut with an ellipsis, 8 clear of what follows. In a narrow header the delegates chip goes
-first, before the name is cut at all; then a bot's look, once it would leave the name under 64 (`minNameRoom`),
+first, before the name is cut at all, as a bot's role in a pane does, shown only after a whole name; then a bot's look, once it would leave the name under 64 (`minNameRoom`),
 and the project is cut to keep that much.
 
 A terminal that does not have the keyboard (a split's other panes, any pane while a field or dialog is typing, every

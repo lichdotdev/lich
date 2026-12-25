@@ -9,6 +9,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/input"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -241,5 +242,35 @@ func TestABrowserPaneAtTheTopRightHasTheDocksButton(t *testing.T) {
 	r.frames(3)
 	if !u.dock.visible() {
 		t.Error("the button at the browser pane's end brought no dock out")
+	}
+}
+
+// A dock shrunk for the conversation is dragged from the edge on screen, and
+// a press that does not move keeps the person's width.
+func TestADockShrunkForTheChatIsDraggedFromTheWidthOnScreen(t *testing.T) {
+	u, r := narrowFrames(t, shrunkRig)
+	shown := u.dock.column(rigMetric(r))
+	edge := f32.Pt(float32(r.size.X-int(gutter)-shown-int(gutter)/2), 300)
+	drag := func(by float32) {
+		r.router.Queue(
+			pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: edge},
+			pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: edge},
+		)
+		r.frame()
+		if by != 0 {
+			r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: edge.Add(f32.Pt(by, 0))})
+			r.frame()
+		}
+		r.router.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: edge.Add(f32.Pt(by, 0))})
+		r.frame()
+		still(t, r)
+	}
+	drag(0)
+	if u.dock.widthRem != dockDefaultRem {
+		t.Fatalf("a press on the edge stored %v rem", u.dock.widthRem)
+	}
+	drag(30)
+	if got := int(u.dock.widthRem*remDp + 0.5); got != shown-30 {
+		t.Errorf("dragged 30 in from %d, the dock is %d", shown, got)
 	}
 }

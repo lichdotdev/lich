@@ -154,12 +154,22 @@ func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project, role 
 		}))
 	}
 	name := th.Text(ui.TextSM, label).In(ink).Weight(font.SemiBold).Truncated()
-	if role == "" {
-		row = append(row, layout.Flexed(1, name.Layout))
-	} else {
-		row = append(row, layout.Flexed(1, nameAndRole(th, name, role)))
-	}
+	row = append(row, layout.Flexed(1, func(gtx C) D { return nameThenRole(gtx, th, name, role) }))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+}
+
+// nameThenRole is the name and, muted after it, a bot's role, which shows
+// only while the name is whole with room left to read it.
+func nameThenRole(gtx C, th *ui.Theme, name ui.LabelStyle, role string) D {
+	// held taller by the row around them, the words would stand at its top
+	gtx.Constraints.Min.Y = 0
+	if role == "" || textWidth(gtx, name)+gtx.Dp(ui.Space(2))+gtx.Dp(minRoleRoom) > gtx.Constraints.Max.X {
+		return name.Layout(gtx)
+	}
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+		layout.Rigid(name.Layout),
+		ui.Gap(2),
+		layout.Flexed(1, th.Text(ui.TextXS, role).Muted().Truncated().Layout))
 }
 
 // terminalInset is what a session's terminal keeps in its island beyond
@@ -178,3 +188,6 @@ func terminalInset(head, foot int) layout.Inset {
 
 // minNameRoom is the least of a session's name a header keeps.
 var minNameRoom = ui.Space(16)
+
+// minRoleRoom is the least of a role worth drawing after the name.
+var minRoleRoom = ui.Space(12)

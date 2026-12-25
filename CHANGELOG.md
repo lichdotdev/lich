@@ -147,6 +147,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Narrow screens no longer draw things over each other or cut them.** A pane's header always keeps the session's name, the message box leaves out a chip that does not fit, and the file editor shortens the folder before the file's name. The empty Bots screen wraps its text.
 - **Deleting a project's saved logins no longer leaves pages of its sites on disk.** A page loaded just before could be written back after the deletion was done, its cookies included. If you deleted logins on a beta, turn Keep logins on and off in the project's Settings › Browser to clear what stayed.
 - **Notices are back in the bottom-right corner of the window on every screen.** In a chat or a channel they no longer climb above the message box or hide while one of its lists is open. A notice in that corner can cover Send until it goes.
 - **The `@` list in a channel shows a bot's own face, not its agent's icon, while its chat is closed.**
