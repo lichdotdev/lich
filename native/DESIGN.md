@@ -883,7 +883,8 @@ never makes the Latest pill show.
   box faster than by a rule. Its text is Markdown as the agent's is, at `TextSM` (the renderer's sp scaled
   down), every line the person broke kept broken.
 - **The agent's text** is Markdown at the prose size (`ui/markdown`). A link is `Theme.Link` with no underline,
-  behind a 13px mark, GitHub's or a globe, ours: no site is asked for an icon. A bare address drops `https://` and
+  behind a 13px mark, GitHub's or a globe, ours: no site is asked for an icon. The mark of a link, a file or a
+  #number stands 4px before the name in any interface font (`fitMarks`). A bare address drops `https://` and
   `www.`, cut in the middle past 48 characters and never inside its host (`links.go`); its tooltip holds it whole,
   and a link whose text is another address than its target keeps showing where it goes. Only http(s) opens. A
   path in code that the checkout's listing holds, from the checkout or as the tail of a file the way a terminal's
