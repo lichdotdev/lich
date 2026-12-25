@@ -457,6 +457,7 @@ func (u *window) memberCard(gtx C, th *ui.Theme, m api.ChannelMember, first bool
 			ui.VGap(1),
 			layout.Rigid(func(gtx C) D { return rowInsetOf(gtx, head) }),
 			ui.VGap(2),
+			layout.Rigid(func(gtx C) D { return u.memberUsage(gtx, th, m) }),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Max.Y = max(gtx.Constraints.Max.Y-end.Size.Y, 0)
 				return u.memberCardSessions(gtx, th, m, kids)

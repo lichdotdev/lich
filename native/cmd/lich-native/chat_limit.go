@@ -96,36 +96,32 @@ func (d limitDismissal) hides(n limitNotice) bool {
 	return n.step != limitReached && n.step <= d.step && n.window.ResetsAt == d.resetsAt
 }
 
+// limitWords are the catalog keys that name a window: the card's title, the
+// notice's sentence and a reached limit's, with what they are filled with.
+func limitWords(w backend.QuotaWindow) (title, used, hit string, args i18n.Args) {
+	switch {
+	case w.Kind == "" && w.Label != "":
+		return "chat.limit.titleNamed", "chat.limit.usedNamed", "chat.limit.reachedNamed", i18n.Args{"name": w.Label}
+	case w.Seconds > 0 && w.Seconds < day:
+		return "chat.limit.titleHours", "chat.limit.usedHours", "chat.limit.reachedHours", i18n.Args{"hours": roundDiv(w.Seconds, hour)}
+	case w.Kind == api.QuotaWindowWeekly || roundDiv(w.Seconds, day) == 7:
+		return "chat.limit.titleWeekly", "chat.limit.usedWeekly", "chat.limit.reachedWeekly", i18n.Args{}
+	case w.Kind == api.QuotaWindowMonthly:
+		return "chat.limit.titleMonthly", "chat.limit.usedMonthly", "chat.limit.reachedMonthly", i18n.Args{}
+	}
+	return "chat.limit.titlePlan", "chat.limit.usedPlan", "chat.limit.reachedPlan", i18n.Args{}
+}
+
 // limitSentence is the notice's title, and the percentage it holds ("" for a
 // reached limit).
 func limitSentence(n limitNotice) (string, string) {
-	w := n.window
-	reached := n.step == limitReached
-	pct := fmt.Sprintf("%d%%", w.Percent)
-	pick := func(used, hit string, args i18n.Args) string {
-		if reached {
-			return i18n.T(hit, args)
-		}
-		args["percent"] = pct
-		return i18n.T(used, args)
+	_, used, hit, args := limitWords(n.window)
+	if n.step == limitReached {
+		return i18n.T(hit, args), ""
 	}
-	var text string
-	switch {
-	case w.Kind == "" && w.Label != "":
-		text = pick("chat.limit.usedNamed", "chat.limit.reachedNamed", i18n.Args{"name": w.Label})
-	case w.Seconds > 0 && w.Seconds < day:
-		text = pick("chat.limit.usedHours", "chat.limit.reachedHours", i18n.Args{"hours": roundDiv(w.Seconds, hour)})
-	case w.Kind == api.QuotaWindowWeekly || roundDiv(w.Seconds, day) == 7:
-		text = pick("chat.limit.usedWeekly", "chat.limit.reachedWeekly", i18n.Args{})
-	case w.Kind == api.QuotaWindowMonthly:
-		text = pick("chat.limit.usedMonthly", "chat.limit.reachedMonthly", i18n.Args{})
-	default:
-		text = pick("chat.limit.usedPlan", "chat.limit.reachedPlan", i18n.Args{})
-	}
-	if reached {
-		pct = ""
-	}
-	return text, pct
+	pct := fmt.Sprintf("%d%%", n.window.Percent)
+	args["percent"] = pct
+	return i18n.T(used, args), pct
 }
 
 // limitResetSentence says when the window starts over: the clock time when
@@ -147,8 +143,16 @@ func limitResetSentence(n limitNotice, now time.Time) string {
 type chatLimit struct {
 	dismissed                  limitDismissal
 	link, dismiss, cont, reset ui.Clickable
-	// timeTip holds the reset where the row has no room to write it.
-	dismissTip, timeTip ui.Tooltip
+	// timeTip holds the reset where the row has no room to write it, and
+	// facesTip the names of a channel line's members.
+	dismissTip, timeTip, facesTip ui.Tooltip
+}
+
+// dismissAct runs the ×: the notice stays closed at this step of this window.
+func (l *chatLimit) dismissAct(gtx C, n limitNotice) {
+	if l.dismiss.Clicked(gtx) && n.step != limitReached {
+		l.dismissed = limitDismissal{step: n.step, resetsAt: n.window.ResetsAt}
+	}
 }
 
 // limitTone is the color the step reads in.
@@ -179,10 +183,12 @@ func (u *window) composerLimit(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 }
 
 // limitActions are what a reached limit offers: the login to continue in,
-// and whether the account has a limit reset to spend.
+// and whether the account has a limit reset to spend. faces stands before the
+// buttons of a channel's line where there is room, nil in a chat.
 type limitActions struct {
 	target          continueTarget
 	canMove, resets bool
+	faces           layout.Widget
 }
 
 // limitTarget is the login a reached limit offers to move the conversation
@@ -200,14 +206,12 @@ func limitTarget(sv sessionView) (continueTarget, bool) {
 // account's usage, Continue in moves the conversation, × dismisses.
 func (u *window) limitActs(gtx C, l *chatLimit, n limitNotice, sv sessionView, acts limitActions) {
 	if l.link.Clicked(gtx) || l.reset.Clicked(gtx) {
-		u.usage.open = true
+		u.usage.open, u.usage.of = true, nil
 	}
 	if l.cont.Clicked(gtx) && acts.canMove && n.step == limitReached {
 		u.applyContinueIn(sidebarAction{continueIn: continueRequest{id: sv.ID, slug: acts.target.slug}})
 	}
-	if l.dismiss.Clicked(gtx) && n.step != limitReached {
-		l.dismissed = limitDismissal{step: n.step, resetsAt: n.window.ResetsAt}
-	}
+	l.dismissAct(gtx, n)
 }
 
 // limitRow is the row: the step's glyph, the title with the reset after it,
@@ -216,7 +220,7 @@ func (u *window) limitRow(gtx C, th *ui.Theme, l *chatLimit, n limitNotice, acts
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return icLimit.Layout(gtx, shellGlyph, limitTone(th, n.step)) }),
 		ui.Gap(2),
-		layout.Flexed(1, func(gtx C) D { return u.limitMessage(gtx, th, l, n) }),
+		layout.Flexed(1, func(gtx C) D { return u.limitMessage(gtx, th, l, n, acts.faces) }),
 	}
 	for _, b := range u.limitButtons(th, l, n, acts) {
 		children = append(children, ui.Gap(1), layout.Rigid(b))
@@ -254,26 +258,51 @@ func (u *window) limitButtons(th *ui.Theme, l *chatLimit, n limitNotice, acts li
 	return out
 }
 
-// limitMessage is the title and the reset after it. Short of room the reset
-// gives way first, into the row's tooltip, and only then is the title cut.
-func (u *window) limitMessage(gtx C, th *ui.Theme, l *chatLimit, n limitNotice) D {
+// limitMessage is the title and the reset after it, then a channel line's faces.
+// Short of room the reset gives way first, into the row's tooltip, then the
+// faces, and only then is the title cut.
+func (u *window) limitMessage(gtx C, th *ui.Theme, l *chatLimit, n limitNotice, faces layout.Widget) D {
 	text, _ := limitSentence(n)
 	title := th.Text(ui.TextSM, text).Weight(font.Medium).Truncated()
 	reset := limitResetSentence(n, gtx.Now)
-	if reset == "" {
-		return title.Layout(gtx)
-	}
 	when := th.Text(ui.TextXS, reset).Muted()
 	free := gtx
 	free.Constraints = layout.Constraints{Max: image.Pt(1<<20, gtx.Constraints.Max.Y)}
-	measure := func(label ui.LabelStyle) int {
+	measure := func(w layout.Widget) (op.CallOp, D) {
 		m := op.Record(gtx.Ops)
-		d := label.Layout(free)
-		m.Stop()
-		return d.Size.X
+		d := w(free)
+		return m.Stop(), d
 	}
-	if measure(title)+gtx.Dp(ui.Space(2))+measure(when) > gtx.Constraints.Max.X {
-		return th.Tooltip(&u.root, &l.timeTip, reset).Layout(gtx, title.Layout)
+	_, named := measure(title.Layout)
+	var who op.CallOp
+	var people D
+	if faces != nil {
+		who, people = measure(faces)
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(title.Layout), ui.Gap(2), layout.Rigid(when.Layout))
+	room := gtx.Constraints.Max.X
+	shown := faces != nil && named.Size.X+people.Size.X <= room
+	fits := false
+	if reset != "" {
+		_, after := measure(when.Layout)
+		fits = named.Size.X+people.Size.X+gtx.Dp(ui.Space(2))+after.Size.X <= room
+	}
+	message := func(gtx C) D {
+		switch {
+		case fits:
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(title.Layout), ui.Gap(2), layout.Rigid(when.Layout))
+		case reset != "":
+			return th.Tooltip(&u.root, &l.timeTip, reset).Layout(gtx, title.Layout)
+		}
+		return title.Layout(gtx)
+	}
+	if !shown {
+		return message(gtx)
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, message),
+		layout.Rigid(func(gtx C) D {
+			who.Add(gtx.Ops)
+			return people
+		}),
+	)
 }

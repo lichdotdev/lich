@@ -665,6 +665,11 @@
     "review": "Abrir /hooks"
   },
   "limit": {
+    "titleHours": "Limite de {hours} horas",
+    "titleWeekly": "Limite semanal",
+    "titleMonthly": "Limite mensal",
+    "titleNamed": "Limite de {name}",
+    "titlePlan": "Limite do plano",
     "usedHours": "{percent} do seu limite de {hours} horas usado",
     "usedWeekly": "{percent} do seu limite semanal usado",
     "usedMonthly": "{percent} do seu limite mensal usado",

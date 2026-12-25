@@ -35,6 +35,12 @@ var (
 
 // chatTray draws the tray and the room under it; nothing while it has no row.
 func (u *window) chatTray(gtx C, th *ui.Theme, p *chatPane, sv sessionView, working bool) D {
+	return trayBox(gtx, th, func(gtx C, on *ui.Theme) D { return u.trayRows(gtx, on, p, sv, working) })
+}
+
+// trayBox draws content on the tray over a composer, and the room under it;
+// nothing while content is empty.
+func trayBox(gtx C, th *ui.Theme, content func(gtx C, on *ui.Theme) D) D {
 	fill := th.Raised()
 	pad := gtx.Dp(trayPad)
 	g := gtx
@@ -42,7 +48,7 @@ func (u *window) chatTray(gtx C, th *ui.Theme, p *chatPane, sv sessionView, work
 	g.Constraints.Max.X = max(gtx.Constraints.Max.X-2*pad, 0)
 	g.Constraints.Min.X = g.Constraints.Max.X
 	m := op.Record(gtx.Ops)
-	rows := u.trayRows(g, th.On(fill), p, sv, working)
+	rows := content(g, th.On(fill))
 	call := m.Stop()
 	if rows.Size.Y == 0 {
 		return D{}

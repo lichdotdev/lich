@@ -135,6 +135,8 @@ distinto.
 | Una conversación bifurcada dentro de la propia terminal del agente cobra una sola vez el historial que copia | sí, salvo cuando el costo es el que midió el propio Claude Code | no | sin verificar | sí | sí, salvo un turno guardado sin id de respuesta | no se puede bifurcar | sin lectura de costo | sin lectura de costo |
 | Cuánto queda de tu plan | sí | sí | sí | solo OpenCode Go | no | no | sí | no |
 | En un chat, un aviso en el cuadro de mensaje dice cuánto llevas del límite de tu plan cuando pasa del 80%, con un enlace al uso del plan | sí | sí | sí | solo OpenCode Go | no | no | sin verificar | no |
+| En un canal, la tarjeta de un miembro muestra cuánto de su contexto está en uso allí | sí | sí | sí | no | no | no | no | sí |
+| En un canal, pasado el 80% del límite de un plan, una línea sobre el cuadro de mensaje, una por cuenta, y la tarjeta del miembro lo avisan | sí | sí | en el perfil Personal | solo OpenCode Go, en el perfil Personal | no | no | en el perfil Personal | no |
 | Un chat que abres después de iniciar lich muestra su conversación antes de que arranque su agente | sí | cuando arranca el agente | cuando arranca el agente | cuando arranca el agente | cuando arranca el agente | no | cuando arranca el agente | cuando arranca el agente |
 | En el chat, volver a uno de tus mensajes, editarlo y seguir desde ahí | sí; también puede revertir los archivos que las herramientas de edición de Claude Code cambiaron desde entonces, no lo que cambió un comando | no | no | no | no | sin chat | no | no |
 | Lo que has gastado más allá de tu plan y su tope, en el tooltip de uso | sí | no | no | no | no | no | no | no |
