@@ -690,7 +690,7 @@ func TestTheBoxStepsAsideForThePalette(t *testing.T) {
 	for name, open := range places {
 		t.Run(name, func(t *testing.T) {
 			u, r, p, screen := open(t)
-			u.palette, u.settings = newCommandPalette(r.invalidate), &settingsScreen{}
+			u.palette, u.settings, u.topbar = newCommandPalette(r.invalidate), &settingsScreen{}, &topbar{}
 			r.theme.Overlays = new(ui.OverlayCount)
 			// as the window's own frame: the palette, then what is under it
 			r.draw = func(gtx C, th *ui.Theme) {
