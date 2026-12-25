@@ -64,6 +64,11 @@ type Rows struct {
 	measure int
 	offsetX int
 
+	// BarMargin is the room kept at the right and along the bottom for the
+	// bars to stand in; 0 takes the vertical bar's lane off the rows, only
+	// while they overflow.
+	BarMargin unit.Dp
+
 	Tree   []*Node
 	Stats  map[string]Delta
 	States map[string]State
@@ -119,9 +124,14 @@ func (t *Rows) Layout(gtx C, th *ui.Theme, rows []Row, selected string) D {
 func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look) D {
 	view := gtx.Constraints.Max
 	style := th.ScrollArea(&t.List).ScrollbarStyle
-	overflowsY := t.List.Position.Length > view.Y && len(rows) > 0
 	content := view
-	if overflowsY {
+	margin := gtx.Dp(t.BarMargin)
+	if margin > 0 {
+		style.Track.MinorPadding = (t.BarMargin - style.Indicator.MinorWidth) / 2
+		content = content.Sub(image.Pt(margin, margin))
+	}
+	overflowsY := t.overflows(content.Y, len(rows))
+	if overflowsY && margin == 0 {
 		content.X -= gtx.Dp(style.Width())
 	}
 	width := max(content.X, t.widest)
@@ -134,7 +144,7 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 	rowsClip := clip.Rect{Max: content}.Push(gtx.Ops)
 	stack := op.Offset(image.Pt(-t.offsetX, 0)).Push(gtx.Ops)
 	inner := gtx
-	inner.Constraints = layout.Exact(image.Pt(width, view.Y))
+	inner.Constraints = layout.Exact(image.Pt(width, content.Y))
 	layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(inner, func(gtx C) D {
 		return t.List.List.Layout(gtx, len(rows), func(gtx C, i int) D {
 			return t.row(gtx, th, rows[i], selected, as)
@@ -142,9 +152,24 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 	})
 	stack.Pop()
 	rowsClip.Pop()
+	// The lane and the sideways scroll were sized by the frame before, and a
+	// caller that replays its frame draws no other unless asked.
+	measured := t.overflows(content.Y, len(rows))
+	if measured != overflowsY || t.measure != t.widest {
+		gtx.Execute(op.InvalidateCmd{})
+	}
 	t.widest = t.measure
+	// With a margin the vertical bar takes no room from the rows just drawn.
+	if margin > 0 {
+		overflowsY = measured
+	}
 	t.bars(gtx, style, view, content, width, len(rows), overflowsY)
 	return D{Size: view}
+}
+
+// overflows is whether the list, as last laid out, runs past height.
+func (t *Rows) overflows(height, rows int) bool {
+	return rows > 0 && t.List.Position.Length > height
 }
 
 // bars draws the sideways bar along the bottom and the vertical one on the
@@ -158,6 +183,10 @@ func (t *Rows) bars(gtx C, style ui.ScrollbarStyle, view, content image.Point, w
 		start := float32(t.offsetX) / float32(width)
 		under := gtx
 		under.Constraints.Max.X = content.X
+		// S centres on the minimum, which the margin leaves wider than the rows.
+		if t.BarMargin > 0 {
+			under.Constraints.Min.X = min(under.Constraints.Min.X, content.X)
+		}
 		layout.S.Layout(under, func(gtx C) D {
 			return bar(gtx, &t.hbar, layout.Horizontal, start, start+float32(content.X)/float32(width))
 		})
@@ -167,8 +196,11 @@ func (t *Rows) bars(gtx C, style ui.ScrollbarStyle, view, content image.Point, w
 		pos := t.List.Position
 		row := pos.Length / rows
 		start := float32(pos.First*row+pos.Offset) / float32(pos.Length)
-		layout.E.Layout(gtx, func(gtx C) D {
-			return bar(gtx, &t.vbar, layout.Vertical, start, start+float32(view.Y)/float32(pos.Length))
+		beside := gtx
+		beside.Constraints.Max.Y = content.Y
+		beside.Constraints.Min.Y = min(beside.Constraints.Min.Y, content.Y)
+		layout.E.Layout(beside, func(gtx C) D {
+			return bar(gtx, &t.vbar, layout.Vertical, start, start+float32(content.Y)/float32(pos.Length))
 		})
 		if d := style.ScrollDistance(); d != 0 {
 			t.List.List.ScrollBy(d * float32(rows))

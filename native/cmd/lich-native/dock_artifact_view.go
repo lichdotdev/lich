@@ -350,7 +350,13 @@ func (t *artifactsTab) pickerList(gtx C, th *ui.Theme, v *artifactView) D {
 
 // viewBody is the open artifact, in a well of the island.
 func (t *artifactsTab) viewBody(gtx C, th *ui.Theme, root *ui.Root, v *artifactView) D {
-	return layout.Inset{Left: artifactWell, Right: artifactWell, Bottom: artifactWell}.Layout(gtx, func(gtx C) D {
+	inset := layout.Inset{Left: artifactWell, Right: artifactWell, Bottom: artifactWell}
+	// A read file reaches the island's edge, where its bar stands; it keeps
+	// that margin off what it reads.
+	if v.editor != nil {
+		inset.Right = 0
+	}
+	return inset.Layout(gtx, func(gtx C) D {
 		size := gtx.Constraints.Max
 		gtx.Constraints = layout.Exact(size)
 		if v.editor == nil {
@@ -360,7 +366,7 @@ func (t *artifactsTab) viewBody(gtx C, th *ui.Theme, root *ui.Root, v *artifactV
 		defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
 		ui.Fill(gtx, th.Surface, 0)
 		if err := t.preview(gtx, th.On(th.Surface), root, v.editor); err != nil {
-			th.PanelNotice(backend.ErrorText(err), artifactEdge).Layout(gtx)
+			layout.Inset{Right: artifactWell}.Layout(gtx, th.PanelNotice(backend.ErrorText(err), artifactEdge).Layout)
 		}
 		return D{Size: size}
 	})

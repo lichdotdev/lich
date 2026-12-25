@@ -659,9 +659,10 @@ search with no match stay a `Notice` there too.
 ### The dock's Artifacts
 
 The list (`dock_artifacts.go`): `This session` over the session's own files, then each other open session of the
-project under its provider mark and name, both lines in `Text2XS` semibold muted on the rows' text edge. A row is
-`ui.RowHeight`: the kind's glyph, the name in `TextXS` with its unread dot, the age in mono `Text2XS` faint, ending on the rows' text
-edge; under the pointer ⋯ takes its place.
+project under its provider mark and name, both lines in `Text2XS` semibold muted on the rows' text edge. The list's
+scrollbar stands in the 8dp margin at its right, never on a row, and an open Markdown or image keeps its own in the
+same place, past the well. A row is `ui.RowHeight`: the kind's glyph, the name in `TextXS` with its unread dot, the age in
+mono `Text2XS` faint, ending on the rows' text edge; under the pointer ⋯ takes its place.
 
 A click opens the file **in the dock**, over the list (`dock_artifact_view.go`). The header keeps the file tree's
 button, then `Artifacts ›`, which goes back, and the file's name with its place ("3 of 4"), which drops the list;
@@ -683,7 +684,8 @@ it is its glyph alone, the words in the tooltip; Resolve stays whole. On the Pul
 The comments waiting to go to the session are one bar at the panel's foot (`commentBatch`), on `Accent` at
 `RadiusLG`, `Space(2)` off the edges: a chevron and the count, then Clear and Send, the panel's `Primary`. A click on
 the count unfolds the comments and the note about the whole change over the bar (`ui.Collapse`), so Send never moves.
-A comment is one line, its pencil and × only under the pointer.
+A comment is one line, its pencil and × only under the pointer. While they outgrow their room the scrollbar stands in
+the bar's own padding, never on a comment.
 
 ### The Code tab's tree
 
@@ -702,6 +704,9 @@ A folder takes the color of the most urgent file inside it (conflict, then modif
 `Space(1.5)` dot in the letter's place. A deleted file and an ignored one get nothing: the tree lists only what is
 on disk and not ignored. The state comes from the git status store (`DiffStats.Changes`), never from a read of the
 tree's own.
+
+In the dock the tree keeps an 8dp margin at its right and along its bottom, whether it scrolls or not, and each
+scrollbar stands in its own; the search results stand theirs in the same right margin.
 
 The tab's search is out of sight at rest: a magnifier `IconAction` in the header's actions, before collapse and
 full screen and only on this tab, wears the `Accent` fill while the bar is open. A click on it, or the search

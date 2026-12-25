@@ -98,6 +98,7 @@ func newCodeTab(client *backend.Client, invalidate func(), comments *commentStor
 	}
 	c.tree.invalidate, c.search.invalidate = counted, counted
 	c.rows.List.Axis, c.hits.list.Axis = layout.Vertical, layout.Vertical
+	c.rows.BarMargin = botMargin
 	return c
 }
 
