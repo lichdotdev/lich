@@ -8,8 +8,8 @@
   },
   "children": {
     "count": {
-      "one": "{count} sesión",
-      "other": "{count} sesiones"
+      "one": "{count} sesión abierta",
+      "other": "{count} sesiones abiertas"
     },
     "ended": "hace {time}",
     "needYou": {
@@ -274,7 +274,7 @@
     "failed": "Ningún mensaje coincide"
   },
   "plan": {
-    "count": "{done}/{total}",
+    "count": "{done} de {total}",
     "title": "Tareas",
     "done": "{done} de {total} hechas"
   },

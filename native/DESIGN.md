@@ -1282,13 +1282,13 @@ never makes the Latest pill show.
     usage and Use reset (ghost) and Continue in (secondary), with no ×. Short of room the reset time goes to the
     row's tooltip, and only then is the title cut with "…"; a button never gives way.
   - **The tasks** (`chat_plan.go`): the task in progress behind a 14dp 3x3, in semibold `Foreground` and
-    shimmering as the live line's verb does, then "2/5" in muted `TextXS` and the chevron at the row's end; a click
+    shimmering as the live line's verb does, then "2 of 5" in muted `TextXS` and the chevron at the row's end; a click
     unfolds the task before it and the next, with a muted `TextXS` line under them counting the rest ("+2 more ·
     2 of 5 done"). The 3x3 is the sidebar's, drawn with `drawCells` at one side so a zoom keeps it whole: a block
     in `TonePass` done, with no strike, a diagonal wave in `Primary` running (110ms a step, the snake's fade and
     glide), the waiting ring still in `ToneWait` once the turn stops with it open, and faint cells pending. It
     goes when every task is done.
-  - **The sessions it opened** (`chat_children.go`): a head, chevron, "3 sessions opened" and at the right how many
+  - **The sessions it opened** (`chat_children.go`): a head, chevron, "3 sessions" and at the right how many
     need the person (`ToneWait`) and how many run. It starts folded and never unfolds by itself; what the person
     did holds while the chat is open. A row is its mark, its name, what it waits on in `ToneWait` or "model ·
     branch" muted, and its age; its tooltip says the rest. Those waiting first, then working, then the rest. A row

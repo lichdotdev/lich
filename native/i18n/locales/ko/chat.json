@@ -8,7 +8,7 @@
   },
   "children": {
     "count": {
-      "other": "세션 {count}개"
+      "other": "연 세션 {count}개"
     },
     "ended": "{time} 전",
     "needYou": {

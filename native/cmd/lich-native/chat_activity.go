@@ -10,6 +10,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -95,6 +96,11 @@ func (p *chatPane) panelLift() int { return p.trayH }
 
 // trayRow is a row of the tray, filled under the pointer or while lit.
 func trayRow(gtx C, th *ui.Theme, click *ui.Clickable, lit bool, content func(gtx C, th *ui.Theme) D) D {
+	return trayRowEnding(gtx, th, click, lit, trayRowPad, content)
+}
+
+// trayRowEnding is trayRow with end between its content and its right edge.
+func trayRowEnding(gtx C, th *ui.Theme, click *ui.Clickable, lit bool, end unit.Dp, content func(gtx C, th *ui.Theme) D) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return click.Layout(gtx, func(gtx C) D {
 		on := th
@@ -108,7 +114,7 @@ func trayRow(gtx C, th *ui.Theme, click *ui.Clickable, lit bool, content func(gt
 			},
 			func(gtx C) D {
 				gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
-				return layout.Inset{Left: trayRowPad, Right: trayRowPad}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Left: trayRowPad, Right: end}.Layout(gtx, func(gtx C) D {
 					gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
 					return layout.W.Layout(gtx, func(gtx C) D {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X

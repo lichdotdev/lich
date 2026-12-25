@@ -1,12 +1,15 @@
 package main
 
 import (
+	"image"
 	"testing"
 	"time"
 
 	"gioui.org/io/key"
+	"gioui.org/io/semantic"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -79,5 +82,31 @@ func TestTheSlashListOpensOverTheTray(t *testing.T) {
 	// a label's bounds run to its constraints: a row is what it takes
 	if list.Min.Y+int(ui.RowHeight) > tray.Min.Y {
 		t.Errorf("the list at %v covers the tray's head at %v", list, tray)
+	}
+}
+
+// The task's line is a row of the tray, as tall as every other.
+func TestTheTasksLineIsARowOfTheTray(t *testing.T) {
+	r := planFrames(t, planItems(1, fivePlan...))
+	at := labelBox(t, r, "Accepting +hh:mm and Z").Min.Add(image.Pt(2, 2))
+	row, ok := r.smallestClickAt(at)
+	if !ok || row.Dy() != int(ui.RowHeight) {
+		t.Errorf("the task's line is %v, want %dpx tall", row, int(ui.RowHeight))
+	}
+}
+
+// The × of a failed shell stands in the column of the limit's ×.
+func TestTheTraysCrossesShareOneColumn(t *testing.T) {
+	u, r, _ := limitFrames(t, claudePlan(85, time.Hour))
+	u.model.chat.setShells("s1", []backend.ChatShell{{ID: "b1", Command: "go test ./...", State: api.ShellFailed, Started: 1, Ended: 4000}})
+	r.frames(3)
+	var rights []int
+	for _, n := range r.nodes() {
+		if n.Desc.Class == semantic.Button && n.Desc.Label == "" && n.Desc.Bounds.Dx() == int(ui.Space(6)) && n.Desc.Bounds.Min.X > r.size.X/2 {
+			rights = append(rights, n.Desc.Bounds.Max.X)
+		}
+	}
+	if len(rights) != 2 || rights[0] != rights[1] {
+		t.Errorf("the ×s end at %v, want both in one column:\n%s", rights, r.drawn())
 	}
 }

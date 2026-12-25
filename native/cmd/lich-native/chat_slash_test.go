@@ -306,3 +306,19 @@ func TestTheSlashListFitsOverTheStartScreensComposer(t *testing.T) {
 		t.Errorf("the list's first row at y=%d, above the pane", top)
 	}
 }
+
+// A command's arguments stay in the name's column: the description still has
+// its own, on the name's line.
+func TestACommandWithArgumentsKeepsItsDescription(t *testing.T) {
+	_, r, _, p := slashFrames(t)
+	typeIn(r, p, "/")
+	r.settle(t)
+	name, hinted := labelBox(t, r, "/review"), labelBox(t, r, "Review a pull request")
+	bare := labelBox(t, r, "Compact the conversation")
+	if hinted.Min.X != bare.Min.X || hinted.Dx() < 100 {
+		t.Errorf("the description after the arguments stands at %v, the others at %v", hinted, bare)
+	}
+	if off := (name.Min.Y + name.Max.Y) - (hinted.Min.Y + hinted.Max.Y); off < -4 || off > 4 {
+		t.Errorf("the name %v and the description %v are not on one line", name, hinted)
+	}
+}

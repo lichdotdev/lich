@@ -8,10 +8,10 @@
   },
   "children": {
     "count": {
-      "one": "{count} сессия",
-      "few": "{count} сессии",
-      "many": "{count} сессий",
-      "other": "{count} сессии"
+      "one": "Открыта {count} сессия",
+      "few": "Открыты {count} сессии",
+      "many": "Открыто {count} сессий",
+      "other": "Открыто {count} сессии"
     },
     "ended": "{time} назад",
     "needYou": {
@@ -316,7 +316,7 @@
     "failed": "Нет подходящих сообщений"
   },
   "plan": {
-    "count": "{done}/{total}",
+    "count": "{done} из {total}",
     "title": "Задачи",
     "done": "выполнено {done} из {total}"
   },

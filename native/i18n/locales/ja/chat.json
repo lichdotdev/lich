@@ -8,7 +8,7 @@
   },
   "children": {
     "count": {
-      "other": "{count} セッション"
+      "other": "開いたセッション {count} 件"
     },
     "ended": "{time}前",
     "needYou": {

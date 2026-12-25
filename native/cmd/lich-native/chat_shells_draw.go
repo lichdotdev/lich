@@ -52,7 +52,12 @@ func (u *window) composerShell(gtx C, th *ui.Theme, p *chatPane, s backend.ChatS
 	out := b.outOf(s.ID).text
 	b.mu.Unlock()
 	line := func(gtx C) D {
-		return trayRow(gtx, th, &r.click, false, func(gtx C, th *ui.Theme) D { return u.shellLineOf(gtx, th, r, s, out, open) })
+		end := trayRowPad
+		if s.State == api.ShellFailed {
+			// its × stands in the column of the limit's and the queue's
+			end = trayPad / 2
+		}
+		return trayRowEnding(gtx, th, &r.click, false, end, func(gtx C, th *ui.Theme) D { return u.shellLineOf(gtx, th, r, s, out, open) })
 	}
 	if !open {
 		return line(gtx)

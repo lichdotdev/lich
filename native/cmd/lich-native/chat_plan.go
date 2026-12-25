@@ -160,7 +160,9 @@ func (u *window) planView(gtx C, th *ui.Theme, p *chatPane, id string, working b
 // it, one done muted and one pending in the foreground.
 func chatPlanTask(gtx C, th *ui.Theme, e api.ChatPlanEntry, current, working bool) D {
 	if current {
-		return chatPlanRow(gtx, th, e, working, nil)
+		return layout.Inset{Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+			return chatPlanRow(gtx, th, e, working, nil)
+		})
 	}
 	label := th.Text(ui.TextSM, planWords(e)).Truncated()
 	if e.Status == api.PlanCompleted {
@@ -193,25 +195,23 @@ func chatPlanRow(gtx C, th *ui.Theme, e api.ChatPlanEntry, working bool, tail la
 	if working {
 		label = label.Shimmer()
 	}
-	return layout.Inset{Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return planGlyph(gtx, th, e, working) }),
-			ui.Gap(2),
-			layout.Flexed(1, func(gtx C) D {
-				// the tail stands at the row's end
-				if tail == nil {
-					gtx.Constraints.Min.X = 0
-				}
-				return label.Layout(gtx)
-			}),
-			layout.Rigid(func(gtx C) D {
-				if tail == nil {
-					return D{}
-				}
-				return layout.Inset{Left: ui.Space(2)}.Layout(gtx, tail)
-			}),
-		)
-	})
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return planGlyph(gtx, th, e, working) }),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D {
+			// the tail stands at the row's end
+			if tail == nil {
+				gtx.Constraints.Min.X = 0
+			}
+			return label.Layout(gtx)
+		}),
+		layout.Rigid(func(gtx C) D {
+			if tail == nil {
+				return D{}
+			}
+			return layout.Inset{Left: ui.Space(2)}.Layout(gtx, tail)
+		}),
+	)
 }
 
 // planGlyph is a task's 3x3: a block in TonePass done, the wave in Primary

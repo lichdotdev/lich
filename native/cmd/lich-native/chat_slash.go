@@ -297,20 +297,23 @@ func listHead(th *ui.Theme, title string) layout.Widget {
 // slashRow is one command on two columns: its name in medium with its
 // arguments muted, and its description muted.
 func slashRow(gtx C, th *ui.Theme, c backend.ChatCommand) D {
+	column := gtx.Dp(slashNameW)
 	name := func(gtx C) D {
+		full := gtx.Constraints.Max.X
+		gtx.Constraints.Min = image.Point{}
 		row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, c.Text).Weight(font.Medium).Layout)}
 		if c.Hint != "" {
-			row = append(row, ui.Gap(1.5), layout.Flexed(1, th.Text(ui.TextXS, c.Hint).Muted().Truncated().Layout))
+			row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Max.X = max(column-(full-gtx.Constraints.Max.X), 0)
+				return th.Text(ui.TextXS, c.Hint).Muted().Truncated().Layout(gtx)
+			}))
 		}
 		d := layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
-		d.Size.X = max(d.Size.X, gtx.Dp(slashNameW))
+		d.Size.X = max(d.Size.X, column)
 		return d
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Min.X = 0
-			return name(gtx)
-		}),
+		layout.Rigid(name),
 		ui.Gap(2),
 		layout.Flexed(1, th.Text(ui.TextXS, cleanLine(c.Description)).Muted().Truncated().Layout),
 	)

@@ -8,8 +8,8 @@
   },
   "children": {
     "count": {
-      "one": "{count} session",
-      "other": "{count} sessions"
+      "one": "{count} session opened",
+      "other": "{count} sessions opened"
     },
     "ended": "{time} ago",
     "needYou": {
@@ -274,7 +274,7 @@
     "failed": "No message matches"
   },
   "plan": {
-    "count": "{done}/{total}",
+    "count": "{done} of {total}",
     "title": "Tasks",
     "done": "{done} of {total} done"
   },
