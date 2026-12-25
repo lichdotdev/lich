@@ -71,7 +71,8 @@
     "addToBatch": "バッチに追加",
     "addToReview": "レビューに追加",
     "sessionPlaceholder": "ここをどう変えますか？ほかのコメントとまとめてセッションに送られます。",
-    "reviewPlaceholder": "コメントを入力してください。レビューを送信すると一緒に投稿されます。"
+    "reviewPlaceholder": "コメントを入力してください。レビューを送信すると一緒に投稿されます。",
+    "notSent": "未送信"
   },
   "dockReviewBody": {
     "split": "分割",

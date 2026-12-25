@@ -7,11 +7,12 @@ package main
 import (
 	"cmp"
 	"context"
-	"image/color"
+	"image"
 	"path"
 	"slices"
 	"strings"
 
+	"gioui.org/font"
 	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -19,9 +20,12 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// mergeStripTint is how much of its tone the strip mixes into the background,
-// the tint DESIGN.md gives an added or removed row.
+// mergeStripTint is how much of its tone the strip mixes into the background
+// while it asks before aborting.
 const mergeStripTint = 0.12
+
+// mergeDot is the side of the dot before the merge's name.
+var mergeDot = ui.Space(1.5)
 
 type mergeStrip struct {
 	commit, abort, keep, confirm ui.Clickable
@@ -45,18 +49,25 @@ func conflictsFirst(order, conflicted []string) {
 	changeOrder(order, func(p string) string { return p }, func(p string) bool { return slices.Contains(conflicted, p) })
 }
 
-// changeOrder is the order the Changes list and its diff share: the conflicted
-// files first, then under their folders, the root's first, keeping git's order
-// within each.
+// changeOrder is the order the Changes list and its diff share: the folders
+// holding a conflict first, then the rest, the root's before the others, and in
+// each folder the conflicted files before the files in git's order.
 func changeOrder[T any](files []T, pathOf func(T) string, conflicted func(T) bool) {
-	rank := func(f T) int {
+	held := map[string]bool{}
+	for _, f := range files {
 		if conflicted(f) {
+			held[path.Dir(pathOf(f))] = true
+		}
+	}
+	first := func(is bool) int {
+		if is {
 			return 0
 		}
 		return 1
 	}
 	slices.SortStableFunc(files, func(a, b T) int {
-		return cmp.Or(rank(a)-rank(b), strings.Compare(path.Dir(pathOf(a)), path.Dir(pathOf(b))))
+		da, db := path.Dir(pathOf(a)), path.Dir(pathOf(b))
+		return cmp.Or(first(held[da])-first(held[db]), strings.Compare(da, db), first(conflicted(a))-first(conflicted(b)))
 	})
 }
 
@@ -92,32 +103,33 @@ func (p *reviewPanel) layoutMerge(gtx C, th *ui.Theme) D {
 		m.asking = false
 		p.endMerge(false)
 	}
-	tone := th.ToneWait
-	switch {
-	case m.asking:
-		tone = th.Destructive
-	case left == 0:
-		tone = th.TonePass
-	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	fill := ui.MixOKLab(th.Background, tone, mergeStripTint)
-	if tone == th.ToneWait {
-		fill = th.On(th.Background).ConflictFill(mergeStripTint)
-		tone = th.Ink(tone)
+	fill := th.Card
+	if m.asking {
+		fill = ui.MixOKLab(th.Background, th.Destructive, mergeStripTint)
 	}
-	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, fill, 0) },
-		func(gtx C) D {
-			return layout.Inset{Left: ui.Space(3), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, p.mergeRow(gtx, th, tone, left)...)
+	on := th.On(fill)
+	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusLG) },
+			func(gtx C) D {
+				return layout.Inset{Left: ui.Space(3), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, p.mergeRow(gtx, on, left)...)
+				})
 			})
-		})
+	})
+}
+
+// layoutStrip is the merge's strip over the whole of Changes, list and diff.
+func (p *reviewPanel) layoutStrip(gtx C, th *ui.Theme, in dockInput) D {
+	p.git, p.target = in.git, in.checkout
+	return p.layoutMerge(gtx, th)
 }
 
 // mergeRow is the strip's content: the buttons go under the text where the two
 // do not fit on one line, or the text is squeezed into pieces of words.
-func (p *reviewPanel) mergeRow(gtx C, th *ui.Theme, tone color.NRGBA, left int) []layout.FlexChild {
-	text, buttons := p.mergeSides(th, tone, left)
+func (p *reviewPanel) mergeRow(gtx C, th *ui.Theme, left int) []layout.FlexChild {
+	text, buttons := p.mergeSides(th, left)
 	if naturalWidth(gtx, text)+gtx.Dp(ui.Space(2))+naturalWidth(gtx, buttons) <= gtx.Constraints.Max.X {
 		return []layout.FlexChild{layout.Flexed(1, text), ui.Gap(2), layout.Rigid(buttons)}
 	}
@@ -134,7 +146,7 @@ func (p *reviewPanel) mergeRow(gtx C, th *ui.Theme, tone color.NRGBA, left int) 
 
 // mergeSides is what the strip says and its two buttons: the merge in
 // progress, or the question before aborting it.
-func (p *reviewPanel) mergeSides(th *ui.Theme, tone color.NRGBA, left int) (text, buttons layout.Widget) {
+func (p *reviewPanel) mergeSides(th *ui.Theme, left int) (text, buttons layout.Widget) {
 	m := &p.merge
 	row := func(first, second layout.Widget) layout.Widget {
 		return func(gtx C) D {
@@ -147,25 +159,50 @@ func (p *reviewPanel) mergeSides(th *ui.Theme, tone color.NRGBA, left int) (text
 		keep := th.Button(&m.keep, i18n.T("git.merge.keep"))
 		keep.Size, keep.Variant = ui.SizeSM, ui.VariantGhost
 		text = ui.Stack(0.5,
-			para(th.Text(ui.TextSM, i18n.T("git.merge.abortAsk")).In(tone)).Layout,
+			para(th.Text(ui.TextSM, i18n.T("git.merge.abortAsk")).In(th.Ink(th.Destructive))).Layout,
 			th.Text(ui.TextXS, "git merge --abort").Muted().Mono().Layout,
 		)
 		return text, row(keep.Layout, abort.Layout)
 	}
 	commit := th.Button(&m.commit, i18n.T("git.merge.commit"))
 	commit.Size, commit.Disabled = ui.SizeSM, left > 0
-	if left > 0 {
-		commit.Variant = ui.VariantOutline
-	}
 	abort := th.Button(&m.abort, i18n.T("git.merge.abort"))
 	abort.Size, abort.Variant = ui.SizeSM, ui.VariantGhost
 	blocked := ""
 	if left > 0 {
 		blocked = i18n.T("git.merge.commitBlocked")
 	}
-	return para(th.Text(ui.TextSM, mergingText(p.git)).In(tone)).Layout, row(abort.Layout, func(gtx C) D {
+	return p.mergeTitle(th, left), row(abort.Layout, func(gtx C) D {
 		return th.Tooltip(p.root, &m.commitTip, blocked).Layout(gtx, commit.Layout)
 	})
+}
+
+// mergeTitle is a dot, the merge in progress and how many files still keep it
+// from being committed.
+func (p *reviewPanel) mergeTitle(th *ui.Theme, left int) layout.Widget {
+	tone := th.ToneWait
+	if left == 0 {
+		tone = th.TonePass
+	}
+	name := para(th.Text(ui.TextXS, mergingText(p.git)).Weight(font.SemiBold))
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				side := gtx.Dp(mergeDot)
+				gtx.Constraints = layout.Exact(image.Pt(side, side))
+				return ui.Fill(gtx, tone, mergeDot/2)
+			}),
+			ui.Gap(2),
+			layout.Flexed(1, func(gtx C) D {
+				gtx.Constraints.Min.X = 0
+				if left == 0 {
+					return name.Layout(gtx)
+				}
+				return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(0.5)}.Layout(gtx, ui.WrapItem(name.Layout),
+					ui.WrapItem(th.Text(ui.TextXS, i18n.T("git.merge.conflicts", i18n.Args{"count": left})).In(th.Ink(th.ToneWait)).Layout))
+			}),
+		)
+	}
 }
 
 // endMerge commits the merge, or aborts it.
@@ -209,17 +246,17 @@ func (p *reviewPanel) markResolved(rel string) {
 // its glyph says them in a tooltip.
 func (c *fileCard) conflictActions(gtx C, th *ui.Theme, p *reviewPanel) []layout.FlexChild {
 	said := i18n.T("git.merge.inConflict")
-	state := th.Text(ui.TextXS, said).In(th.ToneWait)
+	state := th.Text(ui.TextXS, said).In(th.Ink(th.ToneWait))
 	label := i18n.T("git.merge.markResolved")
 	if hasConflictMarkers(c.gitText) {
 		label = i18n.T("git.resolve.open")
 	}
 	act := th.Button(&c.resolve, label)
-	act.Size, act.Variant = ui.SizeXS, ui.VariantOutline
+	act.Size = ui.SizeXS
 	actions := func(state layout.Widget) []layout.FlexChild {
 		return []layout.FlexChild{ui.Gap(2), layout.Rigid(state), ui.Gap(2), layout.Rigid(act.Layout)}
 	}
-	whole := actions(func(gtx C) D { return ui.IconLine(gtx, icConflict, state.Color, layout.Rigid(state.Layout)) })
+	whole := actions(state.Layout)
 	// Attach counts whether or not it is there, or the words would come and go
 	// with the pointer.
 	taken := gtx.Dp(ui.Space(2)) + gtx.Dp(ui.Space(2)+ui.IconActionSize)

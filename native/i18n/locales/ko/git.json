@@ -154,11 +154,15 @@
     "readPart": "{total}줄 중 처음 {read}줄을 읽었습니다",
     "writeFailed": "메시지를 작성할 수 없습니다: {error}",
     "readFailed": "변경을 읽을 수 없습니다: {error}",
-    "all": "모두",
-    "allFiles": "모든 파일 선택",
+    "allFiles": "모든 파일",
     "commitFiles": {
       "other": "파일 {count}개 커밋"
-    }
+    },
+    "newFile": "새 파일",
+    "deletedFile": "삭제됨",
+    "renamedFile": "이름 변경됨",
+    "files": "파일",
+    "fileOf": "{total}개 중 {n}번째"
   },
   "sync": {
     "publish": "게시",

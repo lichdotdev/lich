@@ -1,8 +1,6 @@
 package main
 
 import (
-	"image"
-
 	"gioui.org/layout"
 	"gioui.org/unit"
 
@@ -72,17 +70,11 @@ func (p *reviewPanel) scrollArea(gtx C, th *ui.Theme, count int, item layout.Lis
 	p.heights.reset(heightsKey{width: gtx.Constraints.Max.X, split: p.split, hiding: p.hiding,
 		bulk: p.bulk, family: p.family, size: p.size}, count)
 	bar := th.ScrollArea(&p.list).ScrollbarStyle
-	barWidth := gtx.Dp(bar.Width())
-	// On Pulls the cards end a gutter off the island, under the header's
-	// buttons, and the bar lies over that gutter instead of taking a lane.
-	if p.pr != nil {
-		barWidth = 0
-	}
-	inner := gtx
-	inner.Constraints.Max.X = max(inner.Constraints.Max.X-barWidth, 0)
-	inner.Constraints.Min.X = max(inner.Constraints.Min.X-barWidth, 0)
+	// The bar stands in the margin right of the cards, never on them, and
+	// takes no lane of its own.
+	bar.Track.MinorPadding = (botMargin - bar.Indicator.MinorWidth) / 2
 	p.viewport = gtx.Constraints.Max.Y
-	dims := p.list.List.Layout(inner, count, func(gtx C, i int) D {
+	dims := p.list.List.Layout(gtx, count, func(gtx C, i int) D {
 		p.laying = i
 		dims := item(gtx, i)
 		p.heights.px[i] = dims.Size.Y
@@ -90,7 +82,7 @@ func (p *reviewPanel) scrollArea(gtx C, th *ui.Theme, count int, item layout.Lis
 	})
 	pos := p.list.Position
 	start, end, total := scrollSpan(p.heights.px, pos.First, pos.Offset, dims.Size.Y)
-	gtx.Constraints.Min = image.Pt(dims.Size.X+barWidth, dims.Size.Y)
+	gtx.Constraints.Min = dims.Size
 	layout.E.Layout(gtx, func(gtx C) D { return bar.Layout(gtx, layout.Vertical, start, end) })
 	if d := bar.ScrollDistance(); d != 0 {
 		p.list.Position.Offset += int(d * float32(total))

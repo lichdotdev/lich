@@ -27,7 +27,6 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 const (
@@ -45,8 +44,6 @@ const gitColumnGap = gutter
 
 // gitBranchMax is how much of the branch's name the header shows.
 var gitBranchMax = unit.Dp(280)
-
-var icGitCrumb = icons.Lucide("chevron-right")
 
 // gitTab is the panel's tab, the index the strip keeps.
 type gitTab int
@@ -75,6 +72,8 @@ func (c *gitColumn) width(gtx C, room unit.Dp) (px int, released bool) {
 // reviewTab is the Review as the Changes tab holds it:
 //
 //	layoutBody(gtx, th, in)  the diff of every changed file
+//	layoutStrip(gtx, th, in) the merge in progress, over list and diff
+//	reading()                which file the diff's top stands in, of how many
 //	layoutActions(gtx, th)   split or unified, collapse all, for the header
 //	reveal(path)             bring path's card up, open
 //	hidden()                 off screen: stop polling
@@ -82,7 +81,9 @@ func (c *gitColumn) width(gtx C, room unit.Dp) (px int, released bool) {
 //	resolverShown(in)        a conflict is open over the screen
 type reviewTab interface {
 	layoutBody(gtx C, th *ui.Theme, in dockInput) error
+	layoutStrip(gtx C, th *ui.Theme, in dockInput) D
 	layoutActions(gtx C, th *ui.Theme) D
+	reading() (at, total int)
 	reveal(path string)
 	hidden()
 	holdsKeys(gtx C) bool
@@ -146,6 +147,10 @@ type gitPanel struct {
 	// changesCol is the files of Changes; logCol the log once a commit is open
 	// beside it.
 	changesCol, logCol gitColumn
+	// single is an island that holds the files or their diffs, not both, and
+	// diffOpen which of them it is on then.
+	single, diffOpen bool
+	filesBack        ui.Clickable
 
 	tabs                  ui.TabsState
 	filter                gitLogFilter
@@ -179,7 +184,7 @@ type gitPanel struct {
 func newGitPanel(ctx context.Context, client *backend.Client, root *ui.Root, invalidate func(), notify func(ui.Toast), family string, size unit.Sp) *gitPanel {
 	g := &gitPanel{root: root, family: family, size: size,
 		notify: notify, invalidate: invalidate,
-		changesCol: gitColumn{key: gitChangesWidthKey, rem: 21.25, minRem: 14, maxRem: 40, resize: ui.ResizeHandle{Edge: ui.PanelEdgeRight}},
+		changesCol: gitColumn{key: gitChangesWidthKey, rem: 19.5, minRem: 14, maxRem: 40, resize: ui.ResizeHandle{Edge: ui.PanelEdgeRight}},
 		logCol:     gitColumn{key: gitLogWidthKey, rem: 31.25, minRem: 16, maxRem: 60, resize: ui.ResizeHandle{Edge: ui.PanelEdgeRight}},
 		store:      &gitStore{ctx: ctx, client: client, invalidate: invalidate},
 		rows:       map[string]*gitRowState{},
@@ -233,6 +238,10 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 		g.path, g.selected = in.path, ""
 		g.filter.ref, g.filterRef = "", ""
 		g.detail.closeFile()
+		g.diffOpen = false
+		// Drops a file picked and not yet loaded, which the new checkout may
+		// also have.
+		g.hideReview()
 	}
 	g.applyTyped(gtx)
 	g.store.follow(in.path, g.filter)
@@ -240,6 +249,7 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	g.openOnWork(in)
 
 	size := gtx.Constraints.Max
+	g.single = size.X < gtx.Dp(pullsSingleWidth)
 	gtx.Constraints = layout.Exact(size)
 	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
 	ui.Fill(gtx, th.Sidebar, 0)
@@ -289,19 +299,21 @@ func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput
 	return th.ScreenHeader(gtx, "",
 		layout.Rigid(func(gtx C) D { return g.backButton(gtx, th, in.back) }),
 		ui.Gap(2),
-		layout.Rigid(func(gtx C) D { return icGitCrumb.Layout(gtx, ui.Space(3), th.Faint()) }),
-		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return g.tabStrip(gtx, th, in) }),
-		layout.Flexed(1, func(gtx C) D {
-			return layout.E.Layout(gtx, func(gtx C) D { return g.branchButton(gtx, th, view, in) })
-		}),
-		ui.Gap(2),
+		ui.FlexSpace(),
 		layout.Rigid(func(gtx C) D {
-			if g.tab() != gitTabChanges || in.cur.Files == 0 || g.review == nil {
+			if g.single || g.tab() != gitTabChanges || in.cur.Files == 0 || g.review == nil {
 				return D{}
 			}
 			return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return g.review.layoutActions(gtx, th) })
 		}),
+		layout.Rigid(func(gtx C) D {
+			if g.single {
+				return D{}
+			}
+			return g.branchButton(gtx, th, view, in)
+		}),
+		ui.Gap(2),
 		layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
 	)
 }
@@ -340,7 +352,7 @@ func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) 
 	if g.selected == "" {
 		return g.history(gtx, th, view)
 	}
-	return g.columns(gtx, &g.logCol,
+	return g.columns(gtx, &g.logCol, gtx.Dp(gitColumnGap),
 		func(gtx C) D { return g.history(gtx, th, view) },
 		func(gtx C) D {
 			return layout.Inset{Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
@@ -353,23 +365,26 @@ func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) 
 		})
 }
 
-// columns lays left, as wide as it was dragged, and right, a gap apart with
-// no rule; the handle takes the gap.
-func (g *gitPanel) columns(gtx C, c *gitColumn, left, right layout.Widget) D {
+// columns lays left, as wide as it was dragged, and right, space apart with
+// no rule; the handle is a gutter's width past left.
+func (g *gitPanel) columns(gtx C, c *gitColumn, space int, left, right layout.Widget) D {
 	size := gtx.Constraints.Max
 	width, released := c.width(gtx, gtx.Metric.PxToDp(size.X)-unit.Dp(gitDiffFloorRem*remDp))
 	if released {
 		g.saveColumn(*c)
 	}
-	gap := gtx.Dp(gitColumnGap)
+	func() {
+		defer op.Offset(image.Pt(width+space, 0)).Push(gtx.Ops).Pop()
+		pane := gtx
+		pane.Constraints = layout.Exact(image.Pt(max(size.X-width-space, 0), size.Y))
+		defer clip.Rect{Max: pane.Constraints.Max}.Push(gtx.Ops).Pop()
+		right(pane)
+	}()
+	// Left is drawn last: its scrollbar stands past its rows.
 	pane := gtx
 	pane.Constraints = layout.Exact(image.Pt(width, size.Y))
 	left(pane)
-	c.resize.LayoutGap(pane, gap)
-	defer op.Offset(image.Pt(width+gap, 0)).Push(gtx.Ops).Pop()
-	pane.Constraints = layout.Exact(image.Pt(max(size.X-width-gap, 0), size.Y))
-	defer clip.Rect{Max: pane.Constraints.Max}.Push(gtx.Ops).Pop()
-	right(pane)
+	c.resize.LayoutGap(pane, gtx.Dp(gitColumnGap))
 	return D{Size: size}
 }
 

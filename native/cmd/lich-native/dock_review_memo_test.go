@@ -36,6 +36,7 @@ func reviewRig(t *testing.T, in footerInput) (*reviewPanel, *frameRig, *sidebarB
 					layout.E.Layout(gtx, func(gtx C) D { return review.layoutActions(gtx, th) })
 					return D{Size: gtx.Constraints.Max}
 				}),
+				layout.Rigid(func(gtx C) D { return review.layoutStrip(gtx, th, read) }),
 				layout.Flexed(1, func(gtx C) D {
 					gtx.Constraints.Min = gtx.Constraints.Max
 					if err := review.layoutBody(gtx, th, read); err != nil {

@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Changes shows each file in a block of its own, and a comment stays under its line until you send it.** The first row of the list checks every file, and a narrow window shows the files or their diffs one at a time.
 - **Bots wear a flame with eyes instead of a robot.** It marks them on the app rail, the dock's Bot tab, New and a session's menu; a subagent keeps the robot.
 - **Quiet text is easier to read.** Times, counts and folder paths are brighter in lich's own dark and light themes, and a switch that is off no longer outshines one that is on.
 - **An error stays on screen until you close it.** It has a × at its top right, the same failure updates it instead of stacking another, and pointing at a pile shows every error that fits.

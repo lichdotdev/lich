@@ -81,11 +81,15 @@ type reviewPanel struct {
 	// resolveNext is a conflicted file to open in the resolver on the next
 	// layout, once target is the checkout it belongs to.
 	resolveNext string
-	checkout    string
-	inject      func(string) bool
-	submit      func(api.RequestOptions, func(error)) bool
-	shown       *diffRead
-	splitOK     bool
+	// wanted is a revealed file no read has answered yet: on a narrow island
+	// the diffs load only after the pick, over cards that may be missing or
+	// another checkout's.
+	wanted   string
+	checkout string
+	inject   func(string) bool
+	submit   func(api.RequestOptions, func(error)) bool
+	shown    *diffRead
+	splitOK  bool
 	// git is the checkout's status from the window's store: the merge in
 	// progress, and which files are conflicted.
 	git   backend.DiffStats
@@ -195,6 +199,7 @@ func newReviewPanel(client *backend.Client, root *ui.Root, comments *commentStor
 func (p *reviewPanel) hidden() {
 	p.feed.close()
 	p.memo.Drop()
+	p.wanted = ""
 }
 
 // holdsKeys keeps the terminal off the note field and any open composer. The
@@ -244,7 +249,7 @@ func (p *reviewPanel) composing() bool {
 // layoutBody is the panel under the dock's header: the checkout's
 // working-tree diff, and the comment batch at its foot.
 func (p *reviewPanel) layoutBody(gtx C, th *ui.Theme, in dockInput) error {
-	p.th, p.code, p.target, p.checkout = th, in.code, in.checkout, in.checkout
+	p.th, p.code, p.target, p.checkout = th.On(th.Background), in.code, in.checkout, in.checkout
 	p.git = in.git
 	p.takeResolvers()
 	if rel := p.resolveNext; rel != "" {
@@ -255,6 +260,7 @@ func (p *reviewPanel) layoutBody(gtx C, th *ui.Theme, in dockInput) error {
 	p.inject, p.submit = in.inject, in.submit
 	p.feed.follow(in.checkout)
 	p.takeRead(in.checkout, p.feed.latest())
+	p.takeReveal()
 	p.takeAnswers()
 	var err error
 	key := ui.MemoKey{Constraints: gtx.Constraints, Theme: th.Generation(), Version: p.memoVersion(in)}
@@ -274,13 +280,19 @@ type reviewLook struct {
 	checkout, branch, merging string
 	conflicted                string
 	code                      godemirror.Theme
+	comments                  int
 }
 
 var reviewLookSeed = maphash.MakeSeed()
 
 func (p *reviewPanel) memoVersion(in dockInput) uint64 {
+	rev := 0
+	if p.comments != nil {
+		rev = p.comments.rev
+	}
 	return maphash.Comparable(reviewLookSeed, reviewLook{
-		version: p.version.Load(), checkout: in.checkout, branch: in.git.Branch, merging: in.git.Merging,
+		comments: rev,
+		version:  p.version.Load(), checkout: in.checkout, branch: in.git.Branch, merging: in.git.Merging,
 		conflicted: strings.Join(in.git.Conflicted, "\x00"), code: in.code,
 	})
 }
@@ -305,7 +317,6 @@ func (p *reviewPanel) bodyWithBatch(gtx C, th *ui.Theme) error {
 		return nil
 	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return p.layoutMerge(gtx, th) }),
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			p.panelBody(gtx, th)
@@ -359,7 +370,13 @@ func (p *reviewPanel) cellHeight(gtx C) int {
 	if _, err := p.cells.SetSize(float64(gtx.Sp(p.size))); err != nil {
 		log.Printf("review: %v", err)
 	}
-	return p.cells.CellH()
+	return max(p.cells.CellH(), gtx.Sp(diffLineHeight))
+}
+
+// reading is the file the diff's top stands in, counted from 1, and how many
+// there are.
+func (p *reviewPanel) reading() (at, total int) {
+	return min(p.list.Position.First+1, len(p.order)), len(p.order)
 }
 
 // reveal opens path's card and brings it to the top: the file picked in the
@@ -368,11 +385,26 @@ func (p *reviewPanel) reveal(path string) {
 	if p.resolving != path {
 		p.resolving = ""
 	}
+	p.wanted = path
+	p.showCard(path)
+	p.version.Add(1)
+}
+
+// takeReveal brings the revealed file up again over the checkout's own read,
+// and ends the request: no later read moves the list.
+func (p *reviewPanel) takeReveal() {
+	if p.wanted == "" || p.shown == nil {
+		return
+	}
+	p.showCard(p.wanted)
+	p.wanted = ""
+}
+
+func (p *reviewPanel) showCard(path string) {
 	if c, ok := p.cards[path]; ok {
 		c.open, c.bulkSeen = true, p.bulk
 		p.scrollToFile(path)
 	}
-	p.version.Add(1)
 }
 
 // scrollToFile brings path's card to the top of the list.

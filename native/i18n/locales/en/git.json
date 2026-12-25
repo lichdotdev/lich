@@ -158,12 +158,16 @@
     "readPart": "Read the first {read} lines of {total}",
     "writeFailed": "Couldn't write the message: {error}",
     "readFailed": "Couldn't read the changes: {error}",
-    "all": "All",
-    "allFiles": "Check every file",
+    "allFiles": "All files",
     "commitFiles": {
       "one": "Commit {count} file",
       "other": "Commit {count} files"
-    }
+    },
+    "newFile": "New",
+    "deletedFile": "Deleted",
+    "renamedFile": "Renamed",
+    "files": "Files",
+    "fileOf": "{n} of {total}"
   },
   "sync": {
     "publish": "Publish",

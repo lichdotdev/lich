@@ -69,7 +69,8 @@
     "addToBatch": "묶음에 추가",
     "addToReview": "리뷰에 추가",
     "sessionPlaceholder": "여기서 무엇을 바꿔야 하나요? 다른 코멘트와 함께 세션에 보냅니다.",
-    "reviewPlaceholder": "코멘트를 남기세요. 리뷰를 제출할 때 함께 보냅니다."
+    "reviewPlaceholder": "코멘트를 남기세요. 리뷰를 제출할 때 함께 보냅니다.",
+    "notSent": "아직 보내지 않음"
   },
   "dockReviewBody": {
     "split": "분할",
