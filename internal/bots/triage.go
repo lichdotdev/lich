@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/prompt"
@@ -40,37 +41,41 @@ func (s *Service) SetAsker(a Asker) {
 	s.asker = a
 }
 
-// triageRound starts r in channel c once the triage has taken out the
-// untagged members it says stay quiet. The person's messages are triaged one
-// at a time, in order, so a later round never starts before an earlier one.
-func (s *Service) triageRound(c api.Channel, r round) {
+// triageRound starts r once the triage has taken out the untagged members it
+// says stay quiet. The person's messages are triaged one at a time, in order,
+// so a later round never starts before an earlier one.
+func (s *Service) triageRound(r round) {
+	id := r.channel.ID
 	s.mu.Lock()
-	queue, running := s.triages[c.ID]
+	queue, running := s.triages[id]
 	if !running && (s.asker == nil || len(untagged(r)) == 0) {
 		s.mu.Unlock()
-		s.startRound(c, r)
+		s.startRound(r)
 		return
 	}
-	s.triages[c.ID] = append(queue, r)
+	s.triages[id] = append(queue, r)
 	s.mu.Unlock()
 	if !running {
-		s.delivering.Go(func() { s.runTriages(c) })
+		s.delivering.Go(func() { s.runTriages(id) })
 	}
 }
 
-func (s *Service) runTriages(c api.Channel) {
+// runTriages takes a round off the queue only once it started: heldAddressed
+// reads there whom a triage still running holds.
+func (s *Service) runTriages(channelID string) {
 	for {
 		s.mu.Lock()
-		queue := s.triages[c.ID]
+		queue := s.triages[channelID]
 		if len(queue) == 0 {
-			delete(s.triages, c.ID)
+			delete(s.triages, channelID)
 			s.mu.Unlock()
 			return
 		}
-		r := queue[0]
-		s.triages[c.ID] = queue[1:]
 		s.mu.Unlock()
-		s.startRound(c, s.triage(c, r))
+		s.startRound(s.triage(queue[0]))
+		s.mu.Lock()
+		s.triages[channelID] = s.triages[channelID][1:]
+		s.mu.Unlock()
 	}
 }
 
@@ -81,11 +86,11 @@ func untagged(r round) []string {
 
 // triage is r without the untagged members the model says stay quiet. On
 // any doubt (no asker, a provider with no print mode, a failed or late call,
-// a reply naming nobody without saying none) r goes as it came: a member
-// woken for nothing costs a turn, a member skipped wrongly costs an answer.
-func (s *Service) triage(c api.Channel, r round) round {
-	quiet := untagged(r)
-	asking := slices.IndexFunc(r.left, func(m string) bool { return r.addressed[m] })
+// a reply that is neither a list of members nor none) r goes as it came: a
+// member woken for nothing costs a turn, a member skipped wrongly costs an answer.
+func (s *Service) triage(r round) round {
+	c, quiet := r.channel, untagged(r)
+	asking := slices.IndexFunc(c.Members, func(m api.ChannelMember) bool { return r.addressed[m.SessionID] })
 	if s.asker == nil || len(quiet) == 0 || asking < 0 {
 		return r
 	}
@@ -104,19 +109,40 @@ func (s *Service) triage(c api.Channel, r round) round {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), triageTimeout)
 	defer cancel()
-	who := r.left[asking]
+	who := c.Members[asking].SessionID
 	reply, err := s.asker.Ask(ctx, who, c.ProjectID, dir, s.triagePrompt(c, r.msg, quiet))
 	if err != nil {
 		slog.Warn("bots: triage a channel message, waking everyone", "channel", c.Name, "err", err)
 		return r
 	}
-	answer := mentioned(c, reply)
-	if len(answer) == 0 && !strings.EqualFold(strings.Trim(strings.TrimSpace(reply), ".`\"'"), triageNone) {
+	answer, ok := listed(c, reply)
+	if !ok && !strings.EqualFold(strings.Trim(strings.TrimSpace(reply), ".`\"'"), triageNone) {
 		slog.Warn("bots: triage answered nothing readable, waking everyone", "channel", c.Name, "reply", reply)
 		return r
 	}
 	r.left = slices.DeleteFunc(slices.Clone(r.left), func(m string) bool { return !r.addressed[m] && !answer[m] })
 	return r
+}
+
+// listed is the members reply lists, each by its whole label, with @ or
+// without. false when it lists none or holds any other word: in a sentence a
+// label may be one the model rules out.
+func listed(c api.Channel, reply string) (named map[string]bool, ok bool) {
+	named = map[string]bool{}
+	rest := strings.ToLower(reply)
+	for rest != "" {
+		if label := labelAt(c.Members, rest); label != "" {
+			nameLabelled(c, label, named)
+			rest = rest[len(label):]
+			continue
+		}
+		if startsWord(rest) {
+			return nil, false
+		}
+		_, size := utf8.DecodeRuneInString(rest)
+		rest = rest[size:]
+	}
+	return named, len(named) > 0
 }
 
 // triagePrompt asks which of members answer msg, with the thread before it

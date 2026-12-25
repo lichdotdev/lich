@@ -151,6 +151,7 @@ func TestTriageNeverDecidesForATarget(t *testing.T) {
 			r, c := triageRig(t, kind, a)
 			r.post(t, c, "@linus is the release ready?")
 			r.turn(r.wokeWith(t, c, "linus", "release ready"), "", stateDone)
+			r.triaged(t, c)
 			r.settle(t, c)
 			a.mu.Lock()
 			prompt := a.prompts[0]
@@ -210,34 +211,24 @@ func TestTriageSkipLosesNothing(t *testing.T) {
 	}
 }
 
-// An @ still ahead in the round survives the next message's triage: the
-// person's "@grace deploy it" goes to ada (the triage adds her) then grace,
-// and "hello" lands before grace's turn with a triage that names nobody.
-// grace still answers her task, as one.
+// A request still ahead in the round survives the next message's triage: "is
+// it deployed?", First's to answer, waits for grace's turn, and "@grace hello"
+// lands meanwhile with a triage that names nobody. ada still answers it, as one
+// to answer. Contract change: a named member is no longer in the round, so the
+// addressed one ahead in it is First.
 func TestNextTriageKeepsAnAddressedMemberAhead(t *testing.T) {
 	for _, kind := range providerKinds() {
 		t.Run(kind, func(t *testing.T) {
-			a := &fakeAsker{replies: []string{"@ada"}, reply: triageNone}
-			r, c := triageRig(t, kind, a)
+			r, c := triageRig(t, kind, &fakeAsker{reply: triageNone})
 			r.post(t, c, "@grace deploy it")
-			ada := r.wokeWith(t, c, "ada", "deploy it")
-			r.post(t, c, "hello")
-			// Out of the queue, not just answered: hello joins the round after
-			// the asker returns, and ada's turn ending in between wakes grace first.
-			eventually(t, "the second triage", func() bool {
-				r.mu.Lock()
-				defer r.mu.Unlock()
-				_, running := r.triages[c.ID]
-				return !running
-			})
-			r.turn(ada, "", stateDone)
-			if r.woken(t, c, "grace") == 0 {
-				r.turn(r.wokeWith(t, c, "ada", "hello"), "", stateDone)
-			}
-			sent := r.f.sent(r.wokeWith(t, c, "grace", "deploy it"))
-			if !strings.Contains(sent[len(sent)-1], `topic="channel-task"`) {
-				t.Fatalf("grace's task did not reach her as one:\n%s", sent[len(sent)-1])
-			}
+			grace := r.wokeAsTask(t, c, "grace", "deploy it")
+			r.Observe(grace, stateBusy)
+			r.post(t, c, "is it deployed?")
+			r.post(t, c, "@grace hello")
+			r.triaged(t, c)
+			r.Observe(grace, stateDone)
+			r.turn(r.wokeAsTask(t, c, "grace", "hello"), "", stateDone)
+			r.wokeAsTask(t, c, "ada", "is it deployed?")
 		})
 	}
 }

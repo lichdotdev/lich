@@ -1759,14 +1759,19 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **Active hours cannot wrap past midnight** (`internal/bots`, `validate`): 22:00 to 06:00 is refused and is two
   routines. Times are the backend machine's local time, so a bot on a server in another time zone runs on the
   server's clock.
-- **The person's channel message wakes every other member one at a time, a member's wakes only those it names,
-  and both work through the relay's delivery** (`internal/bots`, `wakeTargets`, `wakeMember`,
-  `channel_rounds.go`). Each person's message costs a turn per member: a member with nothing to add still spends
-  a short turn deciding so, and since the members take turns in the channel's order, the last one answers after
-  the sum of the turns before it. A round waits on the member in its turn, so one whose start or end is never
-  seen holds every member after it until the deadline below; a new message of the person restarts the round
-  from the top after the member in its turn, and passes over a member that has read everything. A member's post, final
-  message or handoff wakes only the members it names with `@` or hands a task to, so a bot that answers without
+- **The person's channel message wakes the members it names at once and the others one at a time, a member's
+  wakes only those it names, and both work through the relay's delivery** (`internal/bots`, `wakeTargets`,
+  `wakeMember`, `channel_rounds.go`). Each person's message costs a turn per member: a member with nothing to
+  add still spends
+  a short turn deciding so, and since the members the message does not name take turns in the channel's order, the
+  last one answers after the sum of the turns before it. The named ones start together, without seeing each other's
+  answer, two at a time; a third takes the next free slot, ahead of the round, and one already in a turn there gets
+  the message after it. A round waits on the named members and then on the one in its turn, so one whose start or
+  end is never seen holds every member after it until the deadline below; a new message of the person joins the
+  round from the top, with the members it had yet to reach, and passes over a member that has read everything. A
+  request on its way to a member's seat stays unread when the member's own chat reads the channel, so that chat and
+  the seat may both act on it. A member's post, final message or handoff wakes only the members it names with
+  `@` or hands a task to, so a bot that answers without
   naming anyone leaves the rest unaware until their next wake or notice; a bot that wants another to act has to
   name it. A mention is `@` plus a member's card label, the longest label that ends where a word does, so
   `@Bots Engineer` never also addresses a member labelled Bots. Agents' messages for one
@@ -1930,9 +1935,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   conversation until a later wake finds it free, since stopping it would end the errand with it; a seat that
   never stops owing grows as it did before. A handoff or an @ to the member is a channel message and reaches
   the new conversation's first wake as one to answer. A routine's own
-  session stops after the same 30 minutes and still resumes. The person's message is triaged before its round
-  (`bots/triage.go`): one print-mode call of the addressed member's provider (`commitmsg.Ask`, the commit-message
-  path) decides which untagged members answer, in an empty temporary folder and with `--setting-sources project`,
+  session stops after the same 30 minutes and still resumes. The person's message is triaged before its round,
+  while the members it names already work (`bots/triage.go`): one print-mode call of the addressed member's
+  provider (`commitmsg.Ask`, the commit-message path) decides which untagged members answer, in an empty
+  temporary folder and with `--setting-sources project`,
   so neither the project's instructions and memory nor the account's hooks, plugins and global CLAUDE.md load:
   measured on 2.1.337, a plain `-p` ran the account's SessionStart, UserPromptSubmit and Stop hooks (a session
   another tool records that never was) and read 30k tokens in a checkout, 10k in an empty folder, 6.4k with no
@@ -1943,7 +1949,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   allows every permission (`opencode debug agent title`, 1.19.4), oh-my-pi's `--no-tools` leaves its extensions
   loaded, and Antigravity, Crush, Cursor CLI and Kiro CLI have no print mode lich runs. A channel whose addressed
   member runs on any of those seven wakes every member, as does a call that fails, runs past `triageTimeout` (30s)
-  or answers neither a member nor `none`. The triage adds its call (about 1 s on Haiku) before the round's first wake. A member it leaves out
+  or answers neither a plain list of members, with `@` or without, nor `none`: a sentence naming one wakes everyone,
+  since the name may be of one the model rules out, and so does a `none` the model translated. The triage adds its
+  call (about 1 s on Haiku) before the round's first wake. A member it leaves out
   was wrongly left out only until its next wake, which carries the message unread. A wake a new message starts waits `wakeDebounce`
   (5s) before it reads the thread and takes in the member's wake held meanwhile (`Service.debounce`), so every
   answer in a channel starts 5 seconds later, and a message landing just after the window still wakes the member
