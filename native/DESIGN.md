@@ -1173,7 +1173,7 @@ never makes the Latest pill show.
   `↵` in a key cap at its end (`toolsPick`). Where the provider tells its skills from its commands and both are in
   the list, each part has a head, "Commands" and "Skills", muted `TextXS` semibold on a `Space(6)` line, commands
   first; else one list with no head. A channel's `@` list heads its paths "Files" the same way, past its members.
-  The list stands over the tray. It grows out of the box's left corner, where it was typed (`panelMotion`, see Motion).
+  The list stands over the tray. Scrolling, the `/`, `@` and `#` lists put their bar in the panel's own `Space(1)` margin, over no row and narrowing none (`surfaceOverBox`). It grows out of the box's left corner, where it was typed (`panelMotion`, see Motion).
   Typing filters it,
   names that start with what was typed first; the arrows walk it, Enter or Tab put the command in place of what
   was typed, with a space, unsent, and Escape shuts it until the start changes. A path, a slash mid-line or a
