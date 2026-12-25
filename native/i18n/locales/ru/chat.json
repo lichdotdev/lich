@@ -7,7 +7,6 @@
     "failed": "Не удалось переключить вид"
   },
   "children": {
-    "title": "Сессии, открытые отсюда",
     "count": {
       "one": "{count} сессия",
       "few": "{count} сессии",
@@ -796,18 +795,18 @@
     "review": "Открыть /hooks"
   },
   "limit": {
-    "usedHours": "Вы израсходовали {percent} лимита на {hours} ч.",
-    "usedWeekly": "Вы израсходовали {percent} недельного лимита.",
-    "usedMonthly": "Вы израсходовали {percent} месячного лимита.",
-    "usedNamed": "Вы израсходовали {percent} лимита {name}.",
-    "usedPlan": "Вы израсходовали {percent} лимита тарифа.",
-    "reachedHours": "Вы достигли лимита на {hours} ч.",
-    "reachedWeekly": "Вы достигли недельного лимита.",
-    "reachedMonthly": "Вы достигли месячного лимита.",
-    "reachedNamed": "Вы достигли лимита {name}.",
-    "reachedPlan": "Вы достигли лимита тарифа.",
-    "resetsAt": "Он сбросится в {time}.",
-    "resetsIn": "Он сбросится через {time}.",
+    "usedHours": "Израсходовано {percent} лимита на {hours} ч",
+    "usedWeekly": "Израсходовано {percent} недельного лимита",
+    "usedMonthly": "Израсходовано {percent} месячного лимита",
+    "usedNamed": "Израсходовано {percent} лимита {name}",
+    "usedPlan": "Израсходовано {percent} лимита тарифа",
+    "reachedHours": "Вы достигли лимита на {hours} ч",
+    "reachedWeekly": "Вы достигли недельного лимита",
+    "reachedMonthly": "Вы достигли месячного лимита",
+    "reachedNamed": "Вы достигли лимита {name}",
+    "reachedPlan": "Вы достигли лимита тарифа",
+    "resetsAt": "Сбросится в {time}",
+    "resetsIn": "Сбросится через {time}",
     "useReset": "Использовать сброс",
     "dismiss": "Скрыть"
   },

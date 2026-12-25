@@ -7,7 +7,6 @@
     "failed": "表示を切り替えられませんでした"
   },
   "children": {
-    "title": "ここから開いたセッション",
     "count": {
       "other": "{count} セッション"
     },
@@ -649,18 +648,18 @@
     "review": "/hooks を開く"
   },
   "limit": {
-    "usedHours": "{hours} 時間の上限の {percent} を使用しました。",
-    "usedWeekly": "週間の上限の {percent} を使用しました。",
-    "usedMonthly": "月間の上限の {percent} を使用しました。",
-    "usedNamed": "{name} の上限の {percent} を使用しました。",
-    "usedPlan": "プランの上限の {percent} を使用しました。",
-    "reachedHours": "{hours} 時間の上限に達しました。",
-    "reachedWeekly": "週間の上限に達しました。",
-    "reachedMonthly": "月間の上限に達しました。",
-    "reachedNamed": "{name} の上限に達しました。",
-    "reachedPlan": "プランの上限に達しました。",
-    "resetsAt": "{time} にリセットされます。",
-    "resetsIn": "{time} 後にリセットされます。",
+    "usedHours": "{hours} 時間の上限の {percent} を使用",
+    "usedWeekly": "週間の上限の {percent} を使用",
+    "usedMonthly": "月間の上限の {percent} を使用",
+    "usedNamed": "{name} の上限の {percent} を使用",
+    "usedPlan": "プランの上限の {percent} を使用",
+    "reachedHours": "{hours} 時間の上限に達しました",
+    "reachedWeekly": "週間の上限に達しました",
+    "reachedMonthly": "月間の上限に達しました",
+    "reachedNamed": "{name} の上限に達しました",
+    "reachedPlan": "プランの上限に達しました",
+    "resetsAt": "{time} にリセット",
+    "resetsIn": "{time} 後にリセット",
     "useReset": "リセットを使う",
     "dismiss": "閉じる"
   },

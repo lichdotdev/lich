@@ -7,7 +7,6 @@
     "failed": "보기를 전환하지 못했습니다"
   },
   "children": {
-    "title": "여기서 연 세션",
     "count": {
       "other": "세션 {count}개"
     },
@@ -649,18 +648,18 @@
     "review": "/hooks 열기"
   },
   "limit": {
-    "usedHours": "{hours}시간 한도의 {percent}를 사용했습니다.",
-    "usedWeekly": "주간 한도의 {percent}를 사용했습니다.",
-    "usedMonthly": "월간 한도의 {percent}를 사용했습니다.",
-    "usedNamed": "{name} 한도의 {percent}를 사용했습니다.",
-    "usedPlan": "플랜 한도의 {percent}를 사용했습니다.",
-    "reachedHours": "{hours}시간 한도에 도달했습니다.",
-    "reachedWeekly": "주간 한도에 도달했습니다.",
-    "reachedMonthly": "월간 한도에 도달했습니다.",
-    "reachedNamed": "{name} 한도에 도달했습니다.",
-    "reachedPlan": "플랜 한도에 도달했습니다.",
-    "resetsAt": "{time}에 초기화됩니다.",
-    "resetsIn": "{time} 후에 초기화됩니다.",
+    "usedHours": "{hours}시간 한도의 {percent} 사용",
+    "usedWeekly": "주간 한도의 {percent} 사용",
+    "usedMonthly": "월간 한도의 {percent} 사용",
+    "usedNamed": "{name} 한도의 {percent} 사용",
+    "usedPlan": "플랜 한도의 {percent} 사용",
+    "reachedHours": "{hours}시간 한도에 도달했습니다",
+    "reachedWeekly": "주간 한도에 도달했습니다",
+    "reachedMonthly": "월간 한도에 도달했습니다",
+    "reachedNamed": "{name} 한도에 도달했습니다",
+    "reachedPlan": "플랜 한도에 도달했습니다",
+    "resetsAt": "{time}에 초기화",
+    "resetsIn": "{time} 후에 초기화",
     "useReset": "초기화 사용",
     "dismiss": "닫기"
   },

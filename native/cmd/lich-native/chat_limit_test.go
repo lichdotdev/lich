@@ -77,17 +77,17 @@ func TestLimitSentenceNamesTheWindow(t *testing.T) {
 		pct  string
 	}{
 		{"hours", limitNotice{limitWarn, backend.QuotaWindow{Kind: api.QuotaWindowSession, Seconds: 5 * hour, Percent: 86}},
-			"You've used 86% of your 5-hour limit.", "86%"},
+			"86% of your 5-hour limit used", "86%"},
 		{"weekly", limitNotice{limitAlmost, backend.QuotaWindow{Kind: api.QuotaWindowWeekly, Seconds: 7 * day, Percent: 97}},
-			"You've used 97% of your weekly limit.", "97%"},
+			"97% of your weekly limit used", "97%"},
 		{"monthly", limitNotice{limitWarn, backend.QuotaWindow{Kind: api.QuotaWindowMonthly, Seconds: 30 * day, Percent: 81}},
-			"You've used 81% of your monthly limit.", "81%"},
+			"81% of your monthly limit used", "81%"},
 		{"named", limitNotice{limitWarn, backend.QuotaWindow{Label: "Opus", Seconds: 7 * day, Percent: 91}},
-			"You've used 91% of your Opus limit.", "91%"},
+			"91% of your Opus limit used", "91%"},
 		{"plan", limitNotice{limitWarn, backend.QuotaWindow{Kind: api.QuotaWindowUsage, Percent: 88}},
-			"You've used 88% of your plan's limit.", "88%"},
+			"88% of your plan's limit used", "88%"},
 		{"reached", limitNotice{limitReached, backend.QuotaWindow{Kind: api.QuotaWindowSession, Seconds: 5 * hour, Percent: 100}},
-			"You've hit your 5-hour limit.", ""},
+			"You've hit your 5-hour limit", ""},
 	}
 	for _, c := range cases {
 		text, pct := limitSentence(c.n)
@@ -101,15 +101,15 @@ func TestLimitResetSentence(t *testing.T) {
 	now := time.Date(2026, 11, 28, 16, 48, 0, 0, time.Local)
 	soon := now.Add(112 * time.Minute)
 	w := backend.QuotaWindow{Percent: 86, ResetsAt: soon.Format(time.RFC3339)}
-	if got, want := limitResetSentence(limitNotice{limitWarn, w}, now), "It resets at "+soon.Format("15:04")+"."; got != want {
+	if got, want := limitResetSentence(limitNotice{limitWarn, w}, now), "Resets at "+soon.Format("15:04"); got != want {
 		t.Errorf("within the day = %q, want %q", got, want)
 	}
-	if got := limitResetSentence(limitNotice{limitReached, w}, now); got != "It resets in 1h 52m." {
+	if got := limitResetSentence(limitNotice{limitReached, w}, now); got != "Resets in 1h 52m" {
 		t.Errorf("reached = %q, want the time left", got)
 	}
 	later := w
 	later.ResetsAt = now.Add(62 * time.Hour).Format(time.RFC3339)
-	if got := limitResetSentence(limitNotice{limitWarn, later}, now); got != "It resets in 2d 14h." {
+	if got := limitResetSentence(limitNotice{limitWarn, later}, now); got != "Resets in 2d 14h" {
 		t.Errorf("past the day = %q, want the time left", got)
 	}
 	for _, at := range []string{"", now.Add(-time.Minute).Format(time.RFC3339)} {

@@ -169,22 +169,20 @@ type chatView struct {
 	tools chatTools
 	// shells is the background shells' lines in the box.
 	shells chatShells
-	// childrenChip is the activity strip's pill of the sessions this one
-	// opened.
-	childrenChip footerWidgets
-	// subagentsChip is the activity strip's pill of the native subagents
-	// running.
+	// children is the tray's group of the sessions this one opened.
+	children chatChildGroup
+	// subagentsChip is the tray's row of the native subagents running.
 	subagentsChip footerWidgets
-	// awaitNames, awaitOpen and awaitStop are the strip's controls while the
+	// awaitNames, awaitOpen and awaitStop are the tray's controls while the
 	// turn waits on other sessions (chat_awaiting.go); openOnEnter is the one
 	// waiting on the person that Enter on an empty box opens.
 	awaitNames  map[string]*ui.Clickable
 	awaitOpen   ui.Clickable
 	awaitStop   ui.Clickable
 	openOnEnter *sessionView
-	// stripH is the activity strip's height this frame: its panels stand
-	// over it, never on their anchor.
-	stripH  int
+	// trayH is the tray's height this frame, with the room under it: what
+	// opens over the box stands over the tray.
+	trayH   int
 	search  chatSearch
 	history chatHistory
 	// attached are the files the next message carries, drawn as cards over
@@ -682,7 +680,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	}
 	if keys {
 		u.shellsActs(gtx, p, sv.ID)
-		u.childrenChipActs(gtx, p)
+		u.childrenActs(gtx, p, sv.ID)
 		u.subagentsChipActs(gtx, p)
 		u.planActs(gtx, p, sv.ID)
 		u.toolsActs(gtx, p, sv.ID)
@@ -857,10 +855,9 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 		layout.Rigid(func(gtx C) D { return u.chatAsking(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D { return u.chatPermitting(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D { return u.chatWorkflow(gtx, th, p, sv.ID) }),
-		layout.Rigid(func(gtx C) D { return u.chatQueue(gtx, th, p, sv.ID) }),
 		layout.Rigid(func(gtx C) D {
-			d := u.chatActivity(gtx, th, p, sv, working)
-			p.stripH = d.Size.Y
+			d := u.chatTray(gtx, th, p, sv, working)
+			p.trayH = d.Size.Y
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {
@@ -879,12 +876,10 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			}
 			ta := composerField(on, p, hint)
 			ta.Size, ta.Leading = markdown.BodySize, markdown.BodySize*markdown.LineHeightScale
-			// the shells, the cards and the quotes stand over the text, adding to the
+			// the cards and the quotes stand over the text, adding to the
 			// box's ceiling rather than taking from the text's room
 			m := op.Record(gtx.Ops)
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv, fill) }),
-				layout.Rigid(func(gtx C) D { return u.composerShells(gtx, th, p, sv) }),
 				layout.Rigid(func(gtx C) D { return p.composerDraft(gtx, on) }),
 				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p, th.Surface) }),
 				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
@@ -899,12 +894,15 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			d := drawComposerBox(gtx, th, p, ta, shell)
 			p.slash.refresh(gtx, &p.editor, slashCommands(u.model.chat.commandsOf(sv.ID), sv.Kind), u.theme.Overlays)
 			gtx.Constraints.Max.X = d.Size.X
-			p.slash.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			// the lists open over the tray
+			over := op.Offset(image.Pt(0, -p.trayH)).Push(gtx.Ops)
+			p.slash.layout(gtx, th, p.slashRoom-p.trayH-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			files, _, _ := p.files.get()
 			p.mention.refresh(gtx, &p.editor, files, nil, u.theme.Overlays)
-			p.mention.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			p.mention.layout(gtx, th, p.slashRoom-p.trayH-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			p.refPick.refresh(gtx, &p.editor, func() []api.Ref { refs, _ := u.model.refs.latest(sv.path); return refs }, u.theme.Overlays)
-			p.refPick.layout(gtx, th, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			p.refPick.layout(gtx, th, p.slashRoom-p.trayH-d.Size.Y-gtx.Dp(2*chatComposerGap))
+			over.Pop()
 			u.chatToolsPanel(gtx, th, p, sv, working, p.slashRoom-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			return d
 		}),

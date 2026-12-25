@@ -7,7 +7,6 @@
     "failed": "Could not switch the view"
   },
   "children": {
-    "title": "Sessions opened here",
     "count": {
       "one": "{count} session",
       "other": "{count} sessions"
@@ -698,18 +697,18 @@
     "review": "Open /hooks"
   },
   "limit": {
-    "usedHours": "You've used {percent} of your {hours}-hour limit.",
-    "usedWeekly": "You've used {percent} of your weekly limit.",
-    "usedMonthly": "You've used {percent} of your monthly limit.",
-    "usedNamed": "You've used {percent} of your {name} limit.",
-    "usedPlan": "You've used {percent} of your plan's limit.",
-    "reachedHours": "You've hit your {hours}-hour limit.",
-    "reachedWeekly": "You've hit your weekly limit.",
-    "reachedMonthly": "You've hit your monthly limit.",
-    "reachedNamed": "You've hit your {name} limit.",
-    "reachedPlan": "You've hit your plan's limit.",
-    "resetsAt": "It resets at {time}.",
-    "resetsIn": "It resets in {time}.",
+    "usedHours": "{percent} of your {hours}-hour limit used",
+    "usedWeekly": "{percent} of your weekly limit used",
+    "usedMonthly": "{percent} of your monthly limit used",
+    "usedNamed": "{percent} of your {name} limit used",
+    "usedPlan": "{percent} of your plan's limit used",
+    "reachedHours": "You've hit your {hours}-hour limit",
+    "reachedWeekly": "You've hit your weekly limit",
+    "reachedMonthly": "You've hit your monthly limit",
+    "reachedNamed": "You've hit your {name} limit",
+    "reachedPlan": "You've hit your plan's limit",
+    "resetsAt": "Resets at {time}",
+    "resetsIn": "Resets in {time}",
     "useReset": "Use reset",
     "dismiss": "Dismiss"
   },

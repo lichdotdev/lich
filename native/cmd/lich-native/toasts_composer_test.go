@@ -726,7 +726,7 @@ func TestAComposersListHoldsTheToastAside(t *testing.T) {
 // A panel of the composer can stay open for long, so a toast stands over it
 // and takes its clicks.
 func TestAComposersPanelLeavesTheToastUp(t *testing.T) {
-	for _, kind := range []string{chatSubagentsPanel, chatChildrenPanel} {
+	for _, kind := range []string{chatSubagentsPanel} {
 		t.Run(kind, func(t *testing.T) {
 			u, r, p := heldLists()[0].frames(t)
 			windowFrames(t, u, r)

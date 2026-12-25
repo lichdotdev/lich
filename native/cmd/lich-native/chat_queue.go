@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"image"
 	"log"
 	"slices"
 
@@ -16,8 +17,8 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// A message written while the agent works waits in the session's queue, over
-// the composer, as Claude Code's prompt does: it goes in one message into the
+// A message written while the agent works waits in the session's queue, in
+// the tray over the composer, as Claude Code's prompt does: it goes in one message into the
 // turn when a tool starts (steerQueue) or else once the turn ends, Send now (or
 // Ctrl+Enter) sends all of it into the turn running at once, and ↑ on an empty
 // box takes the queue back to edit.
@@ -226,9 +227,10 @@ func (u *window) queueActs(gtx C, p *chatPane, id string) {
 	}
 }
 
-// chatQueue draws session id's queue over the composer: a head with the count
-// and Send now, which sends it all into the turn as Ctrl+Enter does, then a
-// muted line per message, its × shown while the pointer is on it.
+// chatQueue is session id's queue at the foot of the tray, next to the box: a
+// muted row per message, its × shown while the pointer is on it, then a line
+// with the count and Send now, which sends it all into the turn as Ctrl+Enter
+// does.
 func (u *window) chatQueue(gtx C, th *ui.Theme, p *chatPane, id string) D {
 	q := u.model.chat.queued(id)
 	if len(q) == 0 {
@@ -238,26 +240,26 @@ func (u *window) chatQueue(gtx C, th *ui.Theme, p *chatPane, id string) D {
 		p.queueRows = append(p.queueRows, make([]chatQueueRow, len(q)-len(p.queueRows))...)
 	}
 	rows := make([]layout.FlexChild, 0, len(q)+1)
-	rows = append(rows, layout.Rigid(func(gtx C) D { return u.chatQueueHead(gtx, th, p, len(q)) }))
 	for i, m := range q {
 		r := &p.queueRows[i]
 		rows = append(rows, layout.Rigid(func(gtx C) D { return u.chatQueueLine(gtx, th, r, m.line()) }))
 	}
-	return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-	})
+	rows = append(rows, layout.Rigid(func(gtx C) D { return u.chatQueueFoot(gtx, th, p, len(q)) }))
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-// chatQueueHead is the queue's head line: the clock glyph and the count muted,
-// ↑'s cap with what it does, and at its end Send now wearing its chord.
-func (u *window) chatQueueHead(gtx C, th *ui.Theme, p *chatPane, n int) D {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+// chatQueueFoot is the queue's last line: the count muted, ↑'s cap with what
+// it does, and at its end Send now wearing its chord.
+func (u *window) chatQueueFoot(gtx C, th *ui.Theme, p *chatPane, n int) D {
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 	send := th.Button(&p.queueSend, i18n.T("chat.queue.sendNow"))
 	send.Variant, send.Size = ui.VariantGhost, ui.SizeXS
 	send.Keys = ctrlEnterCap()
-	return layout.Inset{Left: ui.Space(2), Right: ui.Space(1), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: trayRowPad}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return icQueued.Layout(gtx, chatCrumbGlyph, th.MutedForeground) }),
+			// the count starts under the lines' text, past their glyph
+			layout.Rigid(layout.Spacer{Width: shellGlyph}.Layout),
 			ui.Gap(2),
 			layout.Flexed(1, th.Text(ui.TextXS, i18n.T("chat.queue.count", i18n.Args{"count": n})).Muted().Layout),
 			layout.Rigid(th.KeyHint("↑", i18n.T("chat.queue.edit")).Layout),
@@ -279,16 +281,18 @@ func (u *window) chatQueueLine(gtx C, th *ui.Theme, r *chatQueueRow, text string
 	return layout.Stack{}.Layout(gtx,
 		layout.Expanded(func(gtx C) D {
 			return r.edit.Layout(gtx, func(gtx C) D {
-				rowFill(gtx, th, false, shown)
+				if shown {
+					ui.Fill(gtx, th.Accent, ui.InnerRadius(ui.RadiusXL, trayPad))
+				}
 				return D{Size: gtx.Constraints.Min}
 			})
 		}),
 		layout.Stacked(func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
+			return layout.Inset{Left: trayRowPad, Right: trayPad / 2}.Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					// the head's glyph stands for every line: the text starts under its count
-					layout.Rigid(layout.Spacer{Width: chatCrumbGlyph}.Layout),
+					layout.Rigid(func(gtx C) D { return icQueued.Layout(gtx, shellGlyph, th.MutedForeground) }),
 					ui.Gap(2),
 					layout.Flexed(1, th.Text(ui.TextSM, text).In(ink).Truncated().Layout),
 					layout.Rigid(func(gtx C) D {

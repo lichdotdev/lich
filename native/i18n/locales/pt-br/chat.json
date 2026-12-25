@@ -7,7 +7,6 @@
     "failed": "Não foi possível trocar a visão"
   },
   "children": {
-    "title": "Sessões abertas daqui",
     "count": {
       "one": "{count} sessão",
       "other": "{count} sessões"
@@ -698,18 +697,18 @@
     "review": "Abrir /hooks"
   },
   "limit": {
-    "usedHours": "Você usou {percent} do seu limite de {hours} horas.",
-    "usedWeekly": "Você usou {percent} do seu limite semanal.",
-    "usedMonthly": "Você usou {percent} do seu limite mensal.",
-    "usedNamed": "Você usou {percent} do seu limite de {name}.",
-    "usedPlan": "Você usou {percent} do limite do seu plano.",
-    "reachedHours": "Você atingiu seu limite de {hours} horas.",
-    "reachedWeekly": "Você atingiu seu limite semanal.",
-    "reachedMonthly": "Você atingiu seu limite mensal.",
-    "reachedNamed": "Você atingiu seu limite de {name}.",
-    "reachedPlan": "Você atingiu o limite do seu plano.",
-    "resetsAt": "Ele reinicia às {time}.",
-    "resetsIn": "Ele reinicia em {time}.",
+    "usedHours": "{percent} do seu limite de {hours} horas usado",
+    "usedWeekly": "{percent} do seu limite semanal usado",
+    "usedMonthly": "{percent} do seu limite mensal usado",
+    "usedNamed": "{percent} do seu limite de {name} usado",
+    "usedPlan": "{percent} do limite do seu plano usado",
+    "reachedHours": "Você atingiu seu limite de {hours} horas",
+    "reachedWeekly": "Você atingiu seu limite semanal",
+    "reachedMonthly": "Você atingiu seu limite mensal",
+    "reachedNamed": "Você atingiu seu limite de {name}",
+    "reachedPlan": "Você atingiu o limite do seu plano",
+    "resetsAt": "Reinicia às {time}",
+    "resetsIn": "Reinicia em {time}",
     "useReset": "Usar reset",
     "dismiss": "Dispensar"
   },

@@ -15,7 +15,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// The agent's task list stands in the activity strip over the composer while
+// The agent's task list stands in the tray over the composer while
 // the latest turn's list has a task left: the task running behind the
 // sidebar's 3x3 and the count. A click opens every task in a panel over the
 // composer, in the slash list's place.
@@ -88,26 +88,9 @@ func (u *window) chatPlan(gtx C, th *ui.Theme, p *chatPane, id string, working b
 	}
 	s, open := &p.plan, p.tools.kind == chatPlanPanel
 	cur := planCurrent(entries)
-	return s.toggle.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		gtx.Constraints.Min.Y = gtx.Dp(ui.Space(8))
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D {
-				if !open && !s.toggle.Hovered() {
-					return D{Size: gtx.Constraints.Min}
-				}
-				return ui.Fill(gtx, th.Accent, ui.RadiusLG)
-			},
-			func(gtx C) D {
-				return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-					gtx.Constraints.Min.Y = gtx.Dp(ui.Space(8))
-					return layout.W.Layout(gtx, func(gtx C) D {
-						tail := func(gtx C) D { return chatPlanTail(gtx, th, s, open, entries) }
-						return chatPlanRow(gtx, th, entries[cur], working, tail)
-					})
-				})
-			},
-		)
+	return trayRow(gtx, th, &s.toggle, open, func(gtx C, th *ui.Theme) D {
+		tail := func(gtx C) D { return chatPlanTail(gtx, th, s, open, entries) }
+		return chatPlanRow(gtx, th, entries[cur], working, tail)
 	})
 }
 
@@ -215,7 +198,10 @@ func chatPlanRow(gtx C, th *ui.Theme, e api.ChatPlanEntry, working bool, tail la
 			layout.Rigid(func(gtx C) D { return planGlyph(gtx, th, e, working) }),
 			ui.Gap(2),
 			layout.Flexed(1, func(gtx C) D {
-				gtx.Constraints.Min.X = 0
+				// the tail stands at the row's end
+				if tail == nil {
+					gtx.Constraints.Min.X = 0
+				}
 				return label.Layout(gtx)
 			}),
 			layout.Rigid(func(gtx C) D {

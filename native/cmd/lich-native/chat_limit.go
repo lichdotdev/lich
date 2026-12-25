@@ -4,24 +4,23 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"strings"
 	"time"
 
 	"gioui.org/font"
-	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// The usage limit notice is a balloon in the head of a chat's composer: how
-// much of the window that binds the session's account is spent and when it
+var icLimit = icons.Lucide("circle-alert")
+
+// The usage limit notice is the first row of the tray over a chat's composer:
+// how much of the window that binds the session's account is spent and when it
 // starts over, with a link to the account's usage. It shows from
 // limitWarnAt on, and a dismissed one comes back at the next step or once the
 // window starts over. A reached limit cannot be dismissed.
@@ -42,23 +41,6 @@ const (
 	limitWarnAt   = 80
 	limitAlmostAt = 95
 	limitFull     = 100
-)
-
-var (
-	// limitBalloonInset is the room between the balloon and the box's edge:
-	// the box's RadiusXL over the balloon's RadiusSM.
-	limitBalloonInset = ui.Space(2)
-	limitBalloonH     = ui.Space(9)
-	limitBalloonPadL  = ui.Space(3)
-	limitBalloonPadR  = ui.Space(1)
-	// limitLinkGap is the word space before the link, kept as room rather
-	// than as a trailing space the shaper may drop.
-	limitLinkGap = ui.Space(1)
-	// limitLinkDrop is how far under the baseline the link's underline runs.
-	limitLinkDrop = ui.Space(0.5)
-	// limitLinkRest is the underline's alpha at rest; it is solid under the
-	// pointer.
-	limitLinkRest float32 = 0.5
 )
 
 // limitStepOf is the step w stands at: a locked window is reached whatever
@@ -114,8 +96,8 @@ func (d limitDismissal) hides(n limitNotice) bool {
 	return n.step != limitReached && n.step <= d.step && n.window.ResetsAt == d.resetsAt
 }
 
-// limitSentence is the notice's first sentence, and the percentage it holds
-// ("" for a reached limit), which the balloon colors.
+// limitSentence is the notice's title, and the percentage it holds ("" for a
+// reached limit).
 func limitSentence(n limitNotice) (string, string) {
 	w := n.window
 	reached := n.step == limitReached
@@ -165,7 +147,8 @@ func limitResetSentence(n limitNotice, now time.Time) string {
 type chatLimit struct {
 	dismissed                  limitDismissal
 	link, dismiss, cont, reset ui.Clickable
-	dismissTip                 ui.Tooltip
+	// timeTip holds the reset where the row has no room to write it.
+	dismissTip, timeTip ui.Tooltip
 }
 
 // limitTone is the color the step reads in.
@@ -176,10 +159,9 @@ func limitTone(th *ui.Theme, s limitStep) color.NRGBA {
 	return th.ToneWait
 }
 
-// composerLimit is the balloon over the composer's text, nothing while the
-// session's account has no notice or the person closed it. fill is the box's
-// own, opaque.
-func (u *window) composerLimit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, fill color.NRGBA) D {
+// composerLimit is the tray's limit row, nothing while the session's account
+// has no notice or the person closed it.
+func (u *window) composerLimit(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
 	u.chats.followQuota(u.model.quota, sv.ID)
 	plan, read := planFor(u.model.quota.plans(sv.ID), sv.Kind)
 	n, ok := limitNoticeOf(plan, read)
@@ -193,20 +175,7 @@ func (u *window) composerLimit(gtx C, th *ui.Theme, p *chatPane, sv sessionView,
 	if l.dismissed.hides(n) {
 		return D{}
 	}
-	bg := ui.MixOKLab(fill, limitTone(th, n.step), tintRest)
-	on := th.On(bg)
-	inset := layout.Inset{Top: limitBalloonInset, Left: limitBalloonInset, Right: limitBalloonInset}
-	return inset.Layout(gtx, func(gtx C) D {
-		h := gtx.Dp(limitBalloonH)
-		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, h)
-		gtx.Constraints.Max.Y = h
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, bg, ui.InnerRadius(ui.RadiusXL, limitBalloonInset)) },
-			func(gtx C) D {
-				pad := layout.Inset{Left: limitBalloonPadL, Right: limitBalloonPadR}
-				return pad.Layout(gtx, func(gtx C) D { return u.limitRow(gtx, on, l, n, acts) })
-			})
-	})
+	return u.limitRow(gtx, th, l, n, acts)
 }
 
 // limitActions are what a reached limit offers: the login to continue in,
@@ -227,7 +196,7 @@ func limitTarget(sv sessionView) (continueTarget, bool) {
 	return continueTarget{}, false
 }
 
-// limitActs runs the balloon's clicks: the link and Use reset open the
+// limitActs runs the row's clicks: Plan usage and Use reset open the
 // account's usage, Continue in moves the conversation, × dismisses.
 func (u *window) limitActs(gtx C, l *chatLimit, n limitNotice, sv sessionView, acts limitActions) {
 	if l.link.Clicked(gtx) || l.reset.Clicked(gtx) {
@@ -241,92 +210,70 @@ func (u *window) limitActs(gtx C, l *chatLimit, n limitNotice, sv sessionView, a
 	}
 }
 
-// limitRow is the balloon's line: the message and its link, then the
-// actions of a reached limit or the ×.
+// limitRow is the row: the step's glyph, the title with the reset after it,
+// then the actions.
 func (u *window) limitRow(gtx C, th *ui.Theme, l *chatLimit, n limitNotice, acts limitActions) D {
-	children := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return u.limitMessage(gtx, th, l, n) })}
-	if n.step == limitReached {
-		if acts.canMove {
-			cont := th.Button(&l.cont, i18n.T("sidebar.sidebarProfile.offerContinue", i18n.Args{"profile": acts.target.name}))
-			cont.Variant, cont.Size = ui.VariantSecondary, ui.SizeXS
-			children = append(children, ui.Gap(1), layout.Rigid(cont.Layout))
-		}
-		if acts.resets {
-			use := th.Button(&l.reset, i18n.T("chat.limit.useReset"))
-			use.Variant, use.Size = ui.VariantGhost, ui.SizeXS
-			children = append(children, ui.Gap(1), layout.Rigid(use.Layout))
-		}
+	children := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return icLimit.Layout(gtx, shellGlyph, limitTone(th, n.step)) }),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D { return u.limitMessage(gtx, th, l, n) }),
+	}
+	for _, b := range u.limitButtons(th, l, n, acts) {
+		children = append(children, ui.Gap(1), layout.Rigid(b))
+	}
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
+	return layout.Inset{Left: trayRowPad, Right: trayPad / 2}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-	}
-	x := th.Button(&l.dismiss, "")
-	x.Icon, x.Variant, x.Size = icMenuClose, ui.VariantGhost, ui.SizeIconXS
-	dismiss := func(gtx C) D {
-		return th.Tooltip(&u.root, &l.dismissTip, i18n.T("chat.limit.dismiss")).Layout(gtx, x.Layout)
-	}
-	children = append(children, ui.Gap(1), layout.Rigid(dismiss))
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-}
-
-// limitMessage is the sentence with its percentage in the step's tone, the
-// reset after it and the link to the usage last, cut with an ellipsis where
-// the line ends before them. The link keeps its room.
-func (u *window) limitMessage(gtx C, th *ui.Theme, l *chatLimit, n limitNotice) D {
-	text, pct := limitSentence(n)
-	before, after := text, ""
-	if pct != "" {
-		before, after, _ = strings.Cut(text, pct)
-	}
-	tail := after
-	if reset := limitResetSentence(n, gtx.Now); reset != "" {
-		tail += " " + reset
-	}
-	m := op.Record(gtx.Ops)
-	g := gtx
-	g.Constraints.Min = image.Point{}
-	link := limitLink(g, th, &l.link)
-	linkCall := m.Stop()
-	room := gtx.Constraints.Max.X - link.Size.X - gtx.Dp(limitLinkGap)
-	parts := []ui.LabelStyle{
-		th.Text(ui.TextSM, before).Truncated(),
-		th.Text(ui.TextSM, pct).In(limitTone(th, n.step)).Weight(font.Medium).Truncated(),
-		th.Text(ui.TextSM, tail).Truncated(),
-	}
-	x, height := 0, link.Size.Y
-	for _, part := range parts {
-		if part.Text == "" || room-x <= 0 {
-			continue
-		}
-		g.Constraints.Max.X = room - x
-		m := op.Record(gtx.Ops)
-		d := part.Layout(g)
-		call := m.Stop()
-		t := op.Offset(image.Pt(x, (gtx.Constraints.Max.Y-d.Size.Y)/2)).Push(gtx.Ops)
-		call.Add(gtx.Ops)
-		t.Pop()
-		x, height = x+d.Size.X, max(height, d.Size.Y)
-	}
-	x = min(x+gtx.Dp(limitLinkGap), room)
-	t := op.Offset(image.Pt(x, (gtx.Constraints.Max.Y-link.Size.Y)/2)).Push(gtx.Ops)
-	linkCall.Add(gtx.Ops)
-	t.Pop()
-	return D{Size: image.Pt(gtx.Constraints.Max.X, max(height, gtx.Constraints.Min.Y))}
-}
-
-// limitLink is "Plan usage" as a link: foreground text over an underline,
-// solid under the pointer.
-func limitLink(gtx C, th *ui.Theme, click *ui.Clickable) D {
-	label := i18n.T("shell.planQuota.planUsage")
-	return click.Layout(gtx, func(gtx C) D {
-		semantic.Button.Add(gtx.Ops)
-		semantic.DescriptionOp(label).Add(gtx.Ops)
-		d := th.Text(ui.TextSM, label).Layout(gtx)
-		line := th.Foreground
-		if !click.Hovered() {
-			line = th.Over(ui.Alpha(line, limitLinkRest))
-		}
-		y := d.Size.Y - d.Baseline + gtx.Dp(limitLinkDrop)
-		thick := max(gtx.Dp(1), 1)
-		paint.FillShape(gtx.Ops, line, clip.Rect{Min: image.Pt(0, y), Max: image.Pt(d.Size.X, y+thick)}.Op())
-		return d
 	})
+}
+
+// limitButtons are Plan usage, then a reached limit's reset and login, or the
+// × of a notice that can be dismissed.
+func (u *window) limitButtons(th *ui.Theme, l *chatLimit, n limitNotice, acts limitActions) []layout.Widget {
+	button := func(click *ui.Clickable, label string, v ui.Variant) layout.Widget {
+		b := th.Button(click, label)
+		b.Variant, b.Size = v, ui.SizeXS
+		return b.Layout
+	}
+	usage := i18n.T("shell.planQuota.planUsage")
+	if n.step != limitReached {
+		x := th.Button(&l.dismiss, "")
+		x.Icon, x.Variant, x.Size = icMenuClose, ui.VariantGhost, ui.SizeIconXS
+		return []layout.Widget{button(&l.link, usage, ui.VariantSecondary), func(gtx C) D {
+			return th.Tooltip(&u.root, &l.dismissTip, i18n.T("chat.limit.dismiss")).Layout(gtx, x.Layout)
+		}}
+	}
+	out := []layout.Widget{button(&l.link, usage, ui.VariantGhost)}
+	if acts.resets {
+		out = append(out, button(&l.reset, i18n.T("chat.limit.useReset"), ui.VariantGhost))
+	}
+	if acts.canMove {
+		out = append(out, button(&l.cont, i18n.T("sidebar.sidebarProfile.offerContinue", i18n.Args{"profile": acts.target.name}), ui.VariantSecondary))
+	}
+	return out
+}
+
+// limitMessage is the title and the reset after it. Short of room the reset
+// gives way first, into the row's tooltip, and only then is the title cut.
+func (u *window) limitMessage(gtx C, th *ui.Theme, l *chatLimit, n limitNotice) D {
+	text, _ := limitSentence(n)
+	title := th.Text(ui.TextSM, text).Weight(font.Medium).Truncated()
+	reset := limitResetSentence(n, gtx.Now)
+	if reset == "" {
+		return title.Layout(gtx)
+	}
+	when := th.Text(ui.TextXS, reset).Muted()
+	free := gtx
+	free.Constraints = layout.Constraints{Max: image.Pt(1<<20, gtx.Constraints.Max.Y)}
+	measure := func(label ui.LabelStyle) int {
+		m := op.Record(gtx.Ops)
+		d := label.Layout(free)
+		m.Stop()
+		return d.Size.X
+	}
+	if measure(title)+gtx.Dp(ui.Space(2))+measure(when) > gtx.Constraints.Max.X {
+		return th.Tooltip(&u.root, &l.timeTip, reset).Layout(gtx, title.Layout)
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(title.Layout), ui.Gap(2), layout.Rigid(when.Layout))
 }

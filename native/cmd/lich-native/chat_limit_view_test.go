@@ -38,16 +38,17 @@ func claudePlan(percent int, resetsIn time.Duration) func(time.Time) backend.Quo
 	}
 }
 
-// limitDismiss is the × at the end of the balloon's line: the clickable
-// right of the link, on its line.
+// limitDismiss is the × at the end of the row: the clickable right of the
+// Plan usage button, on its line.
 func limitDismiss(t *testing.T, r *frameRig) f32.Point {
 	t.Helper()
 	link := r.glyph(t, i18n.T("shell.planQuota.planUsage"))
-	return r.smallestClickIn(t, image.Rect(link.X+gtxLinkWidth, link.Y-rowReach, r.size.X, link.Y+rowReach))
+	usage, ok := r.smallestClickAt(link)
+	if !ok {
+		t.Fatalf("no Plan usage button:\n%s", r.drawn())
+	}
+	return r.smallestClickIn(t, image.Rect(usage.Max.X, link.Y-rowReach, r.size.X, link.Y+rowReach))
 }
-
-// gtxLinkWidth is past the link's own clickable, which is narrower than this.
-const gtxLinkWidth = 100
 
 // The link opens the account's usage and × closes the notice, which stays
 // closed at the same step.

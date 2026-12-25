@@ -62,11 +62,6 @@ func (u *window) chatToolsPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	macro := op.Record(gtx.Ops)
 	d := th.PopoverPanel(g, func(gtx C, th *ui.Theme) D {
 		defer t.motion.fade(gtx)()
-		// The children's list is rows alone: the chip that opened it shuts it,
-		// as Esc and a press outside do.
-		if t.kind == chatChildrenPanel {
-			return u.toolsView(gtx, th, p, sv, working)
-		}
 		return withKeys(gtx, th, t, u.toolsFootAct(th, p, sv), func(gtx C) D {
 			return u.toolsView(gtx, th, p, sv, working)
 		})
@@ -116,8 +111,6 @@ func (u *window) toolsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	switch {
 	case t.kind == chatPlanPanel:
 		return u.planView(gtx, th, p, sv.ID, working)
-	case t.kind == chatChildrenPanel:
-		return u.childrenView(gtx, th, p, sv)
 	case t.kind == chatSubagentsPanel:
 		return u.subagentsView(gtx, th, p, sv)
 	case t.kind == chatWorkflowsPanel:

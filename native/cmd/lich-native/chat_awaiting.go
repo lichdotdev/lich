@@ -13,7 +13,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// While a chat's turn is blocked in one of lich's waits, the activity strip
+// While a chat's turn is blocked in one of lich's waits, the composer's tray
 // says on whom instead: "Waiting on" and each session still owing an answer,
 // or, when one of them waits on the person, that one first with what it
 // waits on. Stop ends the turn, as the composer's Stop and Esc do.
@@ -21,7 +21,7 @@ import (
 // awaitedOf are the open sessions sv's turn is blocked on that still owe
 // it work, one waiting on the person first. One that finished leaves the
 // line though its ticket stays open until the turn collects it; with none
-// left the strip goes back to the chip.
+// left the tray goes back to its own rows.
 func (m *model) awaitedOf(sv sessionView, now time.Time) []sessionView {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -41,7 +41,7 @@ func stillOwing(kids []sessionView) []sessionView {
 	return kids
 }
 
-// awaitLine is the strip while the turn waits on kids, the first of them
+// awaitLine is the tray's row while the turn waits on kids, the first of them
 // waiting on the person when one does.
 func (u *window) awaitLine(gtx C, th *ui.Theme, p *chatPane, sv sessionView, kids []sessionView) D {
 	u.awaitActs(gtx, p, sv.ID, kids)
@@ -59,10 +59,11 @@ func (u *window) awaitLine(gtx C, th *ui.Theme, p *chatPane, sv sessionView, kid
 	stop.Variant, stop.Size, stop.Keys = ui.VariantGhost, ui.SizeXS, "Esc"
 	row = append(row, ui.Gap(1), layout.Rigid(stop.Layout))
 	row = append([]layout.FlexChild{layout.Flexed(1, lead)}, row...)
-	// as tall as the chip's strip, so the box stays put when one gives way
-	// to the other
-	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.Space(8)))
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
+	return layout.Inset{Left: trayRowPad, Right: trayRowPad}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+	})
 }
 
 // awaitActs runs the line's clicks: a name opens its session, Open the one
