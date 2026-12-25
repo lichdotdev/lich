@@ -1478,7 +1478,8 @@ while zoomed the chip that names what the zoom hides, "2 more" muted and "· 1 w
 from more than one project, the project leads the muted run, "lich · Claude Code · Claude 3", and the label is
 the part cut first; a layout of one project names none.
 
-The name always stays, cut with an ellipsis, 8 clear of what follows. In a narrow header the delegates chip goes
+The name stays, cut with an ellipsis, 8 clear of what follows, while the controls leave it room: a pane under
+about 220 wide has none, and its last control is cut off. In a narrow header the delegates chip goes
 first, before the name is cut at all, as a bot's role in a pane does, shown only after a whole name; then a bot's look, once it would leave the name under 64 (`minNameRoom`),
 and the project is cut to keep that much.
 
