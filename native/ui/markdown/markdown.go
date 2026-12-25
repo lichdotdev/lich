@@ -258,6 +258,7 @@ func (m Cache) text(th *ui.Theme, key, src string, l Links, lk look) *markdownTe
 		if l.Refs != nil {
 			markRefs(th, t.blocks, l.Refs.Look)
 		}
+		fitMarks(th.Shaper, t.blocks)
 		if l.Mentions != nil {
 			markMentions(th, t.blocks, l.Mentions.Names)
 		}
