@@ -49,8 +49,9 @@ func SplitLine(written string) (file string, line int) {
 	return m[1], line
 }
 
-// bareAddress is text that reads as a site's address.
-var bareAddress = regexp.MustCompile(`(?i)^((https?://|www\.)\S+|([\p{L}\p{N}-]+\.)+(com|org|net|io|dev|ai|app|co|br|gov|edu)([/:?#]\S*)?|([\p{L}\p{N}-]+\.)+\p{L}{2,}/\S*)$`)
+// bareAddress is text that reads as a site's address. Past the host it may
+// hold blanks, or "google.com/a b" would pass for the site it names.
+var bareAddress = regexp.MustCompile(`(?is)^((https?://|www\.)[^\s/?#]+([/?#].*)?|([\p{L}\p{N}-]+\.)+(com|org|net|io|dev|ai|app|co|br|gov|edu)(:\S*)?([/?#].*)?|([\p{L}\p{N}-]+\.)+\p{L}{2,}/.*)$`)
 
 // addressIn is written without what may dress an address in a link's text:
 // punctuation, symbols and blanks at its ends, and anywhere what draws nothing.

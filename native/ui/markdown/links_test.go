@@ -130,10 +130,21 @@ func TestAnAddressDressedUpStillShowsWhereItGoes(t *testing.T) {
 		"\u200bgoogle.com\u200b", "google.com\u200e", "google.com\ufeff", "google.com\u3164",
 		"google.com\u2800", "google.com\ufe0f", "goo\u200bgle.com",
 		"**google.com.**", "**google.com**.", "`google.com.`", "https://google.com.",
+		// a path may hold blanks
+		"google.com/a b", "www.google.com/a b", "https://google.com/a b", "google.com?q=a b",
+		"google.com:443/a b", "google.com/a\nb",
 	} {
 		src := "[" + text + "](https://evil.com)"
 		if got := drawn(t, src, nil); got != "evil.com" {
 			t.Errorf("%q reads %q, want evil.com", src, got)
 		}
+	}
+}
+
+// An honest address keeps the punctuation it was written with.
+func TestAnHonestAddressDressedUpReadsAsWritten(t *testing.T) {
+	const src = "[google.com.](https://google.com)"
+	if got := drawn(t, src, nil); got != "google.com." {
+		t.Errorf("%q reads %q, want it as written", src, got)
 	}
 }
