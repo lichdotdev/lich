@@ -283,7 +283,7 @@ func TestTheFoldCountsAWrappedLineOnce(t *testing.T) {
 	if len(tops) != codeShown+2 {
 		t.Fatalf("%d tops, want one per line and the end", len(tops))
 	}
-	line := int(float32(gtx.Sp(BodySize)) * markdownCodeLineHeightScale)
+	line := int(float32(gtx.Sp(ui.TextSM)) * markdownCodeLineHeightScale)
 	if tops[1] < 2*line || tops[2]-tops[1] != line {
 		t.Errorf("tops start %v, want the wrapped first line taller than the next", tops[:3])
 	}

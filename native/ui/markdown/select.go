@@ -89,7 +89,12 @@ func (s *textSelection) span() (from, to int) {
 // cellText is the cell's runes as drawn, the room left for marks included.
 func (c *markdownCell) cellText() string {
 	var b strings.Builder
-	for _, s := range c.spans {
+	for i, s := range c.spans {
+		if i < len(c.decor) && c.decor[i].room == roomStrut {
+			// a line break or not by the width it was last drawn in
+			b.WriteString(strut)
+			continue
+		}
 		b.WriteString(s.Content)
 	}
 	return b.String()
@@ -326,11 +331,16 @@ func (c *markdownCell) comment(gtx C, th *ui.Theme, l Links, width int) {
 	}
 	b := g.boxes[from]
 	inner := gtx
-	inner.Constraints = layout.Constraints{Max: gtx.Constraints.Max}
+	// the control's own width: a table cell is narrower than it
+	inner.Constraints = layout.Constraints{Max: image.Pt(markdownUnbounded, gtx.Constraints.Max.Y)}
 	m := op.Record(gtx.Ops)
 	d := l.Comment(inner, l.commentOn)
 	call := m.Stop()
-	at := image.Pt(max(min(b.x0, width-d.Size.X), 0), b.top-d.Size.Y-gtx.Dp(commentLift))
+	left := 0
+	if c.view.max > 0 {
+		left, width = c.view.min, min(width, c.view.max)
+	}
+	at := image.Pt(max(min(b.x0, width-d.Size.X), left), b.top-d.Size.Y-gtx.Dp(commentLift))
 	s.keep = image.Rectangle{Max: d.Size}.Add(at)
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
@@ -452,6 +462,9 @@ func (t *markdownText) keepSelections() {
 		}
 		s := t.sels[i]
 		c.sel, s.index, s.group = s, i, &t.group
+		if i < len(before) {
+			c.keepLayout(before[i])
+		}
 		if s.empty() {
 			continue
 		}

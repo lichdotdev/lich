@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -120,6 +121,21 @@ func (s *refStore) latest(path string) (refs []api.Ref, loading bool) {
 	return r.latest, r.listedAt.IsZero()
 }
 
+// home is path's repository as "owner/repo", read off the addresses of its
+// latest refs, "" for a checkout whose list holds none on GitHub; known is
+// false until the first read lands.
+func (s *refStore) home(path string) (repo string, known bool) {
+	refs, loading := s.latest(path)
+	for _, ref := range refs {
+		if rest, ok := strings.CutPrefix(ref.URL, "https://github.com/"); ok {
+			owner, after, _ := strings.Cut(rest, "/")
+			name, _, _ := strings.Cut(after, "/")
+			return owner + "/" + name, true
+		}
+	}
+	return "", !loading
+}
+
 func (s *refStore) version(path string) refVersion {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -141,6 +157,10 @@ func (s *refStore) readList(path string) {
 	<-s.slots
 	s.mu.Lock()
 	r := s.repo(path)
+	if r.listedAt.IsZero() {
+		// an empty list still answers whose repository this is
+		r.version++
+	}
 	r.listing, r.listedAt = false, s.now()
 	if err != nil {
 		log.Printf("issues and pull requests of %s: %v", path, err)

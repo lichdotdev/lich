@@ -83,7 +83,7 @@ func (c *markdownCell) geometry(gtx C, shaper *text.Shaper) *cellGeometry {
 			line.add(res, ascent, descent)
 		}
 		if res.multiLine || res.endedWithNewline || k == len(spans)-1 || force {
-			g.boxes = line.end(g.boxes, gtx.Sp(c.lineSize()), c.lineHeightScale())
+			g.boxes = line.end(g.boxes, gtx.Sp(c.lineSize()), c.lineHeightScale(), alignPad(c.align, gtx.Constraints.Max.X-line.x))
 		}
 		switch {
 		case res.multiLine && !force:
@@ -138,8 +138,9 @@ func (l *lineRunes) add(res shapedPiece, ascent, descent int) {
 // end appends the line's runes to boxes, each from the line's top to its
 // bottom, and starts the next line one line height,
 // size scaled, under it, as styledtext does.
-func (l *lineRunes) end(boxes []runeBox, size int, scale float32) []runeBox {
+func (l *lineRunes) end(boxes []runeBox, size int, scale float32, pad int) []runeBox {
 	for _, b := range l.boxes {
+		b.x0, b.x1 = b.x0+pad, b.x1+pad
 		if b.top == 0 {
 			b.height = l.ascent + l.descent
 		}
@@ -150,6 +151,18 @@ func (l *lineRunes) end(boxes []runeBox, size int, scale float32) []runeBox {
 	l.y += int(float32(size) * scale)
 	l.x, l.ascent, l.descent = 0, 0, 0
 	return boxes
+}
+
+// alignPad is styledtext's shift of a line with spare room left of it.
+func alignPad(align text.Alignment, spare int) int {
+	switch {
+	case spare <= 0:
+	case align == text.End:
+		return spare
+	case align == text.Middle:
+		return spare / 2
+	}
+	return 0
 }
 
 // shapeSpan is styledtext's layoutSpan and iterateSpan for what is left of a
@@ -292,8 +305,12 @@ func (g *cellGeometry) hit(p f32.Point, under bool) int {
 		if under && x >= b.x0 && x < b.x1 {
 			return i
 		}
+		if b.x0 == b.x1 && best >= 0 {
+			// a rune of no width takes no place from the ones beside it
+			continue
+		}
 		for k, edge := range [2]int{b.x0, b.x1} {
-			if d := abs(x - edge); best < 0 || d < bestD {
+			if d := abs(x - edge); best < 0 || d <= bestD {
 				best, bestD = i+k, d
 			}
 		}

@@ -2,6 +2,7 @@ package markdown
 
 import (
 	"image"
+	"image/color"
 	"io"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/widget"
 	"github.com/yuin/goldmark/ast"
 
@@ -45,6 +47,9 @@ type codePanel struct {
 	scroll   gesture.Scroll
 	bar      widget.Scrollbar
 	offset   int
+	across   gesture.Scroll
+	xbar     widget.Scrollbar
+	x        int
 }
 
 func (c *codePanel) done(now time.Time) bool {
@@ -64,8 +69,9 @@ func rawCode(source []byte, n ast.Node) string {
 }
 
 // layout draws the button at at while the pointer is over the panel of size,
-// putting code on the clipboard the way the window does everywhere.
-func (c *codePanel) layout(gtx C, th *ui.Theme, code string, size, at image.Point) {
+// putting code on the clipboard the way the window does everywhere. under,
+// when set, is filled behind it, over code scrolled beneath.
+func (c *codePanel) layout(gtx C, th *ui.Theme, code string, size, at image.Point, under color.NRGBA) {
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: &c.hovered, Kinds: pointer.Enter | pointer.Leave | pointer.Cancel})
 		if !ok {
@@ -86,6 +92,8 @@ func (c *codePanel) layout(gtx C, th *ui.Theme, code string, size, at image.Poin
 	}
 	if c.hovered {
 		off := op.Offset(at).Push(gtx.Ops)
+		side := gtx.Dp(codeCopySide)
+		paint.FillShape(gtx.Ops, under, clip.UniformRRect(image.Rectangle{Max: image.Pt(side, side)}, gtx.Dp(ui.RadiusSM)).Op(gtx.Ops))
 		b := th.Button(&c.click, "")
 		b.Icon, b.Variant, b.Size = glyph, ui.VariantGhost, ui.SizeIconXS
 		gtx.Constraints = layout.Constraints{}

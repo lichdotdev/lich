@@ -85,6 +85,7 @@ func (u *window) chatRefs(th *ui.Theme, checkout string) *markdown.Refs {
 			return refCard(gtx, th, ref, time.Now())
 		},
 		Root:    &u.root,
+		Home:    func() (string, bool) { return refs.home(checkout) },
 		Version: refs.version(checkout),
 	}
 }

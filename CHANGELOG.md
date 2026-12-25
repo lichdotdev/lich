@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Answers in a chat are easier to read.** Tables lose their box and follow your column alignment, code with a language scrolls sideways instead of wrapping, struck text is drawn struck, and another repository's issue or pull request address reads as `owner/repo #N`. Headings, lists and inline code also get new spacing.
+
 - **A bot's sessions are always shown, under its name.** In the Bots list and in a layout's sidebar they are indented to where the bot's name starts, and nothing there collapses anymore. The Sessions list collapses as before.
 - **Settings pages are redrawn.** Every page has one header line, shorter rows and controls of one size, and a detail page goes back from the arrow beside its name.
 - **Group titles read in sentence case.** Settings, pull requests, the palette, sidebar search, the Bot tab, hotkeys, Usage and the new tab page no longer write them in capitals.

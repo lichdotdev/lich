@@ -271,13 +271,24 @@ their text with the tone itself.
   from the cell's largest span size (`LineHeight`), never left to styledtext, which scales the glyph's ascent
   plus descent instead and put lines about 2.25 times the size apart, the extra all under each line, so a
   message's bubble sat lower in its box than it should.
+- In Markdown a heading stands `Space(6)` under what is over it and `Space(2)` over what it opens (a document's
+  look keeps its own), list items `Space(1)` apart at every level, a nested list included, their text on a column
+  24 past an ordered marker and 16 past a bullet. Struck text (`~~`) is muted behind a 1px line.
+- Inline code is 13 (`smallSize`) in mono on the prose's baseline, on a `RadiusSM` ground with 4 of room on either
+  side of the text: a width, never a count of spaces, which a mono font turns into twice that. A path's mark
+  stands inside the ground, 4 before the path.
+- A table has no box: a hairline in `Border` between its rows, rows at least `Space(8)` tall, columns
+  `Space(6)` apart and aligned as the delimiter row says, the header in medium, muted, at 13.
 - In Markdown a blockquote is `MutedForeground` text `Space(4)` behind a `Space(1)` bar in `Border`, and a code
-  block sits across the body on the inline code's fill, `RadiusSM`, `Space(2)` padding (`ui/markdown`).
+  block sits across the body on the inline code's fill, `RadiusLG`, `Space(3)` padding, its text at `TextSM`
+  (`ui/markdown`). A block whose fence names a language never wraps: it scrolls sideways under a thin bar in its
+  own room below the last line, taking the horizontal wheel only, so a vertical one goes on scrolling the
+  conversation. One with no language wraps.
   A block whose fence names a language the code views know is highlighted with their palette (`ui.Theme.Code`),
   so it reads as the editor does; one with no language, or one they leave plain, stays in prose's code color.
   Its copy button is a ghost `SizeIconXS` one (Lucide `copy`, a check for 1.5s after a click) shown only while the
   pointer is over the block, as a message's copy is, with no tooltip; it stands on the first line inside the
-  right padding, and the code wraps short of it, so it never covers text and nothing moves when it shows.
+  right padding, and the code wraps, or scrolls, short of it, so nothing moves when it shows.
   A block past 20 lines (`codeShown`, the chat's edit diff count) shows those, cut under the last one's glyphs,
   and a muted `TextXS` "Show N more lines" under the panel that opens it at once, no animation, as a shell
   command's output does, and turns into "Show less". A `diff` or `patch` fence tints its added and removed rows
@@ -297,7 +308,7 @@ their text with the tone itself.
   table takes its rows whole. Ctrl+C puts a tab between the cells of a row, a comment's quote a bar. The selection fills each rune's glyph box, not the line's leading, in the code views'
   `Theme.Code.Selection` composited on the surface, under the glyphs. A plain click opens a link or a file's name,
   with Ctrl too; a press that becomes a drag selects instead. Ctrl+C copies what is read (no room around inline
-  code or before a mark; a file's name or an address drawn shortened as it was written), Escape or a press
+  code or before a mark, no `~~`; a file's name or an address drawn shortened as it was written), Escape or a press
   anywhere else lets go, and the composer keeps the keyboard.
 - Text a person reads goes through `i18n.T`; nothing literal (see the `lich-i18n` skill).
 - Text from the outside world (a diff hunk, a PR body, a commit message) is cleaned before it is shaped:
@@ -886,7 +897,9 @@ never makes the Latest pill show.
   behind a 13px mark, GitHub's or a globe, ours: no site is asked for an icon. The mark of a link, a file or a
   #number stands 4px before the name in any interface font (`fitMarks`). A bare address drops `https://` and
   `www.`, cut in the middle past 48 characters and never inside its host (`links.go`); its tooltip holds it whole,
-  and a link whose text is another address than its target keeps showing where it goes. Only http(s) opens. A
+  and a link whose text is another address than its target keeps showing where it goes. Only http(s) opens. In
+  the chat and a channel, a bare GitHub issue or pull request address of another repository than the checkout's
+  reads `owner/repo #N`, whole in the tooltip. A
   path in code that the checkout's listing holds, from the checkout or as the tail of a file the way a terminal's
   path:line is found, reads as a file: its type's icon and its name in medium in the text's own font, no ground,
   the `:42` muted, its folders in the tooltip, a parent folder kept only when two files of one answer share a
