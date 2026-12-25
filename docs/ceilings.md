@@ -1798,7 +1798,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   with them: the window goes dark though nobody answered. A bot moved to a new session loses its wait the same
   way. A final message lich posts for a member ends no wait. A wait keeps the request its post answered, and its chase wakes the member on that
   request: what it posts counts toward the same cap of eight agents' posts, and a wait whose request already
-  passed the cap is dropped unchased, so two bots waiting on each other stop at the cap's line in the thread. It reaches every provider alike: `waiting_on` rides `channel_post`, and the chase
+  passed the cap is never chased (one on a member is dropped), so two bots waiting on each other stop at the cap's line in the thread. It reaches every provider alike: `waiting_on` rides `channel_post`, and the chase
   is a channel wake.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
