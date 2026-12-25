@@ -65,9 +65,8 @@
     "installGit": "git をインストール"
   },
   "home": {
-    "title": "開いているプロジェクトはありません",
-    "description": "フォルダーを開いてターミナルセッションを始めましょう。",
-    "openProject": "プロジェクトを開く"
+    "title": "プロジェクトを開いて始めましょう",
+    "recent": "最近"
   },
   "notificationsOptIn": {
     "title": "セッションが入力を待っているときに通知しますか？",
@@ -245,6 +244,7 @@
     "title": "{name}\nへようこそ",
     "tagline": "エージェントをインストールして、新しいセッションで使うものを選びましょう。",
     "continue": "続行",
+    "skip": "今はスキップ",
     "notInstalled": "未インストール",
     "installing": "インストール中…",
     "signedOut": "未ログイン",
@@ -254,7 +254,7 @@
     "installPage": "インストール手順",
     "retry": "再試行",
     "signIn": "ログイン",
-    "signInNeedsProject": "先にプロジェクトを開いてください。ログインはそのターミナルで行います。",
+    "signInWithFirstProject": "最初のプロジェクトでサインインします",
     "default": "デフォルト",
     "chooseHint": "準備完了のエージェントをクリックすると、新しいセッションのデフォルトになります。"
   }

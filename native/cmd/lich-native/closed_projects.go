@@ -74,36 +74,63 @@ func (b *closedProjects) read(term string) closedAnswer {
 }
 
 func (b *closedProjects) fetch(term string, e *closedEntry) {
-	answer, err := fetchClosed(context.Background(), b.client, term)
+	answer, err := fetchClosed(context.Background(), b.client, term, func(own closedAnswer) { b.first(term, e, own) })
 	if err != nil {
 		log.Printf("closed projects: %v", err)
-	}
-	if err == nil && b.here != nil {
-		here := b.here(term)
-		answer.rows = append(here, answer.rows...)
-		answer.total += len(here)
 	}
 	b.mu.Lock()
 	e.fetching = false
 	if err == nil {
-		e.answer = answer
+		e.answer = b.withHere(term, answer)
 	}
 	b.mu.Unlock()
 	b.invalidate()
 }
 
-func fetchClosed(ctx context.Context, c *backend.Client, term string) (closedAnswer, error) {
-	rows, err := c.RecentProjectsMatching(ctx, term)
+// first shows this computer's page while the servers have yet to answer,
+// where nothing is held: a held answer keeps their rows until the new one.
+func (b *closedProjects) first(term string, e *closedEntry, own closedAnswer) {
+	b.mu.Lock()
+	if e.answer.rows == nil {
+		e.answer = b.withHere(term, own)
+	}
+	b.mu.Unlock()
+	b.invalidate()
+}
+
+// withHere puts the closed projects only the window knows before a's.
+func (b *closedProjects) withHere(term string, a closedAnswer) closedAnswer {
+	if b.here != nil {
+		here := b.here(term)
+		a.rows = append(here, a.rows...)
+		a.total += len(here)
+	}
+	return a
+}
+
+func fetchClosed(ctx context.Context, c *backend.Client, term string, first func(closedAnswer)) (closedAnswer, error) {
+	rows, err := c.RecentProjectsAsAnswered(ctx, term, func(own []backend.RecentProject) {
+		first(closedAnswer{rows: own, total: len(own), missing: missingAmong(ctx, c, own)})
+	})
 	if err != nil {
 		return closedAnswer{}, err
 	}
-	a := closedAnswer{rows: rows, total: len(rows), missing: map[string]bool{}}
+	a := closedAnswer{rows: rows, total: len(rows)}
 	// What the count and the filesystem say is what a row says about itself,
 	// and a failed check must not cost the palette its entries.
 	if n, err := c.ClosedProjectCountMatching(ctx, term); err != nil {
 		log.Printf("count closed projects: %v", err)
 	} else {
 		a.total = n
+	}
+	a.missing = missingAmong(ctx, c, rows)
+	return a, nil
+}
+
+// missingAmong are the paths of rows whose directory is gone.
+func missingAmong(ctx context.Context, c *backend.Client, rows []backend.RecentProject) map[string]bool {
+	if len(rows) == 0 {
+		return nil
 	}
 	paths := make([]string, len(rows))
 	for i, r := range rows {
@@ -113,8 +140,9 @@ func fetchClosed(ctx context.Context, c *backend.Client, term string) (closedAns
 	if err != nil {
 		log.Printf("check closed project paths: %v", err)
 	}
+	missing := map[string]bool{}
 	for _, path := range gone {
-		a.missing[path] = true
+		missing[path] = true
 	}
-	return a, nil
+	return missing
 }

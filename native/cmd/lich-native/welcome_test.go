@@ -201,7 +201,7 @@ func TestTheFirstLaunchOpensTheWelcome(t *testing.T) {
 			t.Errorf("no %q drawn", label)
 		}
 	}
-	r.click(t, r.at(t, i18n.T("shell.welcome.continue")))
+	r.click(t, r.at(t, i18n.T("shell.welcome.skip")))
 	r.frames(2)
 	if u.welcome.open || r.shows(i18n.T("shell.welcome.tagline")) {
 		t.Fatal("Continue left the Welcome open")
@@ -240,7 +240,7 @@ func TestTheMenuReopensTheWelcome(t *testing.T) {
 	if !r.shows(i18n.T("shell.welcome.tagline")) {
 		t.Fatalf("the menu's Welcome did not open it:\n%s", r.drawn())
 	}
-	r.click(t, r.at(t, i18n.T("shell.welcome.continue")))
+	r.click(t, r.at(t, i18n.T("shell.welcome.skip")))
 	r.frames(2)
 	if got := f.get(providerDefaultKey + "@"); got != "codex" {
 		t.Errorf("closing the menu's Welcome moved the default to %q", got)
@@ -407,7 +407,7 @@ func TestTheWelcomeFillsTheWindowAtAnyWidth(t *testing.T) {
 		if got := r.shows(i18n.T("shell.welcome.tagline")); got != c.intro {
 			t.Errorf("%v: intro drawn %v, want %v", c.size, got, c.intro)
 		}
-		if !r.shows(i18n.T("shell.welcome.continue")) {
+		if !r.shows(i18n.T("shell.welcome.skip")) {
 			t.Errorf("%v: no way out drawn", c.size)
 		}
 		var claude image.Rectangle
@@ -438,12 +438,12 @@ func TestEscapeClosesTheReopenedWelcome(t *testing.T) {
 	r.frames(2)
 	u.reopenWelcome()
 	r.frames(2)
-	if !r.shows(i18n.T("shell.welcome.continue")) {
+	if !r.shows(i18n.T("shell.welcome.skip")) {
 		t.Fatal("the Welcome did not reopen")
 	}
 	r.router.Queue(key.Event{Name: key.NameEscape, State: key.Press})
 	r.frames(2)
-	if u.welcome.open || r.shows(i18n.T("shell.welcome.continue")) {
+	if u.welcome.open || r.shows(i18n.T("shell.welcome.skip")) {
 		t.Fatal("Escape left the reopened Welcome open")
 	}
 	if got := f.get(providerDefaultKey + "@"); got != "codex" {
@@ -526,7 +526,7 @@ func TestTheClickAfterOneOnTheWelcomesGroundIsNotLost(t *testing.T) {
 	r.frame()
 	animating = false
 	r.frames(3)
-	r.clickLabel(t, i18n.T("shell.welcome.continue"))
+	r.clickLabel(t, i18n.T("shell.welcome.skip"))
 	r.frames(3)
 	if u.welcome.open {
 		t.Error("the click on Continue was lost")

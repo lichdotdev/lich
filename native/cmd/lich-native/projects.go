@@ -117,6 +117,14 @@ func sessionIDs(p backend.Project) []string {
 	return ids
 }
 
+// homeEmpty reports Home on screen with no session in it.
+func (m *model) homeEmpty() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := m.projectByID(m.homeID)
+	return m.home && p != nil && len(p.Sessions) == 0
+}
+
 // showHome puts Home on screen. The active project is kept, so the sidebar
 // and footer have nothing to show until a tab is chosen again.
 func (m *model) showHome() {

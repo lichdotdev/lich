@@ -597,7 +597,7 @@ cells with 2dp dots. The dots are the theme's `Primary`, going toward white at t
 theme's field wears the color of its own buttons. The ember sits in the corner so the bands run along the
 edges and leave the middle, where the text is, calm.
 
-- **Where.** The stage island of a session, each pane of a layout, Home and the empty stage, and the stage
+- **Where.** The stage island of a session, each pane of a layout, Home, the empty stage and the screen with no project open, and the stage
   editor. The dock, Settings, Pulls, a service's console and a browser page have none. A terminal paints no
   ground of its own (`Snapshot.Bare`): the island is filled with the terminal's background and the dots show
   between its cells.
@@ -1741,23 +1741,28 @@ The first launch's screen, and the menu's Welcome after it (`welcome_view.go`, `
 the window's whole content under the top strip, which keeps the window's controls: one island of `Background`
 on the canvas, inside the `gutter`, as the screens under it are, never a box floating in the middle of the UI.
 It takes every press and the focus off what is under it, cuts a browser page under it (`coverPages`), and
-Escape, Enter and Continue close it, the first launch included. A sign-in dialog it opens draws over it and
+Escape, Enter, Continue and Skip for now close it, the first launch included. A sign-in dialog it opens draws over it and
 has Escape first. It is a poster, so its margins run past the spacing scale: `Space(12)` round the intro and
 under the books' last line, `Space(8)` before a book.
 
+- **The agents found on this computer come first**, the ready ones before the rest of them, and the order holds
+  until the Welcome closes: nothing moves under the pointer when a sign-in or an install lands. It is fixed once
+  every found agent's login was read, the books waiting up to `welcomeOrderWait` (2s) for that.
 - **Two columns, laid out for the room there is.** The books take half the island or two 328dp cells, the
   larger; the intro the rest. With less than 360dp left the intro goes, and its foot (Continue) ends the line
   under the books. Cells share the island's height and center their row in it, each at least `Space(6)` taller
   than its book; a window too short for that scrolls the books and holds the line under them.
 - **The intro**: the logo at the largest whole pixel that fits, up to 5dp; the title at 44sp, the line with
-  lich's name in `Dim`, where the language puts it; the line under it in `TextSM` muted; then Continue, at the
-  left, the view's one `Primary` button at `SizeSM`, wearing `↵`'s cap. Esc closes it too, as it closes every
-  dialog, and no line says so. Continue and the books' hint stand on one line.
+  lich's name in `Dim`, where the language puts it; the line under it in `TextSM` muted; then the way out at the
+  left, `SizeSM`: Continue, the view's one `Primary` button wearing `↵`'s cap, once an agent is ready, and before
+  that Skip for now, a ghost one whose words start on the title's column. They are two buttons, so no click is
+  shared by them. Esc closes it too, as it closes every
+  dialog, and no line says so. The way out and the books' hint stand on one line.
 - **A cell is a row, not a card**: cells, and the intro and the books, stand apart by space, no fill at rest. The
-  book at 3dp a pixel, then the name in `TextBase` semibold, the state in `TextXS` muted, a check in `TonePass`
-  once ready (its word the semantic label), the word in `Destructive` for a failure, whose whole line is in the
-  tooltip, and the state's one action as a `SizeXS` `VariantRaised` button. The default provider's book says
-  Default beside its check, never a button.
+  book at 3dp a pixel, then the name in `TextBase` semibold, the state in one `TextXS` muted line, a check in `TonePass`
+  before Ready, or before Default in medium on the default's book, the word in `Destructive` for a failure, whose whole line is in the
+  tooltip, and the state's one action as a `SizeXS` `VariantRaised` button. A terminal sign-in with no project to
+  run in says so in the state line, never a disabled button.
 - **Choosing is the cell itself.** A ready book that is not the default is the whole cell's click, hovered
   in `Alpha(Accent, ghostHoverFill)` with its gem lit. The line under the books says how to choose only once two
   are ready; a short window takes the room under it for the books first.
@@ -1766,6 +1771,20 @@ under the books' last line, `Space(8)` before a book.
   `Foreground` at 0.55, 4 `Foreground`; a gray theme draws gray books. Every frame is a function of
   `gtx.Now` (a journey from the time its move was seen, the flame and the logo from the clock), never a
   goroutine that sleeps, so a test reaches any frame.
+
+### No project open
+
+The stage with no project on screen, and Home with no session in it (`home_start.go`): the start screen's canvas,
+the whole island in the backdrop's field with the mark in its dots, moving as a new conversation's does. No dock
+and no footer.
+
+- **The block**: the mark, the title at the start screen's question size, then Open folder… (`VariantDefault`, the
+  one action the view exists for) and Add server… (ghost), centred in a column of at most 480dp.
+- **Recent** under them are the `+` menu's recent projects, one `RowHeight` line each: the folder, `server` or
+  `folder-x` glyph, the name in medium, the path in muted mono cut in the middle and whole in the row's tooltip,
+  then the server's name and "relocate" where they apply. A row has no fill at rest, so the canvas shows through.
+- The block stands where a full list would put it, so a list that lands late moves nothing above it. A window too
+  short for it goes without the mark.
 
 ### Remote servers
 

@@ -23,6 +23,20 @@ func (c *Client) RecentProjectsMatching(ctx context.Context, term string) ([]Rec
 	})
 }
 
+// RecentProjectsAsAnswered is RecentProjectsMatching that hands own this
+// computer's page before the servers are asked, so one that does not answer
+// holds nothing up. own is not called for a window with no server.
+func (c *Client) RecentProjectsAsAnswered(ctx context.Context, term string, own func([]RecentProject)) ([]RecentProject, error) {
+	servers := len(c.backends()) > 1
+	return gather(ctx, c, func(b *Client) ([]RecentProject, error) {
+		rows, err := callMethod(ctx, b, api.StoreRecentProjects, api.SearchTermOptions{Term: term})
+		if err == nil && servers && b.server == "" {
+			own(rows)
+		}
+		return rows, err
+	})
+}
+
 // ClosedProjectCountMatching counts every closed project matching term, past
 // the page RecentProjectsMatching answers with, on every backend.
 func (c *Client) ClosedProjectCountMatching(ctx context.Context, term string) (int, error) {

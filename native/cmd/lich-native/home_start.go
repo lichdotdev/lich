@@ -1,0 +1,228 @@
+package main
+
+import (
+	"image"
+	"sort"
+
+	"gioui.org/font"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+
+	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
+)
+
+var (
+	// homeColumn is the widest the block with no project open grows, and
+	// homeRecentGap the room between its buttons and the recent projects.
+	homeColumn    = ui.Space(120)
+	homeRecentGap = ui.Space(10)
+	// homeHeaderHeight is the row of the word over the recent projects.
+	homeHeaderHeight = ui.Space(6)
+)
+
+const homeRowIcon unit.Dp = 14
+
+// noProjectScreen is the screen with no project open.
+type noProjectScreen struct {
+	// start is where the canvas paints the mark and calms down, as a new
+	// conversation's does.
+	start chatStart
+	add   ui.Clickable
+	why   ui.Tooltip
+	rows  []ui.Clickable
+	paths []ui.Tooltip
+}
+
+// homeView draws the screen with no project open on the island's canvas: the
+// mark, the way to open a folder or add a server, and the recent projects of
+// the "+" menu. The block stands where it would with a full list, so one
+// landing late moves nothing above it. th is on the island.
+func (u *window) homeView(gtx C, th *ui.Theme) D {
+	h := &u.noProject
+	recents, missing := u.topbar.open.snapshot()
+	u.homeClicks(gtx, recents)
+	size := gtx.Constraints.Max
+	width := max(0, min(size.X-2*gtx.Dp(ui.Space(6)), gtx.Dp(homeColumn)))
+	cg := gtx
+	cg.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, size.Y)}
+	macro := op.Record(gtx.Ops)
+	head := u.homeHead(cg, th)
+	headCall := macro.Stop()
+	slot := chatStartSlot(gtx).Size
+	mark := slot.Y + gtx.Dp(chatStartGap)
+	below := gtx.Dp(homeRecentGap) + gtx.Dp(homeHeaderHeight) + recentLimit*gtx.Dp(ui.RowHeight)
+	// A window too short for the block goes without its mark.
+	fade := float32(1)
+	if mark+head.Size.Y+below > size.Y {
+		mark, fade = 0, 0
+	}
+	top := max(0, (size.Y-mark-head.Size.Y-below)/2)
+	h.start.mark = image.Pt((size.X-slot.X)/2, top)
+	h.start.centre = image.Pt(size.X/2, top+(mark+head.Size.Y+below)/2)
+	h.start.markFade = fade
+	at := image.Pt((size.X-width)/2, top+mark)
+	off := op.Offset(at).Push(gtx.Ops)
+	headCall.Add(gtx.Ops)
+	off.Pop()
+	if len(recents) > 0 {
+		off = op.Offset(at.Add(image.Pt(0, head.Size.Y+gtx.Dp(homeRecentGap)))).Push(gtx.Ops)
+		u.homeRecents(cg, th, recents, missing)
+		off.Pop()
+	}
+	return D{Size: size}
+}
+
+// homeClicks does what the recent rows and Add server were clicked for, with a
+// clickable and a tooltip for each row.
+func (u *window) homeClicks(gtx C, recents []backend.RecentProject) {
+	h := &u.noProject
+	h.rows = grown(h.rows, len(recents))
+	if len(h.paths) < len(recents) {
+		h.paths = make([]ui.Tooltip, len(recents))
+	}
+	for i := range recents {
+		if h.rows[i].Clicked(gtx) {
+			go u.reopenProject(recents[i])
+		}
+	}
+	if h.add.Clicked(gtx) {
+		u.startServerAdd()
+	}
+}
+
+// homeHead is the title and the two ways in, centred.
+func (u *window) homeHead(gtx C, th *ui.Theme) D {
+	h := &u.noProject
+	return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(th.Text(chatStartQuestionSize, i18n.T("shell.home.title")).Weight(font.SemiBold).Centered().Layout),
+		layout.Rigid(layout.Spacer{Height: ui.Space(6)}.Layout),
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min = image.Point{}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					open := th.Button(&u.homeOpen, i18n.T("tabs.openProjectMenu.openFolder"))
+					open.Icon = icFolderOpen
+					return open.Layout(gtx)
+				}),
+				ui.Gap(2),
+				layout.Rigid(func(gtx C) D {
+					add := th.Button(&h.add, i18n.T("tabs.openProjectMenu.addServer"))
+					add.Icon, add.Variant = icServer, ui.VariantGhost
+					if serversOff == "" {
+						return add.Layout(gtx)
+					}
+					add.Disabled = true
+					return th.Tooltip(&u.root, &h.why, i18n.T(serversOff)).Layout(gtx, add.Layout)
+				}),
+			)
+		}),
+	)
+}
+
+// homeRecents are the recent projects, each one's whole path in its tooltip.
+func (u *window) homeRecents(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool) D {
+	h := &u.noProject
+	children := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+		gtx.Constraints.Min.Y = gtx.Dp(homeHeaderHeight)
+		return layout.W.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2)}.Layout(gtx,
+				th.Text(ui.TextXS, i18n.T("shell.home.recent")).Weight(font.SemiBold).Muted().Layout)
+		})
+	})}
+	for i, r := range recents {
+		host := ""
+		if server := backend.ServerOf(r.ID); server != "" {
+			host = serverNameIn(&u.model.remotes, server)
+		}
+		children = append(children, layout.Rigid(func(gtx C) D {
+			return th.Tooltip(&u.root, &h.paths[i], displayPath(r.Path)).Layout(gtx, func(gtx C) D {
+				return homeRecentRow(gtx, th, &h.rows[i], r, host, missing[r.Path])
+			})
+		}))
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+// homeRecentRow is a recent project on one line, its path cut in the middle.
+// At rest it has no fill: the canvas shows through.
+func homeRecentRow(gtx C, th *ui.Theme, click *ui.Clickable, r backend.RecentProject, host string, gone bool) D {
+	return click.Layout(gtx, func(gtx C) D {
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D {
+				if !click.Hovered() {
+					return D{Size: gtx.Constraints.Min}
+				}
+				return ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
+			},
+			func(gtx C) D {
+				gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
+				return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+					return layout.W.Layout(gtx, func(gtx C) D {
+						gtx.Constraints.Min.X = gtx.Constraints.Max.X
+						return homeRecentLine(gtx, th, homeRecentIcon(host, gone), r, host, gone)
+					})
+				})
+			},
+		)
+	})
+}
+
+func homeRecentIcon(host string, gone bool) *icons.Icon {
+	switch {
+	case gone:
+		return icFolderGone
+	case host != "":
+		return icServer
+	}
+	return icFolderPlain
+}
+
+func homeRecentLine(gtx C, th *ui.Theme, ic *icons.Icon, r backend.RecentProject, host string, gone bool) D {
+	children := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return ic.Layout(gtx, homeRowIcon, th.Dim()) }),
+		ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.X /= 2
+			return th.Text(ui.TextSM, r.Name).Weight(font.Medium).In(th.Soft()).Truncated().Layout(gtx)
+		}),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D {
+			path := th.Text(ui.TextXS, displayPath(r.Path)).Mono().Muted().Truncated()
+			return middleCut(gtx, path, gtx.Constraints.Max.X).Layout(gtx)
+		}),
+	}
+	tail := func(text string) {
+		children = append(children, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, text).Muted().Mono().Layout))
+	}
+	if host != "" {
+		tail(host)
+	}
+	if gone {
+		tail(i18n.T("tabs.openProjectMenu.relocate"))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+}
+
+// middleCut is l with characters dropped from its middle until it fits width:
+// a path's root and its last folders are what tell two apart.
+func middleCut(gtx C, l ui.LabelStyle, width int) ui.LabelStyle {
+	if textWidth(gtx, l) <= width {
+		return l
+	}
+	whole := []rune(l.Text)
+	cut := func(kept int) string {
+		head := kept / 2
+		return string(whole[:head]) + "…" + string(whole[len(whole)-(kept-head):])
+	}
+	kept := sort.Search(len(whole)-1, func(n int) bool {
+		longer := l
+		longer.Text = cut(n + 1)
+		return textWidth(gtx, longer) > width
+	})
+	l.Text = cut(kept)
+	return l
+}

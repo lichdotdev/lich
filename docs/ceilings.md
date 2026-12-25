@@ -802,10 +802,14 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `cursor-agent.cmd` beside `agent.cmd`), which is the one lich spawns. Kiro CLI's script adds `~/.local/bin` to
   the rc files itself, but asks before replacing an install it finds, so a reinstall over one off PATH fails on
   that question.
+- **A server that does not answer freezes the Recent list at this computer's first answer** (`closedProjects`):
+  local rows are shown before any server is asked, but the fetch ends only when every server's call does, so a
+  project closed meanwhile does not appear until then. The `+` menu, the palette and the screen with no project
+  open read that one list.
 - **The Welcome signs in only where lich runs the login or can open it in a terminal** (`welcomeFacts`). Claude
   Code and Codex sign in in lich's own login dialog. oh-my-pi, opencode, Cursor CLI (Linux and Windows) and Kiro
-  CLI (Linux) log in in a shell card, so their Sign in needs a project open and is disabled, with the reason in
-  its tooltip, on a first launch that has none. Antigravity and Crush, and Cursor CLI on macOS and Kiro CLI on
+  CLI (Linux) log in in a shell card, so their Sign in needs a project (Home counts); where there is none the
+  book says it signs in with the first project instead. Antigravity and Crush, and Cursor CLI on macOS and Kiro CLI on
   macOS and Windows, have no login lich can read: they show Ready once installed and sign in, or take a key, on
   their first session.
 

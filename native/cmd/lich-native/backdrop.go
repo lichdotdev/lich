@@ -418,11 +418,14 @@ func (u *window) backdropMoves(gtx C, id string) bool {
 // backdropMark is where session id's start screen put its mark, in cells of
 // a pane whose content starts top down, or a mark faded out.
 func (u *window) backdropMark(gtx C, id string, top int) backdropMark {
-	sv, ok := u.model.sessionViewOf(id)
-	if !ok || sv.View != api.ViewChat {
-		return backdropMark{}
+	s := u.noProject.start
+	if id != homeBackdropID {
+		sv, ok := u.model.sessionViewOf(id)
+		if !ok || sv.View != api.ViewChat {
+			return backdropMark{}
+		}
+		s = u.chats.pane(id).start
 	}
-	s := u.chats.pane(id).start
 	cell := max(1, gtx.Dp(backdropCell))
 	at, centre, line := s.mark.Add(image.Pt(0, top)), s.centre.Add(image.Pt(0, top)), s.line.Add(image.Pt(0, top))
 	return backdropMark{
@@ -431,9 +434,12 @@ func (u *window) backdropMark(gtx C, id string, top int) backdropMark {
 	}
 }
 
-// backdropCover is 0 while session id is a chat with nothing in it, 1 once
+// backdropCover is 0 with no project open and while session id is a chat with nothing in it, 1 once
 // its start screen is gone, and between while it fades.
 func (u *window) backdropCover(gtx C, id string) float32 {
+	if id == homeBackdropID {
+		return 0
+	}
 	sv, ok := u.model.sessionViewOf(id)
 	if !ok || sv.View != api.ViewChat {
 		return 1

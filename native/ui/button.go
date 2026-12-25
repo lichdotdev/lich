@@ -50,6 +50,9 @@ const (
 // Height is the height of a button of size s.
 func (s Size) Height() unit.Dp { return buttonSizes[s].height }
 
+// PadX is the room between a button's edge and its label.
+func (s Size) PadX() unit.Dp { return buttonSizes[s].padX }
+
 type buttonGeometry struct {
 	height, padX, gap, icon, radius unit.Dp
 	text                            unit.Sp
