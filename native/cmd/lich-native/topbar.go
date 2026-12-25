@@ -125,6 +125,9 @@ type topbarFrame struct {
 	// something not seen.
 	bots, sessionsWait, botsWait bool
 	sessionsNews, botsNews       bool
+	// peeks is the sidebar collapsed, where the pointer on Sessions or Bots
+	// brings its list out in place of the button's hint.
+	peeks bool
 	// extensionsOpen and marketUpdates are the rail's Marketplace button and its dot.
 	agents, extensionsOpen, marketUpdates bool
 	// project is whether a project is on screen, whose services the Services

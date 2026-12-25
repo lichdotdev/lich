@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"testing"
 
 	"gioui.org/f32"
@@ -9,6 +10,7 @@ import (
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // dragFrom presses at from, moves by dx a frame at a time and releases.
@@ -37,20 +39,26 @@ func hoverPaintsNothing(t *testing.T, r *frameRig, p f32.Point) {
 }
 
 func TestSidebarResizesFromTheGapBesideItAndPaintsNoStrip(t *testing.T) {
-	s, r, _ := peekFrames(t, nil)
-	s.open = true
+	root, m := new(ui.Root), modelOn("a")
+	s := newSidebar(root)
+	r := newFrameRig(image.Pt(800, 600), func(gtx C, th *ui.Theme) {
+		root.Layout(gtx, func(gtx C) D {
+			s.layout(gtx, th, m, "a1")
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
 	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1}}
-	w, g := s.boxWidth(gtx, true), gtx.Dp(gutter)
+	w, g := s.boxWidth(gtx), gtx.Dp(gutter)
 	gap := f32.Pt(float32(w+g/2), 300)
 	hoverPaintsNothing(t, r, gap)
 	// Where the strip used to light up, on the panel's own edge.
 	hoverPaintsNothing(t, r, f32.Pt(float32(w-2), 300))
 	dragFrom(r, f32.Pt(float32(w-2), 300), 40)
-	if got := s.boxWidth(gtx, true); got != w {
+	if got := s.boxWidth(gtx); got != w {
 		t.Fatalf("a drag inside the panel's edge resized it to %d, want the %d it had", got, w)
 	}
 	dragFrom(r, gap, 40)
-	if got := s.boxWidth(gtx, true); got != w+40 {
+	if got := s.boxWidth(gtx); got != w+40 {
 		t.Errorf("a drag from the gap left the sidebar %dpx wide, want %d", got, w+40)
 	}
 }

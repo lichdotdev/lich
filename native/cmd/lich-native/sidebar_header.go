@@ -37,6 +37,12 @@ var (
 	icCollapse = icons.Lucide("panel-left-close")
 )
 
+// The header row, New's, and a heading's row and square button.
+var (
+	railHeaderRow = ui.Space(8)
+	railRow       = ui.RowHeight
+)
+
 // sidebarHeader is the sidebar's top row and the filter it reveals. The
 // filter is never persisted (sidebarFilter says why).
 type sidebarHeader struct {
@@ -153,7 +159,7 @@ func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, view sidebarView, act
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		tip := th.Tooltip(s.root, s.hint("new"), i18n.T("sidebar.sessionSidebar.newSession"))
 		tip.Side = ui.SideBottom
-		return tip.Layout(gtx, sideButton{click: &h.newHover, icon: icPlus, label: i18n.T("sidebar.sessionSidebar.newSessionButton"), fill: th.Primary, ink: th.PrimaryForeground, morph: &s.morph, glyph: glyphNew}.layout(th))
+		return tip.Layout(gtx, sideButton{click: &h.newHover, icon: icPlus, label: i18n.T("sidebar.sessionSidebar.newSessionButton"), fill: th.Primary, ink: th.PrimaryForeground}.layout(th))
 	}
 	square := func(key, label string, b sideButton) layout.FlexChild {
 		b.fill, b.ink = th.Raised(), th.MutedForeground
@@ -163,7 +169,7 @@ func (s *sidebar) headerRow(gtx C, th *ui.Theme, m *model, view sidebarView, act
 			return tip.Layout(gtx, b.layout(th))
 		})
 	}
-	collapse := square("collapse", toggleLabel, sideButton{click: &h.collapse, icon: toggle, morph: &s.morph, glyph: glyphToggle})
+	collapse := square("collapse", toggleLabel, sideButton{click: &h.collapse, icon: toggle})
 	row := layout.Flex{Alignment: layout.Middle}
 	if h.open {
 		gtx.Constraints.Min.Y = gtx.Dp(railHeaderRow)
@@ -207,13 +213,9 @@ type sideButton struct {
 	click *ui.Clickable
 	icon  *icons.Icon
 	label string
-	on    bool    // aria-pressed or aria-expanded: bg-accent
-	hover float32 // the hover fill's bg-accent opacity, 0 for the ghost's
+	on    bool // aria-pressed or aria-expanded: bg-accent
 	// fill and ink, both zero for a ghost, are a filled button's at rest.
 	fill, ink color.NRGBA
-	// glyph names the icon for the sidebar's morph, "" for none.
-	morph *sidebarMorph
-	glyph string
 }
 
 // ghostHoverFill is the opacity of the fill under a hovered ghost button.
@@ -235,8 +237,6 @@ func (b sideButton) layout(th *ui.Theme) layout.Widget {
 				bg, fg = th.Accent, th.Foreground
 			case hovered && b.fill == th.Primary:
 				bg = th.Over(ui.Alpha(th.Primary, primaryHover))
-			case hovered && b.hover > 0:
-				bg, fg = th.Over(ui.Alpha(th.Accent, b.hover)), th.Foreground
 			case hovered && b.fill.A != 0:
 				bg, fg = th.Lifted(), th.Foreground
 			case hovered:
@@ -250,7 +250,7 @@ func (b sideButton) layout(th *ui.Theme) layout.Widget {
 	}
 }
 
-// sideGlyph is the size of the icons of the header and the rail's buttons.
+// sideGlyph is the size of the icons of the header's buttons.
 // A filled one's is odd, so the plus's strokes fall on whole pixels and keep
 // their ink.
 var (
@@ -294,11 +294,7 @@ func (b sideButton) iconWidget(fg color.NRGBA) layout.Widget {
 	if b.icon == icPlus {
 		size = filledSideGlyph
 	}
-	icon := func(gtx C) D { return b.icon.Layout(gtx, size, fg) }
-	if b.glyph == "" {
-		return icon
-	}
-	return func(gtx C) D { return b.morph.glyph(gtx, b.glyph, icon) }
+	return func(gtx C) D { return b.icon.Layout(gtx, size, fg) }
 }
 
 func noticeText(gtx C, th *ui.Theme, text string) D {

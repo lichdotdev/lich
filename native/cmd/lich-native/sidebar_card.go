@@ -376,8 +376,7 @@ var cardSlotSize = 2 * sessionTreeRingR
 // when waiting on the user and emerald when done, faded once that turn is
 // read.
 func (s *sidebar) statusRing(gtx C, th *ui.Theme, sv *sessionView) D {
-	s.morph.keepPlace(sv.ID, sv.place)
-	return s.morph.glyph(gtx, glyphSession+sv.ID, func(gtx C) D { return s.statusGlyph(gtx, th, sv) })
+	return s.statusGlyph(gtx, th, sv)
 }
 
 // statusGlyph is the session's provider: its book's mark in pixel art, or

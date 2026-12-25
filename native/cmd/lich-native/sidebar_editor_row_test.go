@@ -169,14 +169,6 @@ func TestPickingASessionTakesTheEditorOffTheStageAndTheNodeBringsItBack(t *testi
 	}
 }
 
-func TestTheRailDrawsTheEditorNode(t *testing.T) {
-	b := blockView{sessions: []sessionView{treeSession("a", "", "/repo")}, editors: map[string][]editorNode{"a": {fileNode("a.go")}}}
-	items := railRows(b)
-	if len(items) != 2 || items[1].kind != railEditor || items[1].path != "/repo" {
-		t.Fatalf("rail items %+v, want the session then /repo's editor", items)
-	}
-}
-
 // editorFrames is the open sidebar over editorModel with /repo's editor
 // holding a.go, and the action of the last frame.
 func editorFrames(t *testing.T) (*model, *frameRig, *sidebarAction) {

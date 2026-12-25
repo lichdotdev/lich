@@ -107,7 +107,7 @@ func TestUnderALayoutOnlyWhatIsOffItIsNews(t *testing.T) {
 		"a bot off the layout, a bot focused":   {done: "bot", bots: true, want: want{bots: true}},
 		"an unread channel":                     {unread: 2, want: want{bots: true}},
 		"a pane under a full screen":            {done: "s2", set: true, want: want{sessions: true}},
-		"off the layout, collapsed to the rail": {done: "s3", collapsed: true},
+		"off the layout, the sidebar collapsed": {done: "s3", collapsed: true, want: want{sessions: true}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			u, _, _ := bodyRig(t)

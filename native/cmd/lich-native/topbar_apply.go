@@ -71,7 +71,13 @@ func (u *window) applyTopbar(act topbarAction) {
 		u.showAgents()
 	}
 	if act.sessions || act.bots {
-		u.showList(act.bots)
+		// Collapsed, the button of the screen already open keeps its list open.
+		if !u.sidebar.open && u.listOnScreen(act.bots) {
+			u.setSidebarOpen(layout.Context{}, true)
+			u.model.invalidate()
+		} else {
+			u.showList(act.bots)
+		}
 	}
 	if act.extensions {
 		u.toggleMarketplace()

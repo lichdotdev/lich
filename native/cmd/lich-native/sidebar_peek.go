@@ -14,88 +14,131 @@ import (
 )
 
 // sidebarPeek is the collapsed sidebar brought out: the pointer resting on
-// the rail runs the expand button's morph over the stage, which keeps its
-// width, so the terminal is not resized and nothing the agent printed
-// rewraps. Leaving runs the collapse back.
+// the rail's Sessions or Bots slides that list out over the stage, which keeps
+// its width, so the terminal is not resized and nothing the agent printed
+// rewraps.
 type sidebarPeek struct {
 	panelPeek
-	rail  hoverArea
-	panel hoverArea
-	// out is the shape the peek last morphed to: shown, as of the frame's
-	// start, so every part of the frame reads the same.
-	out bool
-	// morph is whether the morph running is the peek's, drawn over the stage.
-	morph bool
+	slide                     dockSlide
+	onSessions, onBots, panel hoverArea
+	// bots is the list out, which the other button swaps at once. It is not
+	// what the rail lights: that stays the screen's.
+	bots bool
 	// box is where the panel floats this frame, in window pixels, empty
 	// while it does not.
 	box image.Rectangle
 }
 
-// watchRail lays the rail's hover area over the rail's place.
-func (s *sidebar) watchRail(gtx C, size image.Point) {
-	s.peek.rail.read(gtx)
-	s.peek.rail.watch(gtx, image.Rectangle{Max: size})
-}
+var icExpand = icons.Lucide("panel-left-open")
 
-// wide is whether the sidebar shows its panel: open, or out from the rail.
-func (s *sidebar) wide() bool { return s.open || s.peek.out }
+// wide is whether the sidebar shows its list: open, or out from the rail.
+func (s *sidebar) wide() bool { return s.open || s.peek.shown }
 
-// floats is whether the sidebar is drawn over the stage this frame, out from
-// the rail or morphing to or from it, while the stage keeps the rail's room.
-func (s *sidebar) floats() bool {
-	return !s.open && (s.peek.out || s.peek.morph && s.morph.active())
+// shownBots is which list the panel draws: the one out from the rail, else
+// the screen's.
+func (s *sidebar) shownBots(m *model) bool {
+	if !s.open && s.peek.slide.shown > 0 {
+		return s.peek.bots
+	}
+	return m.botsListShown()
 }
 
 // peekDecide decides from the pointer whether the collapsed sidebar is out,
-// before anything of the sidebar is laid out, and starts the morph toward
-// the shape that changes it to.
-func (s *sidebar) peekDecide(gtx C) {
+// and which list, before anything of the sidebar is laid out. bots is the
+// screen's list.
+func (s *sidebar) peekDecide(gtx C, bots bool) {
 	p := &s.peek
-	if s.open || s.morph.active() && !p.morph {
-		// A collapse lands under the pointer, which has to leave the rail
-		// before the panel can come back out.
-		p.panelPeek, p.rail, p.panel, p.out, p.morph = panelPeek{muted: !s.open, since: gtx.Now}, hoverArea{}, hoverArea{}, false, false
+	p.onSessions.read(gtx)
+	p.onBots.read(gtx)
+	p.panel.read(gtx)
+	if s.open {
+		*p = sidebarPeek{bots: bots}
 		return
 	}
-	p.rail.read(gtx)
-	p.panel.read(gtx)
-	p.point(gtx.Now, p.rail.over || p.panel.over)
-	if wake := p.update(gtx.Now, s.peekInUse()); !wake.IsZero() {
+	switch {
+	case p.onSessions.over:
+		p.bots = false
+	case p.onBots.over:
+		p.bots = true
+	case !p.shown && p.slide.shown == 0:
+		p.bots = bots
+	}
+	p.point(gtx.Now, p.onSessions.over || p.onBots.over || p.panel.over)
+	// A guide pointing into the list brings it out: collapsed, its step would
+	// have nothing to point at.
+	tour := s.tourPoints()
+	if tour {
+		p.shown, p.muted = true, false
+	}
+	if wake := p.update(gtx.Now, tour || s.peekInUse()); !wake.IsZero() {
 		gtx.Execute(op.InvalidateCmd{At: wake})
 	}
-	if p.shown != p.out {
-		p.out, p.morph = p.shown, true
-		s.morph.begin(gtx)
+	if p.slide.at(gtx, p.shown) == 0 {
+		// Not drawn, its area sends no Leave.
+		p.panel = hoverArea{}
+		if s.away.shown == 1 {
+			s.rest()
+		}
 	}
 }
 
-// peekLayout draws the sidebar over the stage while it floats, its corner at
-// the rail's, at, and as tall as the rail.
+// tourPoints is whether the running guide's step is on something the list
+// holds.
+func (s *sidebar) tourPoints() bool {
+	if s.tour == nil || !s.tour.Active() {
+		return false
+	}
+	anchor := s.tour.Steps[s.tour.Index()].Anchor
+	return anchor == tourSession || anchor == tourNew
+}
+
+// watchLists lays the rail's hover areas over its Sessions and Bots buttons,
+// at their boxes in window pixels, empty for one the rail does not show.
+func (s *sidebar) watchLists(gtx C, sessions, bots image.Rectangle) {
+	p := &s.peek
+	for _, area := range []struct {
+		h *hoverArea
+		r image.Rectangle
+	}{{&p.onSessions, sessions}, {&p.onBots, bots}} {
+		if area.r.Empty() {
+			*area.h = hoverArea{}
+			continue
+		}
+		area.h.watch(gtx, area.r)
+	}
+}
+
+// peekLayout draws the collapsed sidebar over the stage, sliding out from
+// under the rail to where it stands when open, at, and as tall as the rail.
 func (s *sidebar) peekLayout(gtx C, th *ui.Theme, m *model, active string, at image.Point) sidebarAction {
 	p := &s.peek
 	p.box = image.Rectangle{}
-	if !s.floats() {
+	share := p.slide.shown
+	if s.open || share == 0 {
 		return sidebarAction{}
 	}
-	size := image.Pt(s.boxWidth(gtx, true), max(gtx.Constraints.Max.Y-at.Y-gtx.Dp(gutter), 0))
-	if s.morph.active() {
-		size.X = s.morphWidth(gtx)
-	}
-	p.box = image.Rectangle{Min: at, Max: at.Add(size)}
-	defer op.Offset(at).Push(gtx.Ops).Pop()
+	size := image.Pt(s.boxWidth(gtx), max(gtx.Constraints.Max.Y-at.Y-gtx.Dp(gutter), 0))
+	rail := gtx.Dp(appRailWidth)
+	x := at.X - int((1-share)*float32(size.X+gtx.Dp(gutter)))
+	p.box = image.Rect(max(x, rail), at.Y, max(x+size.X, rail), at.Y+size.Y)
+	defer clip.Rect{Min: image.Pt(rail, 0), Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt(x, at.Y)).Push(gtx.Ops).Pop()
 	// floating over the stage, the island stands at the menus' elevation
 	ui.ElevationMid.Paint(gtx, th, size, gtx.Dp(ui.RadiusIsland))
 	// The panel's own area takes the pointer from the stage under it, and
 	// reads it over every row it draws.
 	area := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops)
 	event.Op(gtx.Ops, &p.panel)
-	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, size.Y))
+	gtx.Constraints = layout.Exact(size)
 	gtx.Constraints.Min.X = 0
-	_, act := s.draw(gtx, th, m, active)
+	if share < 1 {
+		// A moving panel takes no input; the slide asked for its frames.
+		gtx = gtx.Disabled()
+	}
+	_, act := s.layout(gtx, th, m, active)
 	peekEdge(gtx, th, size)
 	area.Pop()
-	if act.activate != "" || act.launch.kind != "" || act.worktree {
-		// The morph back starts with the next frame's decision.
+	if act.activate != "" || act.channel != "" || act.launch.kind != "" || act.worktree {
 		p.dismiss()
 		gtx.Execute(op.InvalidateCmd{})
 	}
@@ -105,7 +148,7 @@ func (s *sidebar) peekLayout(gtx C, th *ui.Theme, m *model, active string, at im
 // peekInUse is whether something in the sidebar is in use, which keeps it out
 // after the pointer has left: a menu, a field, a dialog, a drag.
 func (s *sidebar) peekInUse() bool {
-	if s.holdsKeys() || s.carry.Carrying() != "" || s.sort.Dragging() != "" {
+	if s.holdsKeys() || s.resize.Dragging() || s.carry.Carrying() != "" || s.sort.Dragging() != "" {
 		return true
 	}
 	for _, m := range s.moreMenus {
@@ -121,23 +164,10 @@ func (s *sidebar) peekInUse() bool {
 // keeps it open instead.
 func (s *sidebar) collapseToggle(gtx C, act *sidebarAction) (*icons.Icon, string) {
 	if s.header.collapse.Clicked(gtx) {
-		if s.open {
-			s.setOpen(gtx, false, act)
-		} else {
-			s.pinPeek(gtx, act)
-		}
+		s.setOpen(gtx, !s.open, act)
 	}
 	if !s.open {
-		return icExpand, i18n.T("sidebar.sidebarRail.expand")
+		return icExpand, i18n.T("sidebar.sessionSidebar.expand")
 	}
 	return icCollapse, i18n.T("sidebar.sessionSidebar.collapse")
-}
-
-// pinPeek keeps the sidebar that is out open, in place: no morph, since the
-// panel is already where the open sidebar sits. The click is read after the
-// rail and the stage were laid out, so the stage makes room on the next
-// frame, asked for now.
-func (s *sidebar) pinPeek(gtx C, act *sidebarAction) {
-	s.open, act.saveOpen = true, true
-	gtx.Execute(op.InvalidateCmd{})
 }

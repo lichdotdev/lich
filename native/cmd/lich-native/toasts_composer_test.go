@@ -27,7 +27,6 @@ func windowFrames(t *testing.T, u *window, r *frameRig) {
 	u.palette, u.worktree = &commandPalette{}, &worktreeDialog{}
 	r.draw = func(gtx C, th *ui.Theme) {
 		u.theme = th
-		u.sidebar.morph.advance(gtx)
 		u.root.Layout(gtx, func(gtx C) D {
 			if _, _, err := u.body(gtx, u.stageView(gtx.Now)); err != nil {
 				t.Fatal(err)
@@ -36,7 +35,6 @@ func windowFrames(t *testing.T, u *window, r *frameRig) {
 			u.layoutToasts(gtx)
 			return D{Size: gtx.Constraints.Max}
 		})
-		u.sidebar.morph.capture(gtx.Ops)
 	}
 }
 

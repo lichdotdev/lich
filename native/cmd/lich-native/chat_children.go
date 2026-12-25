@@ -12,6 +12,7 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -41,9 +42,9 @@ type chatChildGroup struct {
 }
 
 var (
-	// chatChildCorner is a child's status corner, the rail badge's size, in a
+	// chatChildCorner is a child's status corner, in a
 	// slot of chatChildSlot so rows line up when one has none.
-	chatChildCorner = railBadgeSize
+	chatChildCorner = unit.Dp(12)
 	chatChildSlot   = ui.Space(3.5)
 )
 

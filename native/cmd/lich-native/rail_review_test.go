@@ -145,7 +145,7 @@ func TestTheOpenFilterKeepsItsPlaceInTheHeader(t *testing.T) {
 		s.header.open = true
 		m := newTestModel(nil)
 		m.channels.set("", channels)
-		r := newFrameRig(image.Pt(300, 500), func(gtx C, th *ui.Theme) { s.panel(gtx, th, m, "s1") })
+		r := newFrameRig(image.Pt(300, 500), func(gtx C, th *ui.Theme) { s.layout(gtx, th, m, "s1") })
 		r.frame()
 		return r.glyph(t, i18n.T("sidebar.sessionSidebar.filter")).Y
 	}
