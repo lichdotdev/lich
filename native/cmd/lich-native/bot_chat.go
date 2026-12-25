@@ -86,11 +86,7 @@ func (u *window) botStartScreen(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 				)
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			d := composer(gtx)
-			u.liftToasts(gtx, d.Size.Y-gtx.Dp(chatComposerGap), p)
-			return d
-		}),
+		layout.Rigid(composer),
 	)
 }
 
