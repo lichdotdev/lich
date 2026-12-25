@@ -1,16 +1,21 @@
 package main
 
 import (
+	"cmp"
 	"image"
+	"image/color"
 	"slices"
 	"strconv"
 	"strings"
 
+	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
@@ -80,12 +85,16 @@ type openMenu struct {
 	foundMissing map[string]bool
 	foundTerm    string
 
-	// items are the rows the last frame drew, lit the one of them Enter opens:
-	// a key acts on what is on screen, never on an answer not drawn yet.
+	// items are the rows the last frame drew: a key acts on what is on screen,
+	// never on an answer not drawn yet. lit is the one the arrows or the
+	// pointer chose, "" while neither has, which leaves the first project lit.
 	items      []openItem
 	lit        string
-	hovered    string
 	searchable bool
+	// pointer hears the pointer move over the panel, and pointerAt is where it
+	// last did: a row the list brought under a resting pointer lights nothing.
+	pointer   struct{ _ byte }
+	pointerAt f32.Point
 	// byKeys is that the keyboard opened the menu from "+", which gets the
 	// focus back when the menu is dismissed.
 	byKeys bool
@@ -138,13 +147,22 @@ func (o *openMenu) view(gtx C) openView {
 	}
 	o.searchable = v.searchable
 	o.items = openItems(v)
-	if !slices.ContainsFunc(o.items, func(i openItem) bool { return i.key() == o.lit }) {
+	if o.index(o.lit) < 0 {
 		o.lit = ""
-		if len(v.rows) > 0 {
-			o.lit = o.items[0].key()
-		}
 	}
 	return v
+}
+
+func (o *openMenu) index(k string) int {
+	return slices.IndexFunc(o.items, func(i openItem) bool { return i.key() == k })
+}
+
+// litKey is the row Enter opens.
+func (o *openMenu) litKey() string {
+	if o.lit == "" && len(o.items) > 0 && o.items[0].kind == openRecent {
+		return o.items[0].key()
+	}
+	return o.lit
 }
 
 // search moves found on to term once its answer landed, or has rows of this
@@ -163,7 +181,40 @@ func (o *openMenu) search(term string) {
 	if term != o.foundTerm {
 		o.reset()
 	}
-	o.found, o.foundMissing, o.foundTerm = a.rows, a.missing, term
+	found := slices.Clone(a.rows)
+	slices.SortStableFunc(found, func(x, y backend.RecentProject) int {
+		return cmp.Compare(foundRank(x.Name, term, a.missing[x.Path]), foundRank(y.Name, term, a.missing[y.Path]))
+	})
+	o.found, o.foundMissing, o.foundTerm = found, a.missing, term
+}
+
+// foundRank is where a match stands in the search: a name starting with the
+// term, then a name holding its words, then a match in the path alone, and
+// last a folder that is gone.
+func foundRank(name, term string, gone bool) int {
+	if gone {
+		return 3
+	}
+	name, term = asciiLower(name), asciiLower(term)
+	if strings.HasPrefix(name, term) {
+		return 0
+	}
+	for word := range strings.FieldsSeq(term) {
+		if !strings.Contains(name, word) {
+			return 2
+		}
+	}
+	return 1
+}
+
+// asciiLower folds case as the store's LIKE does: ASCII letters alone.
+func asciiLower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, s)
 }
 
 // reset drops the search's answer and puts lit and the scroll back on top.
@@ -230,17 +281,15 @@ func (t *topbar) openButtonFace(gtx C, th *ui.Theme, act *topbarAction) D {
 
 // handle does what the keys and the pointer asked of the rows drawn last.
 func (o *openMenu) handle(gtx C, act *topbarAction) {
+	moved := o.pointerMoved(gtx)
 	for _, it := range o.items {
 		k := it.key()
 		click := o.click(k)
 		if click.Clicked(gtx) {
 			o.choose(it, act)
 		}
-		switch {
-		case click.Hovered() && o.hovered != k:
-			o.lit, o.hovered = k, k
-		case !click.Hovered() && o.hovered == k:
-			o.hovered = ""
+		if moved && click.Hovered() {
+			o.lit = k
 		}
 	}
 	if o.popover.Opened() {
@@ -248,14 +297,28 @@ func (o *openMenu) handle(gtx C, act *topbarAction) {
 	}
 }
 
+func (o *openMenu) pointerMoved(gtx C) (moved bool) {
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: &o.pointer, Kinds: pointer.Move})
+		if !ok {
+			return moved
+		}
+		if e, ok := ev.(pointer.Event); ok && e.Position != o.pointerAt {
+			o.pointerAt, moved = e.Position, true
+		}
+	}
+}
+
 // keys moves lit with the arrows and chooses it with Enter. The field holds
 // the keys where there is one, else the panel.
 func (o *openMenu) keys(gtx C, act *topbarAction) {
 	focus := o.popover.FocusTag()
+	names := []key.Name{key.NameUpArrow, key.NameDownArrow}
 	if o.searchable {
 		focus = &o.field
+	} else {
+		names = append(names, key.NameReturn, key.NameEnter)
 	}
-	names := []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameReturn, key.NameEnter}
 	filters := make([]event.Filter, len(names))
 	for i, name := range names {
 		filters[i] = key.Filter{Focus: focus, Name: name}
@@ -263,14 +326,13 @@ func (o *openMenu) keys(gtx C, act *topbarAction) {
 	for {
 		ev, ok := gtx.Event(filters...)
 		if !ok {
-			return
+			break
 		}
 		e, isKey := ev.(key.Event)
 		if !isKey || e.State != key.Press {
 			continue
 		}
-		at := slices.IndexFunc(o.items, func(i openItem) bool { return i.key() == o.lit })
-		n := len(o.items)
+		at, n := o.index(o.litKey()), len(o.items)
 		switch e.Name {
 		case key.NameDownArrow:
 			o.light((at + 1) % n)
@@ -280,12 +342,31 @@ func (o *openMenu) keys(gtx C, act *topbarAction) {
 			}
 			o.light(at - 1)
 		default:
-			// A row lit under a term the list has not caught up with is not
-			// what was asked for.
-			if at >= 0 && (o.items[at].kind != openRecent || o.typed() == o.foundTerm) {
-				o.choose(o.items[at], act)
-			}
+			o.enter(act)
 		}
+	}
+	if !o.searchable {
+		return
+	}
+	// The field's own Enter, which comes after the letters typed before it: a
+	// key read apart from them would pass letters landed in the same frame.
+	for {
+		ev, ok := o.field.Update(gtx)
+		if !ok {
+			return
+		}
+		if _, ok := ev.(widget.SubmitEvent); ok {
+			o.enter(act)
+		}
+	}
+}
+
+// enter chooses the lit row, a project only once the list answers what is
+// typed: a row lit under another term is not what was asked for.
+func (o *openMenu) enter(act *topbarAction) {
+	at := o.index(o.litKey())
+	if at >= 0 && (o.items[at].kind != openRecent || o.typed() == o.foundTerm) {
+		o.choose(o.items[at], act)
 	}
 }
 
@@ -314,6 +395,12 @@ func (o *openMenu) choose(it openItem, act *topbarAction) {
 	case openAddServer:
 		act.addServer = true
 	}
+	o.byKeys = false
+	o.popover.Close()
+}
+
+// shut closes the menu for something opening over it, which takes the keyboard.
+func (o *openMenu) shut() {
 	o.byKeys = false
 	o.popover.Close()
 }
@@ -363,7 +450,7 @@ func (o *openMenu) content(gtx C, th *ui.Theme, root *ui.Root, v openView) D {
 			continue
 		}
 		k := it.key()
-		click, lit := o.click(k), o.lit == k
+		click, lit := o.click(k), o.litKey() == k
 		children = append(children, layout.Rigid(func(gtx C) D {
 			switch it.kind {
 			case openFolder:
@@ -383,7 +470,13 @@ func (o *openMenu) content(gtx C, th *ui.Theme, root *ui.Root, v openView) D {
 			})
 		}))
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	macro := op.Record(gtx.Ops)
+	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	rows := macro.Stop()
+	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, &o.pointer)
+	rows.Add(gtx.Ops)
+	return dims
 }
 
 // openRule is a line across the whole panel, past the padding its rows keep,
@@ -417,7 +510,7 @@ func (o *openMenu) projects(gtx C, th *ui.Theme, root *ui.Root, v openView) D {
 		}
 		// Drawn first: only the drawing says whether the place was cut.
 		macro := op.Record(gtx.Ops)
-		dims, cut := recentRow(gtx, th, o.click(k), o.lit == k, r, host, v.missing[r.Path])
+		dims, cut := recentRow(gtx, th, o.click(k), o.litKey() == k, r, host, v.missing[r.Path])
 		call := macro.Stop()
 		tip := ""
 		if cut {
@@ -484,14 +577,8 @@ func serverConnecting(state string) bool {
 func recentRow(gtx C, th *ui.Theme, click *ui.Clickable, lit bool, r backend.RecentProject, host string, gone bool) (dims D, cut bool) {
 	ic := homeRecentIcon(host, gone)
 	dims = openRow(gtx, th, click, lit, ic, func(_ C, th *ui.Theme) []layout.FlexChild {
-		ink := th.Dim()
-		if lit {
-			ink = th.MutedForeground
-		}
-		name := th.Text(ui.TextSM, r.Name).Truncated()
-		if gone {
-			name = name.In(th.Dim())
-		}
+		nameInk, ink := recentInks(th, lit, gone)
+		name := th.Text(ui.TextSM, r.Name).Truncated().In(nameInk)
 		place := projectPlace(r.Name, r.Path)
 		if host != "" {
 			place = host + " · " + place
@@ -521,6 +608,24 @@ func recentRow(gtx C, th *ui.Theme, click *ui.Clickable, lit bool, r backend.Rec
 		return children
 	})
 	return dims, cut
+}
+
+// recentInks are the colors of a project row's name and place, on the row's
+// own surface.
+func recentInks(th *ui.Theme, lit, gone bool) (name, place color.NRGBA) {
+	name, place = th.Foreground, th.Dim()
+	if gone {
+		name = th.Dim()
+	}
+	if lit {
+		place = th.MutedForeground
+		// Dim is at the contrast floor on the accent, which thin glyphs never
+		// reach on screen.
+		if gone {
+			name = place
+		}
+	}
+	return name, place
 }
 
 // projectPlace is where a project is: the folder it is in, or its whole path

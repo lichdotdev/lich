@@ -1905,9 +1905,13 @@ else changes: a remote project has no color, badge or border of its own.
   at the end, in `TextXS` `Dim`, the folder it is in, or the whole path where the last folder is not its name,
   behind "<server> · " for one on a server. A place that does not fit is cut in the middle and whole in a tooltip.
   A project whose folder is gone is in `Dim`, "relocate" in medium after its place.
-- **The lit row** is the accent fill, on the first project until the arrows or the pointer move it; a project's
-  carries the `↵` cap. The arrows go round every row, actions included, and Enter opens the lit one, a project
-  only once the list answers what is typed.
+- **What a search finds** stands in this order: names starting with what is typed, names holding it, matches in
+  the path alone, and folders that are gone always last; within each, the last closed first. Case folds as the
+  store's does. With nothing typed the order is the closing one.
+- **The lit row** is the accent fill, on the first project until the arrows or a moving pointer choose another, which
+  a late server answer then leaves lit. A project's carries the `↵` cap, and a gone one's name takes the place's
+  tone there. The arrows go round every row, actions included, and Enter opens the lit one, a project only once
+  the list answers what is typed. The command palette closes the menu.
 - A server's row carries at its end a `TonePass` dot once connected or a spinner while it connects. Where ssh
   cannot do it (`serversOff`) Add server… stays at `rowOffOpacity` with the reason in its tooltip, instead of a
   connect that fails with a toast.
