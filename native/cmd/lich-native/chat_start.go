@@ -182,16 +182,6 @@ func (u *window) chatStartScreen(gtx C, th *ui.Theme, p *chatPane, sv sessionVie
 	off := op.Offset(image.Pt(0, top)).Push(gtx.Ops)
 	composed.Add(gtx.Ops)
 	off.Pop()
-	u.standToasts(gtx, p, cd.Size.Y, below)
-}
-
-// standToasts places the stack on a start screen whose composer, composerH
-// tall, stands below over the pane's foot. Running down, the composer takes
-// the stack with it; at rest the stack may stay at the foot, under it.
-func (u *window) standToasts(gtx C, p *chatPane, composerH, below int) {
-	if u.liftToasts(gtx, composerH+below-gtx.Dp(chatComposerGap), p) && p.start.empty {
-		u.toastRoom = u.composerUnder + below
-	}
 }
 
 // stand keeps where the block was drawn, the hero at heroAt over a composer
