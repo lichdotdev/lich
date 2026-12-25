@@ -126,7 +126,7 @@ func (p *chatPane) commentOn(at markdown.Passage) {
 	if at.Text == "" {
 		return
 	}
-	p.shutComment()
+	p.leaveBox()
 	for _, c := range slices.Concat(p.comments, p.unadded) {
 		if c.at.Same(at) {
 			p.openComment(c)
@@ -164,8 +164,37 @@ func (p *chatPane) shutComment() {
 	p.commentBox = nil
 }
 
+// saveEdit closes the box on a comment the composer holds, its words the
+// comment's, and reports whether it was open on one.
+func (p *chatPane) saveEdit() bool {
+	if p.commentBox == nil || !slices.Contains(p.comments, p.commentBox.comment) {
+		return false
+	}
+	p.settleComment()
+	return true
+}
+
+// leaveBox closes the box for something else: an edit is saved, a comment never
+// added keeps its words for its passage.
+func (p *chatPane) leaveBox() {
+	if !p.saveEdit() {
+		p.shutComment()
+	}
+}
+
+// keepUnsaved sets aside what Escape left unsaved of the composer's comments,
+// about to go, for the next time their passages are commented.
+func (p *chatPane) keepUnsaved() {
+	for _, c := range p.comments {
+		p.dropUnadded(c)
+		if c.unsaved != nil && strings.TrimSpace(*c.unsaved) != "" {
+			p.unadded = append(p.unadded, &chatComment{at: c.at, unsaved: c.unsaved})
+		}
+	}
+}
+
 func (p *chatPane) dropUnadded(c *chatComment) {
-	p.unadded = slices.DeleteFunc(p.unadded, func(o *chatComment) bool { return o == c })
+	p.unadded = slices.DeleteFunc(p.unadded, func(o *chatComment) bool { return o.at.Same(c.at) })
 }
 
 func (p *chatPane) dropComment(c *chatComment) {
@@ -201,7 +230,7 @@ func (p *chatPane) commentActs(gtx C, overlays *ui.OverlayCount) (m chatMessage,
 		case c.remove.Clicked(gtx):
 			p.dropComment(c)
 		case c.open.Clicked(gtx):
-			p.shutComment()
+			p.leaveBox()
 			p.openComment(c)
 		}
 	}
@@ -211,7 +240,7 @@ func (p *chatPane) commentActs(gtx C, overlays *ui.OverlayCount) (m chatMessage,
 func (p *chatPane) boxAct(gtx C, act commentAct) (chatMessage, bool) {
 	switch act {
 	case commentLeft:
-		p.shutComment()
+		p.leaveBox()
 	case commentShut:
 		p.shutComment()
 		p.leaveComment(gtx)
@@ -263,7 +292,7 @@ func (p *chatPane) marks() *markdown.Marks {
 		m.Passages = append(m.Passages, c.at)
 	}
 	m.Open = func(i int) {
-		p.shutComment()
+		p.leaveBox()
 		p.openComment(shown[i])
 	}
 	return m
