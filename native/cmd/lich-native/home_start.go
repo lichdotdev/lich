@@ -22,6 +22,9 @@ var (
 	homeRecentGap = ui.Space(10)
 	// homeHeaderHeight is the row of the word over the recent projects.
 	homeHeaderHeight = ui.Space(6)
+	// homeCardPad is the room between their card and its rows, as the chat's
+	// cards have it.
+	homeCardPad = ui.Space(1)
 )
 
 const homeRowIcon unit.Dp = 14
@@ -54,7 +57,7 @@ func (u *window) homeView(gtx C, th *ui.Theme) D {
 	headCall := macro.Stop()
 	slot := chatStartSlot(gtx).Size
 	mark := slot.Y + gtx.Dp(chatStartGap)
-	below := gtx.Dp(homeRecentGap) + gtx.Dp(homeHeaderHeight) + recentLimit*gtx.Dp(ui.RowHeight)
+	below := gtx.Dp(homeRecentGap) + 2*gtx.Dp(homeCardPad) + gtx.Dp(homeHeaderHeight) + recentLimit*gtx.Dp(ui.RowHeight)
 	// A window too short for the block goes without its mark.
 	fade := float32(1)
 	if mark+head.Size.Y+below > size.Y {
@@ -64,18 +67,14 @@ func (u *window) homeView(gtx C, th *ui.Theme) D {
 	h.start.mark = image.Pt((size.X-slot.X)/2, top)
 	h.start.centre = image.Pt(size.X/2, top+(mark+head.Size.Y+below)/2)
 	h.start.markFade = fade
-	bottom := top + mark + head.Size.Y
-	if len(recents) > 0 {
-		bottom += gtx.Dp(homeRecentGap) + gtx.Dp(homeHeaderHeight) + len(recents)*gtx.Dp(ui.RowHeight)
-	}
-	h.start.block = image.Rect((size.X-width)/2, top, (size.X+width)/2, bottom)
+	h.start.block = image.Rect((size.X-width)/2, top, (size.X+width)/2, top+mark+head.Size.Y)
 	at := image.Pt((size.X-width)/2, top+mark)
 	off := op.Offset(at).Push(gtx.Ops)
 	headCall.Add(gtx.Ops)
 	off.Pop()
 	if len(recents) > 0 {
 		off = op.Offset(at.Add(image.Pt(0, head.Size.Y+gtx.Dp(homeRecentGap)))).Push(gtx.Ops)
-		u.homeRecents(cg, th, recents, missing)
+		u.homeRecentsCard(cg, th, recents, missing)
 		off.Pop()
 	}
 	return D{Size: size}
@@ -128,6 +127,29 @@ func (u *window) homeHead(gtx C, th *ui.Theme) D {
 	)
 }
 
+// homeRecentsCard is the recent projects on an opaque card, so no dot of the
+// canvas lies behind their text: the raised fill, edged on a light theme,
+// which would lose it.
+func (u *window) homeRecentsCard(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool) D {
+	on := th.On(th.Raised())
+	_, edge := th.CardWell()
+	return layout.Background{}.Layout(gtx,
+		func(gtx C) D {
+			size := gtx.Constraints.Min
+			ui.Fill(gtx, on.Surface, ui.RadiusXL)
+			if edge.A != 0 {
+				ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusXL), edge)
+			}
+			return D{Size: size}
+		},
+		func(gtx C) D {
+			return layout.UniformInset(homeCardPad).Layout(gtx, func(gtx C) D {
+				return u.homeRecents(gtx, on, recents, missing)
+			})
+		},
+	)
+}
+
 // homeRecents are the recent projects, each one's whole path in its tooltip.
 func (u *window) homeRecents(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool) D {
 	h := &u.noProject
@@ -153,26 +175,10 @@ func (u *window) homeRecents(gtx C, th *ui.Theme, recents []backend.RecentProjec
 }
 
 // homeRecentRow is a recent project on one line, its path cut in the middle.
-// At rest it has no fill: the canvas shows through.
 func homeRecentRow(gtx C, th *ui.Theme, click *ui.Clickable, r backend.RecentProject, host string, gone bool) D {
-	return click.Layout(gtx, func(gtx C) D {
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D {
-				if !click.Hovered() {
-					return D{Size: gtx.Constraints.Min}
-				}
-				return ui.Fill(gtx, th.Over(ui.Alpha(th.Accent, ghostHoverFill)), ui.RadiusLG)
-			},
-			func(gtx C) D {
-				gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
-				return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-					return layout.W.Layout(gtx, func(gtx C) D {
-						gtx.Constraints.Min.X = gtx.Constraints.Max.X
-						return homeRecentLine(gtx, th, homeRecentIcon(host, gone), r, host, gone)
-					})
-				})
-			},
-		)
+	return th.NavRow(gtx, click, false, ui.RowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return homeRecentLine(gtx, th, homeRecentIcon(host, gone), r, host, gone)
 	})
 }
 
@@ -188,11 +194,11 @@ func homeRecentIcon(host string, gone bool) *icons.Icon {
 
 func homeRecentLine(gtx C, th *ui.Theme, ic *icons.Icon, r backend.RecentProject, host string, gone bool) D {
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return ic.Layout(gtx, homeRowIcon, th.Dim()) }),
+		layout.Rigid(func(gtx C) D { return ic.Layout(gtx, homeRowIcon, th.MutedForeground) }),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Max.X /= 2
-			return th.Text(ui.TextSM, r.Name).Weight(font.Medium).In(th.Soft()).Truncated().Layout(gtx)
+			return th.Text(ui.TextSM, r.Name).Weight(font.Medium).Truncated().Layout(gtx)
 		}),
 		ui.Gap(2),
 		layout.Flexed(1, func(gtx C) D {

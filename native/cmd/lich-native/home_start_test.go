@@ -56,10 +56,10 @@ func addServerAt(t *testing.T, u *window, handler http.HandlerFunc) {
 	}
 }
 
-// drawnContaining is the first label holding part, "" for none.
+// drawnContaining is the first path drawn holding part, "" for none.
 func drawnContaining(r *frameRig, part string) string {
 	for _, n := range r.nodes() {
-		if strings.Contains(n.Desc.Label, part) {
+		if strings.HasPrefix(n.Desc.Label, "/") && strings.Contains(n.Desc.Label, part) {
 			return n.Desc.Label
 		}
 	}
@@ -83,10 +83,7 @@ func TestARecentPathIsCutInTheMiddle(t *testing.T) {
 	_, r, _ := homeRig(t)
 	r.size.X = 420
 	r.settle(t)
-	cut := drawnContaining(r, "…/")
-	if cut == "" {
-		cut = drawnContaining(r, "…")
-	}
+	cut := drawnContaining(r, "…")
 	head, tail, ok := strings.Cut(cut, "…")
 	if !ok || !strings.HasPrefix(longPath, head) || !strings.HasSuffix(longPath, tail) || head == "" || tail == "" {
 		t.Fatalf("path drawn as %q:\n%s", cut, r.drawn())
@@ -174,7 +171,7 @@ func TestNoProjectOpenWearsTheStartCanvas(t *testing.T) {
 		t.Errorf("cover %v, mark %+v; want the whole island with the mark on it", cover, mark)
 	}
 	cell := max(1, int(backdropCell))
-	for _, label := range []string{i18n.T("shell.home.title"), "ex", "why", i18n.T("tabs.openProjectMenu.relocate")} {
+	for _, label := range []string{i18n.T("shell.home.title"), i18n.T("tabs.openProjectMenu.addServer")} {
 		if at := r.glyph(t, label).Div(cell); !at.In(mark.block) {
 			t.Errorf("%q at cell %v is outside the hushed block %v", label, at, mark.block)
 		}
@@ -213,5 +210,49 @@ func TestTheFieldHushesBehindTheWholeBlock(t *testing.T) {
 	}
 	if got := hush(5, 5, image.Rectangle{}); got != 1 {
 		t.Errorf("a screen with no block hushes to %v", got)
+	}
+}
+
+// halfLine is down into a line of small text from its top; a label's own
+// bounds run on to the end of its constraints.
+const halfLine = 8
+
+// Small text never reads over the dotted field: the list stands on an opaque
+// card, edged where a light theme would lose it, and with none there is none.
+func TestTheRecentListStandsOnACard(t *testing.T) {
+	for name, palette := range map[string]ui.Palette{"dark": ui.Dark, "light": ui.Light} {
+		t.Run(name, func(t *testing.T) {
+			_, r, _ := homeRig(t)
+			r.theme.Palette, r.theme.Surface = palette, palette.Sidebar
+			r.ground = r.theme.Surface
+			r.settle(t)
+			header := labelBox(t, r, i18n.T("shell.home.recent"))
+			for _, label := range []string{i18n.T("shell.home.recent"), "ex", "why"} {
+				box := labelBox(t, r, label)
+				if in := image.Pt(box.Min.X-3, box.Min.Y+halfLine); !pixelIs(t, r, in, r.theme.Raised()) {
+					t.Errorf("beside %q is %v, want the card's %v", label, pixelAt(t, r, in), r.theme.Raised())
+				}
+			}
+			_, edge := r.theme.CardWell()
+			left := image.Pt(header.Min.X-int(ui.Space(3)), header.Min.Y+halfLine)
+			if edge.A != 0 && !pixelIs(t, r, left, edge) {
+				t.Errorf("the card's edge is %v, want %v", pixelAt(t, r, left), edge)
+			}
+		})
+	}
+}
+
+func TestNoRecentProjectDrawsNoCard(t *testing.T) {
+	_, r, rpc := homeRig(t)
+	rpc.mu.Lock()
+	rpc.answer["/rpc/store.RecentProjects"] = []backend.RecentProject{}
+	rpc.mu.Unlock()
+	r.reading = nil
+	r.ground = r.theme.Surface
+	r.frames(3)
+	title := labelBox(t, r, i18n.T("shell.home.title"))
+	below := image.Pt(r.size.X/2, title.Min.Y+int(ui.Space(30)))
+	if r.shows(i18n.T("shell.home.recent")) || !pixelIs(t, r, below, r.theme.Surface) {
+		t.Errorf("a card stands with nothing in it: %v", pixelAt(t, r, below))
 	}
 }
