@@ -132,6 +132,15 @@ func fitMarks(shaper *text.Shaper, blocks []markdownBlock) {
 	})
 }
 
+// trailOf is the span of the room after the inline code whose strut or text is
+// span i, the last span where there is none.
+func (c *markdownCell) trailOf(i int) int {
+	for i < len(c.decor)-1 && c.decor[i].room != roomTrail {
+		i++
+	}
+	return i
+}
+
 // fitRoom sizes the room on either side of inline code to codePad of width,
 // the path's mark included, whatever a space of its font measures.
 func (c *markdownCell) fitRoom(spaceOf func(font.Font) float32, i int) {
@@ -142,12 +151,12 @@ func (c *markdownCell) fitRoom(spaceOf func(font.Font) float32, i int) {
 	want, code := float32(codePad), i-1
 	if d.room == roomLead {
 		code = i + 1
-		if c.decor[code].icon != nil {
+		if code < len(c.decor) && c.decor[code].icon != nil {
 			want += markSize + markGap
 		}
 	}
 	space := spaceOf(c.spans[i].Font)
-	if space <= 0 {
+	if space <= 0 || code < 0 || code >= len(c.spans) {
 		return
 	}
 	// the text's own size at most: a bigger space would raise the line
@@ -190,11 +199,15 @@ func (c *markdownCell) fitStruts(gtx C, shaper *text.Shaper) {
 // cut is whether a line ends between the inline code whose strut is span i, at
 // rune at, and the room on either side of it.
 func (c *markdownCell) cut(gtx C, shaper *text.Shaper, i, at int) bool {
+	k := c.trailOf(i)
+	if k < i+2 {
+		return false
+	}
 	room := at + 1
 	first := room + utf8.RuneCountInString(c.spans[i+1].Content)
-	trail, k := first, i+2
-	for ; c.decor[k].room != roomTrail; k++ {
-		trail += utf8.RuneCountInString(c.spans[k].Content)
+	trail := first
+	for _, s := range c.spans[i+2 : k] {
+		trail += utf8.RuneCountInString(s.Content)
 	}
 	if c.parted(gtx, shaper, room, first) || c.parted(gtx, shaper, trail-1, trail) {
 		return true

@@ -183,8 +183,8 @@ func namePaths(th *ui.Theme, blocks []markdownBlock, paths *Paths) {
 					label = path.Join(path.Base(path.Dir(p.full)), base)
 				}
 			}
-			// the name takes no ground: its code and rooms go
-			c.drop(i+1, i+2)
+			// the name takes no ground: the rest of its code and its rooms go
+			c.drop(i+1, c.trailOf(i)+1)
 			c.drop(i-2, i)
 			i -= 2
 			c.namePath(th, i, label, p.dir)
@@ -257,19 +257,34 @@ func (c *markdownCell) nameAddresses(cut bool, home func() (string, bool)) {
 		if shown == text {
 			continue
 		}
-		// the room around a link written in code stays
-		first, last := i, end
-		for c.decor[first].room != roomNone {
-			first++
-		}
-		for c.decor[last-1].room != roomNone {
-			last--
-		}
-		c.spans[first].Content = string([]rune(c.spans[first].Content)[:c.decor[first].lead]) + shown
-		c.decor[first].written, c.decor[first].trail = written.String(), 0
-		c.drop(first+1, last)
-		i = first + end - last
+		i = c.rename(i, end, shown, written.String())
 	}
+}
+
+// rename draws the link of spans from to end as shown, copying as written,
+// and answers its last span. A link that is one run of code stays code between
+// its rooms. Any other becomes words, in the style of span from, which is
+// words or the strut of the code that opens the link: a room left without the
+// rest of its run would be laid out as one.
+func (c *markdownCell) rename(from, end int, shown, written string) int {
+	if c.decor[from].room == roomStrut && c.trailOf(from) == end-1 {
+		code := from + 2
+		c.spans[code].Content, c.decor[code].written = shown, written
+		c.drop(code+1, end-1)
+		return code + 1
+	}
+	d := c.decor[from]
+	if d.room == roomStrut {
+		d = c.decor[from+2] // the code's first span holds the link's mark
+	}
+	d.lead, d.written = 0, written
+	if d.icon != nil {
+		d.lead = utf8.RuneCountInString(linkIconRoom)
+		shown = linkIconRoom + shown
+	}
+	c.spans[from].Content, c.code[from], c.decor[from] = shown, false, d
+	c.drop(from+1, end)
+	return from
 }
 
 var githubThread = regexp.MustCompile(`^https?://(?:www\.)?github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/([1-9]\d*)/?$`)
