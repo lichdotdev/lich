@@ -4,6 +4,7 @@ package terminal
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -107,6 +108,34 @@ func TestShellEnvDumpCmdLeavesBytesUntranslated(t *testing.T) {
 	if !strings.HasPrefix(after, "\n") {
 		t.Fatalf("the sentinel line ends in %q, want the pty's ONLCR off", after[:min(len(after), 2)])
 	}
+}
+
+// TestStartHoldingTTYKeepsOutputForALateReader pins the macOS loss: a child that
+// exits before its output is read. The wait is longer than the 600ms XNU gives
+// the master at the last close of the slave, after which pty.Start read nothing.
+// Not a shell: bash opens /dev/tty, whose reference alone hides the loss.
+func TestStartHoldingTTYKeepsOutputForALateReader(t *testing.T) {
+	t.Parallel()
+	cmd := exec.Command("echo", "LATE_READ=yes")
+	ptmx, tty, err := startHoldingTTY(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ptmx.Close()
+	exited := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		_ = tty.Close()
+		close(exited)
+	}()
+
+	time.Sleep(2 * time.Second)
+	// Linux ends the read of a hung-up pty with EIO, not EOF.
+	out, _ := io.ReadAll(ptmx)
+	if !strings.Contains(string(out), "LATE_READ=yes") {
+		t.Fatalf("a late read got %q, want the shell's output", out)
+	}
+	<-exited
 }
 
 func TestRunShellDumpSurfacesShellFailure(t *testing.T) {
