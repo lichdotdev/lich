@@ -2049,8 +2049,10 @@ image) it is not drawn, and plan usage is not shown, since a plan reading names 
 
 A provider is its book's pixel mark wherever Settings names it, never the vector logo (`providerGlyph`): at the
 sidebar's 1dp a cell in a box of 16, the room of Cursor's fifteen cells, so every name after one starts on the
-same line. A provider with no book keeps its vector mark in that box. A list row is 36 tall, its chevron
-`Faint`. Its sign-in state or plan reading is never cut: the warning of other versions on `$PATH` shows only
+same line. A provider with no book keeps its vector mark in that box. A list row is 36 tall
+(`settingsListRowH`), its parts 8 apart and its chevron muted. The name has a column of 120 (`listName`), so what
+follows starts on one line in every row; a longer name takes the room it needs and pushes the rest. Every list of
+Settings with a name and something after it uses that column. Its sign-in state or plan reading is never cut: the warning of other versions on `$PATH` shows only
 where that stays whole (`providerFacts`).
 An installed provider in Add provider is its mark, its name and its switch on one line, the mark saying it is
 there with no word; a custom path or "not found" stays on that line, muted. A provider's screen says whether it is
@@ -2068,14 +2070,15 @@ A provider's screen sorts its blocks under group headings: Accounts (Profile, Pr
 (Model, Effort), Sessions (the skip ladder, restored sessions, ultracode, pastes) and Advanced (Binary), each
 present only where the provider has it, the groups set apart by space. Binary is a plain block, not a fold.
 
-Plan usage is one line a window, not the usage menu's blocks: the window's name in a fixed column, the bar of
-twenty segments taking the rest, the share in mono right-aligned, then when it resets, so every window's bar
-starts and ends together (`planLine`). A lock takes the reset's place in `Destructive`, a pace that empties the
+Plan usage is one line of 24 a window, not the usage menu's blocks: the window's name in a column of 128, the
+bar of twenty segments taking the rest, the share in mono right-aligned in 48, then when it resets in 128, so
+every window's bar starts and ends together (`planLine`). The plan's name is muted on the title's line, and
+Reset credits puts its value in the reset's column. A lock takes the reset's place in `Destructive`, a pace that empties the
 window first in `ToneWait`. The resets are one line, "Resets" then the grants joined by " · " (`resetsLine`).
 The account is on the profile's row, never repeated under the bars.
 
 In a project's scope, Profile has no list of profiles to log in from: when the profile its new sessions are born
-in has no login, the row offers the list's outline `SizeSM` Log in left of the picker, which logs that profile in
+in has no login, the row offers the list's secondary `SizeSM` Log in left of the picker, which logs that profile in
 on the scope's machine. Global offers it on the list's rows alone.
 
 From Global, a profile's row names the model and the effort its new chats start on at the end of its account
@@ -2083,6 +2086,10 @@ line, in the same muted text; a value left to the provider is not named. They ar
 the first item of the row's `⋯`, in a dialog with one select each and Cancel and Save; nothing is stored before
 Save. Effort shows once a chat offered one. The line saying terminals keep the provider's own setting is the
 dialog's description, not the block's.
+
+A profile's row is 48 tall, its mark 8 from its name. When the open scope's sessions spawn from a binary of
+their own, the Profile row says so under its description, muted with a warning glyph, over secondary `SizeSM`
+Show binary and Use the default binary.
 
 A profile's row shows its `⋯` under the pointer and while its menu is open, its room kept at rest so nothing on
 the line moves. A settings row's title wraps, never cut. A hotkey's row ends on its chord; under the pointer, with the menu open or the keyboard on a

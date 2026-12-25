@@ -36,6 +36,11 @@ var (
 
 	settingsControlH = ui.RowHeight
 	settingsSelectW  = ui.Space(56)
+	// A list's name column, so what follows starts on one line, and the
+	// heights of its rows.
+	settingsNameW    = ui.Space(30)
+	settingsListRowH = ui.Space(9)
+	settingsCardRowH = ui.Space(12)
 
 	groupAboveFirst = ui.Space(2) // under the header
 	groupAbove      = ui.Space(6)
@@ -52,6 +57,18 @@ func settingsSelect(th *ui.Theme, value string) ui.SelectTriggerStyle {
 	return t
 }
 
+// listName is a list row's name in its column; a longer one takes the room it
+// needs and pushes what follows.
+func listName(th *ui.Theme, name string) layout.Widget {
+	return func(gtx C) D {
+		column := gtx.Dp(settingsNameW)
+		gtx.Constraints.Min.X = 0
+		d := th.Text(ui.TextSM, name).Weight(font.Medium).Layout(gtx)
+		d.Size.X = max(d.Size.X, column)
+		return d
+	}
+}
+
 // settingRow is SettingRow: a title and its description on the left, the
 // control on the right, and the line under the description that says where
 // the value comes from. It lives here rather than in the kit because every
@@ -66,6 +83,8 @@ type settingRow struct {
 	// the profile a project's chats are born in.
 	from string
 	lit  float32 // the search's flash, 0 to 1
+	// aside is muted on the title's line: the plan a reading is of.
+	aside string
 	// lead is drawn before the title when set: a provider's mark.
 	lead layout.Widget
 	// detail is a line under the description saying what the control's
@@ -172,6 +191,13 @@ func (r settingRow) textWithin(gtx C, th *ui.Theme, descMaxW unit.Dp) D {
 		lead, name := r.lead, title
 		title = func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(lead), ui.Gap(2), layout.Flexed(1, name))
+		}
+	}
+	if r.aside != "" {
+		name := title
+		title = func(gtx C) D {
+			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Rigid(name), ui.Gap(2),
+				layout.Rigid(th.Text(rowNoteSize, r.aside).Muted().Layout))
 		}
 	}
 	children := []layout.FlexChild{layout.Rigid(title)}

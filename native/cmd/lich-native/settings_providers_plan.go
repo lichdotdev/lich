@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"image"
 	"strings"
 	"time"
 
@@ -24,6 +25,9 @@ func (s *settingsScreen) planBlock(gtx C, th *ui.Theme, values scopedValues, pla
 	if heading != "" {
 		r.title = heading
 	}
+	if plan.Status == "ok" {
+		r.aside = plan.Plan
+	}
 	return r.layoutBlock(gtx, th, first, func(gtx C, th *ui.Theme) D { return planBody(gtx, th, plan) })
 }
 
@@ -34,35 +38,52 @@ func planBody(gtx C, th *ui.Theme, plan backend.QuotaPlan) D {
 	case "error":
 		return th.Text(ui.TextXS, i18n.T("settings.planUsageSetting.readFailed")).Muted().Wrapped().Layout(gtx)
 	}
-	lines := []layout.Widget{th.Text(ui.TextXS, plan.Plan).Muted().Layout}
+	var lines []layout.Widget
 	for _, g := range quotaGauges(rankedWindows(plan), gtx.Now) {
-		lines = append(lines, planLine(th, g))
+		lines = append(lines, planRow(planLine(th, g)))
 	}
 	if plan.Extra != nil {
-		lines = append(lines, extraBlock(th, *plan.Extra, i18n.Current()))
+		lines = append(lines, planRow(extraBlock(th, *plan.Extra, i18n.Current())))
 	}
 	if resets := liveResets(plan.Resets, gtx.Now); len(resets) > 0 {
-		lines = append(lines, resetsLine(th, resets))
+		lines = append(lines, planRow(resetsLine(th, resets)))
 	}
 	if plan.ResetCredits > 0 {
-		lines = append(lines, tipRow(th, contextRow{
-			label: i18n.T("shell.planQuota.resetCredits"),
-			value: i18n.T("shell.planQuota.resetCreditsAvailable", i18n.Args{"count": plan.ResetCredits}),
-		}))
+		lines = append(lines, planRow(resetCreditsLine(th, plan.ResetCredits)))
 	}
-	return ui.Stack(planLineGap, lines...)(gtx)
+	return ui.Stack(0, lines...)(gtx)
+}
+
+// planRow is one line of a plan's reading, at least planLineH tall.
+func planRow(line layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, line),
+			layout.Rigid(func(gtx C) D { return D{Size: image.Pt(0, gtx.Dp(planLineH))} }),
+		)
+	}
+}
+
+// resetCreditsLine is how many reset credits are left, in the column the
+// windows' reset times are in.
+func resetCreditsLine(th *ui.Theme, credits int) layout.Widget {
+	value := th.Text(ui.TextXS, i18n.T("shell.planQuota.resetCreditsAvailable", i18n.Args{"count": credits})).Muted().Wrapped().Layout
+	return func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, th.Text(ui.TextXS, i18n.T("shell.planQuota.resetCredits")).Weight(font.Medium).Layout),
+			layout.Rigid(planColumn(planWhenW, layout.W, value)),
+		)
+	}
 }
 
 // A plan window's line: its name, the bar, the share and when it resets, each
 // in a column of its own so the windows' bars start and end together.
 var (
-	planLabelW   = ui.Space(28)
+	planLabelW   = ui.Space(32)
 	planReadingW = ui.Space(12)
-	planWhenW    = ui.Space(36)
+	planWhenW    = ui.Space(32)
+	planLineH    = ui.Space(6)
 )
-
-// planLineGap is the Space step between a plan's lines.
-const planLineGap = 2
 
 // planLine is one window on a line. A lock or a pace that empties the window
 // first takes the reset's place, in their tones.
@@ -79,15 +100,16 @@ func planLine(th *ui.Theme, g quotaGauge) layout.Widget {
 	}
 	return func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(planColumn(planLabelW, layout.W, th.Text(ui.TextXS, g.Label).Weight(font.Medium).Layout)),
+			layout.Rigid(planColumn(planLabelW, layout.W, th.Text(ui.TextXS, g.Label).Weight(font.Medium).Wrapped().Layout)),
 			layout.Flexed(1, func(gtx C) D { return th.SegmentedBar(gtx, g.Percent, contextSegments, bar) }),
 			layout.Rigid(planColumn(planReadingW, layout.E, th.Text(ui.TextXS, g.Reading).Mono().Layout)),
-			ui.Gap(3),
-			layout.Rigid(planColumn(planWhenW, layout.W, th.Text(ui.TextXS, when).In(tone).Layout)),
+			ui.Gap(4),
+			layout.Rigid(planColumn(planWhenW, layout.W, th.Text(ui.TextXS, when).In(tone).Wrapped().Layout)),
 		)
 	}
 }
 
+// planColumn holds content in a column w wide. Text too long for it wraps.
 func planColumn(w unit.Dp, side layout.Direction, content layout.Widget) layout.Widget {
 	return func(gtx C) D {
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(w), gtx.Dp(w)

@@ -89,7 +89,11 @@ func (s *settingsScreen) subagentsPaneRows(th *ui.Theme, sec settingsSection) []
 // subtitled is the line under the pane header saying what its page decides.
 func subtitled(th *ui.Theme, subtitle string) layout.Widget {
 	return func(gtx C) D {
-		return bodyInset(rowPadY).Layout(gtx, th.Text(ui.TextXS, subtitle).Muted().Wrapped().Layout)
+		return bodyInset(rowPadY).Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(blockDescMaxW))
+			gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
+			return th.Text(ui.TextXS, subtitle).Muted().Wrapped().Layout(gtx)
+		})
 	}
 }
 
@@ -117,19 +121,20 @@ func (s *settingsScreen) subagentListRow(gtx C, th *ui.Theme, p providerInfo, c 
 		layout.Stacked(func(gtx C) D {
 			text := func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
-					layout.Rigid(th.Text(ui.TextXS, subagentDetail(c, p.name)).Muted().Layout),
+					layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Wrapped().Layout),
+					layout.Rigid(layout.Spacer{Height: rowLineGap}.Layout),
+					layout.Rigid(th.Text(ui.TextXS, subagentDetail(c, p.name)).Muted().Wrapped().Layout),
 				)
 			}
-			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: rowPadX, Right: rowPadX, Top: rowPadY, Bottom: rowPadY}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
 					ui.Gap(2),
 					layout.Flexed(1, text),
 					ui.Gap(2),
 					layout.Rigid(th.Switch(sw).Layout),
-					layout.Rigid(layout.Spacer{Width: providerChevronGap}.Layout),
-					layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Faint()) }),
+					layout.Rigid(layout.Spacer{Width: providerGap}.Layout),
+					layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.MutedForeground) }),
 				)
 			})
 		}),
@@ -266,7 +271,7 @@ func subagentGroupHeading(th *ui.Theme, kind string, items []api.SubagentCardIte
 	}
 	inset := layout.Inset{Left: rowPadX, Top: groupAbove, Bottom: groupBelow}
 	if first {
-		inset.Top = 0
+		inset.Top = groupAboveFirst
 	}
 	return func(gtx C) D {
 		return inset.Layout(gtx, func(gtx C) D {

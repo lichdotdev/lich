@@ -9,6 +9,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/input"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -116,5 +117,44 @@ func TestTheScopePillStandsOnTheTitlesLine(t *testing.T) {
 	}
 	if pill.X <= title.X || pill.Y < title.Y-8 || pill.Y > title.Y+8 {
 		t.Errorf("pill at %v, title at %v: not on its line", pill, title)
+	}
+}
+
+const (
+	drawnNameW     = 120
+	drawnListRowH  = 36
+	drawnPlanLineH = 24
+)
+
+func TestAListsNameHasAColumnALongOneOutgrows(t *testing.T) {
+	th := shapingTheme()
+	if got := drawn(listName(th, "Codex"), 600).X; got != drawnNameW {
+		t.Errorf("a short name takes %d, want the column's %d", got, drawnNameW)
+	}
+	if got := drawn(listName(th, strings.Repeat("Antigravity ", 4)), 600).X; got <= drawnNameW {
+		t.Errorf("a long name takes %d, want more than the column: never cut", got)
+	}
+}
+
+func TestAProviderListRowIs36Tall(t *testing.T) {
+	_, r := settingsFrames(t, sectionProviders)
+	r.settle(t)
+	row, ok := r.smallestClickAt(r.glyph(t, "Codex"))
+	if !ok || row.Dy() != drawnListRowH {
+		t.Errorf("row %v, want %d tall", row, drawnListRowH)
+	}
+}
+
+func TestAPlansLinesAre24AndItsNameIsOnTheTitlesLine(t *testing.T) {
+	th := shapingTheme()
+	th.Surface = ui.Dark.Canvas
+	plan := backend.QuotaPlan{Status: "ok", Plan: "Max", ResetCredits: 1, Windows: []backend.QuotaWindow{{Label: "Weekly", Seconds: 7 * day, Percent: 20}}}
+	if got := drawn(func(gtx C) D { return planBody(gtx, th, plan) }, 700).Y; got != 2*drawnPlanLineH {
+		t.Errorf("a window and the credits are %d tall, want two lines of %d", got, drawnPlanLineH)
+	}
+	title := drawn(func(gtx C) D { return settingRow{title: "Plan usage"}.text(gtx, th) }, 700).Y
+	withPlan := drawn(func(gtx C) D { return settingRow{title: "Plan usage", aside: "Max"}.text(gtx, th) }, 700).Y
+	if withPlan != title {
+		t.Errorf("the plan's name makes the title %d tall, alone it is %d", withPlan, title)
 	}
 }

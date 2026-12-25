@@ -44,12 +44,12 @@ func (s *settingsScreen) profileBinaryWarning(gtx C, c *profileSettings, values 
 		}
 		return layout.Flex{Alignment: layout.Start}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: unit.Dp(2)}.Layout(gtx, func(gtx C) D { return icBinWarn.Layout(gtx, binGlyphSize, th.ToneWait) })
+				return layout.Inset{Top: unit.Dp(2)}.Layout(gtx, func(gtx C) D { return icBinWarn.Layout(gtx, binGlyphSize, th.MutedForeground) })
 			}),
 			ui.Gap(2),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return th.Text(rowNoteSize, text).In(th.ToneWait).Wrapped().Layout(gtx) }),
+					layout.Rigid(func(gtx C) D { return th.Text(rowNoteSize, text).Muted().Wrapped().Layout(gtx) }),
 					ui.VGap(2),
 					layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, buttons...) }),
 				)
@@ -60,6 +60,6 @@ func (s *settingsScreen) profileBinaryWarning(gtx C, c *profileSettings, values 
 
 func profileBinaryLink(th *ui.Theme, click *ui.Clickable, label string) layout.Widget {
 	b := th.Button(click, label)
-	b.Size, b.Variant = ui.SizeXS, ui.VariantOutline
+	b.Size, b.Variant = ui.SizeSM, ui.VariantSecondary
 	return b.Layout
 }

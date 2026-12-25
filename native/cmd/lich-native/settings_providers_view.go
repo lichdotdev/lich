@@ -18,17 +18,13 @@ import (
 )
 
 var (
-	providerRowPadX = ui.Space(2)
-	providerRowPadY = ui.Space(2) // a row 36 tall
-	// The same 36 around a row that may hold a button: the box is its height.
-	providerRowFit = ui.Space(1)
 	// The box holds the largest book mark, Cursor's 15 cells at the
 	// sidebar's 1dp, so every name starts on one line.
-	providerMarkBox    = ui.Space(4)
-	providerChevron    = ui.Space(3.5)
-	providerChevronGap = ui.Space(3)
+	providerMarkBox = ui.Space(4)
+	providerChevron = ui.Space(3.5)
+	providerGap     = ui.Space(2) // between a row's parts
 	// Under the switches, not the chevrons.
-	providerAddInsetR = providerRowPadX + providerChevron + providerChevronGap
+	providerAddInsetR = rowPadX + providerChevron + providerGap
 	providerTitleGap  = ui.Space(4)
 	icProviderOpen    = icons.Lucide("chevron-right")
 	icProviderAdd     = icons.Lucide("plus")
@@ -234,9 +230,9 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 		spawned, _ = s.providers.check(s, asked)
 	}
 	plan, hasPlan := s.planOf(p.id)
-	summary, mono := planSummary(plan, hasPlan), false
+	summary, version := planSummary(plan, hasPlan), false
 	if summary == "" {
-		summary, mono = strings.TrimSpace(p.binary+" "+versions.version), true
+		summary, version = strings.TrimSpace(p.binary+" "+versions.version), true
 	}
 	projectDefault := ""
 	if s.inProject() {
@@ -259,40 +255,42 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 			})
 		}),
 		layout.Stacked(func(gtx C) D {
-			children := []layout.FlexChild{
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
-				ui.Gap(2),
-				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
-				ui.Gap(3),
-			}
 			sum := th.Text(ui.TextXS, summary).Muted()
-			if mono {
-				sum = sum.Mono()
-			} else {
-				// A sign-in state or a plan's reading is never cut.
+			// A sign-in state or a plan's reading is never cut.
+			if !version {
 				sum = sum.Wrapped()
 			}
 			line, install, missing := s.providerInstall(gtx, th, p)
 			if !missing {
 				line = sum.Layout
 			}
-			children = append(children, layout.Flexed(1, func(gtx C) D { return providerFacts(gtx, th, line, tags, notice) }))
+			children := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return providerFacts(gtx, th, line, tags, notice) })}
 			if missing {
-				children = append(children, ui.Gap(2), layout.Rigid(install))
+				children = append(children, layout.Rigid(layout.Spacer{Width: providerGap}.Layout), layout.Rigid(install))
 			}
 			children = append(children,
-				ui.Gap(2),
+				layout.Rigid(layout.Spacer{Width: providerGap}.Layout),
 				layout.Rigid(th.Switch(&st.toggle).Layout),
-				layout.Rigid(layout.Spacer{Width: providerChevronGap}.Layout),
-				layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Faint()) }),
+				layout.Rigid(layout.Spacer{Width: providerGap}.Layout),
+				layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.MutedForeground) }),
 			)
-			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowFit, Bottom: providerRowFit}.Layout(gtx,
-				func(gtx C) D {
-					gtx.Constraints.Min.Y = gtx.Dp(ui.RowHeight)
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-				})
+			return layout.Inset{Left: rowPadX, Right: rowPadX}.Layout(gtx, func(gtx C) D {
+				return providerLine(gtx, th, p, children...)
+			})
 		}),
 	)
+}
+
+// providerLine is a provider's row: its mark, its name in the list's column,
+// then rest.
+func providerLine(gtx C, th *ui.Theme, p providerInfo, rest ...layout.FlexChild) D {
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(settingsListRowH))
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append([]layout.FlexChild{
+		layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
+		layout.Rigid(layout.Spacer{Width: providerGap}.Layout),
+		layout.Rigid(listName(th, p.name)),
+		layout.Rigid(layout.Spacer{Width: providerGap}.Layout),
+	}, rest...)...)
 }
 
 // providerFacts is a row's summary with its tags at its end, then notice, the
@@ -335,7 +333,8 @@ func (s *settingsScreen) providerAddToggle(gtx C, th *ui.Theme, count int) D {
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return ui.Fill(gtx, bg, ui.RadiusLG) },
 			func(gtx C) D {
-				return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowPadY, Bottom: providerRowPadY}.Layout(gtx, func(gtx C) D {
+				return layout.Inset{Left: rowPadX, Right: rowPadX}.Layout(gtx, func(gtx C) D {
+					gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(settingsListRowH))
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						// in the column of the rows' marks, so the names line up
 						layout.Rigid(func(gtx C) D {
@@ -377,7 +376,7 @@ func (s *settingsScreen) providerAddList(gtx C, th *ui.Theme, off []providerInfo
 	for i, p := range off {
 		rows = append(rows, layout.Rigid(func(gtx C) D { return s.providerToggleRow(gtx, th, p, i == 0) }))
 	}
-	return layout.Inset{Left: providerRowPadX, Right: providerAddInsetR}.Layout(gtx, func(gtx C) D {
+	return layout.Inset{Left: rowPadX, Right: providerAddInsetR}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	})
 }
@@ -414,21 +413,11 @@ func (s *settingsScreen) providerToggleRow(gtx C, th *ui.Theme, p providerInfo, 
 	if line, install, ok := s.providerInstall(gtx, th, p); ok {
 		sub, trailing = []layout.FlexChild{layout.Flexed(1, line)}, install
 	}
-	row := func(gtx C) D {
-		return layout.Inset{Top: providerRowFit, Bottom: providerRowFit}.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.id, providerMarkBox, markPixel) }),
-				ui.Gap(2),
-				layout.Rigid(th.Text(ui.TextSM, p.name).Weight(font.Medium).Layout),
-				ui.Gap(3),
-				layout.Flexed(1, func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, sub...) }),
-				ui.Gap(4),
-				layout.Rigid(trailing),
-			)
-		})
-	}
-	return row(gtx)
+	return providerLine(gtx, th, p,
+		layout.Flexed(1, func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, sub...) }),
+		layout.Rigid(layout.Spacer{Width: providerGap}.Layout),
+		layout.Rigid(trailing),
+	)
 }
 
 // providerHeader is a provider's screen's header: the way back, then its mark,
