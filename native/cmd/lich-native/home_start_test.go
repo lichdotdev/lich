@@ -355,3 +355,32 @@ func TestAWholeListIsNotCutToThisComputersAlone(t *testing.T) {
 		t.Errorf("the server's project left the list:\n%s", r.drawn())
 	}
 }
+
+// The screen already says to open a project: the tour's first step waits under
+// it, and goes on once one opens.
+func TestTheToursFirstStepWaitsUnderTheScreenWithNoProject(t *testing.T) {
+	u, r, _ := emptyHome(t)
+	r.theme.Overlays = &ui.OverlayCount{}
+	body := r.draw
+	r.draw = func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.frameTour(gtx)
+		u.tour.Layout(gtx, func(gtx C) D { body(gtx, th); return D{Size: gtx.Constraints.Max} })
+	}
+	u.startGuide(basicsID)
+	r.frames(3)
+	step := i18n.T("tour.basics.open.title")
+	if r.shows(step) || !r.shows(i18n.T("shell.home.title")) {
+		t.Fatalf("the tour's popover stands over the screen with no project:\n%s", r.drawn())
+	}
+	if !u.tour.Active() || u.tour.Index() != 0 {
+		t.Fatalf("the tour did not wait on its first step: active %v, step %d", u.tour.Active(), u.tour.Index())
+	}
+	u.model.projects = append(u.model.projects, backend.Project{ID: "new", Name: "new", Path: "/p/new"})
+	u.model.home = false
+	u.model.setActiveProject("new")
+	r.frames(3)
+	if !u.tour.Active() || u.tour.Index() != 1 || !r.shows(i18n.T("tour.basics.start.title")) {
+		t.Errorf("with a project open the tour is on step %d:\n%s", u.tour.Index(), r.drawn())
+	}
+}

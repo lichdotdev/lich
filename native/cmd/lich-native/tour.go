@@ -151,13 +151,16 @@ const tourReopenGrace = 300 * time.Millisecond
 
 // layerTour steps the tour aside for a dialog or menu over its step, and
 // sends it back to reopen one its step lives in when that one closes early.
+// Its step to open a project also waits under the screen with no project
+// open, which says the same.
 func (u *window) layerTour(now time.Time) {
-	shown, layer, reopen := u.theme.Overlays.Shown(), 0, 0
+	shown, layer, reopen, said := u.theme.Overlays.Shown(), 0, 0, false
 	if u.tour.Active() && u.tour.guide != nil {
 		s := u.tour.guide.steps[u.tour.Index()]
 		layer, reopen = s.layer, s.reopen
+		said = s.anchor == tourOpen && u.stageView(now).noProject
 	}
-	if shown > layer {
+	if shown > layer || said {
 		u.tour.Pause()
 	} else {
 		u.tour.Resume()
