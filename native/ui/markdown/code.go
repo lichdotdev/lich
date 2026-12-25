@@ -17,11 +17,21 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-const markdownCodeBackgroundMix = 0.1
+// The share of Foreground over Background that is code's ground. A light
+// theme's is the smaller: at a dark one's, the comments and numbers of a light
+// syntax palette fall under 4.5:1.
+const (
+	markdownCodeBackgroundMix      = 0.1
+	markdownCodeBackgroundMixLight = 0.05
+)
 
 // codeFill is the ground of code, inline or in a block.
 func codeFill(th *ui.Theme) color.NRGBA {
-	return ui.MixOKLab(th.Background, th.Foreground, markdownCodeBackgroundMix)
+	mix := markdownCodeBackgroundMix
+	if th.IsLight() {
+		mix = markdownCodeBackgroundMixLight
+	}
+	return ui.MixOKLab(th.Background, th.Foreground, mix)
 }
 
 // codePanelPad is DESIGN.md's padding of a code block; codeBarGap and
