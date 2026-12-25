@@ -403,7 +403,7 @@ The tools are `list_channels`, `channel_post`, `channel_reply`, `channel_read` a
 `channel_reply` is `channel_post` naming the post or handoff it answers, with the same files, `waiting_on`, caps
 and missed messages. The id is on every `<message>` and `<earlier>` line of a wake (`id`, and `reply-to` on a
 reply) and on what `channel_read` and a post answer. lich keeps the id, not a copy: the quote (author, the name
-it had, the text cut to one line of 160 characters, or the first file's name) is read from the stored original
+it had, the text as one line of at most 400 characters, or the first file's name) is read from the stored original
 with every page and event, so it reads the same after its author left. Messages are only deleted with their
 channel. Any other line, or another channel's, is refused. Answering a member addresses it as naming it with `@`
 does, under the same cap of eight agents' posts; answering the person or yourself wakes nobody.
@@ -422,7 +422,9 @@ tools.
 A post that leaves its member waiting on someone says so with `channel_post`'s `waiting_on`: another member's
 label, or `person`. A member named there is woken as if named with @, and the next message of the one waited on
 wakes the waiter as addressed, named or not. When nothing comes from them for 15 minutes the waiter is woken to
-chase it, at most twice for one wait; its next post without `waiting_on` ends the wait. When the one
+chase it, at most twice for one wait; its next post without `waiting_on` ends the wait. A wait on you is not
+dropped when the chases stop: it lasts until you post, the member posts without it or it leaves the channel,
+or lich restarts. When the one
 waited on leaves the channel, the waiter is chased once more at most, on time, and told it left; a leaver's own wait
 ends. A wait on you raises a desktop notification when the window is not open. Separately, a seat that sent a worker an errand stays running
 past its 30 idle minutes until the outcome is back, so the result always lands in a seat that can answer it.

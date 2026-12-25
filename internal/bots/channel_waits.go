@@ -147,19 +147,21 @@ func (s *Service) wakeWaiters(c api.Channel, author string, targets []string, ad
 // chaseWaits wakes each member whose wait went unanswered for followUpAfter
 // to chase it, followUpLimit times at most, on the request the wait answered;
 // one in its turn is left to it. A wait whose request agents already posted
-// past maxAgentPosts for is dropped: its chase could wake nobody, and two
-// bots waiting on each other would start over on a new request.
+// past maxAgentPosts for is not chased either: its chase could wake nobody,
+// and two bots waiting on each other would start over on a new request. A wait
+// on a member is then dropped; one on the person stays until answered, since
+// the window shows it.
 func (s *Service) chaseWaits(now time.Time) {
 	s.mu.Lock()
 	var due []*wake
-	dropped := false
 	for key, w := range s.waits {
 		if now.Sub(w.since) < followUpAfter || s.inTurnLocked(w.channelID, w.member) {
 			continue
 		}
 		if w.chased >= followUpLimit || s.agentPosts[w.root] > maxAgentPosts {
-			delete(s.waits, key)
-			dropped = true
+			if w.on != "" {
+				delete(s.waits, key)
+			}
 			continue
 		}
 		w.chased++
@@ -167,9 +169,6 @@ func (s *Service) chaseWaits(now time.Time) {
 		due = append(due, &wake{channelID: w.channelID, member: w.member, root: w.root, addressed: true, chase: true, waitingOn: w.on, waitedLeft: w.left})
 	}
 	s.mu.Unlock()
-	if dropped {
-		s.emitChannels()
-	}
 	for _, w := range due {
 		s.wakeMember(w)
 	}

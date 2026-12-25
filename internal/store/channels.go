@@ -62,6 +62,11 @@ func (s *Service) Channels() ([]api.Channel, error) {
 // message, so no row carries the whole of one.
 const lastTextRunes = 160
 
+// quoteRunes is where a reply's quote is cut. The window draws two lines of it
+// and ends them with its own ellipsis, so the cut has to fall well past two
+// lines of its widest column, or a quote would stop short with no mark.
+const quoteRunes = 400
+
 // quoteAnswered is text without the passages it quotes and the rules between
 // its parts when it opens with a quote, or those passages when it says nothing
 // of them.
@@ -84,23 +89,34 @@ func quoteAnswered(text string) string {
 	return strings.Join(said, "\n")
 }
 
-// lastLine is Excerpt of a row, files its column.
+// lastLine is a message as the sidebar's one short line, files its column.
 func lastLine(text, files string) string {
-	var paths []string
-	if err := json.Unmarshal([]byte(files), &paths); err != nil {
-		paths = nil // a row with no files column to read: its text alone
-	}
-	return Excerpt(text, paths)
+	return oneLine(text, filesIn(files), lastTextRunes)
 }
 
-// Excerpt is a message as one short line: its text, else its first file's name.
-func Excerpt(text string, paths []string) string {
+// QuoteText is a message as a reply quotes it.
+func QuoteText(text string, paths []string) string {
+	return oneLine(text, paths, quoteRunes)
+}
+
+// filesIn is the paths in a files column, none for a row that has none.
+func filesIn(column string) []string {
+	var paths []string
+	if err := json.Unmarshal([]byte(column), &paths); err != nil {
+		return nil
+	}
+	return paths
+}
+
+// oneLine is a message as one line of at most limit runes: its text, else its
+// first file's name.
+func oneLine(text string, paths []string, limit int) string {
 	line := strings.Join(strings.Fields(quoteAnswered(text)), " ")
 	if line == "" && len(paths) > 0 {
 		line = filepath.Base(paths[0])
 	}
-	if runes := []rune(line); len(runes) > lastTextRunes {
-		return string(runes[:lastTextRunes])
+	if runes := []rune(line); len(runes) > limit {
+		return string(runes[:limit])
 	}
 	return line
 }
@@ -461,7 +477,7 @@ func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage
 		}
 		if quoted.Valid {
 			m.ReplyTo = &api.ChannelQuote{ID: quoted.Int64, Author: author.String, AuthorLabel: label.String,
-				Text: lastLine(text.String, quotedFiles.String)}
+				Text: QuoteText(text.String, filesIn(quotedFiles.String))}
 		}
 		out = append(out, m)
 	}

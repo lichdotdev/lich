@@ -102,7 +102,8 @@ type ChannelMessage struct {
 
 // ChannelQuote is the message of the same channel a reply answers, read from
 // the stored original: its Author ("" the person), the name it had then and its
-// Text cut to one short line, its first file's name when it has no text.
+// Text as one line, cut past what a window draws of it, its first file's name
+// when it has no text.
 type ChannelQuote struct {
 	ID          int64  `json:"id"`
 	Author      string `json:"author"`

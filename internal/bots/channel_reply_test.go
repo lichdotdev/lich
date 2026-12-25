@@ -181,17 +181,11 @@ func (r *rig) waitingOnPerson(t *testing.T, c api.Channel, member string) (liste
 }
 
 // A wait on the person reaches the window when it starts and when it ends:
-// the person posts, the member posts without it, or the wait is dropped.
+// the person posts, or the member posts without it.
 func TestWaitOnThePersonReachesTheWindow(t *testing.T) {
 	ends := map[string]func(t *testing.T, r *rig, c api.Channel, ada string){
 		"the person posts": func(t *testing.T, r *rig, c api.Channel, _ string) { r.post(t, c, "go ahead") },
 		"it posts again":   func(t *testing.T, r *rig, _ api.Channel, ada string) { r.say(t, ada, "never mind") },
-		"the wait dropped": func(t *testing.T, r *rig, c api.Channel, _ string) {
-			for range followUpLimit + 1 {
-				r.advance(followUpAfter)
-				r.settle(t, c)
-			}
-		},
 	}
 	for name, end := range ends {
 		t.Run(name, func(t *testing.T) {
@@ -206,6 +200,76 @@ func TestWaitOnThePersonReachesTheWindow(t *testing.T) {
 				t.Fatalf("after the end listed %v, told %v; want neither", listed, told)
 			}
 		})
+	}
+}
+
+// lit fails unless ada's wait on the person still shows and another interval
+// wakes nobody for it.
+func (r *rig) staysLitAndQuiet(t *testing.T, c api.Channel, ada string) {
+	t.Helper()
+	before := len(r.f.sent(ada))
+	for range followUpLimit + 2 {
+		r.advance(followUpAfter)
+		if r.inFlight(c, "ada") || len(r.f.sent(ada)) != before {
+			t.Fatal("a wait past its chases woke its member again")
+		}
+	}
+	if listed, told := r.waitingOnPerson(t, c, "ada"); !listed || !told {
+		t.Fatalf("listed %v, told %v; want the wait kept", listed, told)
+	}
+}
+
+// A wait on the person lasts until the person answers: the chases stop, the
+// wait stays, and the answer still wakes the member as addressed.
+func TestWaitOnThePersonOutlastsItsChases(t *testing.T) {
+	spent := map[string]func(t *testing.T, r *rig, c api.Channel, ada string){
+		"chased out": func(t *testing.T, r *rig, c api.Channel, ada string) {
+			for range followUpLimit {
+				before := len(r.f.sent(ada))
+				r.advance(followUpAfter)
+				eventually(t, "ada chased", func() bool { return len(r.f.sent(ada)) > before })
+				r.settle(t, c)
+			}
+		},
+		"past the agent cap": func(_ *testing.T, r *rig, c api.Channel, _ string) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			r.agentPosts[r.waits[wakeKey(c.ID, "ada")].root] = maxAgentPosts + 1
+		},
+	}
+	for name, spend := range spent {
+		t.Run(name, func(t *testing.T) {
+			r, c := waitRig(t, "claude")
+			ada := r.seatOf(t, c, "ada")
+			r.sayWaiting(t, ada, "need your ok", WaitPerson)
+			spend(t, r, c, ada)
+			r.staysLitAndQuiet(t, c, ada)
+			r.post(t, c, "go ahead")
+			r.wokeWith(t, c, "ada", "go ahead")
+			if sent := r.f.sent(ada); !strings.Contains(sent[len(sent)-1], `topic="channel-task"`) {
+				t.Fatalf("ada was not woken as addressed:\n%s", sent[len(sent)-1])
+			}
+			if listed, told := r.waitingOnPerson(t, c, "ada"); listed || told {
+				t.Fatalf("after the answer listed %v, told %v", listed, told)
+			}
+		})
+	}
+}
+
+// The quote runs well past what the window draws of it, two lines it ends with
+// its own ellipsis, and past the sidebar's cut.
+func TestQuoteOutrunsTwoDrawnLines(t *testing.T) {
+	r, c := waitRig(t, "claude")
+	ada := r.seatOf(t, c, "ada")
+	r.say(t, ada, strings.Repeat("é", 900))
+	asked := r.lastLine(t, c)
+	r.reply(t, ada, asked.ID, "and more")
+	page := r.lastLine(t, c).ReplyTo
+	r.f.mu.Lock()
+	sent := r.f.message.ReplyTo
+	r.f.mu.Unlock()
+	if want := strings.Repeat("é", 400); page.Text != want || sent.Text != want {
+		t.Fatalf("quote of %d runes on the page, %d on the event; want 400", len([]rune(page.Text)), len([]rune(sent.Text)))
 	}
 }
 

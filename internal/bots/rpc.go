@@ -750,7 +750,7 @@ func (s *Service) quoteOf(c api.Channel, to int64) (*api.ChannelQuote, error) {
 			"answered, or write with %s", to, c.Name, ToolChannelRead, ToolChannelPost)
 	}
 	m := msgs[0]
-	return &api.ChannelQuote{ID: m.ID, Author: m.Author, AuthorLabel: m.AuthorLabel, Text: store.Excerpt(m.Text, m.Files)}, nil
+	return &api.ChannelQuote{ID: m.ID, Author: m.Author, AuthorLabel: m.AuthorLabel, Text: store.QuoteText(m.Text, m.Files)}, nil
 }
 
 // Read is what the calling agent has not read in a channel, marked read, or
