@@ -158,7 +158,7 @@ func (u *window) chatDatedStamp(gtx C, th *ui.Theme, p *chatPane, it backend.Cha
 }
 
 func (u *window) chatStampText(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem, t time.Time, text string) D {
-	return th.Tooltip(&u.root, p.stamp(it.ID), clockText(t)).Layout(gtx, th.Text(ui.Text2XS, text).Mono().In(th.Faint()).Leading(text2XSLeading).Layout)
+	return th.Tooltip(&u.root, p.stamp(it.ID), clockText(t)).Layout(gtx, th.Text(ui.Text2XS, text).Mono().In(th.Dim()).Leading(text2XSLeading).Layout)
 }
 
 // datedClock is t's short clock, led by its day unless that is now's.
@@ -207,7 +207,7 @@ func (u *window) chatAnswerStamp(gtx C, th *ui.Theme, p *chatPane, it backend.Ch
 	if len(parts) == 0 {
 		return D{}
 	}
-	return th.Tooltip(&u.root, p.stamp(it.ID), tip).Layout(gtx, th.Text(ui.Text2XS, strings.Join(parts, " · ")).Mono().In(th.Faint()).Leading(text2XSLeading).Layout)
+	return th.Tooltip(&u.root, p.stamp(it.ID), tip).Layout(gtx, th.Text(ui.Text2XS, strings.Join(parts, " · ")).Mono().In(th.Dim()).Leading(text2XSLeading).Layout)
 }
 
 // dayLabel names a day against now: Today, Yesterday, else its date, with the

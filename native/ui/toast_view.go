@@ -7,6 +7,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -112,6 +113,8 @@ type toastView struct {
 	offset                          float32
 	action, cancel, secondary       Clickable
 	actionAt, cancelAt, secondaryAt image.Rectangle // body-local
+	close                           Clickable
+	closeAt                         image.Rectangle // body-local
 	drag                            toastDrag
 	swipedOut                       bool
 	outDir, outFrom                 f32.Point
@@ -187,9 +190,6 @@ func (s ToasterStyle) Height(gtx C) int {
 	inset := gtx.Dp(toastBorder) + gtx.Dp(toastPadding)
 	height := 0
 	for i, e := range s.State.stack.entries {
-		if !visible(i) {
-			break
-		}
 		if i > 0 {
 			height += gtx.Dp(toastGap)
 		}
@@ -221,7 +221,7 @@ func (s ToasterStyle) frame(gtx C) []func() {
 	t := s.State
 	t.readHover(gtx)
 	clicked := s.readEntries(gtx)
-	t.stack.pause(t.hovered || t.pressed || t.hidden || s.Covered, gtx.Now)
+	t.stack.pause(t.hovered || t.pressed || t.hidden || t.stack.focused(gtx) || s.Covered, gtx.Now)
 	if wake := t.stack.advance(gtx.Now); !wake.IsZero() {
 		gtx.Execute(op.InvalidateCmd{At: wake})
 	}
@@ -293,6 +293,13 @@ func (s ToasterStyle) readEntries(gtx C) []func() {
 		if !was && e.removed() && e.OnDismiss != nil {
 			clicked = append(clicked, e.OnDismiss)
 		}
+		if e.view.close.Clicked(gtx) && !e.removed() {
+			s.State.focusNext(gtx, e)
+			stack.dismiss(e.ID, gtx.Now)
+			if e.OnDismiss != nil {
+				clicked = append(clicked, e.OnDismiss)
+			}
+		}
 		for _, b := range []struct {
 			click  *Clickable
 			button *ToastButton
@@ -345,12 +352,38 @@ func (s ToasterStyle) readDrag(gtx C, e *toastEntry) {
 // a press there clicks rather than swipes.
 func (v *toastView) onButton(p f32.Point) bool {
 	at := image.Pt(int(p.X), int(p.Y)).Sub(v.bodyAt)
-	for _, r := range []image.Rectangle{v.actionAt, v.cancelAt, v.secondaryAt} {
+	for _, r := range []image.Rectangle{v.actionAt, v.cancelAt, v.secondaryAt, v.closeAt} {
 		if !r.Empty() && at.In(r) {
 			return true
 		}
 	}
 	return false
+}
+
+// focused is whether the keyboard is on a button of the pile, which holds it
+// open as the pointer does.
+func (s *toastStack) focused(gtx C) bool {
+	for _, e := range s.entries {
+		v := &e.view
+		if !e.removed() && (v.action.Focused(gtx) || v.cancel.Focused(gtx) || v.secondary.Focused(gtx) || v.close.Focused(gtx)) {
+			return true
+		}
+	}
+	return false
+}
+
+// focusNext hands the keyboard from the × that closes e to the × of the toast
+// that comes forward in its place.
+func (t *Toaster) focusNext(gtx C, closing *toastEntry) {
+	if !closing.view.close.Focused(gtx) {
+		return
+	}
+	for _, e := range t.stack.entries {
+		if e != closing && !e.removed() && closable(e.Toast) {
+			gtx.Execute(key.FocusCmd{Tag: &e.view.close.Clickable})
+			return
+		}
+	}
 }
 
 // follow is sonner's onPointerMove: the first move past a pixel locks the
@@ -439,6 +472,7 @@ func (s ToasterStyle) areas(gtx C) {
 		buttonArea(gtx, &v.action, v.actionAt.Add(v.bodyAt))
 		buttonArea(gtx, &v.cancel, v.cancelAt.Add(v.bodyAt))
 		buttonArea(gtx, &v.secondary, v.secondaryAt.Add(v.bodyAt))
+		buttonArea(gtx, &v.close, v.closeAt.Add(v.bodyAt))
 		area.Pop()
 		tr.Pop()
 	}

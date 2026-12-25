@@ -56,7 +56,9 @@ func TestASecondaryLabelReadsOnItsOwnFill(t *testing.T) {
 }
 
 // A disabled Default button's label never reads worse on its fill than it does
-// in our own themes, and stays weaker than the enabled one. Ours keep th.Dim().
+// in our own themes, and stays weaker than the enabled one. Ours are Faint,
+// lifted to that floor: a disabled control is what Faint is left for
+// (native/DESIGN.md › Buttons), no longer th.Dim().
 func TestADisabledDefaultLabelDoesNotVanish(t *testing.T) {
 	disabled := func(th *Theme) buttonColors {
 		b := th.Button(new(Clickable), "Create")
@@ -65,8 +67,9 @@ func TestADisabledDefaultLabelDoesNotVanish(t *testing.T) {
 	}
 	for name, p := range map[string]Palette{"dark": Dark, "light": Light} {
 		th := &Theme{Palette: p, Surface: p.Popover}
-		if col := disabled(th); col.fg != th.Dim() {
-			t.Errorf("%s: label %v, want Dim %v", name, col.fg, th.Dim())
+		col := disabled(th)
+		if got := Contrast(col.fg, col.bg); got < disabledContrast || col.fg == th.Dim() {
+			t.Errorf("%s: label %v at %.2f:1, want Faint lifted to %.2f", name, col.fg, got, disabledContrast)
 		}
 	}
 	latte := onDialog(0x4c4f69, 0xbcc0cc, 0x8c8fa1)

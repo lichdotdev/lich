@@ -51,13 +51,16 @@ func TestButtonsAndFieldsStandOutOfADialog(t *testing.T) {
 	}
 }
 
+// Contract change: a disabled label stood on th.Dim(), which text now reads in;
+// it is th.Faint lifted to disabledContrast (native/DESIGN.md › Buttons).
 func TestADisabledDefaultButtonDimsItsText(t *testing.T) {
 	for _, p := range []Palette{Dark, Light} {
 		th := &Theme{Palette: p, Surface: p.Popover}
 		b := th.Button(new(Clickable), "Create")
 		b.Disabled = true
-		if got := b.colors(false).fg; got != th.Dim() {
-			t.Errorf("text %v, want the dim tone %v", got, th.Dim())
+		col := b.colors(false)
+		if got, dim := Contrast(col.fg, col.bg), Contrast(th.Dim(), col.bg); got < disabledContrast || got >= dim {
+			t.Errorf("text reads %.2f:1, want at least %.2f and under Dim's %.2f", got, disabledContrast, dim)
 		}
 	}
 }

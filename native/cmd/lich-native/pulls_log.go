@@ -409,7 +409,7 @@ func (l *logView) lineRow(gtx C, th *ui.Theme, st api.JobStep, at logAt) D {
 				return layout.Inset{Top: logLineGap / 2, Bottom: logLineGap / 2}.Layout(gtx, func(gtx C) D {
 					width := naturalWidth(gtx, th.Text(ui.TextXS, digits).Mono().Layout)
 					return layout.Flex{}.Layout(gtx,
-						ui.FixedColumn(gtx.Metric.PxToDp(width), ui.AlignEnd(th.Text(ui.TextXS, number).Mono().In(th.Faint()).Layout)),
+						ui.FixedColumn(gtx.Metric.PxToDp(width), ui.AlignEnd(th.Text(ui.TextXS, number).Mono().In(th.Dim()).Layout)),
 						ui.Gap(4),
 						layout.Flexed(1, th.Text(ui.TextXS, text).Mono().In(fg).Wrapped().Layout),
 					)

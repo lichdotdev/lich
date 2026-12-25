@@ -70,8 +70,6 @@ func (g ToggleGroupStyle) row(gtx C) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
 
-// item has no focus ring: Enum takes focus on a mouse press, so a ring
-// drawn for focus would show after every click, which focus-visible does not.
 func (g ToggleGroupStyle) item(gtx C, item ToggleItem) D {
 	spec := toggleSpec{
 		text:     item.Text,
@@ -97,6 +95,7 @@ func (g ToggleGroupStyle) item(gtx C, item ToggleItem) D {
 	if item.Disabled {
 		return g.theme.toggleItem(gtx, spec)
 	}
+	g.Value.look = ringLook{radius: RadiusMD, ground: g.theme.Surface}
 	return g.Value.Layout(gtx, item.Value, func(gtx C) D {
 		hovered, ok := g.Value.Hovered()
 		spec.hovered = ok && hovered == item.Value

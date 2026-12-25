@@ -340,6 +340,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 		terms: &terminals{client: client, invalidate: invalidate, beat: beat, renderer: *flagRenderer, family: *flagFont,
 			size: unit.Sp(*flagSize), byID: map[string]*termView{}, invalidateEcho: frameLog.Tagged(w.Invalidate, causeEcho)},
 	}
+	u.root.Theme = u.theme
 	u.appearance = &appearance{ctx: ctx, client: client, invalidate: invalidate}
 	u.grainStrength, u.pictures.invalidate = backdropOpacity, invalidate
 	caption := platformCaption()

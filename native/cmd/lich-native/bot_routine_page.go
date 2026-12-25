@@ -191,7 +191,7 @@ func (t *botTab) lastRun(gtx C, th *ui.Theme, run api.RoutineRun, column int, no
 				ui.Gap(2),
 				layout.Flexed(1, th.Text(ui.TextXS, said).In(ink).Truncated().Layout),
 				ui.Gap(2),
-				layout.Rigid(iconGlyph(chevron, th.Faint())))
+				layout.Rigid(iconGlyph(chevron, th.Dim())))
 		})
 	}
 	if !open {

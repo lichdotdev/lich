@@ -328,7 +328,7 @@ func artifactAge(gtx C, th *ui.Theme, modified int64) D {
 	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(nextAgeChange(elapsed))})
 	// A row hands down its height as the minimum, which would stand the age at its top.
 	gtx.Constraints.Min = image.Point{}
-	return th.Text(ui.Text2XS, formatAge(elapsed)).Mono().In(th.Faint()).Layout(gtx)
+	return th.Text(ui.Text2XS, formatAge(elapsed)).Mono().In(th.Dim()).Layout(gtx)
 }
 
 // artifactGroupLabel is the label over the session's own files, on the rows'

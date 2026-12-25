@@ -191,6 +191,7 @@ func (g *gallery) icon(name string) *icons.Icon {
 
 func (g *gallery) layout(gtx C) D {
 	paint.Fill(gtx.Ops, ui.Dark.Background)
+	g.root.Theme = g.th
 	return g.root.Layout(gtx, func(gtx C) D {
 		g.layoutDialog(gtx)
 		g.layoutCoverageDialogs(gtx)

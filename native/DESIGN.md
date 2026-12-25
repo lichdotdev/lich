@@ -204,6 +204,9 @@ lightest surface and the canvas the gray between them.
 | primary | `#18181b` under `#fafafa` |
 | pass, wait, destructive | `#16a34a`, `#d97706`, `#dc2626` for dots and icons |
 
+A switch that is off has its knob in `MutedForeground`, on every screen; on, it is `PrimaryForeground`, and a
+locked one is the same switch faded to half.
+
 **Text reads at 4.5:1** on the surface it stands on, in dark and light alike, and a glyph that carries meaning at
 3:1. Only decoration and a disabled control go lower, so no text is `th.Faint`. `th.Dim` is measured against
 `th.Surface` as `th.Soft` is: on the active row it is `th.On(fill).Dim()`. A published theme's own tokens stay as its
@@ -405,7 +408,8 @@ the current tool reads as a button that can switch tools.
 
 - **Every button shows it**, whatever its variant, with one ring: 1.5px, outside the button and 1.5 clear of its
   edge, concentric with its radius. `#7a7a7a` in dark, `#8a8a8a` in light. It takes no room: nothing moves when it
-  appears, and the container leaves it 3 on every side, so it is never cut.
+  appears, and it is drawn deferred, over what holds the button, so no list or bar cuts it. A segmented control's
+  option, a tab, a chip and a toggle wear the same one; a switch and a checkbox keep a field's own.
 - **Only the keyboard draws it**, on one control at a time. A click leaves no ring and clears the one that is up.
 - **It reads at 3:1** on the surface around the button; where it would not (a light active row, a published theme) it
   moves toward `Foreground` until it does.
@@ -1956,11 +1960,16 @@ system's, is cut under it (`floatingBoxes`), as under the sidebar's and the dock
 **An error stays until it is closed** when what the person asked for did not happen, or when it leaves them something
 to do: a push that failed, a branch that was not checked out. It carries a × (`SizeIconXS`, ghost, muted) at its top right,
 level with the title, unless one of its buttons already dismisses it. It goes by itself only once its cause is solved.
-The same failure again updates the toast that is up (one `ID` per action and target) and never stacks a second. An
+The same failure again updates the toast that is up (one `ID` per action and target, the title where a toast has
+none) and never stacks a second. An
 error lich retries by itself still runs out, and the other kinds of toast keep the time their caller gives them.
 
+**A toast saying a channel's member needs you** is not raised over that member's wait row: while the row is on
+screen, nothing covers it and the window has the focus, the toast goes.
+
 **Errors that pile up** stand behind the newest, two edges showing over it. Under the pointer the pile opens every
-toast, not only three; one that does not fit the window's height comes forward as those in front are closed. Closing
+toast, not only three, and so does the keyboard on one of its buttons; one that does not fit the window's height
+comes forward as those in front are closed, and the three it shows at rest are always among them. Closing
 the front one from the keyboard brings the next forward with the focus on its ×.
 
 ### Body

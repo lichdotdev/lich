@@ -27,7 +27,7 @@ const (
 	// VariantRaised is the barely raised fill.
 	VariantRaised
 	// VariantDestructiveGhost is red words with no fill until hovered, as a
-	// menu's destructive item, ringed while it holds the keyboard.
+	// menu's destructive item.
 	VariantDestructiveGhost
 )
 
@@ -142,14 +142,14 @@ func (b ButtonStyle) colors(hovered bool) buttonColors {
 	return col
 }
 
-// disabledContrast is what th.Dim() reads at on a disabled Default button in
-// our own themes, on a dialog: the lower of dark's 2.48 and light's 2.79.
+// disabledContrast is the least a disabled Default button's label stands on its
+// fill (native/DESIGN.md › Buttons).
 const disabledContrast = 2.47
 
-// disabledLabel is Dim, moved toward Foreground where a theme would leave it
+// disabledLabel is Faint, moved toward Foreground where a theme would leave it
 // under disabledContrast on the button's own fill.
 func (th *Theme) disabledLabel(bg color.NRGBA) color.NRGBA {
-	dim, full := Over(bg, th.Dim()), Over(bg, th.Foreground)
+	dim, full := Over(bg, th.Faint()), Over(bg, th.Foreground)
 	label := dim
 	for mix := inkStep; Contrast(label, bg) < disabledContrast; mix += inkStep {
 		if mix >= 1 {
@@ -212,6 +212,10 @@ func (b ButtonStyle) Layout(gtx C) D {
 	if b.Disabled || b.Busy {
 		return b.draw(gtx, false)
 	}
+	b.Click.ring.radius, b.Click.ring.ground = buttonSizes[b.Size].radius, b.theme.Surface
+	if b.Radius > 0 {
+		b.Click.ring.radius = b.Radius
+	}
 	return b.Click.Layout(gtx, func(gtx C) D { return b.draw(gtx, b.Lit || b.Click.Hovered()) })
 }
 
@@ -235,9 +239,6 @@ func (b ButtonStyle) draw(gtx C, hovered bool) D {
 	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
 	semantic.Button.Add(gtx.Ops)
 	face.Add(gtx.Ops)
-	if b.Variant == VariantDestructiveGhost && b.Click.Focused(gtx) {
-		InsetRing(gtx, d.Size, gtx.Dp(geo.radius), gtx.Dp(buttonFocusRing), b.theme.Ring)
-	}
 	return d
 }
 
@@ -307,8 +308,6 @@ func (b ButtonStyle) content(gtx C, geo buttonGeometry, fg color.NRGBA) D {
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 }
-
-const buttonFocusRing unit.Dp = 2
 
 // buttonKeysGap sets a button's keys a little apart from its word, so the
 // caps read as a hint after it and not as part of it.
