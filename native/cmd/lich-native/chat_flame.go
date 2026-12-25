@@ -27,7 +27,7 @@ const chatSpinnerSize unit.Dp = spriteCells
 // chatSpinnerColumn where the line's words start.
 var (
 	chatSpinnerX      = ui.Space(1.5)
-	chatSpinnerColumn = ui.Space(7.5)
+	chatSpinnerColumn = ui.Space(5.5)
 )
 
 // chatFlameColor is the color of a sprite symbol: the flame burns in the

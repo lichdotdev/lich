@@ -333,10 +333,12 @@ func TestAttachedPicturesStandAsThemselves(t *testing.T) {
 	notes := writeFile(t, filepath.Join(dir, "notes.md"), "# notes")
 	u, r, _ := pictureRig(t, nil, backend.ChatItem{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "look", Files: []string{one, notes, two}})
 	writeShot(t, r, "attached.png")
-	if got := boundsOf(t, r, "one.png").Size(); got != image.Pt(277, 156) {
-		t.Errorf("an attached picture is %v, want 277x156", got)
+	// The contract changed: a sent picture stood 156 high, and a sent file
+	// with no picture was a square card with its name's extension apart.
+	if got := boundsOf(t, r, "one.png").Size(); got != image.Pt(199, 112) {
+		t.Errorf("an attached picture is %v, want 199x112", got)
 	}
-	if !r.showsAll("notes", "MD") {
+	if !r.showsAll("notes.md", "MD · 7 B") {
 		t.Errorf("the file with no picture lost its card:\n%s", r.drawn())
 	}
 	open(t, u, r, "two.png")

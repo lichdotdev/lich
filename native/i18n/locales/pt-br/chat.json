@@ -33,6 +33,7 @@
   },
   "view": {
     "failed": "O pedido ao chat falhou",
+    "outputCut": "O meio desta saída não foi guardado",
     "thought": "Raciocínio",
     "toolFailed": "falhou",
     "shellMore": {
@@ -55,6 +56,7 @@
       "other": "{count} chamadas de ferramentas"
     },
     "call": {
+      "failed": "Falhou",
       "ran": "Executou",
       "read": "Leu",
       "edited": "Editou",
@@ -215,7 +217,6 @@
     "own": "“{text}”",
     "recommended": "Recomendada",
     "continue": "Continuar",
-    "asks": "{provider} pergunta",
     "more": "Mostrar tudo",
     "less": "Mostrar menos"
   },
@@ -716,5 +717,12 @@
     "open": "Aberta",
     "done": "Concluída",
     "notPlanned": "Não planejada"
+  },
+  "links": {
+    "open": "Abrir",
+    "showInCode": "Mostrar em Código",
+    "copyPath": "Copiar caminho",
+    "openInBrowser": "Abrir no navegador",
+    "copyLink": "Copiar link"
   }
 }

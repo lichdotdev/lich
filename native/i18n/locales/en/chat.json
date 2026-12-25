@@ -33,6 +33,7 @@
   },
   "view": {
     "failed": "The chat request failed",
+    "outputCut": "The middle of this output was not kept",
     "thought": "Thought",
     "toolFailed": "failed",
     "shellMore": {
@@ -55,6 +56,7 @@
       "other": "{count} tool calls"
     },
     "call": {
+      "failed": "Failed",
       "ran": "Ran",
       "read": "Read",
       "edited": "Edited",
@@ -215,7 +217,6 @@
     "own": "“{text}”",
     "recommended": "Recommended",
     "continue": "Continue",
-    "asks": "{provider} asks",
     "more": "Show all",
     "less": "Show less"
   },
@@ -716,5 +717,12 @@
     "open": "Open",
     "done": "Done",
     "notPlanned": "Not planned"
+  },
+  "links": {
+    "open": "Open",
+    "showInCode": "Show in Code",
+    "copyPath": "Copy path",
+    "openInBrowser": "Open in browser",
+    "copyLink": "Copy link"
   }
 }

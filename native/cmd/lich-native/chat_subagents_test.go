@@ -83,18 +83,16 @@ func TestAnAgentsStateIsInWords(t *testing.T) {
 	}
 }
 
-// A call that starts a subagent wears the mark of the provider whose chat it
-// is, on every provider (contract changed: it wore the bot glyph); any other
-// call keeps its tool's glyph.
-func TestASubagentCallWearsTheProvidersMark(t *testing.T) {
-	for kind := range providerIcons {
-		for _, name := range []string{"Task", "Agent"} {
-			if got := toolGlyph(kind, name); got != providerIcon(kind) {
-				t.Errorf("a %s call in a %s chat wears %v", name, kind, got)
-			}
+// A call that starts a subagent wears the bot glyph (contract changed: it wore
+// the provider's mark, which an agent's chat no longer draws); any other call
+// keeps its tool's glyph.
+func TestASubagentCallWearsNoProvidersMark(t *testing.T) {
+	for _, name := range []string{"Task", "Agent"} {
+		if got := toolIcon(name); got != icToolAgent {
+			t.Errorf("a %s call wears %v", name, got)
 		}
-		if got := toolGlyph(kind, "Bash"); got != icToolRun {
-			t.Errorf("a Bash call in a %s chat wears %v", kind, got)
-		}
+	}
+	if got := toolIcon("Bash"); got != icToolRun {
+		t.Errorf("a Bash call wears %v", got)
 	}
 }

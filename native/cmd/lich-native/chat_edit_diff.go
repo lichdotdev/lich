@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"log"
+	"strconv"
 	"strings"
 
 	"gioui.org/gesture"
@@ -35,6 +36,11 @@ type chatEditDiff struct {
 	fail  bool
 	more  ui.Clickable
 	whole bool
+	// conversation draws it under a chat's edit: one column of numbers and no
+	// separator over the first hunk. unplaced there hides the column, cellW
+	// wide a character: the numbers are not the file's.
+	conversation, unplaced bool
+	cellW                  int
 	// scroll, bar and offset move a folded diff's rows.
 	scroll gesture.Scroll
 	bar    widget.Scrollbar
@@ -45,11 +51,16 @@ type chatDiffFile struct {
 	rows int
 	// lead is the separator row over a first hunk that starts past the file's
 	// top.
-	lead   int
+	lead int
+	// digits is how wide the widest line number is.
+	digits int
 	patch  godemirror.FilePatch
 	view   *diffview.View
 	blocks diffview.Blocks
 }
+
+// chatDiffText is a chat's open diff's size, a command's and its output's.
+const chatDiffText = ui.TextXS
 
 // chatDiffCells measures the code font's rows, which a diff view is as tall
 // as; family names the font it was built for.
@@ -91,7 +102,7 @@ func (d *chatEditDiff) build(diff, family string, size unit.Sp) {
 			log.Printf("chat diff %s: %v", f.path, err)
 			return
 		}
-		view, err := diffview.New(family, size, diffview.Options{Buttons: diffview.NewButtons(reviewDiffLabels)})
+		view, err := diffview.New(family, size, diffview.Options{Buttons: diffview.NewButtons(reviewDiffLabels), Gutter: d.gutter()})
 		if err != nil {
 			d.fail = true
 			log.Printf("chat diff %s: %v", f.path, err)
@@ -103,8 +114,40 @@ func (d *chatEditDiff) build(diff, family string, size unit.Sp) {
 				lead = 1
 			}
 		}
-		d.files = append(d.files, chatDiffFile{rows: diffRows(f, false, nil), lead: lead, patch: patch, view: view})
+		d.files = append(d.files, chatDiffFile{
+			rows: diffRows(f, false, nil), lead: lead, digits: labelDigits(f.hunks), patch: patch, view: view,
+		})
 	}
+}
+
+func (d *chatEditDiff) gutter() godemirror.UnifiedGutter {
+	if d.conversation {
+		return godemirror.OneColumnGutter
+	}
+	return godemirror.TwoColumnGutter
+}
+
+// labelDigits is how many digits the widest number of a one-column gutter has:
+// a removed line's in the old file, any other's in the new.
+func labelDigits(hunks []patchHunk) int {
+	widest := 0
+	for _, h := range hunks {
+		oldAt, newAt := h.oldStart, h.newStart
+		for _, line := range h.lines {
+			switch {
+			case strings.HasPrefix(line, "-"):
+				widest = max(widest, oldAt)
+				oldAt++
+			case strings.HasPrefix(line, "+"):
+				widest = max(widest, newAt)
+				newAt++
+			case !strings.HasPrefix(line, `\`):
+				widest = max(widest, newAt)
+				oldAt, newAt = oldAt+1, newAt+1
+			}
+		}
+	}
+	return len(strconv.Itoa(widest))
 }
 
 // layout draws the files' diffs one under the other, chatDiffShown rows of
@@ -118,9 +161,19 @@ func (d *chatEditDiff) layout(gtx C, th *ui.Theme, code godemirror.Theme, cell i
 	files := make([]layout.FlexChild, 0, len(d.files))
 	for i := range d.files {
 		f := &d.files[i]
-		total += f.rows
-		if f.rows > 0 {
-			files = append(files, layout.Rigid(func(gtx C) D { return f.layout(gtx, th, code, f.rows*cell) }))
+		rows, lead := f.rows, 0
+		if d.conversation {
+			rows, lead = f.rows-f.lead, f.lead
+		}
+		total += rows
+		if rows > 0 {
+			files = append(files, layout.Rigid(func(gtx C) D {
+				cut := image.Pt(0, lead*cell)
+				if d.unplaced {
+					cut.X = (f.digits + gutterCellsCut) * d.cellW
+				}
+				return f.layoutCut(gtx, th, code, rows*cell, cut)
+			}))
 		}
 	}
 	body := func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, files...) }
@@ -169,6 +222,22 @@ func (d *chatEditDiff) layoutFolded(gtx C, th *ui.Theme, body layout.Widget, tot
 	bar.Layout(g, layout.Vertical, start, start+float32(shown)/float32(total))
 	d.offset += int(bar.ScrollDistance() * float32(total))
 	return D{Size: size}
+}
+
+// gutterCellsCut is what goes with the widest number of godemirror's gutter,
+// which keeps two cells beside it: one stays, between the well and the code.
+const gutterCellsCut = 1
+
+// layoutCut draws the file's rows, height tall, with cut of them out of view
+// at the left and over the top: godemirror has no option to leave out its
+// numbers or the separator over a first hunk.
+func (f *chatDiffFile) layoutCut(gtx C, th *ui.Theme, code godemirror.Theme, height int, cut image.Point) D {
+	width := gtx.Constraints.Max.X
+	defer clip.Rect{Max: image.Pt(width, height)}.Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt(-cut.X, -cut.Y)).Push(gtx.Ops).Pop()
+	gtx.Constraints.Max.X = width + cut.X
+	f.layout(gtx, th, code, height+cut.Y)
+	return D{Size: image.Pt(width, height)}
 }
 
 func (f *chatDiffFile) layout(gtx C, th *ui.Theme, code godemirror.Theme, height int) D {

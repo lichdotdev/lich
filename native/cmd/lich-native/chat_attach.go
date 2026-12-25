@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"image/color"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -45,6 +46,15 @@ var (
 	chatCardBadgePadY = ui.Space(0.5)
 	// chatCardNameLines is how many lines a file's name wraps to.
 	chatCardNameLines = 3
+	// chatAttachRow is how high a sent picture stands, and the rest the low
+	// card of a sent file with no picture: its height, the room in from its
+	// ends and between its icon and words, and the widest it grows.
+	chatAttachRow   = ui.Space(28)
+	chatFileRow     = ui.Space(14)
+	chatFileRowPad  = ui.Space(4)
+	chatFileRowGap  = ui.Space(3)
+	chatFileRowMaxW = ui.Space(70)
+	chatFileRowIcon = ui.Space(5)
 	// chatStripPadBottom is the room between the cards and the text under
 	// them.
 	chatStripPadBottom = ui.Space(3)
@@ -119,6 +129,8 @@ func filePaths(files []backend.Attachment) []string {
 type chatFileCard struct {
 	open, remove   ui.Clickable
 	tip, removeTip ui.Tooltip
+	// facts is a sent file's type and size, read once.
+	facts *string
 }
 
 // composed is what the composer holds as a message, its quotes written into
@@ -387,7 +399,7 @@ func (u *window) cardRows(gtx C, th *ui.Theme, p *chatPane, item string, paths [
 	// A card in a row of pictures stands on their foot.
 	var lift unit.Dp
 	if len(paths) > 1 && slices.ContainsFunc(paths, func(f string) bool { return previewKindOf(f) == blobImage }) {
-		lift = chatShotRow - chatCardSize
+		lift = chatAttachRow - chatFileRow
 	}
 	for _, path := range paths {
 		children = append(children, ui.WrapItem(func(gtx C) D {
@@ -397,13 +409,72 @@ func (u *window) cardRows(gtx C, th *ui.Theme, p *chatPane, item string, paths [
 			}
 			if previewKindOf(path) == blobImage {
 				if img := u.thumb(path); img != nil {
-					return u.pictureThumb(gtx, th, &c.open, &c.tip, filepath.Base(path), img, len(paths) == 1)
+					return u.pictureThumb(gtx, th, &c.open, &c.tip, filepath.Base(path), img, func(gtx C) D { return shotAt(gtx, th, img, chatAttachRow) })
 				}
 			}
-			return layout.Inset{Top: lift}.Layout(gtx, func(gtx C) D { return u.fileCard(gtx, th, c, path, th.Accent, false) })
+			return layout.Inset{Top: lift}.Layout(gtx, func(gtx C) D { return u.sentFile(gtx, th, c, path) })
 		}))
 	}
 	return ui.Wrap{GapX: chatShotGap, GapY: chatShotGap, Justify: justify, ContentStart: true}.Layout(gtx, children...)
+}
+
+// fileFacts is a sent file's type and size. A server's file has no size here:
+// its /blob tells none.
+func fileFacts(path string) string {
+	var parts []string
+	if t := fileType(path); t != "" {
+		parts = append(parts, t)
+	}
+	if backend.ServerOf(path) == "" {
+		if info, err := os.Stat(path); err == nil {
+			parts = append(parts, formatBlobSize(int(info.Size())))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+// sentFile is a sent file with no picture: its icon, name, type and size on a
+// low card. Its caller takes the click.
+func (u *window) sentFile(gtx C, th *ui.Theme, c *chatFileCard, path string) D {
+	if c.facts == nil {
+		facts := fileFacts(path)
+		c.facts = &facts
+	}
+	on := th.On(th.Raised())
+	name := filepath.Base(path)
+	gtx.Constraints.Min = image.Point{}
+	gtx.Constraints.Max = image.Pt(min(gtx.Constraints.Max.X, gtx.Dp(chatFileRowMaxW)), gtx.Dp(chatFileRow))
+	return on.Tooltip(&u.root, &c.tip, name).Layout(gtx, func(gtx C) D {
+		return c.open.Layout(gtx, func(gtx C) D {
+			return layout.Background{}.Layout(gtx,
+				func(gtx C) D {
+					size, radius := gtx.Constraints.Min, gtx.Dp(ui.RadiusLG)
+					paint.FillShape(gtx.Ops, on.Surface, clip.UniformRRect(image.Rectangle{Max: size}, radius).Op(gtx.Ops))
+					ui.InsetBorder(gtx, size, radius, th.Over(th.Border))
+					return D{Size: size}
+				},
+				func(gtx C) D { return fileRow(gtx, on, path, name, *c.facts) },
+			)
+		})
+	})
+}
+
+// fileRow is what a sent file's card says, its icon beside its name and facts.
+func fileRow(gtx C, th *ui.Theme, path, name, facts string) D {
+	gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
+	return layout.Inset{Left: chatFileRowPad, Right: chatFileRowPad}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(th.FileIcon(path, chatFileRowIcon).Layout),
+			layout.Rigid(layout.Spacer{Width: chatFileRowGap}.Layout),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.Y = 0
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(th.Text(ui.TextSM, name).Weight(font.SemiBold).Truncated().Layout),
+					layout.Rigid(th.Text(ui.TextXS, facts).Muted().Layout),
+				)
+			}),
+		)
+	})
 }
 
 // fileCard is one file's card on fill, and its × while the pointer is on it

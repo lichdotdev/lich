@@ -25,17 +25,21 @@ const (
 	iconLink                  // a link's mark: the link's color
 )
 
-// decoration is what a span is drawn with besides its text: an underline, for a
-// link, and a mark in room the text leaves before it. path is the path the
-// span's code spells, "" for any other span, and ref the #number it writes, 0
-// for any other. lead and trail are the runes of
-// room the renderer added at the span's ends, which are no text to copy.
+// decoration is what a span is drawn with besides its text: a mark in room
+// the text leaves before it, and what it opens. path is the path the span's
+// code spells without its line, ":42", url a link's address and ref the
+// #number it writes; a span opens at most one of them. Spans of one target are
+// one link, lit together. written is the text a copy gives in place of the
+// span's own, "" for its own. lead and trail are the runes of room the
+// renderer added at the span's ends, which are no text to copy.
 type decoration struct {
-	underline bool
-	icon      *icons.Icon
-	tone      iconTone
-	path      string
-	ref       int
+	icon       *icons.Icon
+	tone       iconTone
+	path, line string
+	url        string
+	ref        int
+	target     int
+	written    string
 	// mention is the name of the @name the span writes, "" for any other: its
 	// face stands where the @ was.
 	mention     string
@@ -44,9 +48,10 @@ type decoration struct {
 
 const (
 	// codeIconRoom is the room two cells of the mono face leave for the mark
-	// before a path in code; linkIconRoom, an em and a thin space, the room before a link.
+	// before a path in code; linkIconRoom, the room before a link's or a file's
+	// name, is no-break so no line ends between the mark and the name.
 	codeIconRoom = "\u00a0\u00a0"
-	linkIconRoom = "\u2003\u2009"
+	linkIconRoom = "\u00a0\u00a0\u00a0\u00a0\u00a0"
 	// codeTrailRoom is the room after inline code. The word joiner keeps the
 	// no-break space off a line's end, where the wrapper lets trailing
 	// whitespace hang at no width and the code's ground loses its right edge.
@@ -59,19 +64,24 @@ var (
 	icFile   = icons.Lucide("file")
 	icFolder = icons.Lucide("folder")
 	icGitHub = icons.Brand("github")
+	icGlobe  = icons.Lucide("globe")
+	icLocal  = icons.Lucide("file-text")
 )
 
-// linkMark is the mark a link to url wears, nil for most: GitHub's for a link to
-// github.com.
+// linkMark is the mark a link to url wears: GitHub's, a globe for another
+// site, a page for a file of this computer, nil for any other.
 func linkMark(raw string) *icons.Icon {
+	if strings.HasPrefix(raw, "/") {
+		return icLocal
+	}
 	u, err := url.Parse(raw)
-	if err != nil {
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" {
 		return nil
 	}
 	if host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."); host == "github.com" {
 		return icGitHub
 	}
-	return nil
+	return icGlobe
 }
 
 // pathLike is what a path written in code looks like: no spaces, made of what
@@ -98,24 +108,24 @@ func pathIcon(t string) *icons.Icon {
 }
 
 // decorate draws what is under or beside the text of each span: the ground of
-// inline code, a link's underline and the marks of paths and of GitHub links,
-// and gives a path that paths links the pointer. The text is laid out
-// invisibly to learn where each span stands.
+// inline code, the hover of what opens, and the marks of paths and links. The
+// text is laid out invisibly to learn where each span stands.
 func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 	drawn := false
 	for i, code := range c.code {
-		drawn = drawn || code || (i < len(c.decor) && (c.decor[i].underline || c.decor[i].icon != nil || c.decor[i].mention != ""))
+		drawn = drawn || code || (i < len(c.decor) && (c.decor[i].icon != nil || c.opener(i, l) != nil || c.decor[i].mention != ""))
 	}
 	if !drawn {
 		return
 	}
+	lit := c.targetEvents(gtx, l)
 	spans := make([]styledtext.SpanStyle, len(c.spans))
 	for i, span := range c.spans {
 		spans[i] = styledtext.SpanStyle{Font: span.Font, Size: span.Size, Color: color.NRGBA{}, Content: span.Content}
 	}
 	style := styledtext.Text(th.Shaper, spans...)
 	style.LineHeight, style.LineHeightScale = c.lineSize(), c.lineHeightScale()
-	marked := -1
+	marked, last, line := -1, -1, 0
 	style.Layout(gtx, func(gtx layout.Context, i int, dims layout.Dimensions) {
 		if dims.Size.X == 0 || dims.Size.Y == 0 {
 			return
@@ -127,16 +137,14 @@ func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 		if i >= len(c.decor) {
 			return
 		}
-		d, link := c.decor[i], c.spans[i].Color
-		if d.path != "" && l.Paths != nil && l.Paths.Link(d.path) && c.followPath(gtx, i, dims.Size, l.Paths) {
-			d.underline = true
+		d := c.decor[i]
+		if i != last {
+			last, line = i, 0
+		} else {
+			line++
 		}
-		if d.ref > 0 && d.icon != nil && l.Refs != nil && c.followRef(gtx, th, i, dims.Size, l.Refs) {
-			d.underline = true
-		}
-		if d.underline {
-			y := dims.Size.Y - gtx.Dp(3)
-			paint.FillShape(gtx.Ops, link, clip.Rect{Min: image.Pt(0, y), Max: image.Pt(dims.Size.X, y+gtx.Dp(1))}.Op())
+		if c.opener(i, l) != nil {
+			c.target(gtx, th, i, line, dims.Size, l, lit[d.target])
 		}
 		if d.mention != "" && l.Mentions != nil && marked != i {
 			marked = i
@@ -150,7 +158,7 @@ func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 			marked = i
 			tone := th.MutedForeground
 			if d.tone == iconLink {
-				tone = link
+				tone = c.spans[i].Color
 			}
 			// in sp, as the room it stands in: a body set smaller (the
 			// person's balloon) shrinks both

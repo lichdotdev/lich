@@ -67,7 +67,7 @@ func claudeShellLine(c *chatSession, text string, at int64, history bool) bool {
 	tool := claudeTool(claudeShellTool, input)
 	// Only the blank lines go: a first line's indent lines up the columns
 	// under it, as git status --short's " M" does.
-	tool.Output = shorten(strings.Trim(html.UnescapeString(m[2])+"\n"+html.UnescapeString(m[3]), "\n"))
+	setOutput(&tool, strings.Trim(html.UnescapeString(m[2])+"\n"+html.UnescapeString(m[3]), "\n"))
 	// A command that did not run has no stdout; the TUI's carry no code.
 	tool.State = api.ToolDone
 	if code, _ := strconv.Atoi(m[4]); code != 0 || m[1] == "" {

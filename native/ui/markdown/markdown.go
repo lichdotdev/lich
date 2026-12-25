@@ -102,9 +102,10 @@ type markdownCell struct {
 	// decor is what each span is drawn with besides its text: an underline,
 	// a mark before it.
 	decor []decoration
-	// paths is the pointer on each span that spells a path, by span.
-	paths []pathPointer
-	// tips is the tooltip of each span that writes a marked #number.
+	// pointers is the pointer on each span that opens something, by span and
+	// by the line it stands on.
+	pointers [][]*spanPointer
+	// tips is the tooltip of each span that opens something.
 	tips  []ui.Tooltip
 	state richtext.InteractiveText
 	// lineHeight is the line height scale, LineHeightScale when 0.
@@ -247,9 +248,7 @@ func (m Cache) text(th *ui.Theme, key, src string, l Links, lk look) *markdownTe
 		copy(t.heights, kept)
 		t.keepCopies()
 		setWritten(t.blocks)
-		if l.Paths != nil {
-			unmarkUnlinked(t.blocks, l.Paths.Link)
-		}
+		nameLinks(th, t.blocks, l)
 		if l.Refs != nil {
 			markRefs(th, t.blocks, l.Refs.Look)
 		}
@@ -314,15 +313,6 @@ func (c *markdownCell) layout(gtx C, th *ui.Theme, l Links) D {
 	c.selectEvents(gtx, th)
 	if c.sel != nil {
 		c.sel.keep = image.Rectangle{}
-	}
-	for {
-		span, ev, ok := c.state.Update(gtx)
-		if !ok {
-			break
-		}
-		if url, isLink := span.Get(markdownURL).(string); isLink && url != "" && ev.Type == richtext.Click && l.Open != nil && !c.dragged() {
-			l.Open(url)
-		}
 	}
 	style := richtext.Text(&c.state, th.Shaper, c.spans...)
 	style.LineHeight, style.LineHeightScale = c.lineSize(), c.lineHeightScale()

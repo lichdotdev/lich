@@ -19,6 +19,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/godemirror"
 	"github.com/lichdotdev/lich/native/backend"
@@ -99,7 +100,8 @@ type fileEditor struct {
 	scroll   widget.List
 	md       codeMarkdown
 	// edge is the side padding of what is only read, 0 for each state's own;
-	// the dock sets it, so they stand on its rows' column.
+	// the dock sets it, so they stand on its rows' column. Its area then runs
+	// artifactWell further right, to the island's edge.
 	edge     unit.Dp
 	menu     ui.MenuState
 	composer commentComposer
@@ -382,7 +384,7 @@ func (f *fileEditor) editable() bool {
 func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 	switch f.kind {
 	case blobImage:
-		return th.ScrollArea(&f.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
+		return f.readScroll(th, &f.scroll).Layout(gtx, 1, func(gtx C, _ int) D {
 			return f.readInset(editorTextColumn).Layout(gtx, func(gtx C) D { return f.image.layout(gtx, th) })
 		}), nil
 	case blobPDF:
@@ -412,6 +414,18 @@ func (f *fileEditor) body(gtx C, th *ui.Theme) (D, error) {
 		layout.Flexed(1, func(gtx C) D { return f.markdownBody(gtx, th) }),
 	)
 	return d, viewErr
+}
+
+// readScroll is the list what is only read scrolls in. Where edge is set, as
+// the dock sets it, the bar stands in the island's margin instead of taking a
+// lane.
+func (f *fileEditor) readScroll(th *ui.Theme, state *widget.List) ui.ListStyle {
+	list := th.ScrollArea(state)
+	if f.edge != 0 {
+		list.AnchorStrategy = material.Overlay
+		list.Track.MinorPadding = (artifactWell - list.Indicator.MinorWidth) / 2
+	}
+	return list
 }
 
 // editorTextColumn is where the editor's words start, from the island's edge: its
@@ -452,11 +466,11 @@ func (f *fileEditor) textColumn() layout.Inset {
 	return in
 }
 
-// readInset is own on every side, the sides replaced by edge where it is set.
+// readInset is own on every side, the sides replaced where edge is set.
 func (f *fileEditor) readInset(own unit.Dp) layout.Inset {
 	in := layout.UniformInset(own)
 	if f.edge != 0 {
-		in.Left, in.Right = f.edge, f.edge
+		in.Left, in.Right = f.edge, f.edge+artifactWell
 	}
 	return in
 }

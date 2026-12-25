@@ -291,6 +291,16 @@ func (th *Theme) Faint() color.NRGBA { return MixOKLab(th.MutedForeground, th.Si
 // Raised is the fill one step above th.Surface: a composer, a tray, a card.
 func (th *Theme) Raised() color.NRGBA { return th.Over(Alpha(th.Foreground, raisedFill)) }
 
+// CardWell is a well inside a Raised card: its fill, and its edge where it
+// takes one. A light well is lost on the card, so it is the floating surface's
+// there, edged.
+func (th *Theme) CardWell() (fill, edge color.NRGBA) {
+	if isLight(th) {
+		return th.Popover, th.Border
+	}
+	return th.Background, color.NRGBA{}
+}
+
 // Lifted is the fill of a button that stands beside the one that answers: a
 // Secondary or an Outline one, over a dialog as over an island.
 func (th *Theme) Lifted() color.NRGBA { return th.Over(Alpha(th.Foreground, liftedFill)) }
@@ -360,6 +370,10 @@ func (th *Theme) Ink(c color.NRGBA) color.NRGBA {
 	}
 	return th.readable(c, Over(th.Sidebar, th.Accent))
 }
+
+// Link is a link's text: the blue the note tone has, deepened as far as it
+// must to read on the darkest surface a link stands on.
+func (th *Theme) Link() color.NRGBA { return th.readable(th.ToneNote, Over(th.Sidebar, th.Accent)) }
 
 // readable is c deepened toward Foreground until it reads on ground.
 func (th *Theme) readable(c, ground color.NRGBA) color.NRGBA {

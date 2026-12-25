@@ -2,6 +2,7 @@ package markdown
 
 import (
 	"image"
+	"strings"
 	"testing"
 
 	"gioui.org/layout"
@@ -23,8 +24,11 @@ func TestMarkdownListsKeepNestedItemsAndLinks(t *testing.T) {
 	if len(items[0].blocks) != 2 || items[0].blocks[1].list == nil || len(items[0].blocks[1].list.items) != 2 {
 		t.Fatal("nested list was not retained inside its parent item")
 	}
-	for _, span := range items[0].blocks[0].prose.spans {
-		if span.Interactive && span.Content == "link" {
+	// a link's span carries its address in its decoration, no longer richtext's
+	// Interactive (contract changed: the body reads its own clicks)
+	cell := items[0].blocks[0].prose
+	for i, span := range cell.spans {
+		if cell.decor[i].url != "" && strings.HasSuffix(span.Content, "link") {
 			return
 		}
 	}

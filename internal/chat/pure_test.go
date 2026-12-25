@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -69,13 +68,6 @@ func TestToolHelpers(t *testing.T) {
 	}
 	if got := unifiedDiff("a.go", "same", "same"); got != "" {
 		t.Errorf("unchanged diff = %q, want none", got)
-	}
-	long := strings.Repeat("é", outputLimit)
-	if got := shorten(long); len(got) > outputLimit+len("…") || !strings.HasSuffix(got, "…") {
-		t.Errorf("shorten kept %d bytes", len(got))
-	}
-	if got := shorten("short"); got != "short" {
-		t.Errorf("shorten(short) = %q", got)
 	}
 	if stamp("2026-11-18T10:00:00Z") != time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC).UnixMilli() || stamp("") != 0 {
 		t.Error("stamp misread a timestamp")

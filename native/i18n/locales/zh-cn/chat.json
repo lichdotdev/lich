@@ -29,6 +29,7 @@
   },
   "view": {
     "failed": "聊天请求失败",
+    "outputCut": "此输出的中间部分未保留",
     "thought": "思考",
     "toolFailed": "失败",
     "shellMore": {
@@ -47,6 +48,7 @@
       "other": "{count} 次工具调用"
     },
     "call": {
+      "failed": "失败",
       "ran": "运行",
       "read": "读取",
       "edited": "编辑",
@@ -195,7 +197,6 @@
     "own": "“{text}”",
     "recommended": "推荐",
     "continue": "继续",
-    "asks": "{provider} 提问",
     "more": "显示全部",
     "less": "收起"
   },
@@ -667,5 +668,12 @@
     "open": "打开",
     "done": "已完成",
     "notPlanned": "不计划"
+  },
+  "links": {
+    "open": "打开",
+    "showInCode": "在代码中显示",
+    "copyPath": "复制路径",
+    "openInBrowser": "在浏览器中打开",
+    "copyLink": "复制链接"
   }
 }

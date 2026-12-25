@@ -71,6 +71,11 @@ type textSelection struct {
 	// are one point, which gives where the cells stand to each other.
 	press      f32.Point
 	pressStamp time.Duration
+	// menu says whether the menu asked for on menuTarget, a link or a path of
+	// this cell, is still open. It is kept here, what a cell keeps when its
+	// body is written again.
+	menu       func() bool
+	menuTarget int
 }
 
 func (s *textSelection) empty() bool { return s == nil || s.anchor == s.caret }
@@ -97,15 +102,23 @@ func (c *markdownCell) visibleText(from, to int) string {
 	at := 0
 	for i, s := range c.spans {
 		n := utf8.RuneCountInString(s.Content)
-		lead, trail := 0, 0
+		var d decoration
 		if i < len(c.decor) {
-			lead, trail = c.decor[i].lead, c.decor[i].trail
+			d = c.decor[i]
+		}
+		if d.written != "" {
+			// drawn under another name, it is taken whole
+			if from < at+n-d.trail && to > at+d.lead {
+				b.WriteString(d.written)
+			}
+			at += n
+			continue
 		}
 		k := 0
 		for _, r := range s.Content {
-			if at+k >= from && at+k < to && k >= lead && k < n-trail {
+			if at+k >= from && at+k < to && k >= d.lead && k < n-d.trail {
 				// the @ the face stands for goes with the name's first rune
-				if k == lead && i < len(c.decor) && c.decor[i].mention != "" {
+				if k == d.lead && d.mention != "" {
 					b.WriteByte('@')
 				}
 				b.WriteRune(r)

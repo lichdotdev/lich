@@ -74,20 +74,19 @@ func chatCommandBody(gtx C, th *ui.Theme, p *chatPane, r chatRow, text string) D
 			layout.Rigid(command.Layout),
 		)
 	})}
-	out := commandOutput(r.call)
-	if out == "" {
+	lines := commandOutput(r.call)
+	if len(lines) == 0 {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	}
 	more := p.fold("out:" + r.item.ID)
 	more.update(gtx)
-	lines := strings.Split(out, "\n")
 	hidden := len(lines) - chatCommandLines
 	if hidden > 0 && !more.open {
 		lines = lines[:chatCommandLines]
 	}
 	rows = append(rows, ui.VGap(2))
 	for _, l := range lines {
-		rows = append(rows, layout.Rigid(th.Text(ui.TextXS, expandTabs(l)).Mono().In(ink).Wrapped().Layout))
+		rows = append(rows, layout.Rigid(func(gtx C) D { return chatOutputLine(gtx, th, l, th.Text(ui.TextXS, l.text).Mono().In(ink)) }))
 	}
 	if hidden > 0 {
 		rows = append(rows, layout.Rigid(func(gtx C) D { return chatCommandMore(gtx, th, more, hidden) }))
@@ -95,17 +94,17 @@ func chatCommandBody(gtx C, th *ui.Theme, p *chatPane, r chatRow, text string) D
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-// commandOutput is what call printed, whole; a failure that printed nothing
-// says it failed.
-func commandOutput(call *backend.ChatToolCall) string {
+// commandOutput is what call printed; a failure that printed nothing says it
+// failed.
+func commandOutput(call *backend.ChatToolCall) []outputLine {
 	if call == nil {
-		return ""
+		return nil
 	}
-	out := strings.Trim(call.Output, "\n")
-	if out == "" && call.State == api.ToolFailed {
-		return i18n.T("chat.view.toolFailed")
+	lines := outputLines(call)
+	if len(lines) == 0 && call.State == api.ToolFailed {
+		return []outputLine{{text: i18n.T("chat.view.toolFailed")}}
 	}
-	return out
+	return lines
 }
 
 // chatCommandMore opens the lines of a command's output past the head, or

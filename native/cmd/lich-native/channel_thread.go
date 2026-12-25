@@ -265,7 +265,7 @@ func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.Chann
 }
 
 // channelAnswer is a member's text as the chat draws an answer: its paths
-// open with Ctrl+click and show the images they name, its #numbers are the
+// open on a click and show the images they name, its #numbers are the
 // issues they name, and a selection offers Quote. n is how long the thread is,
 // which reads the checkout's listing again as it grows.
 func (u *window) channelAnswer(gtx C, th *ui.Theme, c api.Channel, p *chatPane, sv sessionView, key, text string, n int) D {
@@ -274,8 +274,11 @@ func (u *window) channelAnswer(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 	}
 	notify := func(t ui.Toast) { u.toaster.Show(t) }
 	linked := u.channels.linksOf(c.ID, sv.ID)
+	open := func(url string) { u.openChatLink(sv.ID, notify, url) }
 	links := markdown.Links{
-		Open:     func(url string) { u.openChatLink(sv.ID, notify, url) },
+		Open:     open,
+		Menu:     u.urlMenu(open),
+		Root:     &u.root,
 		Paths:    u.chatPaths(linked, sv, n),
 		Refs:     u.chatRefs(th, sv.path),
 		Mentions: p.mentions,

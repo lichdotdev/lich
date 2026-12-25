@@ -132,26 +132,24 @@ func (f *chatBackend) callsOf(method string) int {
 	return n
 }
 
-// A file an answer names opens on a Ctrl+click the way a path clicked in a
-// terminal does, and a plain click leaves it as text.
-func TestCtrlClickOnAFileInAnAnswerFollowsIt(t *testing.T) {
-	u, r, f := pathFrames(t, "Edit `app.go` now.")
-	r.holdLinkKey(true)
-	at, ok := handOver(t, r, key.ModShortcut)
-	if !ok {
-		t.Fatalf("no hand over the path with the link key held:\n%s", r.drawn())
-	}
-	reads := f.callsOf(api.ProjectTree.Name)
-	r.clickWith(at, 0)
-	time.Sleep(50 * time.Millisecond)
-	if f.callsOf(api.ProjectTree.Name) > reads || u.codeAsk.Load() != nil {
-		t.Fatal("a plain click on the path followed it")
-	}
-	r.clickWith(at, key.ModShortcut)
-	for deadline := time.Now().Add(5 * time.Second); u.codeAsk.Load() == nil; time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("a Ctrl+click on the path opened nothing")
-		}
+// A file an answer names opens on a click, with the link key or without, the
+// way a path clicked in a terminal does (contract changed: a plain click left
+// it as text).
+func TestAClickOnAFileInAnAnswerFollowsIt(t *testing.T) {
+	for name, mods := range map[string]key.Modifiers{"plain": 0, "ctrl": key.ModShortcut} {
+		t.Run(name, func(t *testing.T) {
+			u, r, _ := pathFrames(t, "Edit `app.go` now.")
+			at, ok := handOver(t, r, mods)
+			if !ok {
+				t.Fatalf("no hand over the path:\n%s", r.drawn())
+			}
+			r.clickWith(at, mods)
+			for deadline := time.Now().Add(5 * time.Second); u.codeAsk.Load() == nil; time.Sleep(time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("a click on the path opened nothing")
+				}
+			}
+		})
 	}
 }
 
@@ -161,24 +159,6 @@ func TestAPathTheCheckoutLacksIsNoLink(t *testing.T) {
 	r.holdLinkKey(true)
 	if at, ok := handOver(t, r, key.ModShortcut); ok {
 		t.Errorf("a hand at %v over a path the checkout lacks", at)
-	}
-}
-
-// The hand and the link wait for the link key, as a terminal's path does.
-func TestAPathTakesNoHandWithoutTheLinkKey(t *testing.T) {
-	_, r, _ := pathFrames(t, "Edit `app.go` now.")
-	if at, ok := handOver(t, r, 0); ok {
-		t.Errorf("a hand at %v over a path with the link key up", at)
-	}
-}
-
-// A link key let go where the chat did not hear it, on the stage editor a
-// click opened, is let go for the chat once the pointer says it is up.
-func TestALinkKeyLetGoUnheardTakesNoHand(t *testing.T) {
-	u, r, _ := pathFrames(t, "Edit `app.go` now.")
-	u.terms.linkKeyHeld = true
-	if at, ok := handOver(t, r, 0); ok {
-		t.Errorf("a hand at %v over a path with the link key up", at)
 	}
 }
 

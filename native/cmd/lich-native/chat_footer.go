@@ -418,7 +418,7 @@ func (u *window) modelChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	var glyph icons.Glyph = icEffort
 	title := optionTitle(opts[0])
 	if opts[0].Category == api.OptionModel {
-		glyph = providerIcon(sv.Kind)
+		glyph = nil
 	}
 	if len(opts) == 2 {
 		title = i18n.T("chat.option.modelEffort")
@@ -505,11 +505,15 @@ func (u *window) setChatOption(id, optionID, value string) {
 	go func() { u.chatFailed(u.client.For(id).ChatSetOption(u.ctx, id, optionID, value)) }()
 }
 
-// optionContent is a glyph, the choice's name cut at modelMaxWidth and a
-// chevron.
+// optionContent is a glyph, when there is one, the choice's name cut at
+// modelMaxWidth and a chevron.
 func optionContent(glyph icons.Glyph, text string) footerContent {
 	return func(gtx C, th *ui.Theme, fg color.NRGBA) D {
-		return chipFace(gtx, fg, func(gtx C) D { return glyph.Layout(gtx, footerGlyph, fg) }, th.Text(ui.TextXS, text).In(fg))
+		var mark layout.Widget
+		if glyph != nil {
+			mark = func(gtx C) D { return glyph.Layout(gtx, footerGlyph, fg) }
+		}
+		return chipFace(gtx, fg, mark, th.Text(ui.TextXS, text).In(fg))
 	}
 }
 
@@ -517,9 +521,11 @@ func optionContent(glyph icons.Glyph, text string) footerContent {
 // chevron in fg.
 func chipFace(gtx C, fg color.NRGBA, glyph layout.Widget, name ui.LabelStyle) D {
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(modelMaxWidth))
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(glyph),
-		ui.Gap(1.5),
+	lead := []layout.FlexChild{}
+	if glyph != nil {
+		lead = append(lead, layout.Rigid(glyph), ui.Gap(1.5))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(lead,
 		// flexed, so the name is cut short of the chevron
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min.X = 0
@@ -527,7 +533,7 @@ func chipFace(gtx C, fg color.NRGBA, glyph layout.Widget, name ui.LabelStyle) D 
 		}),
 		ui.Gap(1),
 		layout.Rigid(func(gtx C) D { return icPullDown.Layout(gtx, chatCrumbGlyph, fg) }),
-	)
+	)...)
 }
 
 // currentChoice is the choice of opt in force; with none listed under that

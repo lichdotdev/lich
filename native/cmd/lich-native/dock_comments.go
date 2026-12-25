@@ -499,10 +499,12 @@ func (b *commentBatch) drop(store *commentStore, target string) {
 }
 
 func (b *commentBatch) rows(gtx C, th *ui.Theme, comments []reviewComment) D {
-	b.list.Axis = layout.Vertical
-	return th.ScrollArea(&b.list).Layout(gtx, len(comments), func(gtx C, i int) D {
-		return b.row(gtx, th, comments[i])
-	})
+	lines := make([]layout.Widget, len(comments))
+	for i, c := range comments {
+		lines[i] = func(gtx C) D { return b.row(gtx, th, c) }
+	}
+	// The bar stands in the card's own padding, as wide as botMargin.
+	return scrolled(gtx, th, &b.list, lines)
 }
 
 // row is one comment: where (mono, muted), what (truncated), and its pencil

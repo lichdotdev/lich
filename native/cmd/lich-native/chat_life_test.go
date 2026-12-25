@@ -188,8 +188,7 @@ func TestARunningGroupCountsItsCallsAndAFinishedOneSaysWhatTheyDid(t *testing.T)
 	}
 }
 
-// An open group lists its calls under its line, past its chevron, each with
-// its verb and target; a failed one says why, one that went well nothing more.
+// An open group lists its calls under its line, each with its verb and target; a failed one says why, one that went well nothing more.
 func TestAnOpenGroupListsItsCallsAndOnlyAFailureSpeaks(t *testing.T) {
 	u, r := lifeFrames(t, []backend.ChatItem{
 		{ID: "u1", Kind: api.ItemUser, Turn: 1, At: novDay(18, 17, 58), Text: "go"},
@@ -199,7 +198,8 @@ func TestAnOpenGroupListsItsCallsAndOnlyAFailureSpeaks(t *testing.T) {
 	u.chats.pane("s1").fold("done:1").open = true
 	u.chats.pane("s1").fold("work:k1").open = true
 	r.settle(t)
-	for _, label := range []string{"Read", "a.go", "Ran", "go test", i18n.T("chat.view.toolFailed")} {
+	// a failed call says it in its verb
+	for _, label := range []string{"Read", "a.go", i18n.T("chat.view.call.failed"), "go test"} {
 		if !r.shows(label) {
 			t.Errorf("no %q:\n%s", label, r.drawn())
 		}
@@ -207,10 +207,12 @@ func TestAnOpenGroupListsItsCallsAndOnlyAFailureSpeaks(t *testing.T) {
 	if r.shows("84 lines") {
 		t.Errorf("a call that went well speaks:\n%s", r.drawn())
 	}
-	if line, verb := labelLeft(t, r, "Ran 1 command, read 1 file"), labelLeft(t, r, "Read"); verb <= line {
-		t.Errorf("a call's verb at x=%d, the group's line at x=%d: the calls do not hang under it", verb, line)
+	// the line's words and its calls' verbs are one column, as the drawing has them
+	if line, verb := labelLeft(t, r, "Ran 1 command, read 1 file"), labelLeft(t, r, "Read"); verb != line {
+		t.Errorf("a call's verb at x=%d and the group's line at x=%d: not one column", verb, line)
 	}
-	if read, ran := labelLeft(t, r, "a.go"), labelLeft(t, r, "go test"); read != ran {
+	// a read file's icon stands on the column, its name after it
+	if read, ran := labelLeft(t, r, "a.go")-int(ui.Space(3.5)+ui.Space(1.5)), labelLeft(t, r, "go test"); read != ran {
 		t.Errorf("the targets start at x=%d and x=%d: the verbs are not one column", read, ran)
 	}
 }
@@ -221,12 +223,12 @@ func TestARunningCallShimmersAndCountsAndAnEndedOneStandsStill(t *testing.T) {
 	start := time.Unix(1000, 0)
 	call := backend.ChatItem{ID: "k1", Kind: api.ItemTool, At: start.UnixMilli(), Tool: &backend.ChatToolCall{Name: "Bash", Title: "go test", State: api.ToolRunning}}
 	draw := func(it backend.ChatItem, live bool) func(C, *ui.Theme) {
-		return func(gtx C, th *ui.Theme) { chatTool(gtx, th, "claude", it, live, nil, 0) }
+		return func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, live, nil, 0) }
 	}
 	r := newFrameRig(image.Pt(400, 40), draw(call, true))
 	r.now = start.Add(2 * time.Second)
 	wake := func(it backend.ChatItem, live bool) (time.Time, bool) {
-		return wakeAfter(r.now, func(gtx C) { chatTool(gtx, r.theme, "claude", it, live, nil, 0) })
+		return wakeAfter(r.now, func(gtx C) { chatTool(gtx, r.theme, it, live, nil, 0) })
 	}
 	if at, ok := wake(call, true); !ok || at.After(r.now.Add(ui.LoopFrame)) {
 		t.Errorf("a running call asked for its next frame at %v (asked %v): it does not shimmer", at, ok)
@@ -283,7 +285,7 @@ func TestTheBandCrossesARunningCallsNameAndTarget(t *testing.T) {
 		moves bool
 	}{{api.ToolRunning, true}, {api.ToolDone, false}} {
 		it := call(tc.state)
-		r := newFrameRig(size, func(gtx C, th *ui.Theme) { chatTool(gtx, th, "claude", it, true, nil, 0) })
+		r := newFrameRig(size, func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, true, nil, 0) })
 		r.now = start
 		r.frame()
 		before := renderRig(t, r)
@@ -378,10 +380,10 @@ func TestACallOfAnEndedTurnStandsStill(t *testing.T) {
 				row = r
 			}
 		}
-		r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, "claude", it, row.live, nil, 0) })
+		r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, row.live, nil, 0) })
 		r.now = start.Add(time.Minute)
 		r.frame()
-		if at, ok := wakeAfter(r.now, func(gtx C) { chatTool(gtx, r.theme, "claude", it, row.live, nil, 0) }); ok {
+		if at, ok := wakeAfter(r.now, func(gtx C) { chatTool(gtx, r.theme, it, row.live, nil, 0) }); ok {
 			t.Errorf("a call of an ended turn asked to be drawn again at %v", at)
 		}
 		if tc.want != "" && !r.shows(tc.want) {
@@ -398,7 +400,7 @@ func TestACallUnderASecondShowsNoTime(t *testing.T) {
 	start := time.Unix(1000, 0)
 	it := backend.ChatItem{ID: "k1", Kind: api.ItemTool, At: start.UnixMilli(),
 		Tool: &backend.ChatToolCall{Name: "Bash", Title: "ls", State: api.ToolDone, Ended: start.Add(476 * time.Millisecond).UnixMilli()}}
-	r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, "claude", it, false, nil, 0) })
+	r := newFrameRig(image.Pt(400, 40), func(gtx C, th *ui.Theme) { chatTool(gtx, th, it, false, nil, 0) })
 	r.frame()
 	if r.shows(chatElapsed(0)) || !r.shows("ls") {
 		t.Errorf("want the call with no time:\n%s", r.drawn())

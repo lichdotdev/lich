@@ -157,6 +157,20 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   took is its result's time in a Claude Code transcript, and otherwise the moment lich first saw it ended live: a
   conversation read back from Codex or an ACP server carries no end, so its calls show no time. A call the
   provider left running when its turn ended (interrupted) ends at the turn's end, live; read back, it has no end.
+- **A chat call's output is its two ends, not the whole** (`internal/chat/tool.go`, `keptEnds`): past 4,000 bytes
+  (`outputLimit`, lich's own) the first 1,000 and the last 3,000 are kept, cut at a line where one is near, and the
+  middle is gone: `ChatToolCall.OutputEnd` is how the window knows. Terminal escapes and control characters are
+  stripped and a line a `\r` rewrote keeps its last writing, so colors and progress bars do not show. Every
+  provider's chat cuts the same way; a call whose provider sends no output does not open. The 8 lines a failed call
+  shows are lines of the text, so one long line wraps whole. No key leads from the composer into the conversation's
+  rows.
+- **A chat edit is numbered only where something proves where it sits** (`internal/chat/place.go`,
+  `ChatToolCall.Unplaced`): Claude Code's result says it (`structuredPatch`, live and read back) and Codex's patch
+  carries it. Otherwise, a Claude Code edit waiting or running and every ACP edit (Antigravity, opencode,
+  oh-my-pi, Cursor CLI, Kiro CLI) are placed by reading the file, on the backend's machine, while the session
+  works: the text before or after the edit must stand in it exactly once. A text that repeats, a file that changed
+  since, one past 4 MiB, a conversation read back from an ACP server, or a Claude Code edit read back with no
+  patch draws with no line numbers. A new file's are its own.
 - **A chat draws a call to one of lich's own tools with its icon, verb and session link only on Claude Code and
   Codex** (`native/cmd/lich-native/chat_lich.go`, `internal/chat/claude.go` `claudeTool`, `codex_items.go`
   `argsTitle`): the window knows a lich tool by the name it is called under (`mcp__lich__…`, and the single
@@ -165,6 +179,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   titles it as its server does, so on Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI a lich call is a
   plain MCP call; Crush has no chat. The pill shows only when the session is still open and its label is unique
   in the project, and a failed call keeps its row so its reason shows.
+- **A chat makes a file's name a link only when the checkout's listing holds it**
+  (`native/cmd/lich-native/chat_paths.go`): the listing is git's, so a file git ignores or one outside the
+  checkout stays code, with no Show in Code to reach it, and so does one the listing has not been read again for.
+  A chat opened before its first listing arrives draws its paths as code, then as names. A name several files end
+  in opens the list of them, with no Show in Code or Copy path. A sent file with no picture shows no size on a
+  server (`chat_attach.go` `fileFacts`).
 - **A chat draws a compaction only where its provider reports one, or where the person typed the provider's own
   command for it** (`internal/chat/compaction.go`, `claude_compact.go`, `codex_compact.go`, `acp_compact.go`):
   Claude Code (2.1.330) and Codex (0.170.0) report a compaction's start and end, typed or automatic, with the

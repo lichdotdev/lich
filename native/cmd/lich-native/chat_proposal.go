@@ -28,7 +28,8 @@ func (u *window) chatProposal(gtx C, th *ui.Theme, p *chatPane, it backend.ChatI
 			}
 			return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				p.source = pictureSource{links: p, cache: p.md, md: it.ID}
-				return p.md.LayoutLinks(gtx, th, it.ID, plan, markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs})
+				open := func(url string) { openLink(u.client, notify, url) }
+				return p.md.LayoutLinks(gtx, th, it.ID, plan, markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs})
 			})
 		}),
 		layout.Rigid(func(gtx C) D { return chatQuestion(gtx, th, it) }),

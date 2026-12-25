@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gioui.org/font"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -40,17 +42,24 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 	f := p.fold("edit:" + r.item.ID)
 	file := editPath(t, sv.path)
 	diff, body, added, deleted := t.Diff, []string(nil), 0, 0
+	unplaced := t.Unplaced
 	if len(r.edits) > 0 {
 		diff = joinDiffs(r.edits)
 		for _, it := range r.edits {
+			unplaced = unplaced || it.Tool.Unplaced
 			_, a, d, lines := splitDiff(it.Tool.Diff)
 			added, deleted, body = added+a, deleted+d, append(body, lines...)
 		}
 	} else {
 		_, added, deleted, body = splitDiff(diff)
 	}
-	if f.click.Clicked(gtx) {
-		if p.paths != nil && p.paths.Held && p.paths.Link(file) {
+	// the arrow stands on the row, which hears its click too
+	arrow := f.arrow.Clicked(gtx)
+	if arrow {
+		u.followCodeRef(sv.ID, gioterm.CodeRef{Path: file})
+	}
+	if f.click.Clicked(gtx) && !arrow {
+		if p.paths != nil && u.terms.linkKeyHeld && p.paths.Link(file) {
 			p.paths.Open(file)
 		} else if len(body) > 0 {
 			f.open, f.turned = !f.open, gtx.Now
@@ -60,7 +69,11 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			return chatBleedLine(gtx, th, &f.click, func(gtx C) D {
-				return chatEditLine(gtx, th, f, t, file, running, added, deleted, len(body) > 0)
+				var open layout.Widget
+				if !running && (f.click.Hovered() || f.arrow.Hovered()) {
+					open = func(gtx C) D { return u.chatEditArrow(gtx, th, f) }
+				}
+				return chatEditLine(gtx, th, f, t, file, running, added, deleted, len(body) > 0, open)
 			})
 		}),
 		layout.Rigid(func(gtx C) D {
@@ -70,7 +83,7 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 			return f.body.Layout(gtx, f.open, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					ui.VGap(1),
-					layout.Rigid(func(gtx C) D { return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body) }),
+					layout.Rigid(func(gtx C) D { return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body, unplaced) }),
 				)
 			})
 		}),
@@ -189,15 +202,16 @@ const chatEditWhyShare = 0.5
 // chatEditLine is the edit's line: the file's type, its name, its folder
 // muted and cut first when the line is short, the chevron while there is a diff
 // to show and the pointer is on it or it is open, and at the right the counts
-// once done or why it failed.
-func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, file string, running bool, added, deleted int, diff bool) D {
+// once done or why it failed. arrow, when set, is what opens the file, before
+// the counts.
+func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, file string, running bool, added, deleted int, diff bool, arrow layout.Widget) D {
 	dir, name := path.Split(file)
-	base, folder := th.Text(ui.TextXS, name).Mono(), th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")).Mono().Muted()
+	base, folder := th.Text(ui.TextXS, name).Weight(font.Medium), th.Text(ui.TextXS, strings.TrimSuffix(dir, "/")).Muted()
 	if running {
 		folder, base = folder.Shimmer(), base.Muted().Shimmer()
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(th.FileIcon(file, ui.Space(4)).Layout),
+		layout.Rigid(th.FileIcon(file, ui.Space(3.5)).Layout),
 		ui.Gap(2),
 		layout.Rigid(base.Layout),
 		ui.Gap(2),
@@ -223,6 +237,12 @@ func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, fil
 		}),
 		ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
+			if arrow == nil {
+				return D{}
+			}
+			return layout.Inset{Right: ui.Space(2)}.Layout(gtx, arrow)
+		}),
+		layout.Rigid(func(gtx C) D {
 			switch {
 			case running:
 				return D{}
@@ -234,17 +254,34 @@ func chatEditLine(gtx C, th *ui.Theme, f *chatFold, t *backend.ChatToolCall, fil
 	)
 }
 
+// chatEditArrow opens a changed file's row in the editor.
+func (u *window) chatEditArrow(gtx C, th *ui.Theme, f *chatFold) D {
+	label := i18n.T("chat.links.open")
+	return th.Tooltip(&u.root, &f.arrowTip, label).Layout(gtx, func(gtx C) D {
+		return f.arrow.Layout(gtx, func(gtx C) D {
+			semantic.LabelOp(label).Add(gtx.Ops)
+			fg := th.MutedForeground
+			if f.arrow.Hovered() {
+				fg = th.Foreground
+			}
+			return icOpenCard.Layout(gtx, ui.Space(3.5), fg)
+		})
+	})
+}
+
 // chatEditDiff is the open edit's diff as the Review panel draws it, in the
 // editors' code font; a diff it cannot read is its lines as they came.
-func (u *window) chatEditDiff(gtx C, th *ui.Theme, p *chatPane, f *chatFold, diff string, body []string) D {
+func (u *window) chatEditDiff(gtx C, th *ui.Theme, p *chatPane, f *chatFold, diff string, body []string, unplaced bool) D {
 	if f.diff == nil {
 		f.diff = new(chatEditDiff)
 	}
-	f.diff.build(diff, u.editors.family, u.editors.size)
-	cell, err := p.diffCells.height(gtx, u.editors.family, u.editors.size)
+	f.diff.conversation, f.diff.unplaced = true, unplaced
+	f.diff.build(diff, u.editors.family, chatDiffText)
+	cell, err := p.diffCells.height(gtx, u.editors.family, chatDiffText)
 	if err != nil || f.diff.fail {
 		return chatDiffLines(gtx, th, body)
 	}
+	f.diff.cellW = p.diffCells.cells.CellW()
 	return f.diff.layout(gtx, th, th.Code, cell)
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"image/color"
 	"slices"
 
 	"gioui.org/layout"
@@ -71,7 +72,7 @@ func (u *window) subagentsChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 	}
 	p.subagentsChip.pressed = p.tools.kind == chatSubagentsPanel
 	label := i18n.T("chat.subagents.count", i18n.Args{"count": n})
-	return footerButton(gtx, th, &u.root, &p.subagentsChip, i18n.T("chat.subagents.title"), true, false, glyphText(providerIcon(sv.Kind), label))
+	return footerButton(gtx, th, &u.root, &p.subagentsChip, i18n.T("chat.subagents.title"), true, false, func(gtx C, th *ui.Theme, fg color.NRGBA) D { return th.Text(ui.TextXS, label).In(fg).Layout(gtx) })
 }
 
 // subagentWords is a subagent's state in words with how long it ran: "running
@@ -111,7 +112,7 @@ func (u *window) subagentsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 	var lines []layout.Widget
 	for _, a := range subagents {
 		lines = append(lines, func(gtx C) D {
-			return subagentRow(gtx, th, sv.Kind, a)
+			return subagentRow(gtx, th, a)
 		})
 	}
 	count := ""
@@ -124,7 +125,7 @@ func (u *window) subagentsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 
 // subagentRow is a subagent's line, on a picker row's height and inset with
 // no hover, since it opens nothing.
-func subagentRow(gtx C, th *ui.Theme, kind string, a backend.ChatSubagent) D {
+func subagentRow(gtx C, th *ui.Theme, a backend.ChatSubagent) D {
 	name, desc := subagentNames(a)
 	words := agentWords(th, subagentWords(gtx, a), a.State == api.SubagentRunning, a.State == api.SubagentFailed)
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(pickerRowH))
@@ -132,7 +133,7 @@ func subagentRow(gtx C, th *ui.Theme, kind string, a backend.ChatSubagent) D {
 		gtx.Constraints.Min.Y = gtx.Dp(pickerRowH)
 		return layout.W.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return agentLine(gtx, th, kind, a.State == api.SubagentFailed, th.Text(ui.TextSM, cleanLine(name)), th.Text(ui.TextXS, cleanLine(desc)).Muted(), words)
+			return agentLine(gtx, th, th.Text(ui.TextSM, cleanLine(name)), th.Text(ui.TextXS, cleanLine(desc)).Muted(), words)
 		})
 	})
 }
@@ -150,17 +151,10 @@ func agentWords(th *ui.Theme, words string, running, failed bool) ui.LabelStyle 
 	return l
 }
 
-// agentLine is an agent's line in a panel: the mark of the provider that runs
-// it, Destructive once it failed, its name and the muted words after it, and
-// its state in words.
-func agentLine(gtx C, th *ui.Theme, kind string, failed bool, name, desc, words ui.LabelStyle) D {
-	ink := th.MutedForeground
-	if failed {
-		ink = th.Destructive
-	}
+// agentLine is an agent's line in a panel: its name and the muted words after
+// it, and its state in words.
+func agentLine(gtx C, th *ui.Theme, name, desc, words ui.LabelStyle) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return providerIcon(kind).Layout(gtx, toolsGlyph, ink) }),
-		ui.Gap(2),
 		layout.Rigid(toolsName(name.Truncated().Layout)),
 		ui.Gap(2),
 		layout.Flexed(1, desc.Truncated().Layout),

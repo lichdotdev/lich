@@ -43,6 +43,8 @@ type acpDriver struct {
 	runs    int
 	// replayed counts the items session/load reproduced.
 	replayed int
+	// placed is, by item, the report content its diff was placed from.
+	placed   map[string]string
 	settings acpSettings
 	// suggested is the agent's suggestion heard during the turn, shown once
 	// it ends.
@@ -385,7 +387,7 @@ func (d *acpDriver) request(m acpMessage) {
 	respond := func(outcome acpPermissionOutcome) error {
 		return d.c.out.send(acpResponse{JSONRPC: jsonRPCVersion, ID: m.ID, Result: acpPermissionResult{Outcome: outcome}})
 	}
-	tool := ask.Tool.call(api.ChatToolCall{State: api.ToolPending})
+	tool := ask.Tool.call(api.ChatToolCall{State: api.ToolPending}, d.c.cwd, false)
 	d.c.ask("perm-"+strings.Trim(string(m.ID), `"`), tool, permission{
 		options: options,
 		reply: func(o api.ChatPermitOption) error {
@@ -512,10 +514,16 @@ func (d *acpDriver) endRun() {
 
 func (d *acpDriver) tool(t acpToolCall) {
 	d.endRun()
+	id := "tool-" + t.ID
+	replayed := d.c.conv.replaying()
 	d.mu.Lock()
 	d.replayed++
+	// A report repeating the content already placed keeps that diff: the
+	// file may no longer prove it (a removal, once made).
+	if len(t.Body) > 0 && d.placed[id] == string(t.Body) {
+		t.Body = nil
+	}
 	d.mu.Unlock()
-	id := "tool-" + t.ID
 	_, known := d.c.conv.get(id)
 	model, effort := d.producer()
 	d.c.conv.update(id, api.ItemTool, t.Status == "completed" || t.Status == "failed", func(it *api.ChatItem) {
@@ -523,7 +531,10 @@ func (d *acpDriver) tool(t acpToolCall) {
 		if it.Tool != nil {
 			prev = *it.Tool
 		}
-		next := t.call(prev)
+		next := t.call(prev, d.c.cwd, replayed)
+		if len(t.Body) > 0 && next.Diff != "" && !next.Unplaced {
+			d.keepPlaced(id, string(t.Body))
+		}
 		it.Tool = &next
 		attribute(it, model, effort)
 	})
@@ -532,6 +543,15 @@ func (d *acpDriver) tool(t acpToolCall) {
 			d.c.toolStarted(it.Tool.Name, it.Tool.Title)
 		}
 	}
+}
+
+func (d *acpDriver) keepPlaced(id, body string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.placed == nil {
+		d.placed = map[string]string{}
+	}
+	d.placed[id] = body
 }
 
 // plan reads a plan update, the whole list each time; an empty one clears

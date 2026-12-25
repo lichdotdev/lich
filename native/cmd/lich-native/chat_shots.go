@@ -143,18 +143,20 @@ func (u *window) shotButton(gtx C, th *ui.Theme, p *chatPane, block messagePictu
 		u.viewer.show(list, s.shot.key)
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	return u.pictureThumb(gtx, th, &c.click, &c.tip, filepath.Base(s.shot.key), s.img, alone)
+	return u.pictureThumb(gtx, th, &c.click, &c.tip, filepath.Base(s.shot.key), s.img, func(gtx C) D {
+		if alone {
+			return shotAlone(gtx, th, s.img)
+		}
+		return shotAt(gtx, th, s.img, chatShotRow)
+	})
 }
 
 // pictureThumb is a picture in the conversation, named by its tooltip.
-func (u *window) pictureThumb(gtx C, th *ui.Theme, click *ui.Clickable, tip *ui.Tooltip, name string, img *previewImage, alone bool) D {
+func (u *window) pictureThumb(gtx C, th *ui.Theme, click *ui.Clickable, tip *ui.Tooltip, name string, img *previewImage, draw layout.Widget) D {
 	return th.Tooltip(&u.root, tip, name).Layout(gtx, func(gtx C) D {
 		return click.Layout(gtx, func(gtx C) D {
 			semantic.LabelOp(name).Add(gtx.Ops)
-			if alone {
-				return shotAlone(gtx, th, img)
-			}
-			return shotInRow(gtx, th, img)
+			return draw(gtx)
 		})
 	})
 }
@@ -168,10 +170,10 @@ func shotAlone(gtx C, th *ui.Theme, img *previewImage) D {
 	return shotFrame(gtx, th, img, image.Pt(max(1, int(w*scale)), max(1, int(h*scale))))
 }
 
-// shotInRow is img chatShotRow high at its own aspect, lower only where the
-// column is narrower than that makes it.
-func shotInRow(gtx C, th *ui.Theme, img *previewImage) D {
-	h := float32(gtx.Dp(chatShotRow))
+// shotAt is img height high at its own aspect, lower only where the column is
+// narrower than that makes it.
+func shotAt(gtx C, th *ui.Theme, img *previewImage, height unit.Dp) D {
+	h := float32(gtx.Dp(height))
 	w := h * float32(img.width) / float32(img.height)
 	if maxW := float32(gtx.Constraints.Max.X); w > maxW {
 		w, h = maxW, maxW*float32(img.height)/float32(img.width)

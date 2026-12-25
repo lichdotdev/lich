@@ -240,13 +240,19 @@ type ChatItem struct {
 // marks a call that waits on a command ChatBackground can move to the
 // background.
 type ChatToolCall struct {
-	Name    string `json:"name"`
-	Title   string `json:"title,omitempty"`
-	State   string `json:"state"`
-	Output  string `json:"output,omitempty"`
-	Diff    string `json:"diff,omitempty"`
-	Ended   int64  `json:"ended,omitempty"`
-	Movable bool   `json:"movable,omitempty"`
+	Name   string `json:"name"`
+	Title  string `json:"title,omitempty"`
+	State  string `json:"state"`
+	Output string `json:"output,omitempty"`
+	// OutputEnd is the end of a result whose middle was not kept, Output then
+	// being its start; empty when Output is the whole of it.
+	OutputEnd string `json:"outputEnd,omitempty"`
+	Diff      string `json:"diff,omitempty"`
+	// Unplaced says Diff's line numbers are not the file's: nothing proved
+	// where the edit sits.
+	Unplaced bool  `json:"unplaced,omitempty"`
+	Ended    int64 `json:"ended,omitempty"`
+	Movable  bool  `json:"movable,omitempty"`
 	// Files are the files the checkout changed while a call with no Diff of
 	// its own ran, a shell command's edits among them, as lich read them
 	// from git once it ended; nil for none, and on a call read back from
