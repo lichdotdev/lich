@@ -401,6 +401,18 @@ Anything that answers a click shows the hand (`ui.Clickable`, `ui.Bool` and `ui.
 In the browser's drawing toolbar, the shape picker uses the outline variant so
 the current tool reads as a button that can switch tools.
 
+### The keyboard's focus
+
+- **Every button shows it**, whatever its variant, with one ring: 1.5px, outside the button and 1.5 clear of its
+  edge, concentric with its radius. `#7a7a7a` in dark, `#8a8a8a` in light. It takes no room: nothing moves when it
+  appears, and the container leaves it 3 on every side, so it is never cut.
+- **Only the keyboard draws it**, on one control at a time. A click leaves no ring and clears the one that is up.
+- **It reads at 3:1** on the surface around the button; where it would not (a light active row, a published theme) it
+  moves toward `Foreground` until it does.
+- Fields and lists keep the focus they have: a field its edge, a list the arrows walk its row's fill, the chat's
+  composer neither (see The chat view).
+- The focused control is scrolled into view and nothing floating covers it.
+
 ### What goes where
 
 - **The action a state calls for is a button, in reach.** When something is wrong and lich can hand it to an
