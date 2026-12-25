@@ -2662,6 +2662,9 @@ rail's own, its `iconFile` picture in its colors or as a silhouette, and wears a
 restarts, a red one once it failed. Notifications wear an amber dot while something is pending, the Marketplace a red
 one while an extension or theme update is out. The Marketplace is a screen of its own, without Settings' nav.
 
+A lich bot's glyph is the flame with eyes (`icons.BotMark`), wherever a glyph means a bot: the rail's Bots, the
+dock's Bot tab, New › Bot, Make it a bot and the empty Bots screen. Lucide's `bot` is an agent's subagent.
+
 It is one list in two groups, the person's to arrange (`rail_layout.go`). By default: at the top Sessions, Bots,
 Pull requests, Services (with a project on screen), Usage and one button per extension screen; at the foot
 Notifications, Marketplace, Guides (with the Welcome) and Settings. A new extension's screen enters at the end of
