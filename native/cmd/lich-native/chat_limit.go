@@ -184,7 +184,7 @@ func (u *window) composerLimit(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 
 // limitActions are what a reached limit offers: the login to continue in,
 // and whether the account has a limit reset to spend. faces stands before the
-// buttons of a channel's line, nil in a chat.
+// buttons of a channel's line where there is room, nil in a chat.
 type limitActions struct {
 	target          continueTarget
 	canMove, resets bool
@@ -220,7 +220,7 @@ func (u *window) limitRow(gtx C, th *ui.Theme, l *chatLimit, n limitNotice, acts
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return icLimit.Layout(gtx, shellGlyph, limitTone(th, n.step)) }),
 		ui.Gap(2),
-		layout.Flexed(1, func(gtx C) D { return u.limitMessage(gtx, th, l, n) }),
+		layout.Flexed(1, func(gtx C) D { return u.limitMessage(gtx, th, l, n, acts.faces) }),
 	}
 	for _, b := range u.limitButtons(th, l, n, acts) {
 		children = append(children, ui.Gap(1), layout.Rigid(b))
@@ -232,7 +232,7 @@ func (u *window) limitRow(gtx C, th *ui.Theme, l *chatLimit, n limitNotice, acts
 	})
 }
 
-// limitButtons are a channel line's faces and Plan usage, then a reached limit's reset and login, or the
+// limitButtons are Plan usage, then a reached limit's reset and login, or the
 // × of a notice that can be dismissed.
 func (u *window) limitButtons(th *ui.Theme, l *chatLimit, n limitNotice, acts limitActions) []layout.Widget {
 	button := func(click *ui.Clickable, label string, v ui.Variant) layout.Widget {
@@ -241,18 +241,14 @@ func (u *window) limitButtons(th *ui.Theme, l *chatLimit, n limitNotice, acts li
 		return b.Layout
 	}
 	usage := i18n.T("shell.planQuota.planUsage")
-	var out []layout.Widget
-	if acts.faces != nil {
-		out = append(out, acts.faces)
-	}
 	if n.step != limitReached {
 		x := th.Button(&l.dismiss, "")
 		x.Icon, x.Variant, x.Size = icMenuClose, ui.VariantGhost, ui.SizeIconXS
-		return append(out, button(&l.link, usage, ui.VariantSecondary), func(gtx C) D {
+		return []layout.Widget{button(&l.link, usage, ui.VariantSecondary), func(gtx C) D {
 			return th.Tooltip(&u.root, &l.dismissTip, i18n.T("chat.limit.dismiss")).Layout(gtx, x.Layout)
-		})
+		}}
 	}
-	out = append(out, button(&l.link, usage, ui.VariantGhost))
+	out := []layout.Widget{button(&l.link, usage, ui.VariantGhost)}
 	if acts.resets {
 		out = append(out, button(&l.reset, i18n.T("chat.limit.useReset"), ui.VariantGhost))
 	}
@@ -262,26 +258,51 @@ func (u *window) limitButtons(th *ui.Theme, l *chatLimit, n limitNotice, acts li
 	return out
 }
 
-// limitMessage is the title and the reset after it. Short of room the reset
-// gives way first, into the row's tooltip, and only then is the title cut.
-func (u *window) limitMessage(gtx C, th *ui.Theme, l *chatLimit, n limitNotice) D {
+// limitMessage is the title and the reset after it, then a channel line's faces.
+// Short of room the reset gives way first, into the row's tooltip, then the
+// faces, and only then is the title cut.
+func (u *window) limitMessage(gtx C, th *ui.Theme, l *chatLimit, n limitNotice, faces layout.Widget) D {
 	text, _ := limitSentence(n)
 	title := th.Text(ui.TextSM, text).Weight(font.Medium).Truncated()
 	reset := limitResetSentence(n, gtx.Now)
-	if reset == "" {
-		return title.Layout(gtx)
-	}
 	when := th.Text(ui.TextXS, reset).Muted()
 	free := gtx
 	free.Constraints = layout.Constraints{Max: image.Pt(1<<20, gtx.Constraints.Max.Y)}
-	measure := func(label ui.LabelStyle) int {
+	measure := func(w layout.Widget) (op.CallOp, D) {
 		m := op.Record(gtx.Ops)
-		d := label.Layout(free)
-		m.Stop()
-		return d.Size.X
+		d := w(free)
+		return m.Stop(), d
 	}
-	if measure(title)+gtx.Dp(ui.Space(2))+measure(when) > gtx.Constraints.Max.X {
-		return th.Tooltip(&u.root, &l.timeTip, reset).Layout(gtx, title.Layout)
+	_, named := measure(title.Layout)
+	var who op.CallOp
+	var people D
+	if faces != nil {
+		who, people = measure(faces)
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(title.Layout), ui.Gap(2), layout.Rigid(when.Layout))
+	room := gtx.Constraints.Max.X
+	shown := faces != nil && named.Size.X+people.Size.X <= room
+	fits := false
+	if reset != "" {
+		_, after := measure(when.Layout)
+		fits = named.Size.X+people.Size.X+gtx.Dp(ui.Space(2))+after.Size.X <= room
+	}
+	message := func(gtx C) D {
+		switch {
+		case fits:
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(title.Layout), ui.Gap(2), layout.Rigid(when.Layout))
+		case reset != "":
+			return th.Tooltip(&u.root, &l.timeTip, reset).Layout(gtx, title.Layout)
+		}
+		return title.Layout(gtx)
+	}
+	if !shown {
+		return message(gtx)
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, message),
+		layout.Rigid(func(gtx C) D {
+			who.Add(gtx.Ops)
+			return people
+		}),
+	)
 }

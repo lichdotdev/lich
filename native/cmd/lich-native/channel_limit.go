@@ -155,9 +155,12 @@ func (u *window) limitFaces(th *ui.Theme, l *chatLimit, members []api.ChannelMem
 		}
 		faces = append(faces, layout.Rigid(func(gtx C) D { return stillFace(gtx, th, u.model.authorView(m.SessionID), ui.Space(4.5)) }))
 	}
+	// the room on both sides is the faces' own, which leaves with them
 	return func(gtx C) D {
-		return th.Tooltip(&u.root, &l.facesTip, strings.Join(names, ", ")).Layout(gtx, func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, faces...)
+		return layout.Inset{Left: ui.Space(1), Right: ui.Space(1)}.Layout(gtx, func(gtx C) D {
+			return th.Tooltip(&u.root, &l.facesTip, strings.Join(names, ", ")).Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, faces...)
+			})
 		})
 	}
 }

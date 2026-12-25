@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"image"
 	"net/http"
 	"net/http/httptest"
@@ -13,7 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/font"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -252,5 +257,62 @@ func TestAMemberCardSaysItsSeatsUsage(t *testing.T) {
 		if got := drawn(m); strings.Contains(got, context) || strings.Contains(got, weekly) {
 			t.Errorf("%s's card says usage it has none of:\n%s", m.Label, got)
 		}
+	}
+}
+
+// Short of room a line loses the reset first, then the faces, and only then is
+// its title cut, in a language of long words too.
+func TestAChannelLineGivesUpTheResetThenTheFacesThenTheTitle(t *testing.T) {
+	for _, locale := range []i18n.Locale{i18n.EN, i18n.RU} {
+		t.Run(string(locale), func(t *testing.T) {
+			before := i18n.Current()
+			i18n.SetCurrent(locale)
+			t.Cleanup(func() { i18n.SetCurrent(before) })
+			u, r, _ := channelFrames(t)
+			n := limitNotice{step: limitWarn, window: backend.QuotaWindow{Kind: api.QuotaWindowWeekly, Seconds: 7 * day, Percent: 85,
+				ResetsAt: r.now.Add(50*time.Hour + 30*time.Minute).Format(time.RFC3339)}}
+			title, _ := limitSentence(n)
+			reset := limitResetSentence(n, r.now)
+			faces := func(gtx C) D {
+				size := image.Pt(gtx.Dp(46), gtx.Dp(18))
+				defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+				semantic.LabelOp("faces").Add(gtx.Ops)
+				return D{Size: size}
+			}
+			width, natural, l := 1200, 0, &chatLimit{}
+			r.draw = func(gtx C, th *ui.Theme) {
+				u.theme = th
+				free := gtx
+				free.Constraints = layout.Constraints{Max: image.Pt(1<<20, 100)}
+				m := op.Record(gtx.Ops)
+				natural = th.Text(ui.TextSM, title).Weight(font.Medium).Layout(free).Size.X
+				m.Stop()
+				u.root.Layout(gtx, func(gtx C) D {
+					gtx.Constraints = layout.Constraints{Max: image.Pt(width, 100)}
+					u.limitRow(gtx, th, l, n, limitActions{faces: faces})
+					return D{Size: gtx.Constraints.Max}
+				})
+			}
+			r.settle(t)
+			var stages []string
+			for ; width >= 150; width -= 4 {
+				r.frames(2)
+				whole := r.boundsOf(t, title).Dx() >= natural
+				when, who := r.shows(reset), r.shows("faces")
+				stage := fmt.Sprintf("reset=%t faces=%t whole=%t", when, who, whole)
+				if len(stages) == 0 || stages[len(stages)-1] != stage {
+					stages = append(stages, stage)
+				}
+			}
+			want := []string{
+				"reset=true faces=true whole=true",
+				"reset=false faces=true whole=true",
+				"reset=false faces=false whole=true",
+				"reset=false faces=false whole=false",
+			}
+			if !slices.Equal(stages, want) {
+				t.Errorf("stages narrowing = %q, want %q", stages, want)
+			}
+		})
 	}
 }

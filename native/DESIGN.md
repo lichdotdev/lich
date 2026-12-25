@@ -1371,7 +1371,9 @@ never makes the Latest pill show.
     row's tooltip, and only then is the title cut with "…"; a button never gives way.
   - **A channel's usage limit** (`channel_limit.go`): the same tray and row over the channel's box, one row an
     account its members' seats spend, the fullest first, with the faces of those members (18, `Space(0.5)` apart,
-    their names in the tooltip) before the buttons. No Continue in: it moves one bot, not the channel.
+    their names in the tooltip) before the buttons, `Space(2)` from Plan usage. Short of room the reset goes to the
+    tooltip first, then the faces go, and only then is the title cut. No Continue in: it moves one bot, not the
+    channel.
   - **The tasks** (`chat_plan.go`): the task in progress behind a 14dp 3x3, in semibold `Foreground` and
     shimmering as the live line's verb does, then "2 of 5" in muted `TextXS` and the chevron at the row's end; a click
     unfolds the task before it and the next, with a muted `TextXS` line under them counting the rest ("+2 more ·
