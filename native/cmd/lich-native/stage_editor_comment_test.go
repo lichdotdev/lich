@@ -399,6 +399,165 @@ func TestTheEditorsBarSendsTheBatch(t *testing.T) {
 	}
 }
 
+// The bar sends a comment as it was just reworded: the press on Send leaves the
+// box, and leaving saves the new words in the comment.
+func TestTheEditorsBarSendsTheWordsJustEdited(t *testing.T) {
+	for name, others := range map[string][]string{"alone": nil, "with another": {"waits"}} {
+		t.Run(name, func(t *testing.T) {
+			c := commentFrames(t, image.Pt(900, 700), commentedFile)
+			c.store.add("/c", "a.go", "2", "Say why")
+			for _, txt := range others {
+				c.store.add("/c", "b.go", "9", txt)
+			}
+			c.frames(2)
+			c.clickLine(t, 2, 10)
+			c.write(", twice")
+			c.pressLabel(t, i18n.T("diff.commentBatch.send"))
+			if len(c.batched) != 1 {
+				t.Fatalf("sent %+v, want the batch", c.batched)
+			}
+			var sent []string
+			for _, it := range c.batched[0].Items {
+				sent = append(sent, it.Text)
+			}
+			if want := append([]string{"Say why, twice"}, others...); !slices.Equal(sent, want) {
+				t.Errorf("sent %q, want %q", sent, want)
+			}
+			c.answers[0](nil)
+			c.frames(2)
+			if len(c.f.unfiled) != 0 || c.f.comment != nil || len(c.store.list("/c")) != 0 {
+				t.Errorf("left %d unfiled, box %v, batch %+v; want nothing", len(c.f.unfiled), c.f.comment != nil, c.store.list("/c"))
+			}
+		})
+	}
+}
+
+// Escape saves nothing and keeps the edit for the next time; a press elsewhere
+// saves it, unless it left no words. A new comment is never filed by leaving.
+func TestLeavingTheEditorsBox(t *testing.T) {
+	escape := func(t *testing.T, c *commentRig) { c.press(key.NameEscape); c.frames(2) }
+	elsewhere := func(t *testing.T, c *commentRig) { c.clickLine(t, 1, 4) }
+	for name, c := range map[string]struct {
+		leave         func(*testing.T, *commentRig)
+		text          string
+		batch, reopen string
+	}{
+		"Escape":              {escape, "Say how", "Say why", "Say how"},
+		"elsewhere":           {elsewhere, "Say how", "Say how", "Say how"},
+		"elsewhere, no words": {elsewhere, " ", "Say why", "Say why"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := commentFrames(t, image.Pt(900, 700), commentedFile)
+			r.store.add("/c", "a.go", "2", "Say why")
+			r.frames(2)
+			r.clickLine(t, 2, 10)
+			r.f.comment.editor.SetText(c.text)
+			c.leave(t, r)
+			if got := r.store.list("/c"); r.f.comment != nil || len(got) != 1 || got[0].txt != c.batch {
+				t.Fatalf("box %v, batch %+v; want it shut and %q", r.f.comment != nil, got, c.batch)
+			}
+			r.clickLine(t, 2, 10)
+			if got := r.f.comment.words(); got != c.reopen {
+				t.Errorf("opened again with %q, want %q", got, c.reopen)
+			}
+		})
+	}
+	t.Run("a new one", func(t *testing.T) {
+		r := commentFrames(t, image.Pt(900, 700), commentedFile)
+		r.comment(t, 2, 3)
+		r.write("half a thought")
+		elsewhere(t, r)
+		if got := r.store.list("/c"); len(got) != 0 || len(r.f.unfiled) != 1 {
+			t.Errorf("batch %+v, %d unfiled; want the words kept out of the batch", got, len(r.f.unfiled))
+		}
+	})
+}
+
+// An editor that leaves the screen from the keyboard, with no press to hear,
+// saves the edit in its box all the same.
+func TestAnEditOutlivesItsEditorLeavingTheScreen(t *testing.T) {
+	a := editorRef{"/c", "/c/a.go"}
+	for name, leave := range map[string]func(u *window, covered *bool){
+		"another file":   func(u *window, _ *bool) { u.model.openEditor("/c", editorNode{path: "/c/b.go", rel: "b.go"}) },
+		"file closed":    func(u *window, _ *bool) { u.closeEditor(a, false) },
+		"file quit":      func(u *window, _ *bool) { u.closeEditor(a, true) },
+		"a session":      func(u *window, _ *bool) { u.model.setActive(u.ctx, "a1") },
+		"screen over it": func(_ *window, covered *bool) { *covered = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := commentFrames(t, image.Pt(900, 700), commentedFile)
+			u, m := artifactWindow(t)
+			u.ctx = t.Context()
+			u.editors.byCheckout = map[string]map[string]*fileEditor{"/c": {"/c/a.go": c.f}}
+			m.openEditor("/c", editorNode{path: "/c/a.go", rel: "a.go"})
+			covered, draw := false, c.draw
+			c.draw = func(gtx C, th *ui.Theme) {
+				u.editors.leaveComments(gtx)
+				if u.shownEditor() == c.f && !covered {
+					draw(gtx, th)
+				}
+			}
+			c.store.add("/c", "a.go", "2", "Say why")
+			c.frames(2)
+			c.clickLine(t, 2, 10)
+			c.write(", twice")
+			leave(u, &covered)
+			c.until(t, "the editor off the stage", func() bool { return covered || u.shownEditor() != c.f })
+			c.frames(2)
+			if got := c.store.list("/c"); len(got) != 1 || got[0].txt != "Say why, twice" || c.f.comment != nil {
+				t.Errorf("batch %+v, box %v; want the edit saved and the box shut", got, c.f.comment != nil)
+			}
+		})
+	}
+}
+
+// Changes, drawn before the editor, sends the edit too when the press and its
+// release land in one frame.
+func TestAPressLeavesTheBoxBeforeAnythingIsDrawn(t *testing.T) {
+	c := commentFrames(t, image.Pt(900, 700), commentedFile)
+	s := &stageEditors{byCheckout: map[string]map[string]*fileEditor{"/c": {"/c/a.go": c.f}}}
+	c.store.add("/c", "a.go", "2", "Say why")
+	c.frames(2)
+	c.clickLine(t, 2, 10)
+	c.write(", twice")
+	draw, first := c.draw, ""
+	c.draw = func(gtx C, th *ui.Theme) {
+		s.leaveComments(gtx)
+		first = c.store.list("/c")[0].txt
+		draw(gtx, th)
+	}
+	c.frames(2)
+	if first != "Say why" {
+		t.Fatalf("saved %q with nothing pressed", first)
+	}
+	at := c.lineAt(t, 1)
+	c.queueClick(f32.Pt(float32(at.Min.X+4), float32(at.Min.Y+4)))
+	c.frame()
+	if first != "Say why, twice" {
+		t.Errorf("the frame of the press was drawn over %q", first)
+	}
+}
+
+// An edit of a comment that was sent meanwhile is a comment of its own.
+func TestAnEditOutlivesItsComment(t *testing.T) {
+	c := commentFrames(t, image.Pt(900, 700), commentedFile)
+	c.store.add("/c", "a.go", "2", "Say why")
+	c.frames(2)
+	for _, more := range []string{", twice", ""} {
+		c.clickLine(t, 2, 10)
+		c.write(more)
+		c.store.remove("/c", c.f.comment.id)
+		c.clickLine(t, 1, 4)
+		var got []string
+		for _, m := range c.store.list("/c") {
+			got = append(got, m.txt)
+		}
+		if want := map[bool][]string{true: {"Say why, twice"}}[more != ""]; !slices.Equal(got, want) {
+			t.Fatalf("with %q added, batch %q, want %q", more, got, want)
+		}
+	}
+}
+
 // Words left unfiled come back on the same lines.
 func TestTheEditorsBoxKeepsWhatWasNotFiled(t *testing.T) {
 	c := commentFrames(t, image.Pt(900, 700), commentedFile)

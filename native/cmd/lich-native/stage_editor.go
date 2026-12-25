@@ -109,6 +109,8 @@ type fileEditor struct {
 	// words the batch does not have.
 	comment *editorComment
 	unfiled []*editorComment
+	// laid is whether the editor was drawn since leaveComments last looked.
+	laid    bool
 	markTap markTap
 	env     editorEnv
 	th      *ui.Theme

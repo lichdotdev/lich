@@ -150,6 +150,18 @@ func (s *stageEditors) follow(shown editorRef) {
 	s.shown = shown
 }
 
+// leaveComments shuts the comment boxes pressed outside of, and those off the
+// screen, which hear no press: another file, a session or a screen took the
+// editor's place. It runs before anything drawn can send the batch.
+func (s *stageEditors) leaveComments(gtx C) {
+	s.all(func(f *fileEditor) {
+		if f.comment != nil && (!f.laid || f.comment.pressedOutside(gtx)) {
+			f.leaveComment()
+		}
+		f.laid = false
+	})
+}
+
 // flushAll saves every editor: the window lost the focus.
 func (s *stageEditors) flushAll() { s.all(func(f *fileEditor) { f.flush(nil) }) }
 
@@ -266,6 +278,7 @@ func (u *window) closeEditorThen(ref editorRef, discard bool, then func()) {
 	f, ok := u.editors.byCheckout[ref.checkout][ref.path]
 	closeIt := func() {
 		if ok {
+			f.leaveComment()
 			f.vimOff()
 			f.lspOff()
 		}

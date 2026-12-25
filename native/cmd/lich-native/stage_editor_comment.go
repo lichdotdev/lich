@@ -30,6 +30,8 @@ type editorComment struct {
 	commentBox
 	id    int
 	lines string
+	// was is the text the box was opened over.
+	was string
 	// focus asks for the keyboard until the box has it.
 	focus bool
 }
@@ -37,7 +39,7 @@ type editorComment struct {
 // openComment opens the box on lines, over what was left unfiled there, else
 // over text.
 func (f *fileEditor) openComment(id int, lines, text string) {
-	b := &editorComment{id: id, lines: lines}
+	b := &editorComment{id: id, lines: lines, was: text}
 	b.wordsOnly = true
 	b.start(text, i18n.T("dock.editor.commentPlaceholder"), i18n.T("diff.reviewSlots.addToBatch"))
 	if i := slices.IndexFunc(f.unfiled, func(o *editorComment) bool { return o.id == id && o.lines == lines }); i >= 0 {
@@ -51,12 +53,22 @@ func (f *fileEditor) openComment(id int, lines, text string) {
 // commentActs runs what was done in the box and in the bar of the comments
 // waiting, and answers whether there is a bar to draw.
 func (f *fileEditor) commentActs(gtx C, th *ui.Theme) (waiting bool) {
+	f.laid = true
 	if f.comment != nil {
 		f.boxAct(f.comment.acts(gtx, th.Overlays))
 	}
 	return f.env.batch != nil && f.env.batch.waiting(gtx, f.env.comments, f.checkout, f.env.submit, f.env.notify)
 }
 
+// leaveComment shuts the box as a press outside it does.
+func (f *fileEditor) leaveComment() {
+	if f.comment != nil {
+		f.boxAct(commentLeft)
+	}
+}
+
+// boxAct carries out act. Words that change nothing, or are gone, leave
+// nothing behind.
 func (f *fileEditor) boxAct(act commentAct) {
 	b, store := f.comment, f.env.comments
 	c := reviewComment{id: b.id, path: f.rel, lines: b.lines, txt: b.words()}
@@ -71,13 +83,17 @@ func (f *fileEditor) boxAct(act commentAct) {
 			return
 		}
 	default:
-		if was, _ := store.find(f.checkout, b.id); c.txt != "" && c.txt != was.txt {
+		switch {
+		case c.txt == "" || c.txt == b.was:
+		case act == commentLeft && b.id != 0:
+			store.keep(f.checkout, c)
+		default:
 			f.unfiled = append(f.unfiled, b)
 		}
 	}
 	f.comment = nil
 	f.focus = f.focus || act != commentLeft
-	if filed || b.id != 0 {
+	if f.ed != nil && (filed || b.id != 0) {
 		// The lines are selected, and the next key typed would replace them.
 		at := f.ed.State().Selection().Main().Head()
 		f.selectText(at, at)

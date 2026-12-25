@@ -1830,7 +1830,9 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
     Vim's line. There is one bar at a time: the dock's Code tab draws it only while no file is open.
   - **Sent**, by the bar or alone by the arrow, only the marks of what went leave, and a toast names the session,
     with Show. Refused, the comments stay in the batch.
-  - Esc or a press elsewhere closes the box and keeps the words for the next Comment on the same lines.
+  - Esc or a press elsewhere closes the box and keeps a new comment's words for the next Comment on the same lines.
+    On a comment already in the batch a press elsewhere saves the edit, as does the editor leaving the screen or its
+    file closing; Esc does not, and keeps it for when the mark is clicked. An edit with no words left changes nothing.
 - A disk change under unsaved edits is a strip under the header tinted `ToneWait` at `editorBannerTint` (0.14): one
   sentence, then Keep mine and Reload, both Secondary, the two ways out of the warning weighing the same
   (`stage_editor_disk.go`). Under them, in the same box, the diff of what the disk changed since the read on the
