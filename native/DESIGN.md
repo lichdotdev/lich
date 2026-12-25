@@ -294,7 +294,7 @@ their text with the tone itself.
   whole block, a drag after either goes on by word or by block, Shift+click extends to the click, and the text
   cursor shows over it. Inside one table cell a drag selects its characters; from one cell to another it takes the
   rectangle of whole cells between them, so a drag down a column takes that column alone, and one that leaves the
-  table takes its rows whole. Ctrl+C puts a tab between the cells of a row, a Quote a bar. The selection fills each rune's glyph box, not the line's leading, in the code views'
+  table takes its rows whole. Ctrl+C puts a tab between the cells of a row, a comment's quote a bar. The selection fills each rune's glyph box, not the line's leading, in the code views'
   `Theme.Code.Selection` composited on the surface, under the glyphs. A plain click opens a link or a file's name,
   with Ctrl too; a press that becomes a drag selects instead. Ctrl+C copies what is read (no room around inline
   code or before a mark; a file's name or an address drawn shortened as it was written), Escape or a press
@@ -1281,7 +1281,7 @@ never makes the Latest pill show.
   the line and the state muted at its end. Digits filter by the number's start, anything else by the title; Enter
   puts `#number ` in, nothing more, since the agent reads the issue itself.
   A file dropped on a session drawn as a chat, or picked with the attach "+", stands as a card in a strip of its
-  own at the top of the box (`chat_attach.go`), `chatComposerPadY` from the box's top edge and set off the quotes
+  own at the top of the box (`chat_attach.go`), `chatComposerPadY` from the box's top edge and set off the comments
   and the text under it by space alone. A box with no file has no strip. Cards are `Space(14)` high, `Space(2)`
   apart in a row that scrolls sideways. An image is its thumbnail at its own aspect. Any other file is the low card
   a sent one is (`lowCard`): its type's icon, or the OS's picture of it where there is one (`attach_thumb.go`,
@@ -1312,14 +1312,31 @@ never makes the Latest pill show.
   drop resolves (a confined session's upload) and the files' cards take it in the same frame, the first where the
   ghost stood, so nothing in the strip moves; a drag that leaves the session takes the ghost along and closes a
   strip it opened.
-  **A quote** (`chat_quote.go`): Markdown selected in an answer or in the person's message shows, once the press
-  is let go, a floating Quote over the selection's first word, a ghost `SizeXS` button with Lucide's `quote` on
-  `ui.PopoverPanel`, out of the layout so nothing moves. A click puts the text over the composer's text, under the
-  cards' strip, with no fill: a `Space(0.5)` bar in `Border` at its left, the text in `TextXS` muted cut at two
-  lines, and a ghost `SizeIconXS` × at its right that removes it whole;
-  quotes stack in the order they were made, and the composer takes the keyboard. Sent, each quote becomes
-  blockquote lines ("> ") before the typed text, the same plain text on every send path and every provider, so
-  the person's bubble draws it as a blockquote. A box holding only quotes counts as not empty.
+  **A comment on a passage** (`chat_comment.go`, drawn in `chat_comment_draw.go`): Markdown selected in an answer
+  or in the person's message shows, once the press is let go, a floating Comment over the selection's first word, a
+  ghost `SizeXS` button with Lucide's `message-square` on `ui.PopoverPanel`, out of the layout so nothing moves. Until
+  it is clicked the keyboard stays where it was and Ctrl+C copies.
+  - **The box** takes the button's place and the keyboard: `Space(120)` wide on `ui.PopoverPanel`, 3 above its
+    passage and never on it, under it where it does not fit above. Its text is a bare `Textarea` from 3 lines to 10,
+    then it scrolls; it grows upward. At its foot, on the right, a ghost + and the arrow, `SizeIconSM`, off with no
+    words. Their names and keys (Add to message, Enter; Send now, Ctrl+Enter) are in tooltips on the row's empty
+    side, both ending `Space(2)` left of the +, so neither covers text (`TooltipStyle.Offset`). With its passage
+    out of sight the box stands over the composer.
+  - **Leaving it**: + puts the comment in the composer, a plain quote with no words. The arrow sends that comment
+    alone and leaves the composer as it is; into a running turn it goes as the queue's Send now does. Esc or a press
+    elsewhere closes it and keeps the words for the next Comment on the same passage.
+  - **The mark**: a commented passage keeps `Theme.Code.Selection` at half strength (`ui/markdown/marks.go`), full
+    while its box is open, until the message is sent or its × is clicked. A click on it opens the box again, a link
+    inside it still opens.
+  - **In the composer** comments stack over the text, under the cards' strip, `Space(3)` apart, in the order they
+    were made: a `Space(0.5)` bar in `Border`, one line of the passage in `TextXS` muted, a ghost `SizeIconXS` × at
+    its right, and under it the whole comment in `TextSM`, wrapped. A click on one opens its box. Past `Space(60)`
+    the list scrolls, the text and Send stay. A `Separator` stands between them and the text once one has words.
+    A box holding only comments counts as not empty.
+  - **Sent** it is plain text on every path and provider: each passage behind "> ", its comment under it, and
+    `---` before the message's own text. In the person's messages (`LayoutMessageWindow`) a quote stands `Space(1)`
+    over what follows it and a rule `Space(3)` from either side, both in `Foreground` at 0.1, since `Border` is
+    nearly the bubble's fill.
 - **The tray** (`chat_activity.go`) is what runs or waits for this chat, over the box in the box's column: one
   raised fill, `RadiusXL` with a `Border` hairline, its rows `ui.RowHeight` (28) and `Space(1)` from its edge,
   `Space(2)` from the box; no tray while nothing is in it. One order: the usage limit, the tasks, the native
@@ -1396,8 +1413,8 @@ never makes the Latest pill show.
   set them twice as far from the row under them as from the one above. Their right click still copies.
   A right click on a message, the person's or an answer, opens its menu (`chat_copy_menu.go`, opened through
   `MenuState.OpenFrom` from the message's hover area, since a `ContextMenu` trigger clips its content and would cut
-  the floating Quote): Copy, what the hover button takes; Copy conversation up to here; under a separator,
-  Quote while text in that message is selected; and, last and set apart on the person's own message, Edit from here. The conversation is Markdown built from its rows in the
+  the floating Comment): Copy, what the hover button takes; Copy conversation up to here; under a separator,
+  Comment while text in that message is selected, the keyboard's way to its box; and, last and set apart on the person's own message, Edit from here. The conversation is Markdown built from its rows in the
   order they went, folded or not, never past the clicked message: each message under "## You" or "## <Provider> (<model>)", a run of
   calls as its fold's sentence, an edit as its path and lines, files by name with a line saying their bytes
   were not copied, a compaction as one line, and "(incomplete)" closing a turn still running. Thoughts,
@@ -2616,7 +2633,7 @@ person's cards on the other side), and the copy button after those on hover or k
 @ reads as its face at 18, still, and its name in medium (`markdown.Mentions`), a bot's look or a plain session's
 provider mark, in members' messages and the person's; code, links and addresses keep what was typed, a name that is
 no member's stays written, and what is selected and copied is still @name. Both take the chat's
-right-click menu, its Quote over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
+right-click menu, its Comment over a selection, and the jump pill (`channel_thread.go`, every piece the chat's own,
 on a `chatPane` per channel). A handoff is its sender's message, whole, like any member's, and
 nothing more: the @ in it names who takes the task. What is no message is a thread event, its
 glyph where the look stands and its words on the messages' column (`threadGap` sets the room between rows): the member's look, still, and "*name*
@@ -2638,7 +2655,7 @@ handed to is no row: a handoff is the member's own message in the thread. The bl
 quiet never flickers in. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, a member's card and the Bot tab, titled "*name* in *channel*" in the band, the bot's tab
 in its dock. The thread and the composer stand in the chat's column (`chatColumn`), and a message's time is the
-chat's. The composer is the chat's box without its model and mode chips: cards and quotes over the text,
+chat's. The composer is the chat's box without its model and mode chips: cards and comments over the text,
 the "+" and Send in its foot, the `#` list over it, Ctrl+R's search in the foot, and a draft per channel. New channel follows Worktree in New: name (taken: `Destructive`
 ring and line), topic, the project's bots as checks in a bordered list with "First" at the right of the
 one that is, *n* of *total*, and, from two checked on, the First select with its line. A bot to check is a 32dp row

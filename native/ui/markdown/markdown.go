@@ -63,6 +63,8 @@ type markdownText struct {
 	sels  []*textSelection
 	cells []*markdownCell
 	group selectGroup
+	// marked are the passages the cells hold the marks of.
+	marked []Passage
 }
 
 // markdownBlock is prose, a GFM table, or a list with individually laid-out items.
@@ -113,6 +115,8 @@ type markdownCell struct {
 	// sel is the cell's selection, nil for text no selection is made in.
 	sel *textSelection
 	geo *cellGeometry
+	// marks are the passages of Links.Marks the cell holds a part of.
+	marks []cellMark
 	// table is the table the cell stands in, nil outside one, and row and
 	// column its place there.
 	table       *markdownTable
@@ -176,6 +180,14 @@ func (m Cache) LayoutLinksWindow(gtx C, th *ui.Theme, key, src string, l Links, 
 	return m.layout(gtx, th, key, src, l, window)
 }
 
+// LayoutMessageWindow is LayoutLinksWindow for a message the person sent: a
+// quote stands close over what they say of it.
+func (m Cache) LayoutMessageWindow(gtx C, th *ui.Theme, key, src string, l Links, window Window) D {
+	on := *th
+	on.Border = th.Over(ui.Alpha(th.Foreground, messageEdge))
+	return m.layoutAs(gtx, &on, key, src, l, window, messageLook)
+}
+
 func (m Cache) layout(gtx C, th *ui.Theme, key, src string, l Links, window Window) D {
 	return m.layoutAs(gtx, th, key, src, l, window, inlineLook)
 }
@@ -184,9 +196,10 @@ func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Wi
 	t := m.text(th, key, src, l, lk)
 	t.selectKeys(gtx)
 	t.group.kept = false
-	if l.quoteAt = t.quoteAt(l); l.quoteAt >= 0 {
-		l.quoteText = t.selection(readCellGap)
+	if l.commentAt = t.commentAt(l); l.commentAt >= 0 {
+		l.commentOn = t.passage(key)
 	}
+	t.placeMarks(key, l.Marks)
 	estimate := t.estimate(gtx)
 	y, width, left := 0, gtx.Constraints.Min.X, 0
 	if column := gtx.Dp(lk.column); column > 0 && gtx.Constraints.Max.X > column {
@@ -263,6 +276,7 @@ func (m Cache) text(th *ui.Theme, key, src string, l Links, lk look) *markdownTe
 			markMentions(th, t.blocks, l.Mentions.Names)
 		}
 		t.keepSelections()
+		t.marked = nil
 	}
 	return t
 }
@@ -317,7 +331,7 @@ func (b markdownBlock) layout(gtx C, th *ui.Theme, l Links) D {
 
 func (c *markdownCell) layout(gtx C, th *ui.Theme, l Links) D {
 	c.laid.constraints, c.laid.metric = gtx.Constraints, gtx.Metric
-	c.selectEvents(gtx, th)
+	c.selectEvents(gtx, th, l)
 	if c.sel != nil {
 		c.sel.keep = image.Rectangle{}
 	}
@@ -325,10 +339,11 @@ func (c *markdownCell) layout(gtx C, th *ui.Theme, l Links) D {
 	style.LineHeight, style.LineHeightScale = c.lineSize(), c.lineHeightScale()
 	m := op.Record(gtx.Ops)
 	c.decorate(gtx, th, l)
+	c.paintMarks(gtx, th, l)
 	c.paintSelection(gtx, th)
 	dims := style.Layout(gtx)
-	c.selectArea(gtx, dims.Size, m.Stop())
-	c.quote(gtx, th, l, dims.Size.X)
+	c.selectArea(gtx, th, dims.Size, m.Stop())
+	c.comment(gtx, th, l, dims.Size.X)
 	return dims
 }
 

@@ -15,6 +15,7 @@ import (
 	"gioui.org/op/clip"
 
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 var (
@@ -30,13 +31,13 @@ var (
 const chatCopiedFor = 1500 * time.Millisecond
 
 // chatCopy is one message's copy button and the pointer over it, kept across
-// frames, and its right-click menu with the selection the menu's Quote takes.
+// frames, and its right-click menu with the selection the menu's Comment takes.
 type chatCopy struct {
 	click    ui.Clickable
 	hovered  bool
 	copiedAt time.Time
 	menu     ui.MenuState
-	quoted   string
+	quoted   markdown.Passage
 	// rightAt is where a right press over the message landed this frame,
 	// rightPressed whether one did.
 	rightAt      f32.Point

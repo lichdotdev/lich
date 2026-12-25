@@ -139,8 +139,13 @@ func (u *window) channelsIsland(gtx C) error {
 	p.slashRoom = gtx.Constraints.Max.Y
 	p.mentions = u.channelMentions(c)
 	items := u.threadItems(th, c, p, msgs)
+	head := 0
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.channelHead(gtx, th, c) }),
+		layout.Rigid(func(gtx C) D {
+			d := u.channelHead(gtx, th, c)
+			head = d.Size.Y
+			return d
+		}),
 		layout.Flexed(1, func(gtx C) D {
 			p.runToEnd(gtx, len(items))
 			list := th.ScrollArea(&p.list)
@@ -151,6 +156,7 @@ func (u *window) channelsIsland(gtx C) error {
 			}
 			d := list.Layout(gtx, len(items), func(gtx C, i int) D { return chatColumn(gtx, u.chatWidth, 0, 0, 0, items[i]) })
 			p.jumpToLatest(gtx, th, d.Size.Y, u.channelWorking(c))
+			u.layoutCommentBox(gtx, th, p, p.slashRoom-head)
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {

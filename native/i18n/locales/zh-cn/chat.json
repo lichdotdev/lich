@@ -398,8 +398,10 @@
     "add": "附加文件",
     "drop": "松开即可附加"
   },
-  "quote": {
-    "add": "引用",
+  "comment": {
+    "add": "评论",
+    "attach": "添加到消息",
+    "placeholder": "评论这段内容",
     "remove": "移除"
   },
   "copy": {

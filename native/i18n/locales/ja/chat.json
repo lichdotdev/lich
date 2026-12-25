@@ -398,8 +398,10 @@
     "add": "ファイルを添付",
     "drop": "ドロップして添付"
   },
-  "quote": {
-    "add": "引用",
+  "comment": {
+    "add": "コメント",
+    "attach": "メッセージに追加",
+    "placeholder": "この部分へのコメント",
     "remove": "外す"
   },
   "copy": {

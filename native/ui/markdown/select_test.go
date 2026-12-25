@@ -34,6 +34,7 @@ type selectRig struct {
 	src    string
 	opened []string
 	paths  *Paths
+	marks  *Marks
 	// mentions, when set, marks the body's @names.
 	mentions *Mentions
 	at       time.Duration
@@ -70,7 +71,7 @@ func (r *selectRig) gtx(ops *op.Ops) C {
 func (r *selectRig) frame() {
 	ops := new(op.Ops)
 	th := r.th()
-	l := Links{Open: func(url string) { r.opened = append(r.opened, url) }, Paths: r.paths, Mentions: r.mentions}
+	l := Links{Open: func(url string) { r.opened = append(r.opened, url) }, Paths: r.paths, Mentions: r.mentions, Marks: r.marks}
 	r.cache.LayoutLinks(r.gtx(ops), th, "k", r.src, l)
 	r.router.Frame(ops)
 }
@@ -554,12 +555,12 @@ func TestADragInATableSelectsTheCellsBetween(t *testing.T) {
 			t.Errorf("%s: copied %q, want %q", c.name, got, c.want)
 		}
 	}
-	if got := r.cache.Selection("k"); got != "alpha beta\ngamma" {
+	if got := r.cache.Passage("k").Text; got != "alpha beta\ngamma" {
 		t.Errorf("Selection is %q", got)
 	}
 	r.at += time.Second
 	r.drag(alpha.Add(in), one.Add(in))
-	if got, want := r.cache.Selection("k"), "alpha beta | one two three four five six seven eight nine ten eleven"; got != want {
+	if got, want := r.cache.Passage("k").Text, "alpha beta | one two three four five six seven eight nine ten eleven"; got != want {
 		t.Errorf("a row reads %q, want %q", got, want)
 	}
 }
@@ -705,7 +706,7 @@ func TestAnEmptyCellKeepsItsPlaceInTheCopy(t *testing.T) {
 	if got := r.copied(); got != "d1\t\tf1" {
 		t.Errorf("the row copied as %q", got)
 	}
-	if got := r.cache.Selection("k"); got != "d1 |  | f1" {
+	if got := r.cache.Passage("k").Text; got != "d1 |  | f1" {
 		t.Errorf("the row reads %q", got)
 	}
 	r.at += time.Second

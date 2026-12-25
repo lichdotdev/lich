@@ -35,8 +35,8 @@ const (
 	// selectionSlack is the room past the text a press still lands in, so a
 	// glyph overhanging its advance is not clipped.
 	selectionSlack = unit.Dp(2)
-	// quoteLift is the room between Links.Quote and the line it stands over.
-	quoteLift = unit.Dp(4)
+	// commentLift is the room between Links.Comment and the line it stands over.
+	commentLift = unit.Dp(4)
 )
 
 // textSelection is the selected runes of one cell, from anchor to caret, and
@@ -59,8 +59,8 @@ type textSelection struct {
 	// selection unless it lands in bounds, the cell's area.
 	elsewhere struct{ _ byte }
 	bounds    image.Rectangle
-	// keep is where Links.Quote stands, in this cell's pixels: a press on it
-	// keeps the selection it quotes.
+	// keep is where Links.Comment stands, in this cell's pixels: a press on it
+	// keeps the selection it is about.
 	keep image.Rectangle
 	// index is the cell's place among the body's cells, and group what the
 	// cells of the body share while a drag runs across them.
@@ -132,7 +132,7 @@ func (c *markdownCell) visibleText(from, to int) string {
 
 // selectEvents reads the pointer over the cell and the keys a selection
 // answers before the cell is drawn.
-func (c *markdownCell) selectEvents(gtx C, th *ui.Theme) {
+func (c *markdownCell) selectEvents(gtx C, th *ui.Theme, l Links) {
 	s := c.sel
 	if s == nil {
 		return
@@ -159,12 +159,12 @@ func (c *markdownCell) selectEvents(gtx C, th *ui.Theme) {
 			break
 		}
 		if e, ok := ev.(pointer.Event); ok {
-			c.selectPointer(gtx, th, e)
+			c.selectPointer(gtx, th, l, e)
 		}
 	}
 }
 
-func (c *markdownCell) selectPointer(gtx C, th *ui.Theme, e pointer.Event) {
+func (c *markdownCell) selectPointer(gtx C, th *ui.Theme, l Links, e pointer.Event) {
 	s := c.sel
 	switch e.Kind {
 	case pointer.Press:
@@ -206,11 +206,14 @@ func (c *markdownCell) selectPointer(gtx C, th *ui.Theme, e pointer.Event) {
 		}
 		s.group.moveTo(e.Position)
 	case pointer.Release, pointer.Cancel:
-		// Links.Quote waits for the press to end, and this frame was laid
+		// Links.Comment waits for the press to end, and this frame was laid
 		// out from where the press was still on. A cell's first frame hears a
 		// Cancel with no press behind it, which must ask for nothing.
 		if s.pressed && !s.empty() {
 			gtx.Execute(op.InvalidateCmd{})
+		}
+		if s.pressed && !s.dragged && e.Kind == pointer.Release {
+			c.openMark(gtx, th, l, e.Position.Round())
 		}
 		s.pressed = false
 	}
@@ -284,15 +287,6 @@ func (t *markdownText) dropSelection() {
 	t.group.anchored = false
 }
 
-// Selection is the selected text of the body drawn under key as it reads, ""
-// for none.
-func (m Cache) Selection(key string) string {
-	if t, ok := m[key]; ok {
-		return t.selection(readCellGap)
-	}
-	return ""
-}
-
 // DropSelection lets go of the selection in every body of m.
 func (m Cache) DropSelection() {
 	for _, t := range m {
@@ -300,11 +294,11 @@ func (m Cache) DropSelection() {
 	}
 }
 
-// quoteAt is the first cell of t's selection, where l.Quote stands: -1
-// without a Quote or a selection, or while a press is still making it.
-func (t *markdownText) quoteAt(l Links) int {
+// commentAt is the first cell of t's selection, where l.Comment stands: -1
+// without a Comment or a selection, or while a press is still making it.
+func (t *markdownText) commentAt(l Links) int {
 	at := -1
-	if l.Quote == nil {
+	if l.Comment == nil {
 		return at
 	}
 	for i, c := range t.cells {
@@ -318,11 +312,11 @@ func (t *markdownText) quoteAt(l Links) int {
 	return at
 }
 
-// quote draws l.Quote over the selection's first line when the cell, width
+// comment draws l.Comment over the selection's first line when the cell, width
 // wide, holds its start, kept inside the cell's width.
-func (c *markdownCell) quote(gtx C, th *ui.Theme, l Links, width int) {
+func (c *markdownCell) comment(gtx C, th *ui.Theme, l Links, width int) {
 	s := c.sel
-	if s == nil || l.Quote == nil || s.index != l.quoteAt || s.empty() {
+	if s == nil || l.Comment == nil || s.index != l.commentAt || s.empty() {
 		return
 	}
 	from, _ := s.span()
@@ -334,9 +328,9 @@ func (c *markdownCell) quote(gtx C, th *ui.Theme, l Links, width int) {
 	inner := gtx
 	inner.Constraints = layout.Constraints{Max: gtx.Constraints.Max}
 	m := op.Record(gtx.Ops)
-	d := l.Quote(inner, l.quoteText)
+	d := l.Comment(inner, l.commentOn)
 	call := m.Stop()
-	at := image.Pt(max(min(b.x0, width-d.Size.X), 0), b.top-d.Size.Y-gtx.Dp(quoteLift))
+	at := image.Pt(max(min(b.x0, width-d.Size.X), 0), b.top-d.Size.Y-gtx.Dp(commentLift))
 	s.keep = image.Rectangle{Max: d.Size}.Add(at)
 	defer op.Offset(at).Push(gtx.Ops).Pop()
 	call.Add(gtx.Ops)
@@ -378,7 +372,7 @@ func (c *markdownCell) paintSelection(gtx C, th *ui.Theme) {
 // selectArea makes size the cell's selectable area, the text cursor over it,
 // and draws text inside it; while there is a selection, a press anywhere
 // else in the window is heard to drop it.
-func (c *markdownCell) selectArea(gtx C, size image.Point, text op.CallOp) {
+func (c *markdownCell) selectArea(gtx C, th *ui.Theme, size image.Point, text op.CallOp) {
 	if c.sel == nil {
 		text.Add(gtx.Ops)
 		return
@@ -393,6 +387,7 @@ func (c *markdownCell) selectArea(gtx C, size image.Point, text op.CallOp) {
 	beam := clip.Rect(c.sel.bounds).Push(gtx.Ops)
 	pointer.CursorText.Add(gtx.Ops)
 	beam.Pop()
+	c.markHands(gtx, th)
 	text.Add(gtx.Ops)
 	area.Pop()
 	// Deferred, the area is laid over the whole window, past the clips of

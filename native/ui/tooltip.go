@@ -87,6 +87,9 @@ type TooltipStyle struct {
 	State *Tooltip
 	Root  *Root
 	Side  Side
+	// Offset is the room between the trigger and the bubble, 4 when 0: past a
+	// control that stands on that side of the trigger.
+	Offset unit.Dp
 	// Content is the bubble's body, at most max-w-xs wide inside the
 	// padding; nil draws the trigger bare, as Hint does for an empty label.
 	Content layout.Widget
@@ -139,7 +142,10 @@ func (t TooltipStyle) colors() (bg, border color.NRGBA) {
 }
 
 func (t TooltipStyle) drawBubble(gtx C, triggerSize image.Point, progress float32) {
-	m := tooltipMetricsFor(gtx)
+	if t.Offset == 0 {
+		t.Offset = tooltipSideOffset
+	}
+	m := tooltipMetrics{offset: gtx.Dp(t.Offset), border: gtx.Dp(tooltipBorder)}
 	inset := image.Pt(m.border+gtx.Dp(tooltipPadX), m.border+gtx.Dp(tooltipPadY))
 	cgtx := gtx
 	cgtx.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tooltipMaxWidth)-2*inset.X, t.Root.window.Y)}
@@ -149,7 +155,7 @@ func (t TooltipStyle) drawBubble(gtx C, triggerSize image.Point, progress float3
 
 	size := content.Size.Add(inset.Mul(2))
 	window := image.Rectangle{Max: t.Root.window}.Sub(t.State.origin)
-	place := popupPlace{side: t.Side, sideOffset: tooltipSideOffset}
+	place := popupPlace{side: t.Side, sideOffset: t.Offset}
 	box, side := place.box(gtx, image.Rectangle{Max: triggerSize}, size, window)
 	pl := m.anchor(side, box, triggerSize)
 	bg, border := t.colors()
@@ -185,10 +191,6 @@ func (t TooltipStyle) cover(gtx C, m tooltipMetrics, motion f32.Affine2D, pl too
 // tooltipMetrics are the positioner's distances in pixels.
 type tooltipMetrics struct {
 	offset, border int
-}
-
-func tooltipMetricsFor(gtx C) tooltipMetrics {
-	return tooltipMetrics{offset: gtx.Dp(tooltipSideOffset), border: gtx.Dp(tooltipBorder)}
 }
 
 type tooltipPlacement struct {

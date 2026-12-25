@@ -22,12 +22,16 @@ type look struct {
 	frontmatter bool
 	// text is the size of every block, 0 for the body's own.
 	text unit.Sp
+	// answers is that what follows a quote is about it, and stands close to it.
+	answers bool
 }
 
 var (
 	inlineLook   = look{headings: [3]unit.Sp{20, 18, ui.TextBase}, above: 3, below: 1}
 	documentLook = look{headings: [3]unit.Sp{26, 20, ui.TextBase}, above: 7, below: 2, column: 680, frontmatter: true}
 )
+
+var messageLook = look{headings: inlineLook.headings, above: inlineLook.above, below: inlineLook.below, answers: true}
 
 var compactLook = look{headings: inlineLook.headings, above: inlineLook.above, below: inlineLook.below, text: ui.TextXS}
 
@@ -38,6 +42,17 @@ func (lk look) headingSize(level int) unit.Sp {
 	return lk.headings[min(level, len(lk.headings))-1]
 }
 
+// messageQuoteGap and messageRuleGap are the room, in ui.Space steps, under a
+// quote in a message and on either side of a rule in it.
+const (
+	messageQuoteGap = 1
+	messageRuleGap  = 3
+)
+
+// messageEdge is how much of the text's color a quote's bar and a rule take in
+// a message: the theme's border is nearly the balloon's own fill.
+const messageEdge = 0.1
+
 // gapBefore is the room, in ui.Space steps, above blocks[i].
 func (lk look) gapBefore(blocks []markdownBlock, i int) float32 {
 	switch {
@@ -45,6 +60,11 @@ func (lk look) gapBefore(blocks []markdownBlock, i int) float32 {
 		return lk.above
 	case blocks[i-1].heading:
 		return lk.below
+	case !lk.answers:
+	case blocks[i].rule, blocks[i-1].rule:
+		return messageRuleGap
+	case blocks[i-1].quote && !blocks[i].quote:
+		return messageQuoteGap
 	}
 	return BlockGap
 }
