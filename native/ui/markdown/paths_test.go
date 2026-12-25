@@ -60,10 +60,9 @@ func (r *pathRig) sweep(mods key.Modifiers) (hand bool) {
 }
 
 // A path in code that names something opens on a click with the shortcut
-// modifier, and only then shows the hand, as a terminal's path does.
+// modifier, as a terminal's path does.
 func TestAPathInCodeOpensOnAShortcutClick(t *testing.T) {
 	r := newPathRig(func(p string) bool { return p == "app.go" })
-	r.paths.Held = true
 	if !r.sweep(key.ModShortcut) {
 		t.Error("no hand over the path while the link key is held")
 	}
@@ -72,20 +71,21 @@ func TestAPathInCodeOpensOnAShortcutClick(t *testing.T) {
 	}
 }
 
-func TestAPlainClickOnAPathOpensNothing(t *testing.T) {
+// A plain click opens it too, under a hand (contract changed: it opened
+// nothing without the link key).
+func TestAPlainClickOnAPathOpensIt(t *testing.T) {
 	r := newPathRig(func(string) bool { return true })
-	if r.sweep(0) {
-		t.Error("the hand shows over a path with no link key held")
+	if !r.sweep(0) {
+		t.Error("no hand over the path")
 	}
-	if len(r.opened) > 0 {
-		t.Errorf("a plain click opened %q", r.opened)
+	if len(r.opened) == 0 || r.opened[0] != "app.go" {
+		t.Errorf("a plain click opened %q, want app.go", r.opened)
 	}
 }
 
 // A path that names nothing is no link: no hand, nothing opens.
 func TestAPathThatNamesNothingIsNoLink(t *testing.T) {
 	r := newPathRig(func(string) bool { return false })
-	r.paths.Held = true
 	if r.sweep(key.ModShortcut) {
 		t.Error("the hand shows over a path that names nothing")
 	}

@@ -97,7 +97,7 @@ func callRowVerb(t *backend.ChatToolCall, running bool) string {
 func (u *window) chatCall(gtx C, th *ui.Theme, p *chatPane, sv sessionView, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
 	t := it.Tool
 	if t == nil || t.Diff != "" {
-		return chatTool(gtx, th, sv.Kind, it, live, opened, verbW)
+		return chatTool(gtx, th, it, live, opened, verbW)
 	}
 	var row chatOpened
 	if opened != nil {
@@ -123,7 +123,7 @@ func (u *window) chatCall(gtx C, th *ui.Theme, p *chatPane, sv sessionView, it b
 		}
 		row.chevron = chatCallChevron(th, f)
 	}
-	line := func(gtx C) D { return chatTool(gtx, th, sv.Kind, it, live, &row, verbW) }
+	line := func(gtx C) D { return chatTool(gtx, th, it, live, &row, verbW) }
 	if len(lines) == 0 {
 		return line(gtx)
 	}

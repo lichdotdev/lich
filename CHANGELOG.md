@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The Welcome puts the agents you already have first.** An agent that signs in through a terminal says when it will, and the button reads Skip for now until one is ready.
 - **With no project open, pick up a recent one from the screen itself.** Open folder, Add server and your recent projects, servers included, are there; A new workspace starts on it instead of a shell in Home, and Home shows it whenever it has no session.
+- **Files and links in a chat read as names, and a plain click opens them.** Right-click one to copy its path or address. The chat no longer wears provider marks: another session's agent is in the tooltip of its name.
 - **Pictures in a chat open on a screen of their own.** Click one to see it large, go through the message's other pictures with the arrows, click again for 100%, or copy it. Copying on Linux needs wl-clipboard or xclip.
 - **Files under a kilobyte show their size in bytes.** It applies to the picture screen and to Review's previews.
 - **The Services screen puts the service you pick in the foreground: its command, its address and its buttons stand over the output.** The list is one short line a service, with its port or exit code, and the screen opens on a failed one when there is one. Edit is now there while it runs, and the Ctrl+C hint is Stop's tooltip.
@@ -126,6 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The dock's scrollbar no longer covers or pushes what you read.** In the Code tab's tree and search, the comments to send and the Artifacts tab, the bar now stands in the margin beside the content.
 - **The install confirmation of an extension no longer changes under you.** A folder chosen late, with the confirmation already open, is ignored, so Install takes exactly what is on screen.
 - **Settings stays on the selected server if the connection drops.** The settings return when it reconnects. If it stops trying, Open Servers takes you to the connection details.
 - **A disconnected server's project can no longer change this computer's settings.** While the server is out of reach, Settings leaves out Open Global and the search results that live in that server's Global.

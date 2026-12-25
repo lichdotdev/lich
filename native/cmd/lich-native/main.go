@@ -228,6 +228,7 @@ type window struct {
 	// later one replaces it.
 	codeAsk  atomic.Pointer[func()]
 	codeMenu codeMenu
+	linkMenu linkMenu
 	// emptyNew is the empty stage's New session button, and emptyInstall its
 	// way to the providers of a server that has none.
 	emptyNew, emptyInstall ui.Clickable
@@ -831,6 +832,7 @@ func (u *window) layout(gtx C) error {
 	u.frameTour(gtx)
 	content := func(gtx C) D {
 		u.layoutCodeMenu(gtx)
+		defer u.layoutLinkMenu(gtx)
 		filed := u.sidebar.layoutFolderDialog(gtx, u.theme, u.model.projectFolders())
 		u.settings.layoutServiceDialog(gtx, u.theme)
 		defer func() {

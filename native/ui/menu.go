@@ -88,11 +88,13 @@ func (e MenuEntry) actionable() bool {
 // MenuState is a menu's open state, owned by the caller like a
 // Clickable.
 type MenuState struct {
-	open     bool
-	focus    bool
-	origin   image.Point
-	anchor   image.Rectangle
-	levels   []*menuLevel
+	open   bool
+	focus  bool
+	origin image.Point
+	anchor image.Rectangle
+	levels []*menuLevel
+	// under puts the root panel below anchor, not beside it.
+	under    bool
 	trigger  struct{ _ byte }
 	backdrop popupBackdrop
 }
@@ -137,6 +139,13 @@ func (s *MenuState) OpenAtPointer(root *Root) {
 	s.menuOpen(image.Rectangle{Min: at, Max: at}, image.Point{})
 }
 
+// OpenUnder opens, as OpenAtPointer does, a menu below at, or above it where
+// there is no room, starting where it starts, so what at holds stays readable.
+func (s *MenuState) OpenUnder(at image.Rectangle) {
+	s.menuOpen(at, image.Point{})
+	s.under = true
+}
+
 // OpenFrom opens a ContextMenu as a right press at local, in the coordinates
 // its Layout sits at, does: for a menu whose trigger cannot hold the presses
 // of what it covers, as content drawn past the trigger's bounds.
@@ -146,7 +155,7 @@ func (s *MenuState) OpenFrom(root *Root, local f32.Point) {
 }
 
 func (s *MenuState) menuOpen(anchor image.Rectangle, origin image.Point) {
-	s.open, s.focus, s.anchor, s.origin = true, true, anchor, origin
+	s.open, s.focus, s.anchor, s.origin, s.under = true, true, anchor, origin, false
 	s.levels = []*menuLevel{{highlight: -1}}
 }
 
@@ -515,6 +524,9 @@ func (m menuCore) drawOverlay(gtx C) {
 		m.s.focus = false
 	}
 	anchor, place, minWidth, entries, cols := m.s.anchor, m.geo.root, m.geo.minWidth, m.entries, 0
+	if m.s.under {
+		place = popupPlace{side: SideBottom, align: alignStart, sideOffset: menuSubGap}
+	}
 	for _, lv := range m.s.levels {
 		box := m.drawPanel(gtx, lv, anchor, place, func(gtx C, maxH int) image.Point {
 			if cols > 0 {

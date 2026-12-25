@@ -15,7 +15,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
-	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -153,11 +152,9 @@ func (t *artifactsTab) layout(gtx C, th *ui.Theme, root *ui.Root, active string)
 			t.files(gtx, th, root, active, g.session.ID, g.files, add)
 		}
 	}
-	rows := th.ScrollArea(&t.list)
-	rows.AnchorStrategy = material.Overlay
-	d := layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
-		return rows.Layout(gtx, len(items), func(gtx C, i int) D { return items[i](gtx) })
-	})
+	inset := layout.UniformInset(ui.Space(2))
+	inset.Right = botMargin
+	d := inset.Layout(gtx, func(gtx C) D { return scrolled(gtx, th, &t.list, items) })
 	if t.copyText != "" {
 		gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(t.copyText))})
 		t.copyText = ""

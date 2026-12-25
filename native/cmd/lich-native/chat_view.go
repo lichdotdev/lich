@@ -105,6 +105,7 @@ type chatView struct {
 	stamps map[string]*ui.Tooltip
 	// notes are the clicks on a notification's row, by item id and place, and
 	// on a notice's Log in.
+	tips  map[string]*ui.Tooltip
 	notes map[string]*ui.Clickable
 	// copies are the copy buttons of the messages, by item id.
 	copies map[string]*chatCopy
@@ -222,6 +223,9 @@ type chatView struct {
 type chatFold struct {
 	click ui.Clickable
 	open  bool
+	// arrow is the control of a changed file's row that opens the file.
+	arrow    ui.Clickable
+	arrowTip ui.Tooltip
 	// body folds a thought's text; calls fold a group's calls each, by id,
 	// and enter brings in the ones that come once the group is drawn.
 	body  ui.Collapse
@@ -948,7 +952,8 @@ func (u *window) userMarkdown(gtx C, th *ui.Theme, p *chatPane, key, text string
 	quote := u.quoteButton(p, u.theme, gtx.Metric)
 	gtx.Metric.PxPerSp *= float32(ui.TextSM) / float32(markdown.BodySize)
 	notify := func(t ui.Toast) { u.toaster.Show(t) }
-	links := markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs, Quote: quote}
+	open := func(url string) { openLink(u.client, notify, url) }
+	links := markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs, Quote: quote}
 	dims := p.md.LayoutLinksWindow(gtx, th, "user:"+key, hardBreaks(text), links, p.window)
 	// the message as typed, for whoever reads the window without seeing it
 	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()

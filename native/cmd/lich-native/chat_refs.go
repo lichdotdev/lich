@@ -2,7 +2,7 @@ package main
 
 // The #numbers a conversation writes, drawn as the issue or pull request they
 // name: its state's glyph and tone, as the Pulls screen draws them, a card of
-// it on hover, and its page on Ctrl+click (Cmd on macOS), as a path opens.
+// it on hover, and its page on a click, as a path opens.
 
 import (
 	"time"
@@ -85,7 +85,6 @@ func (u *window) chatRefs(th *ui.Theme, checkout string) *markdown.Refs {
 			return refCard(gtx, th, ref, time.Now())
 		},
 		Root:    &u.root,
-		Held:    u.terms.linkKeyHeld,
 		Version: refs.version(checkout),
 	}
 }

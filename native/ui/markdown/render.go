@@ -24,9 +24,6 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// markdownURL is the span metadata a link's destination is kept under.
-const markdownURL = "url"
-
 var markdownParser = goldmark.New(goldmark.WithExtensions(extension.Table, extension.Linkify, extension.TaskList)).Parser()
 
 // renderBlocks is renderLook for Markdown inside a screen.
@@ -131,7 +128,11 @@ type spanWriter struct {
 	code   []bool
 	decor  []decoration
 	// linkIcon is the mark the next span, the first of a link, takes.
-	linkIcon      *icons.Icon
+	linkIcon *icons.Icon
+	// url is the link being written, "" outside one, and targets counts the
+	// links, paths and numbers written so far.
+	url           string
+	targets       int
 	codeStart     int
 	inlineCode    bool
 	lists         []*ast.List
@@ -157,7 +158,10 @@ func (w *spanWriter) emit(s string) {
 	span.Content = s
 	w.spans = append(w.spans, span)
 	w.code = append(w.code, w.inlineCode)
-	d := decoration{underline: w.cur.Interactive}
+	var d decoration
+	if w.url != "" {
+		d.url, d.target = w.url, w.targets
+	}
 	if w.linkIcon != nil {
 		// The mark stands in a room of its own before the link's first words.
 		w.spans[len(w.spans)-1].Content = linkIconRoom + w.spans[len(w.spans)-1].Content
@@ -233,9 +237,8 @@ func (w *spanWriter) visit(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		w.link(string(n.Destination), entering)
 	case *ast.AutoLink:
 		if entering {
-			url := string(n.URL(w.source))
-			w.link(url, true)
-			w.emit(url)
+			w.link(string(n.URL(w.source)), true)
+			w.emit(string(n.Label(w.source)))
 			w.link("", false)
 		}
 		return ast.WalkSkipChildren, nil
@@ -263,12 +266,14 @@ func (w *spanWriter) codeSpan(entering bool) {
 		for _, s := range w.spans[w.codeStart:] {
 			code.WriteString(s.Content)
 		}
-		if icon := pathIcon(code.String()); icon != nil {
+		path, line := splitLine(code.String())
+		if icon := pathIcon(path); icon != nil && w.url == "" {
 			// A path wears the mark of a file or a folder in the room of two
 			// of the mono face's cells.
 			prefix = codeIconRoom
+			w.targets++
 			d := &w.decor[w.codeStart]
-			d.icon, d.tone, d.path = icon, iconMuted, code.String()
+			d.icon, d.tone, d.path, d.line, d.target = icon, iconMuted, path, line, w.targets
 		}
 		w.spans[w.codeStart].Content = prefix + w.spans[w.codeStart].Content
 		w.decor[w.codeStart].lead += utf8.RuneCountInString(prefix)
@@ -349,15 +354,16 @@ func (w *spanWriter) emphasis(n *ast.Emphasis, entering bool) {
 }
 
 func (w *spanWriter) link(url string, entering bool) {
-	w.cur.Interactive = entering
-	w.cur.Set(markdownURL, url)
+	w.url = ""
 	w.cur.Color = w.fg
 	if w.headingWeight == font.Bold {
 		w.cur.Color = w.th.Foreground
 	}
 	w.linkIcon = nil
 	if entering {
-		w.cur.Color = w.th.Ink(w.th.TonePass)
+		w.url = url
+		w.targets++
+		w.cur.Color = w.th.Link()
 		w.linkIcon = linkMark(url)
 	}
 }

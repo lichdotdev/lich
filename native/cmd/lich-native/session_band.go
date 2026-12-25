@@ -51,7 +51,7 @@ func (u *window) bandedSession(gtx C, sv sessionView, band, foot int, bg color.N
 }
 
 // sessionHeader is a session's header, alone on the stage and as a layout's
-// pane alike: the provider's mark and the session's name floating at the left, with
+// pane alike: the session's name floating at the left, with
 // no ground, cut with "…" when the room is short, then the selector and
 // controls, a pane's own, which take their room first. project, when set,
 // leads the name and role follows it; ink is the name's color.
@@ -72,8 +72,7 @@ func (u *window) sessionHeader(gtx C, th *ui.Theme, sv sessionView, project, rol
 	})
 }
 
-// sessionName is the bot's look, or else the provider's mark in its brand
-// color as in the sidebar, and then "Cart totals a cent off": the
+// sessionName is a bot's look, and then "Cart totals a cent off": the
 // project leads the name when set, and the card's label is in semibold, the
 // one cut first when the room is short, all in ink: the backdrop's dots run
 // behind them, and a muted name would sink into it. role, a bot's in a
@@ -86,9 +85,9 @@ func (u *window) sessionName(gtx C, th *ui.Theme, sv sessionView, project, role 
 		member, _ := u.model.sessionViewOf(m.SessionID)
 		look = member.look
 	}
-	row := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, look, sv, gtx.Now, lookSize) }),
-		ui.Gap(2),
+	var row []layout.FlexChild
+	if look != "" {
+		row = append(row, layout.Rigid(func(gtx C) D { return memberAvatar(gtx, th, look, sv, gtx.Now, lookSize) }), ui.Gap(2))
 	}
 	if project != "" {
 		row = append(row, layout.Rigid(th.Text(ui.TextSM, project+" · ").In(ink).Truncated().Layout))
