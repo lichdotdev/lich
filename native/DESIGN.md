@@ -1556,8 +1556,8 @@ header's left, and it closes when the person goes to another session or screen. 
   status read, and lich already fetches origin for the base status.
 - **Changes** (`git_commit.go`) is the files over the message at the left and the Review of all of them at the
   right. The first row is **All files**, whose box checks every file and shows a dash while only some are checked,
-  then the files under their folders, each folder's name `TextXS` muted (the root's is the repository's), the
-  conflicted files first, and the Review stands in the same order; a row is its box, its file icon, its name, what
+  then the files under their folders, each folder's name `TextXS` muted (the root's is the repository's), a folder
+  holding a conflict first and whole, its conflicted files first in it, and the Review stands in the same order; a row is its box, its file icon, its name, what
   became of it and its `DiffStat`, a zero left out. Only New, Deleted, Renamed and In conflict are said, a modified
   file says nothing, and In conflict stands where the counts would. A click brings the file's card up, open, in the
   Review. A file's box is the index itself (checked while it holds the file), a conflicted file's box is disabled

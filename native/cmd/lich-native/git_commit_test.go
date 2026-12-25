@@ -343,3 +343,24 @@ func TestTheRootFolderIsNamedUnderEitherSeparator(t *testing.T) {
 		t.Fatalf("the root's files stand under no folder name:\n%s", r.drawn())
 	}
 }
+
+func TestAFolderHoldingAConflictGoesUpWhole(t *testing.T) {
+	files := []backend.GitChange{{Path: "CHANGELOG.md"}, {Path: "cmd/a.go"}, {Path: "cmd/b.go", State: api.FileConflict}, {Path: "docs/c.md"}}
+	diff := []string{"CHANGELOG.md", "cmd/a.go", "cmd/b.go", "docs/c.md"}
+	conflictsFirst(diff, []string{"cmd/b.go"})
+	var list, folders []string
+	for _, r := range gitChangeRows(files) {
+		if r.file >= 0 {
+			list = append(list, files[r.file].Path)
+			continue
+		}
+		folders = append(folders, r.folder)
+	}
+	want := []string{"cmd/b.go", "cmd/a.go", "CHANGELOG.md", "docs/c.md"}
+	if !slices.Equal(list, want) || !slices.Equal(diff, want) {
+		t.Errorf("list %q, diff %q, want both %q", list, diff, want)
+	}
+	if said := []string{"cmd", "", "docs"}; !slices.Equal(folders, said) {
+		t.Errorf("folders %q, want each once: %q", folders, said)
+	}
+}

@@ -49,18 +49,25 @@ func conflictsFirst(order, conflicted []string) {
 	changeOrder(order, func(p string) string { return p }, func(p string) bool { return slices.Contains(conflicted, p) })
 }
 
-// changeOrder is the order the Changes list and its diff share: the conflicted
-// files first, then under their folders, the root's first, keeping git's order
-// within each.
+// changeOrder is the order the Changes list and its diff share: the folders
+// holding a conflict first, then the rest, the root's before the others, and in
+// each folder the conflicted files before the files in git's order.
 func changeOrder[T any](files []T, pathOf func(T) string, conflicted func(T) bool) {
-	rank := func(f T) int {
+	held := map[string]bool{}
+	for _, f := range files {
 		if conflicted(f) {
+			held[path.Dir(pathOf(f))] = true
+		}
+	}
+	first := func(is bool) int {
+		if is {
 			return 0
 		}
 		return 1
 	}
 	slices.SortStableFunc(files, func(a, b T) int {
-		return cmp.Or(rank(a)-rank(b), strings.Compare(path.Dir(pathOf(a)), path.Dir(pathOf(b))))
+		da, db := path.Dir(pathOf(a)), path.Dir(pathOf(b))
+		return cmp.Or(first(held[da])-first(held[db]), strings.Compare(da, db), first(conflicted(a))-first(conflicted(b)))
 	})
 }
 
