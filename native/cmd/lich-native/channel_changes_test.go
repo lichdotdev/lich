@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"image/color"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // The files of a turn hang under its message, shut: a head for several, the
@@ -221,6 +223,56 @@ func TestOpeningALoneFileLeavesItsDiffOpen(t *testing.T) {
 			r.settle(t)
 			if !u.channels.pane("c1").fold("changed:2#a.css").open {
 				t.Error("opening the file shut its diff")
+			}
+		})
+	}
+}
+
+// In light the well is lost on the card, so a diff inside one is edged, in the
+// channel as in the chat.
+func TestADiffInACardIsEdgedInLight(t *testing.T) {
+	const diff = "--- a/x.go\n+++ b/x.go\n@@ -1 +1 @@\n-a\n+b\n"
+	for name, open := range map[string]func(*testing.T) *frameRig{
+		"channel": func(t *testing.T) *frameRig {
+			u, r, f := channelFrames(t,
+				api.ChannelMessage{ID: 1, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessagePost, Text: "Done.", At: 100},
+				api.ChannelMessage{ID: 2, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessageWorked, Seconds: 30, At: 100,
+					Changes: []api.ChannelChange{{Path: "x.go", Added: 1, Removed: 1}}},
+			)
+			f.answers = map[string]any{api.ChannelsDiff.Name: api.ChannelDiff{Diffs: []string{diff}}}
+			r.clickLabel(t, "x.go")
+			r.until(t, "the diff read", func() bool {
+				r.frame()
+				_, ok := u.channels.diffs.get(channelFileKey{"c1", 2, "x.go"})
+				return ok
+			})
+			return r
+		},
+		"chat": func(t *testing.T) *frameRig {
+			u, r, _ := chatFrames(t, api.ViewChat)
+			u.model.chat.history("s1", []backend.ChatItem{turnItem(1, "u", api.ItemUser, 1),
+				turnEdit(1, "e1", "/x.go", api.ToolDone, 2), turnEdit(1, "e2", "/y.go", api.ToolDone, 3),
+				turnItem(1, "a", api.ItemAgent, 4)})
+			r.clickLabel(t, "x.go")
+			return r
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := open(t)
+			r.theme.Palette, r.theme.Surface = ui.Light, ui.Light.Background
+			r.settle(t)
+			img := renderRig(t, r)
+			row := labelBox(t, r, "x.go")
+			seen := map[color.RGBA]bool{}
+			for y := row.Min.Y + 24; y < row.Min.Y+64; y++ {
+				for x := row.Min.X; x < row.Min.X+400; x++ {
+					seen[img.RGBAAt(x, y)] = true
+				}
+			}
+			for what, c := range map[string]color.NRGBA{"the white well": ui.Light.Popover, "its edge": ui.Light.Border} {
+				if !seen[color.RGBA{c.R, c.G, c.B, 255}] {
+					t.Errorf("the diff's box wears no %s", what)
+				}
 			}
 		})
 	}

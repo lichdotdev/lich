@@ -299,7 +299,9 @@ func (u *window) channelDiff(gtx C, th *ui.Theme, p *chatPane, f *chatFold, k ch
 			if len(edits) == 0 {
 				return D{}
 			}
-			return u.chatEditDiff(gtx, th.On(th.Background), p, f, joinDiffs(edits), body, d.Unplaced)
+			return chatCardWell(gtx, th, func(gtx C, well *ui.Theme) D {
+				return u.chatEditDiff(gtx, well, p, f, joinDiffs(edits), body, d.Unplaced)
+			})
 		}),
 		layout.Rigid(func(gtx C) D {
 			if !d.Cut {

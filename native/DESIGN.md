@@ -1062,7 +1062,8 @@ never makes the Latest pill show.
   keeps its edges; a chevron after its folder shows on hover and while open. A click unfolds the diff under it, set apart by space, and a second folds it;
   a Ctrl+click opens the file in the editor instead, and so does the muted
   `arrow-up-right` that shows before the counts under the pointer. The open diff is the Review panel's code view
-  (`chat_edit_diff.go`, `ui/diffview`), unified, in the editors' code font at `TextXS`, a command's size, in a `Background` well, `RadiusLG`: one column of
+  (`chat_edit_diff.go`, `ui/diffview`), unified, in the editors' code font at `TextXS`, a command's size, in a `Background` well, `RadiusLG` (in a turn's card, the chat's or a
+  channel's, `th.CardWell`, as a permission's): one column of
   line numbers, only where they are the file's (`ChatToolCall.Unplaced` hides it; `internal/chat/place.go`), a line
   of the file before and after the change, no separator over the first hunk, the
   code's colors, the words that changed, a bare separator between hunks, never git's header lines. It shows

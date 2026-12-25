@@ -67,7 +67,12 @@ func (u *window) chatEdit(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r ch
 	}
 	line := chatFileLine{tool: t, file: file, running: r.live && callRunning(r.item), added: added, deleted: deleted, diff: len(body) > 0}
 	return u.chatFileRow(gtx, th, f, line, func(gtx C) D {
-		return u.chatEditDiff(gtx, th.On(th.Background), p, f, diff, body, unplaced)
+		draw := func(gtx C, well *ui.Theme) D { return u.chatEditDiff(gtx, well, p, f, diff, body, unplaced) }
+		// one of a turn's files stands in their card, any other on the island
+		if r.edits != nil {
+			return chatCardWell(gtx, th, draw)
+		}
+		return draw(gtx, th.On(th.Background))
 	})
 }
 
