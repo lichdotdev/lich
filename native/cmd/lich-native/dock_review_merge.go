@@ -184,7 +184,7 @@ func (p *reviewPanel) mergeTitle(th *ui.Theme, left int) layout.Widget {
 	if left == 0 {
 		tone = th.TonePass
 	}
-	name := para(th.Text(ui.TextSM, mergingText(p.git)).Weight(font.SemiBold))
+	name := para(th.Text(ui.TextXS, mergingText(p.git)).Weight(font.SemiBold))
 	return func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
@@ -199,7 +199,7 @@ func (p *reviewPanel) mergeTitle(th *ui.Theme, left int) layout.Widget {
 					return name.Layout(gtx)
 				}
 				return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(0.5)}.Layout(gtx, ui.WrapItem(name.Layout),
-					ui.WrapItem(th.Text(ui.TextSM, i18n.T("git.merge.conflicts", i18n.Args{"count": left})).In(th.Ink(th.ToneWait)).Layout))
+					ui.WrapItem(th.Text(ui.TextXS, i18n.T("git.merge.conflicts", i18n.Args{"count": left})).In(th.Ink(th.ToneWait)).Layout))
 			}),
 		)
 	}
@@ -256,7 +256,7 @@ func (c *fileCard) conflictActions(gtx C, th *ui.Theme, p *reviewPanel) []layout
 	actions := func(state layout.Widget) []layout.FlexChild {
 		return []layout.FlexChild{ui.Gap(2), layout.Rigid(state), ui.Gap(2), layout.Rigid(act.Layout)}
 	}
-	whole := actions(func(gtx C) D { return ui.IconLine(gtx, icConflict, state.Color, layout.Rigid(state.Layout)) })
+	whole := actions(state.Layout)
 	// Attach counts whether or not it is there, or the words would come and go
 	// with the pointer.
 	taken := gtx.Dp(ui.Space(2)) + gtx.Dp(ui.Space(2)+ui.IconActionSize)

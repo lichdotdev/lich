@@ -686,7 +686,7 @@ pull request. Its header, on top inside the well, is its chevron, its file icon,
 muted, what became of the file and its `DiffStat`, a zero left out, and it stays in sight while the file's lines
 scroll (`layoutSticky`). The paperclip and discard show only while the pointer is on the header, which takes the
 row's hover fill, before the `DiffStat`, so nothing there at rest moves. What the state asks for stays: a
-conflict's "In conflict" and Resolve, a Markdown file's preview. Where "In conflict" would cut the file's name it
+conflict's "In conflict" in words alone and Resolve, a Markdown file's preview. Where "In conflict" would cut the file's name it
 is its glyph alone, the words in the tooltip; Resolve stays whole. On the Pulls screen the paperclip stays too.
 
 A diff's row is 20 tall (`diffLineHeight`) with one line number, the old one on a removed line and the new one on
@@ -1570,7 +1570,8 @@ header's left, and it closes when the person goes to another session or screen. 
   sparkle is the kit's spinner, which cancels.
 - **A merge in progress** takes the commit's card away, since Commit merge ends it, and keeps a message already
   typed for after. Its strip is over list and diff: raised at `RadiusLG`, a dot in `ToneWait` (`TonePass` once
-  nothing is left), "Merging x into y" in semibold and the files in conflict in `ToneWait`, then Abort merge (ghost)
+  nothing is left), "Merging x into y" in semibold and the files in conflict in `ToneWait`, both at the buttons' `TextXS`, then Abort
+  merge (ghost)
   and Commit merge. While it asks before aborting, the strip is tinted `Destructive`.
 - **An island under 860** holds the files or their diffs, one at a time, as Pulls does: the branch and the split
   leave the header, a file's click opens its diff, and a row over it goes back to Files, says which file the diff's
