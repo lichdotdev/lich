@@ -29,7 +29,7 @@ type sidebarPeek struct {
 	box image.Rectangle
 }
 
-var icExpand = icons.Lucide("panel-left")
+var icExpand = icons.Lucide("panel-left-open")
 
 // wide is whether the sidebar shows its list: open, or out from the rail.
 func (s *sidebar) wide() bool { return s.open || s.peek.shown }
