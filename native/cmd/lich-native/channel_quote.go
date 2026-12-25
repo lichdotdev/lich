@@ -138,8 +138,11 @@ func (u *window) goToQuoted(c api.Channel, p *chatPane, msgs []api.ChannelMessag
 		case older.failed:
 			delete(u.channels.quoted, c.ID)
 		case older.first:
-			u.model.channels.lose(id)
-			delete(u.channels.quoted, c.ID)
+			// a page can land after this frame took msgs: the next one holds it
+			if t, _ := u.model.channels.thread(c.ID); len(t) > 0 && t[0].ID == msgs[0].ID {
+				u.model.channels.lose(id)
+				delete(u.channels.quoted, c.ID)
+			}
 		default:
 			u.readOlder(c.ID, msgs[0].ID)
 		}

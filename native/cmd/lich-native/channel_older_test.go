@@ -271,3 +271,26 @@ func TestAQuoteOfAMessageNoPageHoldsIsDropped(t *testing.T) {
 		t.Errorf("read %d pages, want one", n)
 	}
 }
+
+// The page holding the original can land after the frame took its messages.
+func TestAQuoteSurvivesAPageLandingMidFrame(t *testing.T) {
+	msgs := append(spokenLines(100, 40), bubbleReply(140, "Yes.", bubbleAt(11, 0), api.ChannelQuote{ID: 3, Text: "The third"}))
+	u, r, _ := channelFrames(t, msgs...)
+	r.settle(t)
+	c, _ := u.model.channels.byID("c1")
+	taken, _ := u.model.channels.thread("c1")
+	u.channels.quoted["c1"] = 3
+	p, ok := u.model.channels.beginOlder("c1", 100)
+	if !ok {
+		t.Fatal("no read")
+	}
+	u.model.channels.endOlder("c1", p, spokenLines(1, 20), nil)
+	u.goToQuoted(c, u.channels.pane("c1"), taken, bubbleTurns(taken, r.now))
+	r.frames(3)
+	if u.model.channels.isLost(3) {
+		t.Error("the quote is given up as gone, its original loaded")
+	}
+	if r.count("Line 3") == 0 {
+		t.Error("the thread did not go to the original")
+	}
+}
