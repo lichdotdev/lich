@@ -308,7 +308,7 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 	case api.MessagePaused:
 		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", iconGlyph(icPaused, th.MutedForeground), th.MutedForeground, i18n.T("bots.channels.paused"), "")
 	case api.MessageWorked:
-		sv, _ := u.model.sessionViewOf(m.Author)
+		sv := u.model.authorView(m.Author)
 		mark := func(gtx C) D { return workedFace(gtx, th, sv) }
 		text := i18n.T("bots.channels.worked", i18n.Args{"name": m.AuthorLabel, "duration": formatAge(time.Duration(m.Seconds) * time.Second)})
 		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
@@ -329,7 +329,7 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 func (u *window) channelMemberLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, m api.ChannelMessage, worked *api.ChannelMessage, upTo func() string, n int) D {
 	stamp := time.Unix(m.At, 0).Format("15:04")
 	key := channelKey(m)
-	sv, _ := u.model.sessionViewOf(m.Author)
+	sv := u.model.authorView(m.Author)
 	// An avatar holds still: a thread of moving characters reads as noise.
 	still := sv
 	still.status, still.paused, still.quietAt, still.idled = "", false, time.Time{}, false
@@ -451,7 +451,7 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 // memberEvent is text under the face of m's author, with no session to open:
 // one that left has none here.
 func (u *window) memberEvent(gtx C, th *ui.Theme, m api.ChannelMessage, text string) D {
-	sv, _ := u.model.sessionViewOf(m.Author)
+	sv := u.model.authorView(m.Author)
 	mark := func(gtx C) D { return workedFace(gtx, th, sv) }
 	return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), "", mark, th.MutedForeground, text, "")
 }

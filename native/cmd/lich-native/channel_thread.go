@@ -171,7 +171,7 @@ func (u *window) channelMentions(c api.Channel) *markdown.Mentions {
 		if i < 0 {
 			return
 		}
-		sv, _ := u.model.sessionViewOf(c.Members[i].SessionID)
+		sv := u.model.authorView(c.Members[i].SessionID)
 		if sv.look != "" {
 			drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, side)
 			return

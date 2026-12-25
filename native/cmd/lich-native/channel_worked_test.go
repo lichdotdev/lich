@@ -160,3 +160,34 @@ func TestAChannelWaitOpensTheSessionThatWaits(t *testing.T) {
 		t.Errorf("the row opened %q, want the seat that waits", p.ActiveSessionID)
 	}
 }
+
+// A bot whose chat is closed is still a member with a face: its messages and
+// its mentions draw it, never a provider's mark.
+func TestAClosedBotKeepsItsFaceInTheThread(t *testing.T) {
+	u, r, _ := channelFrames(t,
+		api.ChannelMessage{ID: 1, Author: "s2", AuthorLabel: "Nova", Kind: api.MessagePost, Text: "done", At: 100},
+		api.ChannelMessage{ID: 2, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessagePost, Text: "ok @Nova", At: 110},
+	)
+	u.model.projects = []backend.Project{{ID: "p", Sessions: []backend.Session{{ID: "s1", Kind: "claude", Label: "Atlas"}}}}
+	u.model.bots.set("", []api.Bot{{SessionID: "s2", ProjectID: "p", Label: "Nova", Look: "king"}})
+	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: []api.ChannelMember{{SessionID: "s1", Label: "Atlas"}, {SessionID: "s2", Label: "Nova"}}}})
+	r.settle(t)
+	img := renderGrounded(t, r)
+	column := r.glyph(t, "Nova").X - 2
+	crown := color.RGBA{R: 229, G: 224, B: 101, A: 255}
+	face, mention := 0, 0
+	for y := int(botHeadHeight); y < img.Bounds().Max.Y; y++ {
+		for x := range img.Bounds().Max.X {
+			switch {
+			case img.RGBAAt(x, y) != crown:
+			case x < column:
+				face++
+			default:
+				mention++
+			}
+		}
+	}
+	if face == 0 || mention == 0 {
+		t.Errorf("the closed bot's crown: %d pixels beside its message, %d in its mention:\n%s", face, mention, r.drawn())
+	}
+}

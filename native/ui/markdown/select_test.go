@@ -34,8 +34,10 @@ type selectRig struct {
 	src    string
 	opened []string
 	paths  *Paths
-	at     time.Duration
-	theme  *ui.Theme
+	// mentions, when set, marks the body's @names.
+	mentions *Mentions
+	at       time.Duration
+	theme    *ui.Theme
 	// height is the room the body is laid out in, 400 when 0.
 	height int
 }
@@ -68,7 +70,7 @@ func (r *selectRig) gtx(ops *op.Ops) C {
 func (r *selectRig) frame() {
 	ops := new(op.Ops)
 	th := r.th()
-	l := Links{Open: func(url string) { r.opened = append(r.opened, url) }, Paths: r.paths}
+	l := Links{Open: func(url string) { r.opened = append(r.opened, url) }, Paths: r.paths, Mentions: r.mentions}
 	r.cache.LayoutLinks(r.gtx(ops), th, "k", r.src, l)
 	r.router.Frame(ops)
 }
