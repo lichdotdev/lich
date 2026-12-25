@@ -1774,8 +1774,9 @@ under the books' last line, `Space(8)` before a book.
 
 ### No project open
 
-The stage with no project on screen, and Home with no session in it (`home_start.go`): the start screen's canvas,
-the whole island in the backdrop's field with the mark in its dots, moving as a new conversation's does. No dock
+The stage with no project on screen, and Home with no session in it (`home_start.go`), which is what a new
+workspace opens on: the start screen's canvas, the whole island in the backdrop's field with the mark in its
+dots, moving as a new conversation's does, and hushed behind the whole block (`hush`) so the rows read. No dock
 and no footer.
 
 - **The block**: the mark, the title at the start screen's question size, then Open folder… (`VariantDefault`, the

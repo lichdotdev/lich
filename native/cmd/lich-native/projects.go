@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/lichdotdev/lich/native/backend"
 )
@@ -172,22 +170,12 @@ func (m *model) projectDir(id string) string {
 	return ""
 }
 
-// homeSessionLabel and homeNextSeq seed the home project's first shell the
-// way newSession numbers one.
-const (
-	homeSessionLabel = "Shell 1"
-	homeNextSeq      = 1
-)
-
-// ensureHome opens the home directory's project with a shell in it when the
+// ensureHome opens the home directory's project, with no session, when the
 // workspace does not hold it, and returns the workspace as it stands after.
 func (m *model) ensureHome(ctx context.Context, ps []backend.Project) ([]backend.Project, error) {
-	home, added, err := m.addHome(ctx, ps)
+	_, added, err := m.addHome(ctx, ps)
 	if err != nil || !added {
 		return ps, err
-	}
-	if err := m.client.For(home.ID).AddSession(ctx, home.ID, backend.Key(backend.ServerOf(home.ID), strings.ToLower(rand.Text())), homeSessionLabel, "shell", "", homeNextSeq); err != nil {
-		return nil, err
 	}
 	return m.client.LoadState(ctx)
 }
@@ -209,7 +197,7 @@ func (m *model) addHome(ctx context.Context, ps []backend.Project) (backend.Proj
 }
 
 // openHome opens the home directory's project when the workspace lost it and
-// puts Home on screen. No session is seeded: the caller opens the one it needs.
+// puts Home on screen.
 func (m *model) openHome(ctx context.Context) error {
 	ps, err := m.client.LoadState(ctx)
 	if err != nil {
