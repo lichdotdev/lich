@@ -123,8 +123,9 @@ func fakeFcList(t *testing.T, cases string) {
 
 // A text font can cover the character the emoji font is looked up by, and is
 // the closer to a monospace: DejaVu Sans has the emoticons. Only a query for
-// color finds the emoji font then.
+// color finds the emoji font then. A font lich downloaded would answer first.
 func TestTheEmojiFontIsLookedUpByColor(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	fakeFcList(t, "*color=true*) ;;\n*) exit 1 ;;")
 	r := newTestRasterizer(t)
 	if m := mask(t, r, Key{R: '⚠', Rest: "\ufe0f"}); m.Color == nil {
