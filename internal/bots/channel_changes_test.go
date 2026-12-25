@@ -1,7 +1,10 @@
 package bots
 
 import (
+	"fmt"
+	"math/rand/v2"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -110,5 +113,83 @@ func TestLongDiffIsCutAndStillADiff(t *testing.T) {
 	}
 	if total > turnDiffLimit+64 {
 		t.Errorf("the turn keeps %d bytes", total)
+	}
+}
+
+// Several files in one call, with lines that read like headers: each file keeps
+// its own text and counts, and what is left of it when cut still names it.
+func TestRandomPatchesSplitAndCutPerFile(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(1, 1))
+	bodies := []string{"x", "", "-- a/evil", "++ b/evil", "@@ -1 +1 @@", "- a", "+ b"}
+	for round := range 3000 {
+		type want struct {
+			path, diff string
+			add, del   int
+		}
+		var wants []want
+		all := ""
+		for i := range 1 + rnd.IntN(4) {
+			w := want{path: fmt.Sprintf("b/dir/f%d.go", i)}
+			w.diff = "--- a/" + w.path + "\n+++ b/" + w.path + "\n"
+			for range 1 + rnd.IntN(3) {
+				body, o, n := "", 0, 0
+				for range 1 + rnd.IntN(8) {
+					k := " +-"[rnd.IntN(3)]
+					body += string(k) + bodies[rnd.IntN(len(bodies))] + "\n"
+					switch k {
+					case '+':
+						n++
+						w.add++
+					case '-':
+						o++
+						w.del++
+					default:
+						o++
+						n++
+					}
+				}
+				w.diff += fmt.Sprintf("@@ -%d,%d +%d,%d @@\n", 1, o, 1, n) + body
+			}
+			if rnd.IntN(3) == 0 {
+				w.diff += "\\ No newline at end of file\n"
+			}
+			wants = append(wants, w)
+			all += w.diff
+		}
+		got := splitPatch(all)
+		if len(got) != len(wants) {
+			t.Fatalf("round %d: %d files, want %d\n%s", round, len(got), len(wants), all)
+		}
+		for i, w := range wants {
+			g := got[i]
+			if g.path != w.path || g.diff != w.diff || g.added != w.add || g.removed != w.del {
+				t.Fatalf("round %d: got %+v want %+v", round, g, w)
+			}
+			for limit := 0; limit < len(g.diff); limit += 7 {
+				c := cutPatch(g.diff, limit)
+				if c == "" {
+					continue
+				}
+				if again := splitPatch(c); len(again) != 1 || again[0].path != w.path {
+					t.Fatalf("cut at %d reads as %+v\n%s", limit, again, c)
+				}
+			}
+		}
+	}
+}
+
+// A whole new file is one patch of as many lines, and the bot's final message
+// waits for the split: it allocates for the file, not for the file once a line.
+func TestSplitPatchOfAHugeFileIsLinear(t *testing.T) {
+	d := "--- /dev/null\n+++ b/a.json\n@@ -0,0 +1,10000 @@\n" + strings.Repeat("+  \"key\": \"value\",\n", 10000)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	got := splitPatch(d)
+	runtime.ReadMemStats(&after)
+	if len(got) != 1 || got[0].added != 10000 || got[0].diff != d {
+		t.Fatalf("split into %d files", len(got))
+	}
+	if took := after.TotalAlloc - before.TotalAlloc; took > uint64(100*len(d)) {
+		t.Errorf("splitting %d bytes allocated %d", len(d), took)
 	}
 }

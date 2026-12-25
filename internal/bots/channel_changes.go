@@ -133,6 +133,7 @@ func splitPatch(diff string) []patch {
 	lines := strings.SplitAfter(diff, "\n")
 	var out []patch
 	oldLeft, newLeft, inHunk := 0, 0, false
+	start, end := 0, 0
 	for i, line := range lines {
 		if line == "" {
 			continue
@@ -144,16 +145,18 @@ func splitPatch(diff string) []patch {
 			if header {
 				p.path = patchPath(line[4:], lines[i+1][4:])
 			}
-			out, inHunk = append(out, p), false
+			out, inHunk, start = append(out, p), false, end
 		}
 		p := &out[len(out)-1]
-		p.diff += line
-		if h := hunkHead.FindStringSubmatch(line); h != nil && !counted {
-			oldLeft, newLeft, inHunk = hunkCount(h[2]), hunkCount(h[4]), true
-			continue
-		}
+		// sliced out of diff: appending line by line copies the file once a line
+		end += len(line)
+		p.diff = diff[start:end]
 		if strings.HasPrefix(line, "@@") {
 			inHunk = true
+			if h := hunkHead.FindStringSubmatch(line); h != nil && !counted {
+				oldLeft, newLeft = hunkCount(h[2]), hunkCount(h[4])
+				continue
+			}
 		}
 		if !inHunk {
 			continue
