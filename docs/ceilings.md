@@ -3269,7 +3269,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   control that lays its own focus out gets none.
 - **An error toast with no ID of its own is the same failure when its title is** (`native/ui/toast.go`,
   `failure`): two actions that fail under one generic title would replace each other, so a call site whose title
-  does not name what failed gives the toast an `ID`, as `bots.failed` does with the backend's words.
+  does not name what failed gives the toast an `ID`, as `bots.failed` and `chat.view.failed` do with the backend's
+  words.
 - **A new shortcut on the session has to choose under a full screen** (`native/cmd/lich-native/hotkeys_dispatch.go`,
   `unseenHotkeys`): one that acts on the session where it stands is listed there, or it acts on what nobody sees;
   one that leads to a session calls `leaveFullScreen`. Nothing fails when it does neither.

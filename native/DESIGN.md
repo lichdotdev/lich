@@ -1960,9 +1960,10 @@ system's, is cut under it (`floatingBoxes`), as under the sidebar's and the dock
 **An error stays until it is closed** when what the person asked for did not happen, or when it leaves them something
 to do: a push that failed, a branch that was not checked out. It carries a × (`SizeIconXS`, ghost, muted) at its top right,
 level with the title, unless one of its buttons already dismisses it. It goes by itself only once its cause is solved.
-The same failure again updates the toast that is up (one `ID` per action and target, the title where a toast has
-none) and never stacks a second. An
-error lich retries by itself still runs out, and the other kinds of toast keep the time their caller gives them.
+The same failure again updates the toast that is up and never stacks a second: a toast with no `ID` is matched by its
+title, and one whose title does not name what failed takes an `ID` with the reason in it, so that two different
+failures both stay. An error lich retries by itself still runs out, and the other kinds of toast keep the time their
+caller gives them.
 
 **A toast saying a channel's member needs you** is not raised over that member's wait row: while the row is on
 screen, nothing covers it and the window has the focus, the toast goes.
