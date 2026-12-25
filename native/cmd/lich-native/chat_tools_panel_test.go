@@ -154,16 +154,40 @@ func TestARefusedChangeLeavesTheSwitch(t *testing.T) {
 	}
 }
 
-// With no newer version known, Update is offered nowhere (contract changed: it
-// stood in the unfolded row).
-func TestUpdateIsOfferedOnlyWithAVersionOnOffer(t *testing.T) {
-	list := toolsPlugins
-	list.Plugins = slices.Clone(toolsPlugins.Plugins)
-	list.Plugins[0].Latest = ""
-	r, _ := panelWith(t, chatPluginCommand, api.ChatPlugins.Name, list)
-	r.click(t, r.at(t, "ponytail"))
-	if !r.shows("Uninstall") || r.shows("Update") {
-		t.Errorf("Update is offered with no version known:\n%s", r.drawn())
+// With a newer version known, Update stands on the row; with none it is offered
+// only among the unfolded row's actions, and says when the plugin was already
+// the latest.
+func TestUpdateStandsOnTheRowOnlyWithAVersionKnown(t *testing.T) {
+	for name, c := range map[string]struct {
+		latest string
+		folded bool
+	}{"known": {"1.9.0", true}, "unknown": {"", false}} {
+		t.Run(name, func(t *testing.T) {
+			list := toolsPlugins
+			list.Plugins = slices.Clone(toolsPlugins.Plugins)
+			list.Plugins[0].Latest = c.latest
+			u, r, f, p := toolsFrames(t, chatMCPCommand)
+			f.mu.Lock()
+			f.answers[api.ChatPlugins.Name] = list
+			f.answers[api.ChatPluginAct.Name] = api.ChatPluginActResult{Current: true}
+			f.mu.Unlock()
+			p.tools.open(chatPluginCommand)
+			u.fetchTools(p, "s1")
+			toolsSettle(r)
+			if r.shows("Update") != c.folded {
+				t.Fatalf("Update on the folded row = %v, want %v:\n%s", !c.folded, c.folded, r.drawn())
+			}
+			r.click(t, r.at(t, "ponytail"))
+			if n := r.count("Update"); n != 1 {
+				t.Fatalf("the unfolded row offers Update %d times:\n%s", n, r.drawn())
+			}
+			r.click(t, r.at(t, "Update"))
+			f.waitCall(t, api.ChatPluginAct.Name)
+			toolsSettle(r)
+			if !r.shows("This is already the latest version.") {
+				t.Errorf("it does not say the plugin was the latest:\n%s", r.drawn())
+			}
+		})
 	}
 }
 

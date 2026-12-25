@@ -1213,7 +1213,8 @@ never makes the Latest pill show.
   the end of the last line, or on their own line where they would leave it less than half the card
   (`withButtons`). It does not repeat what the row's line says: an error or a description stands whole under it
   only where the line cut it or it is more than one line (`saidWhole`), the error selectable as a code block at
-  `TextXS`. Update is offered only with a newer version to go to. What removes is `VariantDestructive` and stands
+  `TextXS`. Update stands on the row with a
+  newer version known, and among the unfolded row's actions without one. What removes is `VariantDestructive` and stands
   first. A control in a row never unfolds it.
   A button that leaves once clicked (Trust) stands before the switch, so nothing takes its place under the pointer.
   An add (a rule, a subagent) is a row that unfolds into its fields. Escape folds an unfolded row, then shuts the

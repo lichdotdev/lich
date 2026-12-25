@@ -67,11 +67,8 @@ func (u *window) pluginItem(p *chatPane, id string, l api.ChatPluginList, pl api
 		switch {
 		case a.action == api.PluginEnable || a.action == api.PluginDisable:
 			// the switch's
-		case a.action == api.PluginUpdate:
-			// only with a newer version to go to
-			if pl.Latest != "" {
-				it.buttons = append(it.buttons, b)
-			}
+		case a.action == api.PluginUpdate && pl.Latest != "":
+			it.buttons = append(it.buttons, b)
 		case a.removes():
 			it.extra = slices.Insert(it.extra, 0, b)
 		default:

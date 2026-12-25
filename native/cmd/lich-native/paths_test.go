@@ -33,3 +33,12 @@ func TestAServersPathShowsAsItsOwn(t *testing.T) {
 		t.Errorf("shortPath = %q", got)
 	}
 }
+
+// root's home reads as "~", a folder that only starts with its name does not.
+func TestOnlyRootsOwnHomeReadsShort(t *testing.T) {
+	for path, want := range map[string]string{"/root": "~", "/root/x": "~/x", "/root-data": "/root-data", "/root-data/x": "/root-data/x"} {
+		if got := displayPath(path); got != want {
+			t.Errorf("displayPath(%q) = %q, want %q", path, got, want)
+		}
+	}
+}
