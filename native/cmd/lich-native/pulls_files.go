@@ -306,7 +306,7 @@ func (v *pullView) treeLayout(gtx C, th *ui.Theme) D {
 		for path, c := range files.cards {
 			stats[path] = filetree.Delta{Added: c.patch.Added, Deleted: c.patch.Deleted}
 		}
-		t.rows.Stats = filetree.WithDirStats(t.rows.Tree, stats)
+		t.rows.Stats, t.rows.NonZero = filetree.WithDirStats(t.rows.Tree, stats), true
 	}
 	for _, node := range t.rows.Clicked(gtx) {
 		if node.Dir {

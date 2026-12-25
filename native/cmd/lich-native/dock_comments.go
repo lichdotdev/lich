@@ -63,6 +63,8 @@ type reviewComment struct {
 type commentStore struct {
 	byTarget map[string][]reviewComment
 	next     int
+	// rev moves with every change, for a body that replays while nothing does.
+	rev int
 	// editing is the comment the window's commentEditDialog is open on.
 	editing commentRef
 }
@@ -83,6 +85,7 @@ func (s *commentStore) add(target, path, lines, text string) {
 		s.byTarget = map[string][]reviewComment{}
 	}
 	s.next++
+	s.rev++
 	s.byTarget[target] = append(s.byTarget[target], reviewComment{id: s.next, path: path, lines: lines, txt: text})
 }
 
@@ -90,11 +93,13 @@ func (s *commentStore) add(target, path, lines, text string) {
 func (s *commentStore) addNote(target, text string) { s.add(target, "", "", text) }
 
 func (s *commentStore) remove(target string, id int) {
+	s.rev++
 	s.byTarget[target] = slices.DeleteFunc(s.byTarget[target], func(c reviewComment) bool { return c.id == id })
 }
 
 // edit rewords a comment in place, keeping where it points.
 func (s *commentStore) edit(target string, id int, text string) {
+	s.rev++
 	for i, c := range s.byTarget[target] {
 		if c.id == id {
 			s.byTarget[target][i].txt = strings.TrimSpace(text)
@@ -102,7 +107,10 @@ func (s *commentStore) edit(target string, id int, text string) {
 	}
 }
 
-func (s *commentStore) clear(target string) { delete(s.byTarget, target) }
+func (s *commentStore) clear(target string) {
+	s.rev++
+	delete(s.byTarget, target)
+}
 
 // move hands from's batch to to, after what to already holds: a pull
 // request's comments, kept under its page while no checkout held its branch,
@@ -112,6 +120,7 @@ func (s *commentStore) move(from, to string) {
 	if !ok {
 		return
 	}
+	s.rev++
 	s.byTarget[to] = append(s.byTarget[to], moved...)
 	delete(s.byTarget, from)
 	if s.editing.target == from {
@@ -192,8 +201,11 @@ func (c *commentComposer) holdsKeys(gtx C) bool {
 }
 
 // at is the new-file line the box sits under: the selection's last.
-func (c *commentComposer) at() int {
-	last := c.lines[strings.LastIndexByte(c.lines, '-')+1:]
+func (c *commentComposer) at() int { return lineEnd(c.lines) }
+
+// lineEnd is the last line of "19" or "12-30".
+func lineEnd(lines string) int {
+	last := lines[strings.LastIndexByte(lines, '-')+1:]
 	n := 0
 	fmt.Sscan(last, &n)
 	return n
@@ -262,38 +274,18 @@ func (c *commentComposer) words() (action, prompt, keys string) {
 	return i18n.T("diff.reviewSlots.addToBatch"), i18n.T("diff.reviewSlots.sessionPlaceholder"), "↵"
 }
 
-// write draws the box as everything on the Pulls screen is written in.
+// write draws the box as everything on the Pulls screen is written in, the
+// line under it saying where the comment goes: the two boxes look alike and
+// only one reaches GitHub.
 func (c *commentComposer) write(gtx C, th *ui.Theme, store *commentStore, target string) D {
 	if !c.ready(gtx, store, target) {
 		return D{}
 	}
 	action, prompt, keys := c.words()
-	return inlineCard(gtx, th, writeBox{editor: &c.editor, placeholder: prompt, action: action, keys: keys, send: &c.add, cancel: &c.cancel, plain: true}.layout)
+	return inlineCard(gtx, th, writeBox{editor: &c.editor, placeholder: prompt, note: c.heading(), action: action, keys: keys, send: &c.add, cancel: &c.cancel, plain: true}.layout)
 }
 
-// layout draws the box while open; it is zero-sized when closed.
-func (c *commentComposer) layout(gtx C, th *ui.Theme, store *commentStore, target string) D {
-	if !c.ready(gtx, store, target) {
-		return D{}
-	}
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	on := th.On(th.Card)
-	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Card, ui.RadiusLG) },
-		func(gtx C) D {
-			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(on.Text(ui.TextXS, c.heading()).Mono().Muted().Layout),
-					ui.VGap(1.5),
-					layout.Rigid(c.box(on)),
-				)
-			})
-		},
-	)
-}
-
-// heading is ReviewSlots' line over the box, which says where the comment is
-// going: the two boxes look alike and only one reaches GitHub.
+// heading is the box's note: the lines and where they are going.
 func (c *commentComposer) heading() string {
 	if c.review {
 		return i18n.T("diff.reviewSlots.onPullRequest", i18n.Args{"lines": c.lines})
@@ -301,7 +293,8 @@ func (c *commentComposer) heading() string {
 	return i18n.T("diff.reviewSlots.forSession", i18n.Args{"lines": c.lines})
 }
 
-// box is CommentBox: the field (max-h-64), then Add and Cancel.
+// box is the field (max-h-64), then Add and Cancel, as the Code editor's strip
+// holds it.
 func (c *commentComposer) box(th *ui.Theme) layout.Widget {
 	return func(gtx C) D {
 		label, prompt, keys := c.words()
@@ -359,7 +352,8 @@ const batchNoteMax = unit.Dp(128)
 // batchHoverInk is how much of the foreground stands in for Muted on the bar.
 const batchHoverInk = 0.2
 
-// The bar's inset from the panel's edges and its own padding.
+// The bar's inset from the panel's edges and from what stands over it, and its
+// own padding.
 var (
 	batchInset = ui.Space(2)
 	batchPadX  = ui.Space(2)
@@ -378,11 +372,11 @@ func (b *commentBatch) layout(gtx C, th *ui.Theme, store *commentStore, target s
 		return D{}
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	ground := th.Over(th.Accent)
+	ground := th.Card
 	on := th.On(ground)
-	// The theme's Muted, a ghost button's hover, can be Accent itself.
+	// The theme's Muted, a ghost button's hover, can be Card itself.
 	on.Muted = th.Over(ui.Alpha(th.Foreground, batchHoverInk))
-	return layout.Inset{Left: batchInset, Right: batchInset, Bottom: batchInset}.Layout(gtx, func(gtx C) D {
+	return layout.UniformInset(batchInset).Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusLG) },
 			func(gtx C) D {
@@ -547,7 +541,8 @@ func (b *commentBatch) row(gtx C, th *ui.Theme, c reviewComment) D {
 // noteField is the note box, a line tall until it is written in; Enter adds
 // the note to the batch, Shift+Enter is a new line.
 func (b *commentBatch) noteField(th *ui.Theme) layout.Widget {
-	on := th.On(th.Card)
+	// A well, the bar itself being the card.
+	on := th.On(th.Background)
 	return func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },

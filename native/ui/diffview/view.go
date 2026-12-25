@@ -28,6 +28,8 @@ type Options struct {
 	Revert   func(godemirror.Chunk)
 	Gutter   godemirror.UnifiedGutter
 	RevertAt godemirror.RevertPlacement
+	// Signs and Conflicts are godemirror.DiffOptions'.
+	Signs, Conflicts bool
 }
 
 // View is one diff. The embedded editor answers selection and fills a gap's
@@ -52,6 +54,8 @@ func New(family string, size unit.Sp, opts Options) (*View, error) {
 		RevertWidget:     revert,
 		UnifiedGutter:    opts.Gutter,
 		RevertPlacement:  opts.RevertAt,
+		Signs:            opts.Signs,
+		Conflicts:        opts.Conflicts,
 	})
 	if err != nil {
 		return nil, err
@@ -67,6 +71,8 @@ type Frame struct {
 	Split bool
 	// Wrap breaks long lines; Height then comes from View.Height.
 	Wrap bool
+	// LineHeight is how tall a row is, the font's own when zero.
+	LineHeight unit.Sp
 	// Height is the diff's rows in pixels; Blocks' room is added to it.
 	Height int
 	Blocks *Blocks
@@ -96,5 +102,6 @@ func (v *View) set(f Frame) {
 	v.buttons.theme = f.Theme
 	v.SetTheme(codeview.OnSurface(f.Theme, f.Code))
 	v.Split, v.Wrap, v.Nested = f.Split, f.Wrap, true
+	v.LineHeight = f.LineHeight
 	v.SetPatch(f.Patch)
 }

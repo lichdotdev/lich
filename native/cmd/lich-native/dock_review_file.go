@@ -1,7 +1,10 @@
 package main
 
 import (
+	"cmp"
+	"fmt"
 	"image"
+	"image/color"
 	"log"
 
 	"gioui.org/font"
@@ -9,8 +12,11 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/godemirror"
+
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/lichdiff"
 	"github.com/lichdotdev/lich/native/ui"
@@ -22,10 +28,14 @@ import (
 // rows starts collapsed, so one lockfile does not swamp the panel.
 const largeFileRows = 500
 
+// diffLineHeight is the drawing's row of a diff.
+const diffLineHeight = unit.Sp(20)
+
 var (
 	icChevronDown  = icons.Lucide("chevron-down")
 	icChevronRight = icons.Lucide("chevron-right")
 	icDiscard      = icons.Lucide("undo-2")
+	icComment      = icons.Lucide("message-square")
 )
 
 // fileCard is FileDiff: one file of the diff, collapsible, its editor built
@@ -49,11 +59,12 @@ type fileCard struct {
 	md         *markdownPreview
 	previewing bool
 	viewFail   bool
-	// reverts is whether view was built with its revert buttons.
-	reverts      bool
-	afford       *diffview.Buttons
-	blocks       diffview.Blocks
-	headerHeight int
+	// reverts and conflicts are what view was built with: its revert buttons
+	// and a conflict's colors.
+	reverts, conflicts bool
+	afford             *diffview.Buttons
+	blocks             diffview.Blocks
+	headerHeight       int
 	// wrapped is the diff's measured height and what it was measured for:
 	// wrapped lines are counted by measuring every one, so not every frame.
 	wrapped wrappedHeight
@@ -146,18 +157,17 @@ func (c *fileCard) layout(gtx C, p *reviewPanel) D {
 		}
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return c.header(gtx, p) }),
-		layout.Rigid(func(gtx C) D {
-			switch {
-			case !c.open:
-				return D{}
-			case p.pr != nil:
-				return codeWell(gtx, p.th, func(gtx C, _ *ui.Theme) D { return c.body(gtx, p) })
-			}
-			return c.body(gtx, p)
-		}),
-	)
+	return codeWell(gtx, p.th, func(gtx C, _ *ui.Theme) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return c.header(gtx, p) }),
+			layout.Rigid(func(gtx C) D {
+				if !c.open {
+					return D{}
+				}
+				return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return c.body(gtx, p) })
+			}),
+		)
+	})
 }
 
 // codeWell is w in a well: th's Background with rounded corners and no edge,
@@ -173,17 +183,25 @@ func codeWell(gtx C, th *ui.Theme, w func(gtx C, th *ui.Theme) D) D {
 	return dims
 }
 
-// header is the sticky row (bg-sidebar px-2 py-1 text-xs gap-2); on the Pulls
-// screen it is on the screen's own surface, over the island of its code.
+// header is the file's name on top of its well. It is drawn again over the
+// list once scrolled past, so it fills what its round corners leave with the
+// island, or the lines behind would show there.
 func (c *fileCard) header(gtx C, p *reviewPanel) D {
-	on := p.th.On(p.th.Sidebar)
+	on := p.th
 	c.over.read(gtx)
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	ground := rowGround(on, false, c.over.over)
 	dims := layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, on.Surface, 0) },
 		func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-				return c.headerRow(gtx, on, p)
+			size := gtx.Constraints.Min
+			paint.FillShape(gtx.Ops, on.Sidebar, clip.Rect{Max: size}.Op())
+			r := gtx.Dp(ui.RadiusLG)
+			paint.FillShape(gtx.Ops, ground, clip.RRect{Rect: image.Rectangle{Max: size}, NW: r, NE: r}.Op(gtx.Ops))
+			return D{Size: size}
+		},
+		func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(3), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}.Layout(gtx, func(gtx C) D {
+				return c.headerRow(gtx, on.On(ground), p)
 			})
 		},
 	)
@@ -208,7 +226,9 @@ func (c *fileCard) headerRow(gtx C, th *ui.Theme, p *reviewPanel) D {
 			if c.onlyWhitespace() {
 				return th.Text(ui.TextXS, i18n.T("diff.fileDiff.whitespaceOnly")).Muted().Layout(gtx)
 			}
-			return th.DiffStat(c.patch.Added, c.patch.Deleted).Layout(gtx)
+			stat := th.DiffStat(c.patch.Added, c.patch.Deleted)
+			stat.NonZero = true
+			return stat.Layout(gtx)
 		}))
 	}
 	if c.previewsMarkdown() {
@@ -249,13 +269,28 @@ func (c *fileCard) hoverActions(th *ui.Theme, p *reviewPanel, conflicted bool) [
 // in a pull request whether the file changed since the review.
 func (c *fileCard) title(gtx C, th *ui.Theme, changed bool) D {
 	dir, _ := splitPath(c.git.path)
+	word, tone := gitChangeLook(th, c.state())
+	if c.panel != nil && c.panel.conflicted(c.git.path) {
+		word = ""
+	}
 	return layout.Inset{Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(c.name(th),
 			ui.Gap(2),
-			// Its own width, not the slot's, so the label sits right after the path.
+			// Their own width, not the slot's, so the words sit right after the path.
 			layout.Flexed(1, func(gtx C) D {
 				gtx.Constraints.Min.X = 0
-				return th.Text(ui.TextXS, dir).Muted().Truncated().Layout(gtx)
+				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+					layout.Flexed(1, func(gtx C) D {
+						gtx.Constraints.Min.X = 0
+						return th.Text(ui.TextXS, dir).Muted().Truncated().Layout(gtx)
+					}),
+					layout.Rigid(func(gtx C) D {
+						if word == "" {
+							return D{}
+						}
+						return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, word).In(th.Ink(tone)).Layout)
+					}),
+				)
 			}),
 			layout.Rigid(func(gtx C) D {
 				if !changed {
@@ -283,12 +318,25 @@ func (c *fileCard) name(th *ui.Theme) []layout.FlexChild {
 		ui.Gap(2),
 		layout.Rigid(th.FileIcon(c.git.path, reviewFileIcon).Layout),
 		ui.Gap(2),
-		layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, base).Weight(font.Medium).Truncated().Layout(gtx) }),
+		layout.Rigid(func(gtx C) D { return th.Text(ui.TextXS, base).Weight(font.SemiBold).Truncated().Layout(gtx) }),
 	}
 }
 
 // reviewFileIcon is the icon's side in a file's header.
-var reviewFileIcon = ui.Space(4)
+var reviewFileIcon = ui.Space(3.5)
+
+// state is the file's change as the list beside the diff names it.
+func (c *fileCard) state() string {
+	switch c.git.status {
+	case statusAdded:
+		return api.FileUntracked
+	case statusDeleted:
+		return api.FileDeleted
+	case statusRenamed:
+		return api.FileRenamed
+	}
+	return api.FileModified
+}
 
 // body is what opening the file reveals: the binary line, the Markdown
 // preview, the whitespace line, or the diff with its right-click menu.
@@ -306,10 +354,8 @@ func (c *fileCard) body(gtx C, p *reviewPanel) D {
 	if view == nil {
 		return th.BodyLine(i18n.T("diff.fileDiff.readFailed", i18n.Args{"path": c.git.path})).Layout(gtx)
 	}
-	return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
-		return th.ContextMenuLazy(p.root, &c.menu, func() []ui.MenuEntry { return c.menuEntries(p) }).Layout(gtx, func(gtx C) D {
-			return c.diff(gtx, p, view)
-		})
+	return th.ContextMenuLazy(p.root, &c.menu, func() []ui.MenuEntry { return c.menuEntries(p) }).Layout(gtx, func(gtx C) D {
+		return c.diff(gtx, p, view)
 	})
 }
 
@@ -323,13 +369,14 @@ var reviewDiffLabels = diffview.Labels{
 // open under them, so the panel scrolls and the editor never does.
 func (c *fileCard) diff(gtx C, p *reviewPanel, view *diffview.View) D {
 	f := diffview.Frame{
-		Theme:  p.th,
-		Code:   p.code,
-		Patch:  c.patch,
-		Split:  p.splitShown(gtx),
-		Wrap:   true,
-		Blocks: &c.blocks,
-		Items:  c.cardBlocks(p),
+		Theme:      p.th,
+		Code:       changesCode(p.th, p.code),
+		Patch:      c.patch,
+		Split:      p.splitShown(gtx),
+		Wrap:       true,
+		LineHeight: diffLineHeight,
+		Blocks:     &c.blocks,
+		Items:      c.cardBlocks(p),
 	}
 	f.Height = c.wrappedHeight(gtx, p, view, f)
 	dims, changed, err := view.Layout(gtx, f)
@@ -341,6 +388,18 @@ func (c *fileCard) diff(gtx C, p *reviewPanel, view *diffview.View) D {
 		p.invalidate()
 	}
 	return dims
+}
+
+// changesCode colors a changed row in one color, its number included, and a
+// conflict's in the window's amber.
+func changesCode(th *ui.Theme, code godemirror.Theme) godemirror.Theme {
+	code.Diff.Conflict.Background = th.ConflictFill(ui.ConflictShare)
+	code.Diff.Conflict.Accent = th.Ink(th.ToneWait)
+	for _, c := range []*godemirror.ChangeColors{&code.Diff.Added, &code.Diff.Deleted, &code.Diff.Conflict} {
+		c.Accent = cmp.Or(c.Accent, c.Strip)
+		c.Strip, c.HoverBackground, c.GutterBackground = color.NRGBA{}, color.NRGBA{}, c.Background
+	}
+	return code
 }
 
 // wrappedHeight is what a wrapped diff's height is measured for: the
@@ -359,6 +418,7 @@ func (c *fileCard) wrappedHeight(gtx C, p *reviewPanel, view *diffview.View, f d
 	if key.height = c.wrapped.height; key == c.wrapped {
 		return key.height
 	}
+	f.LineHeight = diffLineHeight
 	h, err := view.Height(gtx, f, key.width)
 	if err != nil {
 		log.Printf("review %s: %v", c.git.path, err)
@@ -375,7 +435,8 @@ func (c *fileCard) wrappedHeight(gtx C, p *reviewPanel, view *diffview.View, f d
 // cannot reach; Discard still reverts the pair.
 func (c *fileCard) ensureView(p *reviewPanel) *diffview.View {
 	reverts := c.git.status != statusRenamed && p.reverts(c.git.path)
-	if c.view != nil && c.reverts != reverts {
+	conflicts := p.conflicted(c.git.path)
+	if c.view != nil && (c.reverts != reverts || c.conflicts != conflicts) {
 		c.view, c.gen, c.filled = nil, c.gen+1, map[int]int{}
 	}
 	if c.view != nil || c.viewFail {
@@ -384,11 +445,12 @@ func (c *fileCard) ensureView(p *reviewPanel) *diffview.View {
 	opts := diffview.Options{Buttons: c.afford,
 		Expand:   func(g godemirror.Gap) { p.expand(c, c.gen, g) },
 		Gutter:   godemirror.OneColumnGutter,
-		RevertAt: godemirror.RevertInGutter}
+		RevertAt: godemirror.RevertInGutter,
+		Signs:    true, Conflicts: conflicts}
 	if reverts {
 		opts.Revert = func(ch godemirror.Chunk) { p.revert(c.git.path, lichdiff.RevertLines(ch)) }
 	}
-	c.reverts = reverts
+	c.reverts, c.conflicts = reverts, conflicts
 	view, err := diffview.New(p.family, p.size, opts)
 	if err != nil {
 		c.viewFail = true
@@ -400,7 +462,7 @@ func (c *fileCard) ensureView(p *reviewPanel) *diffview.View {
 }
 
 // composerSlot is the padding of the gap the composer opens in.
-var composerSlot = layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(1.5), Bottom: ui.Space(1.5)}
+var composerSlot = layout.UniformInset(ui.Space(2))
 
 // composerBlock is the composer as the view lays it out.
 func (c *fileCard) composerBlock(gtx C) D {
@@ -409,25 +471,51 @@ func (c *fileCard) composerBlock(gtx C) D {
 		c.composer.toReview = p.pr.toReview
 	}
 	return p.spot(gtx, tourReviewComposer, func(gtx C) D {
-		if p.pr != nil {
-			return c.composer.write(gtx, p.th, p.comments, p.target)
-		}
-		return composerSlot.Layout(gtx, func(gtx C) D { return c.composer.layout(gtx, p.th, p.comments, p.target) })
+		return c.composer.write(gtx, p.th, p.comments, p.target)
 	})
 }
 
 // cardBlocks are what hangs under the card's lines: the composer while it is
-// open, and on the Pulls screen the review threads and pending comments.
+// open, then on Changes the comments not yet sent, and on the Pulls screen the
+// review threads and pending comments.
 func (c *fileCard) cardBlocks(p *reviewPanel) []diffview.Block {
 	var out []diffview.Block
 	if c.composer.isOpen() {
 		at := godemirror.LineRef{Side: godemirror.NewSide, Line: c.composer.at()}
 		out = append(out, diffview.Block{Key: "composer", At: at, Widget: c.composerBlock})
 	}
+	if p.pr == nil && p.comments != nil {
+		for _, m := range p.comments.list(p.target) {
+			if m.path != c.git.path {
+				continue
+			}
+			at := godemirror.LineRef{Side: godemirror.NewSide, Line: lineEnd(m.lines)}
+			// The text is in the key: an edit changes the block's height.
+			out = append(out, diffview.Block{Key: fmt.Sprint("comment:", m.id, ":", m.txt), At: at, Widget: c.unsentBlock(m.txt)})
+		}
+	}
 	if p.pr != nil && p.pr.blocks != nil {
 		out = append(out, p.pr.blocks(c.git.path)...)
 	}
 	return out
+}
+
+// unsentBlock is a comment under its line until the batch is sent.
+func (c *fileCard) unsentBlock(text string) layout.Widget {
+	return func(gtx C) D {
+		return inlineCard(gtx, c.panel.th, func(gtx C, th *ui.Theme) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return icComment.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+					ui.Gap(2),
+					layout.Flexed(1, th.Text(ui.TextXS, text).Layout),
+					ui.Gap(2),
+					layout.Rigid(th.Text(ui.TextXS, i18n.T("diff.reviewSlots.notSent")).Muted().Layout),
+				)
+			})
+		})
+	}
 }
 
 // menuEntries is InjectMenu over the selection as it stands.

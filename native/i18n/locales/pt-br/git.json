@@ -158,12 +158,16 @@
     "readPart": "Leu as primeiras {read} linhas de {total}",
     "writeFailed": "Não foi possível escrever a mensagem: {error}",
     "readFailed": "Não foi possível ler as mudanças: {error}",
-    "all": "Todos",
-    "allFiles": "Marcar todos os arquivos",
+    "allFiles": "Todos os arquivos",
     "commitFiles": {
       "one": "Commitar {count} arquivo",
       "other": "Commitar {count} arquivos"
-    }
+    },
+    "newFile": "Novo",
+    "deletedFile": "Excluído",
+    "renamedFile": "Renomeado",
+    "files": "Arquivos",
+    "fileOf": "{n} de {total}"
   },
   "sync": {
     "publish": "Publicar",

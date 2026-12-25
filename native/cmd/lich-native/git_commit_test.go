@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"image"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"gioui.org/f32"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -24,8 +26,12 @@ import (
 // gitWorkBackend is a repository with two uncommitted files, a.go in the
 // index and b.go not, that records the writes the panel asks for.
 type gitWorkBackend struct {
-	mu    sync.Mutex
-	calls map[string][]json.RawMessage
+	// diff is what DiffText answers, one changed line of a.go when empty.
+	diff string
+	// otherDiff is what it answers for /other instead, when set.
+	otherDiff string
+	mu        sync.Mutex
+	calls     map[string][]json.RawMessage
 }
 
 // gitHeadMessage is the message of the HEAD commit the fake answers with,
@@ -60,7 +66,11 @@ func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
 		case "project.GitCreateCommit":
 			out = "bbbbbbbbbbbb"
 		case "project.DiffText":
-			out = "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-x\n+y\n"
+			if b.otherDiff != "" && strings.Contains(string(body), `"/other"`) {
+				out = b.otherDiff
+				break
+			}
+			out = cmp.Or(b.diff, "diff --git a/a.go b/a.go\n--- a/a.go\n+++ b/a.go\n@@ -1 +1 @@\n-x\n+y\n")
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	}))
@@ -144,11 +154,17 @@ func gitLeftGlyph(t *testing.T, r *frameRig, name string) f32.Point {
 	return f32.Point{}
 }
 
-// The box left of a file's name.
+// The box left of a file's icon and name.
 func gitBoxOf(t *testing.T, r *frameRig, name string) f32.Point {
 	t.Helper()
+	// The box's middle from the name: its half, the icon and two gaps.
+	return gitBoxLeftOf(t, r, name, ui.Space(2)+gitFileIconSide+2*ui.Space(2))
+}
+
+func gitBoxLeftOf(t *testing.T, r *frameRig, name string, back unit.Dp) f32.Point {
+	t.Helper()
 	p := gitLeftGlyph(t, r, name)
-	b, ok := r.smallestClickAt(image.Pt(int(p.X)-int(ui.Space(4)), int(p.Y)+4))
+	b, ok := r.smallestClickAt(image.Pt(int(p.X)-int(back), int(p.Y)+4))
 	if !ok {
 		t.Fatalf("no box beside %q:\n%s", name, r.drawn())
 	}
@@ -249,10 +265,10 @@ func TestCheckingEveryFileLeavesConflictsOut(t *testing.T) {
 	}
 }
 
-func TestTheBoxUnderTheMessageChecksEveryFile(t *testing.T) {
+func TestTheFirstRowChecksEveryFile(t *testing.T) {
 	b := &gitWorkBackend{}
 	r, _ := gitWorkRig(t, b, nil)
-	r.queueClick(gitBoxOf(t, r, "All"))
+	r.queueClick(gitBoxLeftOf(t, r, "All files", ui.Space(4)))
 	r.frame()
 	var got api.GitFilesOptions
 	b.asked(t, "project.GitStage", &got)
@@ -265,7 +281,9 @@ func TestTheBoxUnderTheMessageChecksEveryFile(t *testing.T) {
 type fakeReview struct{ revealed string }
 
 func (f *fakeReview) layoutBody(C, *ui.Theme, dockInput) error { return nil }
+func (f *fakeReview) layoutStrip(C, *ui.Theme, dockInput) D    { return D{} }
 func (f *fakeReview) layoutActions(C, *ui.Theme) D             { return D{} }
+func (f *fakeReview) reading() (int, int)                      { return 1, 1 }
 func (f *fakeReview) reveal(path string)                       { f.revealed = path }
 func (f *fakeReview) hidden()                                  {}
 func (f *fakeReview) holdsKeys(C) bool                         { return false }
@@ -323,5 +341,26 @@ func TestTheRootFolderIsNamedUnderEitherSeparator(t *testing.T) {
 	r.waitFor(t, "a.go")
 	if !r.shows("repo") {
 		t.Fatalf("the root's files stand under no folder name:\n%s", r.drawn())
+	}
+}
+
+func TestAFolderHoldingAConflictGoesUpWhole(t *testing.T) {
+	files := []backend.GitChange{{Path: "CHANGELOG.md"}, {Path: "cmd/a.go"}, {Path: "cmd/b.go", State: api.FileConflict}, {Path: "docs/c.md"}}
+	diff := []string{"CHANGELOG.md", "cmd/a.go", "cmd/b.go", "docs/c.md"}
+	conflictsFirst(diff, []string{"cmd/b.go"})
+	var list, folders []string
+	for _, r := range gitChangeRows(files) {
+		if r.file >= 0 {
+			list = append(list, files[r.file].Path)
+			continue
+		}
+		folders = append(folders, r.folder)
+	}
+	want := []string{"cmd/b.go", "cmd/a.go", "CHANGELOG.md", "docs/c.md"}
+	if !slices.Equal(list, want) || !slices.Equal(diff, want) {
+		t.Errorf("list %q, diff %q, want both %q", list, diff, want)
+	}
+	if said := []string{"cmd", "", "docs"}; !slices.Equal(folders, said) {
+		t.Errorf("folders %q, want each once: %q", folders, said)
 	}
 }
