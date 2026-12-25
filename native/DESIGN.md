@@ -351,8 +351,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **A picker** is a ghost chip, `RadiusMD`, its value in `TextXS` and a chevron (the composer's model and mode
   chips). Its menu opens below the chip, clear of it, never over it.
 - **An alert dot** on a rail icon or a tab says something there needs the person: `Destructive` for a failure,
-  `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color. On the rail it has no ring and
-  stands 4 from its button's top and right, clear of the glyph.
+  `ToneWait` for an update or a wait, 8px with a 2px ring in the ground's color. On the rail it is 6px with no ring,
+  its centre 8 right of and 8 above the glyph's, clear of it.
 - **Toasts stand over the composer**, in the stage's column, on a floating panel. Their buttons stand on a row under the
   text, taking another row when one is full.
 

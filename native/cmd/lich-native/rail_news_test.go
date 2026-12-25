@@ -138,3 +138,27 @@ func TestUnderALayoutOnlyWhatIsOffItIsNews(t *testing.T) {
 		})
 	}
 }
+
+// The alert dot is 6 across, its centre 8 right of and 8 above the glyph's, so
+// it stands clear of it.
+func TestTheRailsDotStandsOffTheGlyph(t *testing.T) {
+	a := newArrangeRig(480, topbarFrame{botsWait: true})
+	a.ground = a.theme.Canvas
+	a.frame()
+	spot := a.spot(t, railBots)
+	centre := image.Pt(int(spot.X), int(spot.Y))
+	img, want := renderRig(t, a.frameRig), a.theme.On(a.theme.Canvas).ToneWait
+	var box image.Rectangle
+	for y := centre.Y - int(ui.RowHeight)/2; y < centre.Y+int(ui.RowHeight)/2; y++ {
+		for x := centre.X - int(appRailButtonW)/2; x < centre.X+int(appRailButtonW)/2; x++ {
+			if c := img.RGBAAt(x, y); c.R == want.R && c.G == want.G && c.B == want.B {
+				box = box.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	// the solid pixels of a round dot reach its box on every side
+	mid := box.Min.Add(box.Max).Div(2).Sub(centre)
+	if box.Dx() > 6 || box.Dy() > 6 || box.Dx() < 4 || mid != image.Pt(8, -8) {
+		t.Errorf("the dot is %v at %v from the glyph's centre, want 6 across at (8,-8)", box.Size(), mid)
+	}
+}
