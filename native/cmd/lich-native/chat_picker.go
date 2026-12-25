@@ -5,12 +5,11 @@ import (
 	"runtime"
 	"strings"
 
+	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -29,12 +28,6 @@ var (
 	pickerChrome = unit.Dp(9)
 	// pickerMaxH is the tallest the panel grows: past it the models scroll.
 	pickerMaxH = unit.Dp(420)
-	// pickerBarW, pickerBarGap and pickerBarStep draw the signal glyph of an
-	// effort: bars two wide, one apart, each three taller than the one before.
-	pickerBarW    unit.Dp = 2
-	pickerBarGap  unit.Dp = 1
-	pickerBarBase unit.Dp = 2
-	pickerBarStep unit.Dp = 3
 )
 
 const (
@@ -42,9 +35,6 @@ const (
 	pickerRows = 6
 	// pickerKeys is how many models answer to Ctrl+1, Ctrl+2...
 	pickerKeys = 4
-	// pickerBars is the bars of the signal glyph, however many levels the
-	// provider offers.
-	pickerBars = 5
 )
 
 // modelPicker is one chat's model and effort panel, kept across frames.
@@ -81,15 +71,6 @@ func pickerVisible(choices []backend.ChatChoice, term string, expanded bool) (ro
 		return rows[:pickerRows], true
 	}
 	return rows, false
-}
-
-// pickerLit is how many of pickerBars the effort at position i of n lights: one
-// for the first, all for the last, the rest between.
-func pickerLit(i, n int) int {
-	if n <= 1 {
-		return pickerBars
-	}
-	return 1 + i*(pickerBars-1)/(n-1)
 }
 
 // pickerDefault is whether to mark a model "Default": the one the provider
@@ -162,7 +143,7 @@ func (u *window) modelPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D 
 	}
 	if hasEffort {
 		pick := func(id string) { u.setChatOption(sv.ID, effort.ID, id) }
-		columns = append(columns, pickerColumn{pickerEffortW, func(gtx C) D { return effortColumn(gtx, th, pk, effort, model, pick) }})
+		columns = append(columns, pickerColumn{pickerEffortW, func(gtx C) D { return effortColumn(gtx, th, pk, effort, pick) }})
 	}
 	return pickerColumns(gtx, columns)
 }
@@ -254,10 +235,10 @@ func modelColumn(gtx C, th *ui.Theme, pk *modelPicker, name string, model backen
 					row = append(row, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, i18n.T("chat.model.default")).Muted().Layout))
 				}
 				row = append(row, layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }))
-				if pos < pickerKeys {
-					row = append(row, layout.Rigid(th.KeyCap(formatCombo(combo{Mod: true, Key: string(rune('1' + pos))}, isMac)).Layout), ui.Gap(2))
-				}
-				row = append(row, layout.Rigid(pickerCheck(th, current)))
+				// a row past the keys keeps the cap's room, so the checks line up
+				cap := th.KeyCap(formatCombo(combo{Mod: true, Key: string(rune('1' + min(pos, pickerKeys-1)))}, isMac))
+				row = append(row, layout.Rigid(pickerCheck(th, current)), ui.Gap(2),
+					layout.Rigid(func(gtx C) D { return revealed(gtx, pos < pickerKeys, cap.Layout) }))
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 			})
 		})
@@ -284,8 +265,7 @@ func modelColumn(gtx C, th *ui.Theme, pk *modelPicker, name string, model backen
 	// panel's height leaves.
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			// a row of the panel, as tall as the effort's title beside it, so the
-			// two hairlines under them meet
+			// a row of the panel, as tall as the effort's title beside it
 			in := th.Input(&pk.query, i18n.T("chat.model.search", i18n.Args{"provider": name}))
 			in.Bare, in.Height = true, pickerRowH
 			if pk.lead == nil {
@@ -300,10 +280,9 @@ func modelColumn(gtx C, th *ui.Theme, pk *modelPicker, name string, model backen
 	)
 }
 
-// effortColumn is the effort's title, with the model in force beside it, and
-// a row per level under a signal glyph that rises with it; pick takes the one
+// effortColumn is the effort's title and a row per level; pick takes the one
 // chosen, which closes the panel.
-func effortColumn(gtx C, th *ui.Theme, pk *modelPicker, effort, model backend.ChatOption, pick func(id string)) D {
+func effortColumn(gtx C, th *ui.Theme, pk *modelPicker, effort backend.ChatOption, pick func(id string)) D {
 	for len(pk.efforts) < len(effort.Choices) {
 		pk.efforts = append(pk.efforts, ui.Clickable{})
 	}
@@ -313,20 +292,13 @@ func effortColumn(gtx C, th *ui.Theme, pk *modelPicker, effort, model backend.Ch
 			pk.panel.Close()
 		}
 	}
-	current, _ := currentChoice(model)
-	aside := ""
-	if model.Current != "" {
-		aside = choiceLabel(current)
-	}
-	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return pickerHead(gtx, th, optionTitle(effort), aside) }), ui.VGap(1)}
+	children := []layout.FlexChild{layout.Rigid(func(gtx C) D { return pickerHead(gtx, th, optionTitle(effort)) }), ui.VGap(1)}
 	for i, c := range effort.Choices {
 		click := &pk.efforts[i]
-		lit, now := pickerLit(i, len(effort.Choices)), c.ID == effort.Current
+		now := c.ID == effort.Current
 		children = append(children, layout.Rigid(func(gtx C) D {
 			return pickerRow(gtx, th, click, false, func(gtx C, th *ui.Theme) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return pickerBarsGlyph(gtx, th, lit) }),
-					ui.Gap(2),
 					layout.Rigid(th.Text(ui.TextSM, choiceLabel(c)).Layout),
 					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 					layout.Rigid(pickerCheck(th, now)),
@@ -337,17 +309,11 @@ func effortColumn(gtx C, th *ui.Theme, pk *modelPicker, effort, model backend.Ch
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// pickerHead is a column's title as a group label, aside muted at its end.
-func pickerHead(gtx C, th *ui.Theme, title, aside string) D {
+// pickerHead is a column's title as a group label.
+func pickerHead(gtx C, th *ui.Theme, title string) D {
 	gtx.Constraints.Min.Y = gtx.Dp(pickerRowH)
 	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		heading := th.SectionHeading(title)
-		heading.Leading = text2XSLeading
-		row := []layout.FlexChild{layout.Rigid(heading.Layout), layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} })}
-		if aside != "" {
-			row = append(row, layout.Rigid(th.Text(ui.TextXS, aside).Muted().Layout))
-		}
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+		return layout.W.Layout(gtx, th.Text(ui.TextXS, title).Muted().Weight(font.SemiBold).Layout)
 	})
 }
 
@@ -384,23 +350,4 @@ func pickerCheck(th *ui.Theme, on bool) layout.Widget {
 		}
 		return icCheck.Layout(gtx, footerGlyph, th.Foreground)
 	}
-}
-
-// pickerBarsGlyph is the signal glyph of a level: pickerBars bars of rising
-// height, the first lit of them in Foreground and the rest in MutedForeground.
-func pickerBarsGlyph(gtx C, th *ui.Theme, lit int) D {
-	w, gap := gtx.Dp(pickerBarW), gtx.Dp(pickerBarGap)
-	base, step := gtx.Dp(pickerBarBase), gtx.Dp(pickerBarStep)
-	height := base + (pickerBars-1)*step
-	muted := th.Over(ui.Alpha(th.MutedForeground, 0.5))
-	for i := range pickerBars {
-		c := muted
-		if i < lit {
-			c = th.Soft()
-		}
-		h := base + i*step
-		x := i * (w + gap)
-		paint.FillShape(gtx.Ops, c, clip.Rect{Min: image.Pt(x, height-h), Max: image.Pt(x+w, height)}.Op())
-	}
-	return D{Size: image.Pt(pickerBars*w+(pickerBars-1)*gap, height)}
 }

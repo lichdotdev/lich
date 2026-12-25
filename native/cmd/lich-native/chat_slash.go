@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"slices"
 	"strings"
 	"unicode"
@@ -15,15 +16,16 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 var (
-	icSlashCommand = icons.Lucide("square-slash")
-	icSlashSkill   = icons.Lucide("wand-sparkles")
 	// slashMaxH is the tallest the list grows over the composer: past it the
 	// commands scroll.
-	slashMaxH = unit.Dp(320)
+	slashMaxH = unit.Dp(360)
+	// slashNameW is the column a command's name and arguments take, and
+	// listHeadH the line of a part's head.
+	slashNameW = ui.Space(52)
+	listHeadH  = ui.Space(6)
 )
 
 // slashSigil opens the list at the start of a line, as it does in the
@@ -180,7 +182,7 @@ func (s *chatSlash) refresh(gtx C, ed *widget.Editor, cmds []backend.ChatCommand
 		s.picking = false
 		return
 	}
-	shown := slashMatches(cmds, query)
+	shown := slashMatchesApart(cmds, query)
 	if len(shown) == 0 {
 		s.picking = false
 		return
@@ -252,39 +254,72 @@ func (s *chatSlash) layout(gtx C, th *ui.Theme, room int) {
 	if len(shown) == 0 {
 		return
 	}
-	skills := slices.ContainsFunc(shown, func(c backend.ChatCommand) bool { return c.Skill })
+	var rows []layout.Widget
+	at := 0
+	// where the provider tells its skills from its commands, each has a head
+	apart := shown[0].Skill != shown[len(shown)-1].Skill
+	for i, c := range shown {
+		if apart && (i == 0 || c.Skill != shown[i-1].Skill) {
+			title := i18n.T("chat.slash.commands")
+			if c.Skill {
+				title = i18n.T("chat.slash.skillsHead")
+			}
+			rows = append(rows, listHead(th.On(th.Popover), title))
+		}
+		if i == s.cursor {
+			at = len(rows)
+		}
+		rows = append(rows, func(gtx C) D {
+			return toolsPick(gtx, th.On(th.Popover), &s.rows[i], i == s.cursor, func(gtx C, th *ui.Theme) D { return slashRow(gtx, th, c) })
+		})
+	}
 	s.list.Axis = layout.Vertical
 	if s.moved {
-		s.list.ScrollTo(max(s.cursor-2, 0))
+		s.list.ScrollTo(max(at-2, 0))
 		s.moved = false
 	}
 	surfaceOverBox(gtx, th, &s.motion, max(min(gtx.Dp(slashMaxH), room), 0), func(gtx C, th *ui.Theme) D {
-		return th.ThinScrollArea(&s.list).Layout(gtx, len(shown), func(gtx C, i int) D {
-			return toolsPick(gtx, th, &s.rows[i], i == s.cursor, func(gtx C, th *ui.Theme) D {
-				return slashRow(gtx, th, shown[i], skills)
-			})
-		})
+		return th.ThinScrollArea(&s.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 	})
 }
 
-// slashRow is one command: a glyph that tells a skill from a command where
-// the provider does, its name in medium with its arguments muted, and its
-// description muted on the rest of the line.
-func slashRow(gtx C, th *ui.Theme, c backend.ChatCommand, skills bool) D {
-	glyph := icSlashCommand
-	if skills && c.Skill {
-		glyph = icSlashSkill
+// listHead is the head of a part of a list over the composer.
+func listHead(th *ui.Theme, title string) layout.Widget {
+	return func(gtx C) D {
+		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(listHeadH))
+		return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(listHeadH)
+			return layout.W.Layout(gtx, th.Text(ui.TextXS, title).Muted().Weight(font.SemiBold).Layout)
+		})
 	}
-	row := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+}
+
+// slashRow is one command on two columns: its name in medium with its
+// arguments muted, and its description muted.
+func slashRow(gtx C, th *ui.Theme, c backend.ChatCommand) D {
+	name := func(gtx C) D {
+		row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, c.Text).Weight(font.Medium).Layout)}
+		if c.Hint != "" {
+			row = append(row, ui.Gap(1.5), layout.Flexed(1, th.Text(ui.TextXS, c.Hint).Muted().Truncated().Layout))
+		}
+		d := layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
+		d.Size.X = max(d.Size.X, gtx.Dp(slashNameW))
+		return d
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.X = 0
+			return name(gtx)
+		}),
 		ui.Gap(2),
-		layout.Rigid(th.Text(ui.TextSM, c.Text).Weight(font.Medium).Layout),
-	}
-	if c.Hint != "" {
-		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, c.Hint).Muted().Layout))
-	}
-	if c.Description != "" {
-		row = append(row, ui.Gap(3), layout.Flexed(1, th.Text(ui.TextXS, cleanLine(c.Description)).Muted().Layout))
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+		layout.Flexed(1, th.Text(ui.TextXS, cleanLine(c.Description)).Muted().Truncated().Layout),
+	)
+}
+
+// slashMatchesApart is slashMatches with the commands ahead of the skills, the
+// list's order under their heads.
+func slashMatchesApart(cmds []backend.ChatCommand, query string) []backend.ChatCommand {
+	shown := slashMatches(cmds, query)
+	slices.SortStableFunc(shown, func(a, b backend.ChatCommand) int { return boolRank(a.Skill) - boolRank(b.Skill) })
+	return shown
 }

@@ -271,6 +271,9 @@ func TestADangerousModeShowsAsYoloAndIsMarkedInTheMenu(t *testing.T) {
 	if !r.shows("Plan mode") || !r.shows(i18n.T("chat.choice.manual")) {
 		t.Errorf("the mode menu lost a choice:\n%s", r.drawn())
 	}
+	if !r.shows(i18n.T("chat.modeDetail.bypass")) {
+		t.Errorf("the mode menu does not say what a mode does:\n%s", r.drawn())
+	}
 }
 
 func TestTheOptionChipsTakeNoClickWhileTheAgentWorks(t *testing.T) {
@@ -521,5 +524,34 @@ func TestAnUnfocusedPanesComposerLineIsInert(t *testing.T) {
 		if got := r.drawn(); got != rest {
 			t.Fatalf("hovering x=%d drew something more:\n%s", x, got)
 		}
+	}
+}
+
+// A mode's line says what the mode does on that provider: ours where lich
+// knows it, the provider's own where it does not, and none where neither does.
+func TestAModesLineIsWhatItDoesOnThatProvider(t *testing.T) {
+	own := backend.ChatChoice{ID: "default", Description: "The provider's words"}
+	for _, c := range []struct {
+		kind, id, want string
+	}{
+		{claudeKind, "default", i18n.T("chat.modeDetail.askActions")},
+		{claudeKind, "bypassPermissions", i18n.T("chat.modeDetail.bypass")},
+		{codexKind, ":danger-full-access", i18n.T("chat.modeDetail.fullAccess")},
+		{"antigravity", "default", i18n.T("chat.modeDetail.askActions")},
+		{"omp", "default", i18n.T("chat.modeDetail.never")},
+		{opencodeKind, "plan", i18n.T("chat.modeDetail.planNoEdit")},
+		{opencodeKind, "default", "The provider's words"},
+		{"cursor", "default", "The provider's words"},
+		{"kiro", "default", "The provider's words"},
+		{"crush", "default", "The provider's words"},
+	} {
+		choice := own
+		choice.ID = c.id
+		if got := modeDetail(c.kind, choice); got != c.want {
+			t.Errorf("%s %s reads %q, want %q", c.kind, c.id, got, c.want)
+		}
+	}
+	if got := modeDetail("crush", backend.ChatChoice{ID: "yolo"}); got != "" {
+		t.Errorf("a mode nobody describes reads %q", got)
 	}
 }

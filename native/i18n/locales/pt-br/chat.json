@@ -228,7 +228,25 @@
     "change": "Não, continuar planejando: diga o que mudar",
     "approved": "Aprovado"
   },
+  "mention": {
+    "files": "Arquivos"
+  },
+  "modeDetail": {
+    "askActions": "Pede antes de editar e rodar comandos",
+    "acceptEdits": "Edita arquivos, pede para a maioria dos comandos",
+    "planApprove": "Planeja antes, só edita com sua aprovação",
+    "auto": "Age sem perguntar, com checagens de segurança",
+    "preApproved": "Só roda o que foi pré-aprovado",
+    "bypass": "Age sem perguntar nem checar",
+    "readOnly": "Só lê, pede para fazer mais",
+    "workspace": "Edita esta pasta, pede para sair dela",
+    "fullAccess": "Nunca pergunta, sem sandbox",
+    "never": "Nunca pergunta",
+    "planNoEdit": "Planeja sem editar arquivos do projeto"
+  },
   "slash": {
+    "commands": "Comandos",
+    "skillsHead": "Skills",
     "new": "Começa uma conversa nova nesta sessão",
     "resume": "Retoma uma conversa deste projeto",
     "mcp": "Gerencia os servidores MCP",

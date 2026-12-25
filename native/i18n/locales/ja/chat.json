@@ -208,7 +208,25 @@
     "change": "いいえ、計画を続ける: 変えたい点を書く",
     "approved": "承認済み"
   },
+  "mention": {
+    "files": "ファイル"
+  },
+  "modeDetail": {
+    "askActions": "編集とコマンドの前に確認",
+    "acceptEdits": "ファイルを編集し、コマンドは多くを確認",
+    "planApprove": "先に計画し、承認まで編集しない",
+    "auto": "安全確認をしつつ、確認なしで実行",
+    "preApproved": "事前に許可したものだけ実行",
+    "bypass": "確認もチェックもせず実行",
+    "readOnly": "読み取りのみ、それ以上は確認",
+    "workspace": "このフォルダを編集し、外は確認",
+    "fullAccess": "サンドボックスなしで、確認しない",
+    "never": "確認しない",
+    "planNoEdit": "プロジェクトを編集せずに計画"
+  },
   "slash": {
+    "commands": "コマンド",
+    "skillsHead": "スキル",
     "new": "このセッションで新しい会話を始める",
     "resume": "このプロジェクトの会話を再開する",
     "mcp": "MCP サーバーを管理する",

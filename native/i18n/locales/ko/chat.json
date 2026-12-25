@@ -208,7 +208,25 @@
     "change": "아니요, 계획 계속하기: 바꿀 점 쓰기",
     "approved": "승인됨"
   },
+  "mention": {
+    "files": "파일"
+  },
+  "modeDetail": {
+    "askActions": "편집과 명령 전에 확인",
+    "acceptEdits": "파일은 편집, 대부분의 명령은 확인",
+    "planApprove": "먼저 계획하고 승인 후 편집",
+    "auto": "안전 점검을 하며 묻지 않고 실행",
+    "preApproved": "미리 승인한 것만 실행",
+    "bypass": "묻지도 점검하지도 않고 실행",
+    "readOnly": "읽기만, 그 이상은 확인",
+    "workspace": "이 폴더는 편집, 밖은 확인",
+    "fullAccess": "샌드박스 없이, 묻지 않음",
+    "never": "묻지 않음",
+    "planNoEdit": "프로젝트 파일 수정 없이 계획"
+  },
   "slash": {
+    "commands": "명령",
+    "skillsHead": "스킬",
     "new": "이 세션에서 새 대화를 시작",
     "resume": "이 프로젝트의 대화 재개",
     "mcp": "MCP 서버 관리",

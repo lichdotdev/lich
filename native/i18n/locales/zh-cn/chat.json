@@ -208,7 +208,25 @@
     "change": "否，继续规划：写下要改什么",
     "approved": "已批准"
   },
+  "mention": {
+    "files": "文件"
+  },
+  "modeDetail": {
+    "askActions": "编辑和运行命令前询问",
+    "acceptEdits": "可编辑文件，多数命令需询问",
+    "planApprove": "先做计划，批准后才编辑",
+    "auto": "不询问，但有安全检查",
+    "preApproved": "只运行预先批准的操作",
+    "bypass": "不询问也不检查",
+    "readOnly": "仅读取，其他操作需询问",
+    "workspace": "可编辑此文件夹，越界需询问",
+    "fullAccess": "无沙盒，从不询问",
+    "never": "从不询问",
+    "planNoEdit": "只做计划，不改项目文件"
+  },
   "slash": {
+    "commands": "命令",
+    "skillsHead": "技能",
     "new": "在此会话中开始新对话",
     "resume": "恢复此项目的对话",
     "mcp": "管理 MCP 服务器",

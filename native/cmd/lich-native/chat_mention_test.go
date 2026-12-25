@@ -10,6 +10,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
 )
 
 func TestAnAtOpensAtTheStartOfAWordAndNotInAnEmail(t *testing.T) {
@@ -113,6 +114,35 @@ func TestTheAtListOpensFiltersAndPicks(t *testing.T) {
 	r.clickLabel(t, "app.go")
 	if got := p.editor.Text(); got != "@app.go " {
 		t.Errorf("a click left %q", got)
+	}
+}
+
+// The paths have a head of their own only past a channel's members.
+func TestTheAtListHeadsTheFilesOnlyPastMembers(t *testing.T) {
+	_, r, _, p := mentionFrames(t)
+	typeIn(r, p, "@app")
+	if r.shows(i18n.T("chat.mention.files")) {
+		t.Errorf("a head over paths alone:\n%s", r.drawn())
+	}
+	u, r2, f := channelFrames(t)
+	f.answers = map[string]any{api.ProjectTree.Name: pathsListing}
+	u.model.projects[0].Path = pathsCheckout
+	r2.frame()
+	cp := u.channels.pane("c1")
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		if files, _, _ := cp.files.get(); files != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the checkout's listing never landed")
+		}
+		r2.frame()
+	}
+	r2.settle(t)
+	r2.click(t, r2.at(t, i18n.T("bots.channels.composer", i18n.Args{"name": "launch"})))
+	typeIn(r2, cp, "@a")
+	if !r2.showsAll("Atlas", i18n.T("chat.mention.files")) {
+		t.Errorf("members and paths without the head:\n%s", r2.drawn())
 	}
 }
 

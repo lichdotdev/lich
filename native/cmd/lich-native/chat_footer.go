@@ -469,7 +469,7 @@ func (u *window) modeChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, work
 		content = rainbowContent(modeLabel(sv.Kind, cur))
 	}
 	return u.optionChip(gtx, th, p, chipMode, i18n.T("chat.option.mode"), working, content, func() []ui.MenuEntry {
-		return u.modeEntries(sv, opt)
+		return u.modeEntries(sv, opt, p.optionMenu(chipMode))
 	})
 }
 
@@ -492,17 +492,20 @@ func (u *window) optionChip(gtx C, th *ui.Theme, p *chatPane, id, title string, 
 	})
 }
 
-// modeEntries is the mode's menu: each choice, the one in force checked, a
-// dangerous one in the rainbow, with a bolt when it is not checked.
-func (u *window) modeEntries(sv sessionView, opt backend.ChatOption) []ui.MenuEntry {
+// modeEntries is the mode's menu: each choice with its glyph and what it does
+// there, the one in force checked, a dangerous one in the rainbow. menu is
+// closed by a choice, which a radio item otherwise keeps open.
+func (u *window) modeEntries(sv sessionView, opt backend.ChatOption, menu *ui.MenuState) []ui.MenuEntry {
 	entries := make([]ui.MenuEntry, len(opt.Choices))
 	for i, c := range opt.Choices {
-		e := ui.MenuEntry{Kind: ui.MenuItem, Label: modeLabel(sv.Kind, c), Inset: true, Rainbow: c.Danger, OnClick: func() { u.setChatOption(sv.ID, opt.ID, c.ID) }}
-		switch {
-		case c.ID == opt.Current:
-			e.Icon, e.Inset = icCheck, false
-		case c.Danger:
-			e.Lead, e.Inset = rainbowBolt(u.theme), false
+		e := ui.MenuEntry{Kind: ui.MenuRadioItem, Label: modeLabel(sv.Kind, c), Detail: modeDetail(sv.Kind, c), Checked: c.ID == opt.Current, Rainbow: c.Danger, OnClick: func() {
+			menu.Close()
+			u.setChatOption(sv.ID, opt.ID, c.ID)
+		}}
+		if c.Danger {
+			e.Lead = rainbowBolt(u.theme)
+		} else {
+			e.Icon = modeIcon(sv.Kind, c)
 		}
 		entries[i] = e
 	}

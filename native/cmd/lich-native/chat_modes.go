@@ -34,6 +34,36 @@ func modeLabel(kind string, c backend.ChatChoice) string {
 	return choiceLabel(c)
 }
 
+// modeDetails is what each mode does, by provider and id, only where it is
+// known to do it. Claude Code's: its permission modes documentation
+// (code.claude.com/docs/en/permission-modes). Codex's: the approval policy and
+// sandbox codexModeParams sends. Antigravity's and oh-my-pi's default: measured
+// (acpModeNames). opencode's plan: its agents documentation
+// (opencode.ai/docs/agents).
+var modeDetails = map[string]map[string]string{
+	claudeKind: {
+		"default": "chat.modeDetail.askActions", "acceptEdits": "chat.modeDetail.acceptEdits",
+		"plan": "chat.modeDetail.planApprove", "auto": "chat.modeDetail.auto",
+		"dontAsk": "chat.modeDetail.preApproved", "bypassPermissions": "chat.modeDetail.bypass",
+	},
+	codexKind: {
+		":read-only": "chat.modeDetail.readOnly", ":workspace": "chat.modeDetail.workspace",
+		":danger-full-access": "chat.modeDetail.fullAccess",
+	},
+	"antigravity": {"default": "chat.modeDetail.askActions"},
+	"omp":         {"default": "chat.modeDetail.never"},
+	opencodeKind:  {"plan": "chat.modeDetail.planNoEdit"},
+}
+
+// modeDetail is what mode c of a session of kind does, in lich's words where
+// it knows it, else the provider's own.
+func modeDetail(kind string, c backend.ChatChoice) string {
+	if key, ok := modeDetails[kind][c.ID]; ok {
+		return i18n.T(key)
+	}
+	return cleanLine(c.Description)
+}
+
 // modeIcon is the glyph of mode c, a dangerous one's aside: by what lich
 // calls it, the shield for any other.
 func modeIcon(kind string, c backend.ChatChoice) *icons.Icon {

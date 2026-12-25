@@ -228,7 +228,25 @@
     "change": "No, keep planning: say what to change",
     "approved": "Approved"
   },
+  "mention": {
+    "files": "Files"
+  },
+  "modeDetail": {
+    "askActions": "Asks before edits and commands",
+    "acceptEdits": "Edits files, asks for most commands",
+    "planApprove": "Plans first, edits wait for your approval",
+    "auto": "Runs without asking, with safety checks",
+    "preApproved": "Runs only what is pre-approved",
+    "bypass": "Runs without asking or checking",
+    "readOnly": "Reads only, asks to do more",
+    "workspace": "Edits this folder, asks to go beyond",
+    "fullAccess": "Never asks, with no sandbox",
+    "never": "Never asks",
+    "planNoEdit": "Plans without editing project files"
+  },
   "slash": {
+    "commands": "Commands",
+    "skillsHead": "Skills",
     "new": "Start a new conversation in this session",
     "resume": "Resume a conversation of this project",
     "mcp": "Manage the MCP servers",
