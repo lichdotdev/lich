@@ -20,12 +20,16 @@ type look struct {
 	// column is the widest a line runs, 0 for the body's width.
 	column      unit.Dp
 	frontmatter bool
+	// text is the size of every block, 0 for the body's own.
+	text unit.Sp
 }
 
 var (
 	inlineLook   = look{headings: [3]unit.Sp{20, 18, ui.TextBase}, above: 3, below: 1}
 	documentLook = look{headings: [3]unit.Sp{26, 20, ui.TextBase}, above: 7, below: 2, column: 680, frontmatter: true}
 )
+
+var compactLook = look{headings: inlineLook.headings, above: inlineLook.above, below: inlineLook.below, text: ui.TextXS}
 
 // listItemGap is the room, in ui.Space steps, between a list's items.
 const listItemGap = 1.5

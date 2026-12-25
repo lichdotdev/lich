@@ -48,114 +48,103 @@ func hookActLabel(a string) string {
 	return i18n.T("chat.plugins.act.disable")
 }
 
-// hookActs runs the /hooks panel's rows and detail, and gives toolsActs the
-// rows shown and what Enter does on one.
-func (u *window) hookActs(gtx C, p *chatPane, id string) (int, func(int)) {
-	t := &p.tools
-	t.mu.Lock()
-	l := t.set.hooks
-	t.mu.Unlock()
-	if t.detail == "" {
-		return len(l.Hooks), func(i int) { t.detail, t.focus = hookKey(l.Hooks[i]), true }
-	}
-	i := slices.IndexFunc(l.Hooks, func(h api.ChatHook) bool { return hookKey(h) == t.detail })
-	if t.back.Clicked(gtx) || i < 0 {
-		t.detail, t.focus = "", true
-		return 0, noRowEnter
-	}
-	h := l.Hooks[i]
-	for _, a := range hookActions(h, l) {
-		if t.act(chatPluginAction{action: a}.key()).Clicked(gtx) {
-			go func() {
-				u.chatFailed(u.client.For(id).ChatHookAct(u.ctx, api.ChatHookActOptions{ID: id, Key: h.Key, Action: a, Hash: h.Hash}))
-				u.fetchTools(p, id)
-			}()
-		}
-	}
-	return 0, noRowEnter
+func hookUntrusted(h api.ChatHook) bool {
+	return h.Trust == api.HookUntrusted || h.Trust == api.HookModified
 }
 
-// hooksView is the /hooks panel: the hooks by event, or the one open.
-func (u *window) hooksView(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
+// hookItems is the hooks: those waiting for the person's trust first, then the
+// rest under the event that runs them.
+func (u *window) hookItems(p *chatPane, id string) []panelItem {
 	t := &p.tools
 	t.mu.Lock()
 	l := t.set.hooks
 	t.mu.Unlock()
-	if !l.Reported {
-		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.hooks.none", i18n.Args{"provider": u.providerName(sv)}))
-	}
-	if i := slices.IndexFunc(l.Hooks, func(h api.ChatHook) bool { return hookKey(h) == t.detail }); i >= 0 {
-		return t.hookDetail(gtx, th, l.Hooks[i], l)
-	}
-	t.ensureRows(len(l.Hooks))
-	var lines []layout.Widget
+	hooks := raise(t, l.Hooks, hookKey, hookUntrusted)
+	items := make([]panelItem, 0, len(hooks))
 	event := ""
-	for i, h := range l.Hooks {
-		if h.Event != event {
-			event = h.Event
-			lines = append(lines, toolsGroupLine(th, h.Event, h.Summary))
-		}
-		lines = append(lines, func(gtx C) D {
-			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return hookRow(gtx, th, h) })
-		})
-	}
-	if len(l.Hooks) == 0 {
-		lines = append(lines, func(gtx C) D { return toolsNote(gtx, th, i18n.T("chat.hooks.noHooks")) })
-	}
-	var notes []string
-	if l.Blocked != "" {
-		notes = append(notes, hooksBlockedNote(l.Blocked))
-	}
-	if len(l.Errors) > 0 {
-		notes = append(notes, i18n.T("chat.permissions.skipped", i18n.Args{"files": strings.Join(l.Errors, "; ")}))
-	}
-	count := []toned{{text: i18n.T("chat.plugins.part.hooks", i18n.Args{"count": len(l.Hooks)})}}
-	if n := hooksUntrusted(l.Hooks); n > 0 {
-		count = append(count, toned{text: i18n.T("chat.hooks.needTrust", i18n.Args{"count": n}), ink: th.ToneWait})
-	}
-	head := func(gtx C) D {
-		return toolsHeadTones(gtx, th, i18n.T("chat.hooks.title"), count, nil)
-	}
-	return t.scrolled(gtx, th, head, lines, footNotes(th, notes))
-}
-
-// hooksUntrusted counts the hooks waiting for the person's trust.
-func hooksUntrusted(hooks []api.ChatHook) int {
-	n := 0
 	for _, h := range hooks {
-		if h.Trust == api.HookUntrusted || h.Trust == api.HookModified {
-			n++
+		it := u.hookItem(p, id, l, h)
+		if !t.raised[hookKey(h)] && h.Event != event {
+			event = h.Event
+			it.heading, it.file = cmp.Or(h.Summary, h.Event), ""
+			if h.Summary != "" {
+				it.file = h.Event
+			}
 		}
+		items = append(items, it)
 	}
-	return n
+	return items
 }
 
-// hookState is a hook's glyph and whether it runs, in words.
-func hookState(th *ui.Theme, h api.ChatHook) (layout.Widget, string) {
-	ic, ink, state := icCheck, th.TonePass, i18n.T("chat.hooks.state.on")
+func (u *window) hookItem(p *chatPane, id string, l api.ChatHookList, h api.ChatHook) panelItem {
+	t := &p.tools
+	key, row := hookKey(h), "hook|"+hookKey(h)
+	busy := t.waiting(row)
+	act := func(a string) func() {
+		return func() {
+			u.toolsCall(p, id, row, func() error {
+				return u.client.For(id).ChatHookAct(u.ctx, api.ChatHookActOptions{ID: id, Key: h.Key, Action: a, Hash: h.Hash})
+			})
+		}
+	}
+	it := panelItem{key: key, more: hookMore(h, l)}
+	acts := hookActions(h, l)
+	if slices.Contains(acts, api.HookTrust) {
+		it.buttons = []panelButton{{id: row + "|" + api.HookTrust, label: hookActLabel(api.HookTrust), variant: ui.VariantSecondary, busy: busy, run: act(api.HookTrust)}}
+	}
+	if slices.Contains(l.Actions, api.HookEnable) || slices.Contains(l.Actions, api.HookDisable) {
+		turn := api.HookDisable
+		if h.Off {
+			turn = api.HookEnable
+		}
+		// The slot stands whether or not the hook takes it now, so what trusting
+		// one brings never lands where the Trust button was.
+		tg := &panelToggle{id: row, on: !h.Off, live: slices.Contains(acts, turn), tip: hookActLabel(turn), run: act(turn)}
+		switch {
+		case h.Managed:
+			tg.tip = i18n.T("chat.hooks.managed")
+		case !tg.live:
+			_, tg.tip = hookState(h)
+		}
+		it.toggle = tg
+	}
+	it.body = hookBody(h, it.toggle != nil, h.Off || hookStopped(l, h))
+	return it
+}
+
+// hookBody is a hook's line: what it runs, the tools it is for, or why it
+// waits for the person, and where it is configured, "Off" there on one that
+// is off and has no switch to say so. faded mutes one that does not run.
+func hookBody(h api.ChatHook, switched, faded bool) func(gtx C, th *ui.Theme) D {
+	return func(gtx C, th *ui.Theme) D {
+		name := th.Text(ui.TextXS, cleanLine(cmp.Or(h.Label, h.Command))).Mono()
+		if faded {
+			name = name.Muted()
+		}
+		desc := th.Text(ui.TextXS, h.Matcher).Muted()
+		if hookUntrusted(h) {
+			_, state := hookState(h)
+			desc = th.Text(ui.TextXS, state).In(th.ToneWait)
+		}
+		meta := hookSourceLabel(h)
+		if h.Off && !switched {
+			meta = i18n.T("chat.hooks.state.off")
+		}
+		return panelBody(name, desc, meta)(gtx, th)
+	}
+}
+
+// hookState is whether a hook runs, and in words.
+func hookState(h api.ChatHook) (runs bool, words string) {
 	switch {
-	case h.Trust == api.HookUntrusted || h.Trust == api.HookModified:
-		ic, ink, state = icToolsAuth, th.ToneWait, i18n.T("chat.hooks.state.untrusted")
-		if h.Trust == api.HookModified {
-			state = i18n.T("chat.hooks.state.modified")
-		}
+	case h.Trust == api.HookModified:
+		return false, i18n.T("chat.hooks.state.modified")
+	case h.Trust == api.HookUntrusted:
+		return false, i18n.T("chat.hooks.state.untrusted")
 	case h.Off:
-		ic, ink, state = icToolsOff, th.MutedForeground, i18n.T("chat.hooks.state.off")
+		return false, i18n.T("chat.hooks.state.off")
 	}
-	return func(gtx C) D { return ic.Layout(gtx, toolsGlyph, ink) }, state
-}
-
-// hookRow is a hook: what it shows, the tools it is for, and where it is
-// configured.
-func hookRow(gtx C, th *ui.Theme, h api.ChatHook) D {
-	glyph, _ := hookState(th, h)
-	label := cmp.Or(h.Label, h.Command)
-	name := th.Text(ui.TextSM, cleanLine(label))
-	if h.Off {
-		name = name.Muted()
-	}
-	end := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, hookSourceLabel(h)).Muted().Layout)}
-	return descRow(gtx, th, glyph, name.Truncated().Layout, h.Matcher, end)
+	return true, i18n.T("chat.hooks.state.on")
 }
 
 func hookSourceLabel(h api.ChatHook) string {
@@ -165,58 +154,77 @@ func hookSourceLabel(h api.ChatHook) string {
 	return permSourceLabel(h.Source)
 }
 
-// hookDetail is a hook: when it runs, what it runs, where it is configured
-// and whether it runs, with what can be done to it, or, for a provider that
-// changes its hooks only in their files, where.
-func (t *chatTools) hookDetail(gtx C, th *ui.Theme, h api.ChatHook, l api.ChatHookList) D {
-	glyph, state := hookState(th, h)
-	lines := []layout.Widget{
-		mcpFact(th, i18n.T("chat.tools.fact.status"), markedValue(th, glyph, state)),
-		mcpFact(th, i18n.T("chat.hooks.fact.event"), th.Text(ui.TextSM, h.Event).Layout),
-	}
-	text := func(label, value string, mono bool) {
-		if value == "" {
-			return
+// hookMore is a hook unfolded: whether it runs, when, what it runs and where
+// it is configured, and where it is changed for a provider that changes its
+// hooks only in their files.
+func hookMore(h api.ChatHook, l api.ChatHookList) func(th *ui.Theme) []layout.Widget {
+	return func(th *ui.Theme) []layout.Widget {
+		var lines []layout.Widget
+		text := func(label, value string, mono bool) {
+			if value == "" {
+				return
+			}
+			s := th.Text(ui.TextXS, value).Wrapped()
+			if mono {
+				s = s.Mono()
+			}
+			lines = append(lines, panelFact(th, label, s.Layout))
 		}
-		l := th.Text(ui.TextSM, value).Wrapped()
-		if mono {
-			l = th.Text(ui.TextXS, value).Mono().Wrapped()
+		_, state := hookState(h)
+		if hookStopped(l, h) && !hookUntrusted(h) {
+			state = i18n.T("chat.hooks.state.off")
 		}
-		lines = append(lines, mcpFact(th, label, l.Layout))
+		text(i18n.T("chat.tools.fact.status"), state, false)
+		text(i18n.T("chat.hooks.fact.event"), h.Event, false)
+		text(i18n.T("chat.hooks.fact.matcher"), h.Matcher, true)
+		text(i18n.T("chat.hooks.fact.condition"), h.Condition, true)
+		text(i18n.T("chat.hooks.fact.type"), h.Type, false)
+		text(i18n.T("chat.hooks.fact.runs"), h.Command, true)
+		if h.Timeout > 0 {
+			text(i18n.T("chat.hooks.fact.timeout"), i18n.T("chat.hooks.seconds", i18n.Args{"count": h.Timeout}), false)
+		}
+		text(i18n.T("chat.permissions.fact.source"), hookSourceLabel(h), false)
+		note := ""
+		switch {
+		case len(l.Actions) == 0:
+			note = i18n.T("chat.hooks.readOnly")
+		case h.Managed:
+			note = i18n.T("chat.hooks.managed")
+		}
+		if note != "" {
+			lines = append(lines, func(gtx C) D { return th.Text(ui.TextXS, note).Muted().Wrapped().Layout(gtx) })
+		}
+		return lines
 	}
-	text(i18n.T("chat.hooks.fact.matcher"), h.Matcher, true)
-	text(i18n.T("chat.hooks.fact.condition"), h.Condition, true)
-	text(i18n.T("chat.hooks.fact.type"), h.Type, false)
-	text(i18n.T("chat.hooks.fact.runs"), h.Command, true)
-	if h.Timeout > 0 {
-		text(i18n.T("chat.hooks.fact.timeout"), i18n.T("chat.hooks.seconds", i18n.Args{"count": h.Timeout}), false)
-	}
-	text(i18n.T("chat.permissions.fact.source"), hookSourceLabel(h), false)
-	var foot layout.Widget
-	switch {
-	case len(hookActions(h, l)) > 0:
-		// the actions stand on the keys' line (hookFoot)
-	case len(l.Actions) == 0:
-		foot = toolsFootNote(th, i18n.T("chat.hooks.readOnly"))
-	case h.Managed:
-		foot = toolsFootNote(th, i18n.T("chat.hooks.managed"))
-	}
-	return t.scrolled(gtx, th, t.detailHead(th, i18n.T("chat.hooks.back"), cleanLine(cmp.Or(h.Label, h.Command))), lines, foot)
 }
 
-// hookFoot is the actions of the hook the detail shows, for the keys' line.
-func (t *chatTools) hookFoot(th *ui.Theme, l api.ChatHookList) layout.Widget {
-	i := slices.IndexFunc(l.Hooks, func(h api.ChatHook) bool { return hookKey(h) == t.detail })
-	if t.detail == "" || i < 0 {
-		return nil
+// hooksView is the /hooks panel.
+func (u *window) hooksView(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
+	t := &p.tools
+	t.mu.Lock()
+	l := t.set.hooks
+	t.mu.Unlock()
+	if !l.Reported {
+		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.hooks.none", i18n.Args{"provider": u.providerName(sv)}))
 	}
-	var acts []chatPluginAction
-	for _, a := range hookActions(l.Hooks[i], l) {
-		acts = append(acts, chatPluginAction{action: a, label: hookActLabel(a)})
+	items := u.hookItems(p, sv.ID)
+	var empty []layout.Widget
+	if len(items) == 0 {
+		empty = append(empty, func(gtx C) D { return toolsNote(gtx, th, i18n.T("chat.hooks.noHooks")) })
 	}
-	// Trust leaves once clicked, so it never ends the row: Turn off would
-	// slide under the pointer for a double click to take.
-	return t.actionFoot(th, acts, "", func(chatPluginAction) bool { return false })
+	var notes []string
+	if len(l.Errors) > 0 {
+		notes = append(notes, i18n.T("chat.permissions.skipped", i18n.Args{"files": strings.Join(l.Errors, "; ")}))
+	}
+	head := func(gtx C) D { return toolsHead(gtx, th, i18n.T("chat.hooks.title"), "", nil) }
+	if l.Blocked != "" {
+		// why none of them runs, before any reads as running
+		title, note := head, toolsFootNote(th, hooksBlockedNote(l.Blocked))
+		head = func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(title), layout.Rigid(note))
+		}
+	}
+	return u.itemList(gtx, th, t, head, items, empty, footNotes(th, notes))
 }
 
 func hooksBlockedNote(why string) string {
@@ -231,4 +239,10 @@ func hooksBlockedNote(why string) string {
 		return i18n.T("chat.hooks.blocked.bareMode")
 	}
 	return i18n.T("chat.hooks.blocked.off")
+}
+
+// hookStopped is whether nothing runs h whatever its own state: managed-only
+// still runs the organization's.
+func hookStopped(l api.ChatHookList, h api.ChatHook) bool {
+	return l.Blocked != "" && !(l.Blocked == api.HooksManagedOnly && h.Managed)
 }

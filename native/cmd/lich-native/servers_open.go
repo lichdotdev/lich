@@ -262,7 +262,7 @@ func (u *window) serverFolders(gtx C, th *ui.Theme, listing folderListing, failu
 	u.listFolders(dir)
 	v := folderView{failure: failure}
 	if !listing.read || listing.dir != dir {
-		v.state = func(gtx C) D { return rowsSkeleton(gtx, th) }
+		v.state = func(gtx C) D { return rowsSkeleton(gtx, th, ui.RowHeight) }
 	} else {
 		v.matches = folderMatches(listing.folders, prefix)
 		v.failure = cmp.Or(failure, listing.err)

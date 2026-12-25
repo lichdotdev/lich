@@ -49,6 +49,9 @@ func renderLook(th *ui.Theme, src string, lk look) []markdownBlock {
 		if !ok {
 			continue
 		}
+		if lk.text > 0 && block.prose != nil {
+			block.prose.resize(lk.text)
+		}
 		if h, isHeading := n.(*ast.Heading); isHeading {
 			block.prose.resize(lk.headingSize(h.Level))
 		}

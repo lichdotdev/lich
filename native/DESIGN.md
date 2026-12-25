@@ -383,7 +383,7 @@ the rest, `VariantDestructive` for what removes or cannot be undone, or `Variant
 filled only on hover and ringed with the keyboard on it, where it stands on a floating surface beside quieter ones
 (the page notes' Clear and Delete). A disabled button says why in a tooltip. A button
 whose action is still running is `Busy`: the kit's spinner in its icon's place, no click, and its neighbours
-disabled until it ends (the /plugin detail's Update).
+disabled until it ends (the /plugin panel's Update).
 
 Buttons do not move when pressed; only their color changes.
 
@@ -581,9 +581,9 @@ In the dock the bar stands in the 8px margin between the content and the island'
 never pushes the content in. Outside the dock, a scrolling list lays its bar over the rows (`material.Overlay`), never
 beside them: a bar that takes its own width pushes the rows' right edge in, and their hover lands farther from the
 right edge than the left.
-Three exceptions end their rows in facts a bar over them hides, so while their rows overflow the bar takes its
-own column (`material.Occupy`): a chat's tool panel (`chatTools.scrolled`), whose rows end in a running time or
-a count, a channel's thread (`channelsIsland`), whose messages end in their time at the right, and the rail's
+A chat's tool panel (`chatTools.scrolled`) has a margin of its own as the dock does, its popover's 4px padding,
+and its bar stands there. Two exceptions end their rows in facts a bar over them hides, so while their rows
+overflow the bar takes its own column (`material.Occupy`): a channel's thread (`channelsIsland`), whose messages end in their time at the right, and the rail's
 ⋯ menu, whose rows end in a dot or a chevron.
 
 The geometry is shared; the look is not. Every screen lays out on the island's edge, its rows' padding and
@@ -1183,41 +1183,49 @@ never makes the Latest pill show.
 - **A panel over the composer** (`chat_tools*.go`, `chat_plugins*.go`, `chat_permissions*.go`, `chat_hooks.go`,
   `chat_memory*.go`) stands where the slash list does, on the same popover surface, as wide as the box and
   `Space(2)` above it, up to 460px and the room above, scrolling past it, growing out of the box's right corner,
-  where the chips that open it stand (`panelMotion`, see Motion). It is the provider's own TUI screen for
-  the command, drawn as rows: a head with the title in `TextSM` semibold and its count beside it, told in the
-  states' tones (`toolsHeadTones`: "3 connected" muted, "1 failed" in `Destructive`, "1 needs sign-in" and
-  "2 updates" in `ToneWait`, a workflow's "3/5" in `TonePass` once done), and a ghost `SizeXS` control at its end, a
-  sort or nothing; tabs as ghost pills under it where the screen has tabs, set apart by space, the first pill on
-  the rows' fill edge so its word starts on the column of the title; then the rows
-  grouped under group labels (`toolsGroupLine`) with their file muted beside them. A row is the model picker's
-  28px row: a state glyph (a check in `TonePass` for on or connected, `circle-dashed` muted for connecting, a
-  cross in `Destructive` for failed, `circle-alert` in `ToneWait` for a sign-in it needs, an empty circle muted
-  for off), the name, what the glyph cannot say on the rest of the line (a failure's error in `Destructive`), and
-  its facts muted at the right (a connected server's tools, a plugin's update as "1.2.0 → 1.3.0" in `ToneWait`),
-  never the state's word. Hooks group by their event, the head counting in `ToneWait` the ones that need trust. A search is a bare row of the panel (`Input` with `Bare`
-  and the row's height), the model picker's search, never a filled box inside the panel: the panel is already
-  the box. A click or Enter opens a row's detail in the panel: Back, a ghost `SizeXS` button with a chevron, the
-  name and its state's word beside it, in its tone where it asks for something; label and value lines, the label
-  column `Space(32)` muted, on the value's first line and wrapping where a language needs it, a file or a command in
-  mono and a word in the body font.
-  A long name gives way to the state's word, which is never cut; a plugin's marketplace gives way to its name,
-  down to a third of the line (`toolsCapped`). Its actions stand at the right of the foot's
-  line as `SizeSM` buttons (`actionFoot`, `footButtons`): what removes in `VariantDestructive` first, View tools
-  and Disable ghost, the rest secondary, and the one that mends the state (Sign in, Reconnect, Enable, Update)
-  filled at the end. A hook's Trust is filled too and stands before Turn off: it leaves once clicked, and nothing may
-  take its place under the pointer. The keys stay on the box (a panel never takes the focus: rows of a focused non-editor tag drop out of
-  the semantic tree), the arrows walk the rows, Escape goes back from a detail and then shuts the panel, and
-  typing in the box shuts it. A provider that reports nothing for the command, an empty list, a search with no
-  match and a failed first read are one muted line under the title, on the rows' column and at their height
-  (`toolsNote`); a read on its way is three skeleton rows there (`rowsSkeleton`). lich's
-  own server, plugin and the like show no action that would cut lich off.
-  The head ends in a ghost `SizeIconXS` × that shuts the panel, from a detail too (`toolsClose`, laid over the
-  view, so every head keeps `toolsCloseRoom` free at its end; it sits flush with the rows' fill, its glyph on the
-  column of their facts). Text, facts and the foot's buttons stand `Space(3)` in from the panel's sides and
-  bottom; only fills (a row, a tab, a field) come to `Space(1)`. The panel's foot is set apart by `Space(3)` and no
-  rule (`withKeys`): Escape's key hint, "close" on a list and "back" in a detail, at the right, or at the left
-  with the view's actions at the right (a detail's buttons, a running shell's Stop). No line names the arrows:
-  the row under the cursor carries `↵` in a key cap at its end (`toolsPick`), the key where it acts.
+  where the chips that open it stand (`panelMotion`, see Motion). It is the provider's own TUI screen for the
+  command, drawn as rows, and it has no second screen and no foot.
+  **Head:** one line, `toolsHeadH` tall (`Space(8)`): the title in `TextSM` semibold, the screen's tabs beside it
+  as the segmented control with what each holds counted, each as wide as its own words (`fitTabs`; under the
+  title where the two do not fit, `toolsTabsHead`), a
+  ghost `SizeXS` sort on Skills, and a ghost `SizeIconXS` × at the end (`toolsClose`, laid over the view, so every
+  head keeps `toolsCloseRoom` free). Escape also shuts the panel and no line says so. No count stands beside the
+  title; only a workflow's progress does (`toolsHeadTones`).
+  **Rows** are `panelRowH` (`Space(8)`) navigation rows: the name in `TextSM` medium, muted when off, what says
+  more of it on the rest of the line, its facts muted at the end, then its buttons (`SizeXS`) and its switch
+  (`ui.SwitchSizeSM`). What needs the person stands first, its reason in words ("Needs sign-in" in `ToneWait`, a
+  failure's own error in mono `Destructive`, "Connecting…" muted) and the button that mends it in the row (Sign in,
+  Reconnect, Trust). The order holds while the panel is open (`raise`): a mended row never moves under a second
+  click. Groups stand under a heading in sentence case, `TextXS` semibold muted, their file in mono beside it,
+  set off what is over it and close to its own rows: `Space(1)` under it, 28px from its center to its first row's
+  (`panelHeading`). A file reads short, under the checkout by
+  its place in it and under a home with `~`, the whole path in its tooltip (`memoryFilePlace`, `pathTip`). A
+  subagent's model reads by its name ("Sonnet"), nothing for the session's own. Hooks that do not run are muted,
+  and why stands under the title, over the list.
+  **The bar** of a list that scrolls stands in the popover's padding (`toolsBarW`), as the dock's does in its
+  margin: it covers nothing and moves nothing.
+  **On and off is the switch.** It is drawn only where the provider offers the change, and it shows what the
+  backend said: it moves once the call answered and the list was read again, goes back with a toast when refused,
+  and takes one click at a time. One nobody may turn (lich's own server, a locked skill, a managed hook) is dim,
+  with no hand cursor and the reason in its tooltip.
+  **A click or Enter unfolds a row in place** (a skill's row keeps Enter for on and off), on a card (the ghost hover
+  fill, a `Border` edge, `RadiusLG`): the row, then its facts as label and value lines in `TextXS`, the label
+  column muted, a file or command in mono, and its actions at
+  the end of the last line, or on their own line where they would leave it less than half the card
+  (`withButtons`). It does not repeat what the row's line says: an error or a description stands whole under it
+  only where the line cut it or it is more than one line (`saidWhole`), the error selectable as a code block at
+  `TextXS`. Update stands on the row with a
+  newer version known, and among the unfolded row's actions without one. What removes is `VariantDestructive` and stands
+  first. A control in a row never unfolds it.
+  A button that leaves once clicked (Trust) stands before the switch, so nothing takes its place under the pointer.
+  An add (a rule, a subagent) is a row that unfolds into its fields. Escape folds an unfolded row, then shuts the
+  panel.
+  A search is a bare row of the panel (`Input` with `Bare`), never a filled box inside it. The keys stay on the box
+  (a panel never takes the focus: rows of a focused non-editor tag drop out of the semantic tree), the arrows walk
+  the rows, and typing in the box shuts it. A provider that reports nothing for the command, an empty list, a
+  search with no match and a failed first read are one muted line under the title, on the rows' column and at
+  their height (`toolsNote`); a read on its way is three skeleton rows there (`rowsSkeleton`). lich's own plugin
+  shows no action that would cut lich off.
   `@` at the start of a word opens the checkout's folders and files in the same place, on the same surface and
   rows (`chat_mention.go`): a folder's glyph or the file's icon, the name in medium and the folder it sits in
   muted on the rest of the line, so a deep path cuts its folder and never its name. It ranks as Claude Code does,

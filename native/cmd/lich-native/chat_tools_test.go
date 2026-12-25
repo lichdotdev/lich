@@ -67,9 +67,9 @@ func toolsSettle(r *frameRig) {
 // /mcp opens the servers over the box instead of reaching the agent.
 func TestMCPOpensTheServersInsteadOfSending(t *testing.T) {
 	u, r, f, p := toolsFrames(t, "/mcp")
-	// A server's state is its glyph, and the head counts the states (contract
-	// changed: "needs sign-in" left the row).
-	if !r.showsAll("MCP servers", "ai-memory", "2 tools", " · 1 needs sign-in", "~/.claude.json") {
+	// The head counts nothing and a server that needs the person says why on
+	// its row (contract changed: composer panels redraw).
+	if !r.showsAll("MCP servers", "ai-memory", "2 tools", "Needs sign-in", "~/.claude.json") {
 		t.Errorf("the servers are not drawn:\n%s", r.drawn())
 	}
 	if u.model.chat.isRunning("s1") || f.callsOf(api.ChatPrompt.Name) != 0 {
@@ -94,12 +94,13 @@ func TestAPanelOpenedDuringAnothersReadStillLoads(t *testing.T) {
 	r.waitFor(t, "Bash(npm run *)")
 }
 
-// A server opens on a click with what can be done to it; Escape goes back to
-// the list and then shuts the panel.
+// A server unfolds on a click with what can be done to it; Escape folds it
+// and then shuts the panel.
 func TestAServerOpensAndEscapeGoesBack(t *testing.T) {
 	_, r, f, p := toolsFrames(t, "/mcp")
 	r.click(t, r.at(t, "ai-memory"))
-	if !r.showsAll("Reconnect", "Turn off in this project", "View tools", "http://127.0.0.1:49374/mcp") {
+	// Turning it off is the row's switch, not a button (contract changed).
+	if !r.showsAll("Reconnect", "View tools", "http://127.0.0.1:49374/mcp") {
 		t.Fatalf("the server's detail is not drawn:\n%s", r.drawn())
 	}
 	r.click(t, r.at(t, "Reconnect"))
@@ -119,10 +120,12 @@ func TestAServerOpensAndEscapeGoesBack(t *testing.T) {
 // lich's own server is never offered to turn off: every later session in the
 // project would lose its tools.
 func TestLichsOwnServerCannotBeTurnedOff(t *testing.T) {
-	_, r, _, _ := toolsFrames(t, "/mcp")
-	r.click(t, r.at(t, "lich"))
-	if !r.shows("Reconnect") || r.shows("Turn off in this project") {
-		t.Errorf("lich's server offers to turn off:\n%s", r.drawn())
+	_, r, f, _ := toolsFrames(t, "/mcp")
+	// Its switch stands dim (contract changed: there was no button).
+	r.click(t, r.switchOf(t, "lich"))
+	toolsSettle(r)
+	if n := f.callsOf(api.ChatMCPAct.Name); n != 0 {
+		t.Errorf("lich's server was turned off (%d calls):\n%s", n, r.drawn())
 	}
 }
 
@@ -142,15 +145,22 @@ func TestSigningInOpensThePage(t *testing.T) {
 // /skills lists the skills; a click turns one off, a locked one stays.
 func TestSkillsTurnOnAndOff(t *testing.T) {
 	_, r, f, _ := toolsFrames(t, "/skills")
-	if !r.showsAll("Skills", "lich-i18n", "project · ~130 tokens", "locked by its plugin · plugin · ~120 tokens", "Plugin skills are managed with /plugin.") {
+	// Skills stand under where they come from; a lock and its reason are the
+	// dim switch's and the unfolded row's (contract changed).
+	if !r.showsAll("Skills", "This project", "From plugins", "lich-i18n", "~130 tokens", "~120 tokens") {
 		t.Fatalf("the skills are not drawn:\n%s", r.drawn())
 	}
 	r.click(t, r.at(t, "ponytail-audit"))
+	if !r.shows("Locked by its plugin. Plugin skills are managed with /plugin.") {
+		t.Errorf("why the skill is locked is not said:\n%s", r.drawn())
+	}
+	r.click(t, r.switchOf(t, "ponytail-audit"))
 	time.Sleep(20 * time.Millisecond)
 	if n := f.callsOf(api.ChatSetSkill.Name); n != 0 {
 		t.Errorf("a locked skill was turned (%d calls)", n)
 	}
-	r.click(t, r.at(t, "lich-i18n"))
+	// A click on the row unfolds it; its switch turns it (contract changed).
+	r.click(t, r.switchOf(t, "lich-i18n"))
 	if body := f.waitCall(t, api.ChatSetSkill.Name); !strings.Contains(body, `"name":"lich-i18n"`) || !strings.Contains(body, `"enabled":false`) {
 		t.Errorf("turned %s", body)
 	}
