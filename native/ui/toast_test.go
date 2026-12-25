@@ -400,6 +400,29 @@ func TestToasterHoverHoldsTheTimer(t *testing.T) {
 	}
 }
 
+// SetHidden, the window out of sight or focus, holds the timers.
+func TestAHiddenToasterHoldsItsTimers(t *testing.T) {
+	r := newToasterRig(t)
+	r.state.Show(Toast{ID: "x", Title: "hello", Duration: 2 * time.Second})
+	r.settle()
+	r.state.SetHidden(true)
+	r.frame()
+	r.now = r.now.Add(time.Minute)
+	r.frame()
+	r.frame()
+	if !r.live("x") {
+		t.Fatal("expired while hidden")
+	}
+	r.state.SetHidden(false)
+	r.frame()
+	r.now = r.now.Add(time.Minute)
+	r.frame()
+	r.frame()
+	if r.live("x") {
+		t.Error("the time never ran again")
+	}
+}
+
 func TestToasterSwipeRightDismisses(t *testing.T) {
 	r := newToasterRig(t)
 	r.state.Show(Toast{ID: "x", Title: "hello", Duration: ToastForever})

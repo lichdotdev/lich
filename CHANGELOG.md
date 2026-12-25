@@ -140,15 +140,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **The icon of a link, a file or a pull request in a chat message stands right beside its name in any font.** With a mono interface font, set in Settings › Appearance, it was left far from the name.
+- **Notices are back in the bottom-right corner of the window on every screen.** In a chat or a channel they no longer climb above the message box or hide while one of its lists is open. A notice in that corner can cover Send until it goes.
 - **The `@` list in a channel shows a bot's own face, not its agent's icon, while its chat is closed.**
 - **The dock's scrollbar no longer covers or pushes what you read.** In the Code tab's tree and search, the comments to send and the Artifacts tab, the bar now stands in the margin beside the content.
 - **The install confirmation of an extension no longer changes under you.** A folder chosen late, with the confirmation already open, is ignored, so Install takes exactly what is on screen.
+- **The icon of a link, a file or a pull request in a chat message stands right beside its name in any font.** With a mono interface font, set in Settings › Appearance, it was left far from the name.
 - **Settings stays on the selected server if the connection drops.** The settings return when it reconnects. If it stops trying, Open Servers takes you to the connection details.
 - **A disconnected server's project can no longer change this computer's settings.** While the server is out of reach, Settings leaves out Open Global and the search results that live in that server's Global.
 - **A name being edited in the sidebar closes when its row is hidden.** The field used to stay open out of sight and keep your typing.
 - **On macOS, browser pages you are not looking at stop using the machine at full speed.** A page minimized, or opened by an agent and never shown, slows down after a minute without use, as a background tab does; it wakes when you or the agent goes back to it.
-- **Notices no longer cover the message box of a chat or a channel.** They stand above it, rising as it grows, and step aside, timer paused, while a list opened from it is up.
 - **A pull request that cannot merge no longer stands under Ready to merge.** In the Pulls list, one with conflicts now sits under Needs work and names the base branch, and a GitLab merge request also says when a rebase, an open discussion, its pipeline or another rule holds it.
 - **What you type into a pull request stays on that pull request.** A comment, a review summary or a pending comment being reworded no longer shows under the next one you open, where sending it posted it there.
 - **Changing who is in a channel no longer undoes another change made at the same moment.** A member someone just took out stays out when you, or an agent, add somebody else or rename the channel.
