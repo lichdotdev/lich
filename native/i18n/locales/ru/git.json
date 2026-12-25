@@ -182,14 +182,18 @@
     "readPart": "Прочитаны первые {read} строк из {total}",
     "writeFailed": "Не удалось написать сообщение: {error}",
     "readFailed": "Не удалось прочитать изменения: {error}",
-    "all": "Все",
-    "allFiles": "Отметить все файлы",
+    "allFiles": "Все файлы",
     "commitFiles": {
       "one": "Закоммитить {count} файл",
       "few": "Закоммитить {count} файла",
       "many": "Закоммитить {count} файлов",
       "other": "Закоммитить {count} файла"
-    }
+    },
+    "newFile": "Новый",
+    "deletedFile": "Удалён",
+    "renamedFile": "Переименован",
+    "files": "Файлы",
+    "fileOf": "{n} из {total}"
   },
   "sync": {
     "publish": "Опубликовать",

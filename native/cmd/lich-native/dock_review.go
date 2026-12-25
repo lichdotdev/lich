@@ -244,7 +244,7 @@ func (p *reviewPanel) composing() bool {
 // layoutBody is the panel under the dock's header: the checkout's
 // working-tree diff, and the comment batch at its foot.
 func (p *reviewPanel) layoutBody(gtx C, th *ui.Theme, in dockInput) error {
-	p.th, p.code, p.target, p.checkout = th, in.code, in.checkout, in.checkout
+	p.th, p.code, p.target, p.checkout = th.On(th.Background), in.code, in.checkout, in.checkout
 	p.git = in.git
 	p.takeResolvers()
 	if rel := p.resolveNext; rel != "" {
@@ -274,13 +274,19 @@ type reviewLook struct {
 	checkout, branch, merging string
 	conflicted                string
 	code                      godemirror.Theme
+	comments                  int
 }
 
 var reviewLookSeed = maphash.MakeSeed()
 
 func (p *reviewPanel) memoVersion(in dockInput) uint64 {
+	rev := 0
+	if p.comments != nil {
+		rev = p.comments.rev
+	}
 	return maphash.Comparable(reviewLookSeed, reviewLook{
-		version: p.version.Load(), checkout: in.checkout, branch: in.git.Branch, merging: in.git.Merging,
+		comments: rev,
+		version:  p.version.Load(), checkout: in.checkout, branch: in.git.Branch, merging: in.git.Merging,
 		conflicted: strings.Join(in.git.Conflicted, "\x00"), code: in.code,
 	})
 }
@@ -305,7 +311,6 @@ func (p *reviewPanel) bodyWithBatch(gtx C, th *ui.Theme) error {
 		return nil
 	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return p.layoutMerge(gtx, th) }),
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			p.panelBody(gtx, th)
@@ -359,7 +364,13 @@ func (p *reviewPanel) cellHeight(gtx C) int {
 	if _, err := p.cells.SetSize(float64(gtx.Sp(p.size))); err != nil {
 		log.Printf("review: %v", err)
 	}
-	return p.cells.CellH()
+	return max(p.cells.CellH(), gtx.Sp(diffLineHeight))
+}
+
+// reading is the file the diff's top stands in, counted from 1, and how many
+// there are.
+func (p *reviewPanel) reading() (at, total int) {
+	return min(p.list.Position.First+1, len(p.order)), len(p.order)
 }
 
 // reveal opens path's card and brings it to the top: the file picked in the

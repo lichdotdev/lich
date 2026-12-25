@@ -681,16 +681,26 @@ so does another session: the browser is never drawn twice, at two sizes. A brows
 
 ### Review's file header and the comments to send
 
-A file's header is its chevron, its file icon, its name, its folder muted and its `DiffStat`. The paperclip and
-discard show only while the pointer is on the header, before the `DiffStat`, so nothing there at rest moves. What the
-state asks for stays: a conflict's actions, a Markdown file's preview. Where "In conflict" would cut the file's name
-it is its glyph alone, the words in the tooltip; Resolve stays whole. On the Pulls screen the paperclip stays too.
+Each file of a diff is a well of its own (`codeWell`), a `Space(2)` from the next, the same on Changes and on a
+pull request. Its header, on top inside the well, is its chevron, its file icon, its name in semibold, its folder
+muted, what became of the file and its `DiffStat`, a zero left out, and it stays in sight while the file's lines
+scroll (`layoutSticky`). The paperclip and discard show only while the pointer is on the header, which takes the
+row's hover fill, before the `DiffStat`, so nothing there at rest moves. What the state asks for stays: a
+conflict's "In conflict" and Resolve, a Markdown file's preview. Where "In conflict" would cut the file's name it
+is its glyph alone, the words in the tooltip; Resolve stays whole. On the Pulls screen the paperclip stays too.
 
-The comments waiting to go to the session are one bar at the panel's foot (`commentBatch`), on `Accent` at
-`RadiusLG`, `Space(2)` off the edges: a chevron and the count, then Clear and Send, the panel's `Primary`. A click on
-the count unfolds the comments and the note about the whole change over the bar (`ui.Collapse`), so Send never moves.
-A comment is one line, its pencil and × only under the pointer. While they outgrow their room the scrollbar stands in
-the bar's own padding, never on a comment.
+A diff's row is 20 tall (`diffLineHeight`) with one line number, the old one on a removed line and the new one on
+the rest, then `+` or `-`. A changed row is one color from the number to the end, with no bar at its left and no
+hover of its chunk (`changesCode`); the words that changed are tinted only when under half of the line changed. A
+file git reports in conflict draws its markers' block in the conflict's amber. The bar of the diff's list stands in
+the margin right of the cards, never on them.
+
+A comment for the session is written in the box the Pulls screen writes in, under its lines, where it is going
+said under the text. Until the batch is sent it stays under its last line with "Not sent yet". The batch is one bar
+at the panel's foot (`commentBatch`), on `Accent` at `RadiusLG`, `Space(2)` off the edges: a chevron and the count,
+then Clear and Send, the panel's `Primary`. A click on the count unfolds the comments and the note about the whole
+change over the bar (`ui.Collapse`), so Send never moves. A comment is one line, its pencil and × only under the
+pointer. While they outgrow their room the scrollbar stands in the bar's own padding, never on a comment.
 
 ### The Code tab's tree
 
@@ -1531,9 +1541,9 @@ it. Its line counts open it on **Changes**, its branch on Changes when there is 
 header's left, and it closes when the person goes to another session or screen. Two columns at most stand in it, a
 `gutter` apart with no rule between them, and the left one's resize handle takes the gap.
 
-- **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), a faint chevron, the
-  tabs (segmented, at their content's width, as Pulls'); at the right the diff's split or unified and collapse all while Changes has files, the
-  branch, and the push or pull it calls for.
+- **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), then the tabs
+  (segmented, at their content's width, as Pulls'); at the right the diff's split or unified and collapse all while
+  Changes has files, the branch, and the push or pull it calls for.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
@@ -1545,17 +1555,27 @@ header's left, and it closes when the person goes to another session or screen. 
   and asks nothing. A failure is a toast with git's own words. There is no Fetch button: the counts come from the
   status read, and lich already fetches origin for the base status.
 - **Changes** (`git_commit.go`) is the files over the message at the left and the Review of all of them at the
-  right. The files stand under their folders, each folder's name in mono `Text2XS` muted (the root's is the
-  repository's), the conflicted files first, and the Review stands in the same order; a row is its box, its name, its `DiffStat` and git's letter, the one word in a tone, a deleted file
-  `D` in `Destructive`. A click brings the file's card up, open, in the Review. A file's box is the index itself
-  (checked while it holds the file), a conflicted file's box is disabled with why in its tooltip. The message is
-  `writeBox`'s shape: a box filled with `Background`, no field in it, growing with the text, a ghost `IconAction`
-  sparkle (Lucide `sparkles`) in its top right corner, the text wrapping short of it (`PadRight`); while the agent
-  writes, the field is read only and the sparkle is the kit's spinner, which cancels. Commit stands last inside it,
-  filled, counting its files, with its keys after the text; disabled, it says why in its tooltip. The box of every
-  file but the conflicted ones is at the foot's left. A failure is git's first line in `Destructive` `TextXS` left
-  of Commit, the rest in its tooltip, and the message stays. With nothing to commit the Review has the whole width.
-  A folder that stopped being a repository keeps the screen, with one line saying so.
+  right. The first row is **All files**, whose box checks every file and shows a dash while only some are checked,
+  then the files under their folders, each folder's name `TextXS` muted (the root's is the repository's), the
+  conflicted files first, and the Review stands in the same order; a row is its box, its file icon, its name, what
+  became of it and its `DiffStat`, a zero left out. Only New, Deleted, Renamed and In conflict are said, a modified
+  file says nothing, and In conflict stands where the counts would. A click brings the file's card up, open, in the
+  Review. A file's box is the index itself (checked while it holds the file), a conflicted file's box is disabled
+  with why in its tooltip.
+- **The commit's card** is the composer's shape: raised, `RadiusIsland`, the message bare and growing with the
+  text, then a foot with the ghost sparkle (Lucide `sparkles`) that has an agent write it, git's first line in
+  `Destructive` after a failure (the rest in its tooltip), and Commit, never white, counting its files, with its
+  keys after the text; disabled, it says why in its tooltip. While the agent writes, the field is read only and the
+  sparkle is the kit's spinner, which cancels.
+- **A merge in progress** takes the commit's card away, since Commit merge ends it, and keeps a message already
+  typed for after. Its strip is over list and diff: raised at `RadiusLG`, a dot in `ToneWait` (`TonePass` once
+  nothing is left), "Merging x into y" in semibold and the files in conflict in `ToneWait`, then Abort merge (ghost)
+  and Commit merge. While it asks before aborting, the strip is tinted `Destructive`.
+- **An island under 860** holds the files or their diffs, one at a time, as Pulls does: the branch and the split
+  leave the header, a file's click opens its diff, and a row over it goes back to Files, says which file the diff's
+  top is in ("1 of 4") and collapses all.
+- **With nothing to commit** the screen is `EmptyState`, a check and "No uncommitted changes". A folder that
+  stopped being a repository keeps the screen, with one line saying so.
 - **A conflict** (`dock_review_resolver.go`) takes the whole island, the screen's header included: each side
   needs the width a column beside the files cannot give. × and Esc return to Changes, where the conflicted files,
   Abort and Commit merge are; what was resolved stays. An open menu or dialog takes Esc first, and so does the
@@ -1567,7 +1587,7 @@ header's left, and it closes when the person goes to another session or screen. 
   accepts and "Apply N changes" over Result; there is no strip at the foot.
 - **The conflict's amber** is `Theme.ConflictFill`: the `ToneWait` mixed into the ground on dark, a pale yellow
   derived from it on light, where the same mix reads as peach. An open conflict's lines take `ConflictShare`,
-  past the other chunks; the "Merging main into…" strip takes less of the same hue.
+  past the other chunks.
 - **History** (`git_log.go`) is the log on the whole width, under a search field (raised fill, no edge, 28). Author, Date and Path are a
   line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
   click clears them. A click on a commit opens it beside the log (`git_detail.go`) in a code well; a click on the

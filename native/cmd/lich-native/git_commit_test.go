@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"gioui.org/f32"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -144,11 +145,17 @@ func gitLeftGlyph(t *testing.T, r *frameRig, name string) f32.Point {
 	return f32.Point{}
 }
 
-// The box left of a file's name.
+// The box left of a file's icon and name.
 func gitBoxOf(t *testing.T, r *frameRig, name string) f32.Point {
 	t.Helper()
+	// The box's middle from the name: its half, the icon and two gaps.
+	return gitBoxLeftOf(t, r, name, ui.Space(2)+gitFileIconSide+2*ui.Space(2))
+}
+
+func gitBoxLeftOf(t *testing.T, r *frameRig, name string, back unit.Dp) f32.Point {
+	t.Helper()
 	p := gitLeftGlyph(t, r, name)
-	b, ok := r.smallestClickAt(image.Pt(int(p.X)-int(ui.Space(4)), int(p.Y)+4))
+	b, ok := r.smallestClickAt(image.Pt(int(p.X)-int(back), int(p.Y)+4))
 	if !ok {
 		t.Fatalf("no box beside %q:\n%s", name, r.drawn())
 	}
@@ -249,10 +256,10 @@ func TestCheckingEveryFileLeavesConflictsOut(t *testing.T) {
 	}
 }
 
-func TestTheBoxUnderTheMessageChecksEveryFile(t *testing.T) {
+func TestTheFirstRowChecksEveryFile(t *testing.T) {
 	b := &gitWorkBackend{}
 	r, _ := gitWorkRig(t, b, nil)
-	r.queueClick(gitBoxOf(t, r, "All"))
+	r.queueClick(gitBoxLeftOf(t, r, "All files", ui.Space(4)))
 	r.frame()
 	var got api.GitFilesOptions
 	b.asked(t, "project.GitStage", &got)
@@ -265,7 +272,9 @@ func TestTheBoxUnderTheMessageChecksEveryFile(t *testing.T) {
 type fakeReview struct{ revealed string }
 
 func (f *fakeReview) layoutBody(C, *ui.Theme, dockInput) error { return nil }
+func (f *fakeReview) layoutStrip(C, *ui.Theme, dockInput) D    { return D{} }
 func (f *fakeReview) layoutActions(C, *ui.Theme) D             { return D{} }
+func (f *fakeReview) reading() (int, int)                      { return 1, 1 }
 func (f *fakeReview) reveal(path string)                       { f.revealed = path }
 func (f *fakeReview) hidden()                                  {}
 func (f *fakeReview) holdsKeys(C) bool                         { return false }

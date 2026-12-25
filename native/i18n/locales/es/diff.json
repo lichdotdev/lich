@@ -71,7 +71,8 @@
     "addToBatch": "Añadir al lote",
     "addToReview": "Añadir a la revisión",
     "sessionPlaceholder": "¿Qué debería cambiar aquí? Se envía a la sesión junto con el resto.",
-    "reviewPlaceholder": "Deja un comentario. Se publicará al enviar la revisión."
+    "reviewPlaceholder": "Deja un comentario. Se publicará al enviar la revisión.",
+    "notSent": "Aún sin enviar"
   },
   "dockReviewBody": {
     "split": "Dividido",

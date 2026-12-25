@@ -71,7 +71,8 @@
     "addToBatch": "Add to batch",
     "addToReview": "Add to review",
     "sessionPlaceholder": "What should change here? It goes to the session with the rest.",
-    "reviewPlaceholder": "Leave a comment. It is sent when you submit the review."
+    "reviewPlaceholder": "Leave a comment. It is sent when you submit the review.",
+    "notSent": "Not sent yet"
   },
   "dockReviewBody": {
     "split": "Split",

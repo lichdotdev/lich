@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Changes shows each file in a block of its own, and a comment stays under its line until you send it.** The first row of the list checks every file, and a narrow window shows the files or their diffs one at a time.
 - **The message box keeps what is running above it in one place, and its menus say more.** The usage limit, tasks, subagents, commands, sessions it opened and queued messages share one panel over the box. The mode menu says what each mode does on your agent, where lich knows or the agent says.
 - **The Welcome puts the agents you already have first.** An agent that signs in through a terminal says when it will, and the button reads Skip for now until one is ready.
 - **With no project open, pick up a recent one from the screen itself.** Open folder, Add server and your recent projects, servers included, are there. A new workspace starts on it instead of a shell in Home, and Home shows it whenever it has no session.

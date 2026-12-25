@@ -40,8 +40,10 @@ func diffStatColors(th *Theme) (added, deleted color.NRGBA) {
 type DiffStatStyle struct {
 	Added, Deleted int
 	// Size is the counts' text size, TextXS when zero.
-	Size  unit.Sp
-	theme *Theme
+	Size unit.Sp
+	// NonZero leaves out a count of zero.
+	NonZero bool
+	theme   *Theme
 }
 
 func (th *Theme) DiffStat(added, deleted int) DiffStatStyle {
@@ -58,9 +60,15 @@ func (s DiffStatStyle) Layout(gtx C) D {
 	// A row hands its height down as the minimum, which the pair would take and
 	// stand its counts at the top of.
 	gtx.Constraints.Min.Y = 0
-	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-		layout.Rigid(th.Text(size, "+"+strconv.Itoa(s.Added)).In(addedColor).Weight(font.Medium).Layout),
-		Gap(1.5),
-		layout.Rigid(th.Text(size, "-"+strconv.Itoa(s.Deleted)).In(deletedColor).Weight(font.Medium).Layout),
-	)
+	var counts []layout.FlexChild
+	if s.Added > 0 || !s.NonZero {
+		counts = append(counts, layout.Rigid(th.Text(size, "+"+strconv.Itoa(s.Added)).In(addedColor).Weight(font.Medium).Layout))
+	}
+	if s.Deleted > 0 || !s.NonZero {
+		if len(counts) > 0 {
+			counts = append(counts, Gap(1.5))
+		}
+		counts = append(counts, layout.Rigid(th.Text(size, "-"+strconv.Itoa(s.Deleted)).In(deletedColor).Weight(font.Medium).Layout))
+	}
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, counts...)
 }
