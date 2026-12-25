@@ -60,7 +60,7 @@ func (u *window) chatAsking(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D 
 	q.motion.track(gtx.Now, true, "")
 	m := op.Record(gtx.Ops)
 	d := layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return chatQuestionCard(gtx, th, q, it.Question.Questions)
+		return chatQuestionCard(gtx, th, q, it.Question.Questions, chatAskHead{mark: chatAskDot})
 	})
 	call := m.Stop()
 	defer q.motion.push(gtx, d.Size, 0)()
@@ -88,15 +88,23 @@ func chatQuestion(gtx C, th *ui.Theme, it backend.ChatItem) D {
 
 // chatQuestionCard is the box of a question waiting, its card q: the question
 // is its title, under the tabs when there are several.
-func chatQuestionCard(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
+func chatQuestionCard(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk, head chatAskHead) D {
 	box := th.On(th.Raised())
 	return layout.Background{}.Layout(gtx,
 		chatAskBox(box),
 		func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(3), Left: chatPermitPad, Right: chatPermitPad}.Layout(gtx, func(gtx C) D {
+				// Flexed, so a plan takes only what the question and its
+				// answers leave.
+				plan := layout.Rigid(func(C) D { return D{} })
+				if head.plan != nil {
+					plan = layout.Flexed(1, func(gtx C) D { return head.plan(gtx, box) })
+				}
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return chatQuestionHead(gtx, box, q, asks) }),
+					head.top(box),
+					layout.Rigid(func(gtx C) D { return chatQuestionHead(gtx, box, q, asks, head.mark) }),
+					plan,
 					layout.Rigid(func(gtx C) D { return chatAskText(gtx, box, q, asks) }),
 					layout.Rigid(func(gtx C) D { return chatQuestionBody(gtx, box, q, asks) }),
 				)
@@ -154,7 +162,7 @@ func chatAskText(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 // chatQuestionHead is the waiting dot, then the question and its short name,
 // or a tab per ask of several, and the ✕ that declines, each centred on the
 // head's first line.
-func chatQuestionHead(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
+func chatQuestionHead(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk, mark func(C, *ui.Theme) D) D {
 	line := func(w layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min = image.Pt(0, gtx.Dp(chatAskHeadH))
@@ -162,7 +170,9 @@ func chatQuestionHead(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 		})
 	}
 	row := make([]layout.FlexChild, 0, 2*len(asks)+5)
-	row = append(row, line(func(gtx C) D { return chatAskDot(gtx, th) }), ui.Gap(2))
+	if mark != nil {
+		row = append(row, line(func(gtx C) D { return mark(gtx, th) }), ui.Gap(2))
+	}
 	if len(asks) == 1 {
 		row = append(row, layout.Flexed(1, func(gtx C) D {
 			return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, chatAskTitle(th, asks[0].Text))
@@ -199,6 +209,15 @@ func chatAskTab(gtx C, th *ui.Theme, label string, i int, done, shown bool) D {
 	if done || shown {
 		text = text.In(th.Foreground)
 	}
+	row := []layout.FlexChild{layout.Rigid(mark.Layout)}
+	if label != "" {
+		row = append(row, ui.Gap(1.5), layout.Rigid(text.Layout))
+	}
+	return chatAskPill(gtx, th, shown, layout.Baseline, row...)
+}
+
+// chatAskPill is a tab of a waiting box, filled in Accent while on show.
+func chatAskPill(gtx C, th *ui.Theme, shown bool, align layout.Alignment, row ...layout.FlexChild) D {
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D {
 			if !shown {
@@ -208,11 +227,7 @@ func chatAskTab(gtx C, th *ui.Theme, label string, i int, done, shown bool) D {
 		},
 		func(gtx C) D {
 			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}.Layout(gtx, func(gtx C) D {
-				row := []layout.FlexChild{layout.Rigid(mark.Layout)}
-				if label != "" {
-					row = append(row, ui.Gap(1.5), layout.Rigid(text.Layout))
-				}
-				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
+				return layout.Flex{Alignment: align}.Layout(gtx, row...)
 			})
 		})
 }
@@ -228,7 +243,7 @@ func chatQuestionBody(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 			layout.Rigid(func(gtx C) D {
 				// Enter sends from the field; the × above declines, as Esc does
 				send := th.Button(&q.send, i18n.T("chat.composer.send"))
-				send.Size, send.Variant, send.Keys = ui.SizeSM, ui.VariantPrimary, "↵"
+				send.Size, send.Variant, send.Keys = ui.SizeSM, ui.VariantPrimary, q.enterCap()
 				return layout.Flex{}.Layout(gtx,
 					layout.Flexed(1, func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }),
 					layout.Rigid(send.Layout))
@@ -239,6 +254,14 @@ func chatQuestionBody(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk) D {
 		return chatOptionsWithPreview(gtx, th, q, a)
 	}
 	return chatOffers(gtx, th, q, a)
+}
+
+// enterCap is Send's key cap, shown while the card has the keys.
+func (q *chatQuiz) enterCap() string {
+	if q.away {
+		return ""
+	}
+	return "↵"
 }
 
 func hasPreview(a api.ChatAsk) bool {
@@ -264,7 +287,7 @@ func chatOffers(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk) D {
 	case q.others[q.step].Len() > 0:
 		rows = append(rows, layout.Rigid(func(gtx C) D {
 			send := th.Button(&q.send, i18n.T("chat.composer.send"))
-			send.Size, send.Variant, send.Keys = ui.SizeSM, ui.VariantPrimary, "↵"
+			send.Size, send.Variant, send.Keys = ui.SizeSM, ui.VariantPrimary, q.enterCap()
 			return chatQuizBar(gtx, send.Layout)
 		}))
 	}
@@ -311,7 +334,7 @@ func chatOptionRow(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk, j int, o api
 			// the option and the row's click unmark it, in the same press.
 			lead = func(gtx C) D { return th.Checkbox(&q.marks[q.step][j]).Layout(gtx.Disabled()) }
 		}
-		lit := q.hot == j
+		lit := q.hot == j && !q.away
 		label, rec := recommended(o.Label)
 		return chatQuizRow(gtx, th, lit || click.Hovered(), lit && !a.Multi, lead, func(gtx C) D {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -350,7 +373,7 @@ func chatOtherRow(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk) D {
 	if q.proposal {
 		hint = i18n.T("chat.proposal.change")
 	}
-	lit := q.hot == n || gtx.Focused(field)
+	lit := q.hot == n && !q.away || gtx.Focused(field)
 	// Enter's cap is on the multi-choice Continue or the single choice's
 	// Send under it, never on the field's row.
 	return chatQuizRow(gtx, th, lit, false, lead, func(gtx C) D {
@@ -373,7 +396,7 @@ func chatContinueBar(gtx C, th *ui.Theme, q *chatQuiz, a api.ChatAsk) D {
 	}
 	cont := th.Button(&q.send, i18n.T("chat.question.continue"))
 	cont.Size, cont.Disabled, cont.Variant = ui.SizeSM, !ready, ui.VariantPrimary
-	if q.hot == len(a.Options)+1 {
+	if q.hot == len(a.Options)+1 && !q.away {
 		cont.Keys, cont.Lit = "↵", true
 	}
 	return chatQuizBar(gtx, func(gtx C) D {

@@ -182,6 +182,10 @@
       "one": "Waiting on {count} session",
       "other": "Waiting on {count} sessions"
     },
+    "sessionsGoOn": {
+      "one": "The session it opened keeps running.",
+      "other": "The {count} sessions it opened keep running."
+    },
     "seatTitle": "{name} in {channel}",
     "seatComposer": "Message {name} in {channel}",
     "addMember": "Add member",

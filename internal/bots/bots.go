@@ -111,6 +111,9 @@ type Relay interface {
 type Terminal interface {
 	Reachable(context.Context, api.SessionIDOptions) (bool, error)
 	FinalMessage(id string) (string, bool)
+	// TurnWasStopped is whether the person stopped the last turn in its chat,
+	// which reports done like any other.
+	TurnWasStopped(id string) bool
 	// TurnFault is how a session's last turn failed, settled false while its
 	// provider has not recorded that turn's end yet.
 	TurnFault(id string) (fault terminal.TurnFault, settled bool)

@@ -54,6 +54,7 @@ type channelsScreen struct {
 	order     ui.Sortable
 	reorderMu *sync.Mutex
 	reordered map[string][]string
+	ask       channelAskState
 	addMember ui.DropdownPanelState
 	addButton ui.Clickable
 	rail      channelRail
@@ -174,12 +175,7 @@ func (u *window) channelsIsland(gtx C) error {
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {
-			return chatColumn(gtx, u.chatWidth, chatComposerGap, channelComposerBottom, 0, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return u.channelLimits(gtx, th, c) }),
-					layout.Rigid(func(gtx C) D { return u.channelComposer(gtx, th, p, c) }),
-				)
-			})
+			return chatColumn(gtx, u.chatWidth, chatComposerGap, channelComposerBottom, 0, func(gtx C) D { return u.channelFoot(gtx, th, p, c) })
 		}),
 	)
 	return nil
@@ -251,7 +247,7 @@ func (u *window) waitItems(th *ui.Theme, c api.Channel) []layout.Widget {
 	var items []layout.Widget
 	for _, m := range c.Members {
 		sv, ok := u.model.sessionViewOf(cmp.Or(m.Seat, m.SessionID))
-		if !ok || sv.status != statusWaiting {
+		if _, boxed := u.askOf(m); boxed || !ok || sv.status != statusWaiting {
 			continue
 		}
 		text := i18n.T("bots.channels.waiting", i18n.Args{"name": m.Label})

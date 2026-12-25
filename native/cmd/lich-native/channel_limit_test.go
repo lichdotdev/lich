@@ -359,3 +359,36 @@ func TestAProfileWithNoPlanReadingShowsNoLimit(t *testing.T) {
 		}
 	}
 }
+
+// The lines stand over the box of what waits, and a long plan in a low window
+// scrolls in what they and the composer leave: the last answer is whole.
+func TestALongPlanKeepsItsAnswersInViewUnderTheLimitLines(t *testing.T) {
+	u, r, _ := seatAskFrames(t, "claude", api.ViewChat)
+	k := newKeyedQuota(map[string][]backend.QuotaPlan{"": {planOf("claude", 85)}, "profile:work": {planOf("claude", 100)}})
+	// the frames so far watched the rig's own quota under the same keys
+	u.model.quota, u.chats.quotaDrawn, u.chats.quotaWatch = k.q, nil, nil
+	u.model.projects[0].Sessions[3].Profile = "work"
+	readIn(t, r, k)
+	seatAsks(t, u, r, "atlas-seat", backend.ChatItem{ID: "q1", Kind: api.ItemQuestion, Question: &api.ChatQuestion{
+		Proposal:  &api.ChatProposal{Plan: strings.Repeat("Ship the banner first.\n\n", 60)},
+		Questions: []api.ChatAsk{{Options: []api.ChatOffer{{Label: "acceptEdits"}, {Label: "default"}}}},
+	}})
+	at := func(height int) (ask, change, box int) {
+		r.size.Y = height
+		r.frames(3)
+		return r.glyph(t, i18n.T("chat.proposal.ask")).Y, r.glyph(t, i18n.T("chat.proposal.change")).Y,
+			r.glyph(t, i18n.T("bots.channels.composer", i18n.Args{"name": "launch"})).Y
+	}
+	// from the last answer down to the composer, with room for everything
+	_, change, box := at(900)
+	whole := box - change
+	for _, height := range []int{520, 440} {
+		ask, change, box := at(height)
+		reached := r.glyph(t, i18n.T("chat.limit.reachedWeekly")).Y
+		near := r.glyph(t, i18n.T("chat.limit.usedWeekly", i18n.Args{"percent": "85%"})).Y
+		if !(reached >= 0 && reached < near && near < ask && ask < change && box-change == whole && box < height) {
+			t.Errorf("at %d: lines at %d and %d, ask at %d, last answer at %d, composer at %d (%d under it when whole):\n%s",
+				height, reached, near, ask, change, box, whole, r.drawn())
+		}
+	}
+}

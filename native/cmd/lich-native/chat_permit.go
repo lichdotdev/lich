@@ -18,6 +18,23 @@ type chatPermit struct {
 	scrolled string
 	list     widget.List
 	motion   panelMotion
+	// away is the keyboard standing elsewhere, the answers then wearing no key
+	// cap. A chat's box takes the keys as it comes, so only a channel's sets it.
+	away bool
+}
+
+// permitHeld is which of the box's tags has the keys, its own or an answer's
+// button, nil for none.
+func (p *chatPane) permitHeld(gtx C, it *backend.ChatItem) event.Tag {
+	if gtx.Focused(&p.permit) {
+		return &p.permit
+	}
+	for _, o := range it.Permission.Options {
+		if c := p.answers[chatAnswer{it.ID, o.ID}]; c != nil && c.Focused(gtx) {
+			return &c.Clickable
+		}
+	}
+	return nil
 }
 
 // focusPermit hands the keys to a waiting permission when it comes, unless a
@@ -39,9 +56,13 @@ func (p *chatPane) focusPermit(gtx C, it *backend.ChatItem) {
 func (u *window) permitActs(gtx C, p *chatPane, id string, it *backend.ChatItem) {
 	event.Op(gtx.Ops, &p.permit)
 	opts := it.Permission.Options
-	filters := []event.Filter{key.FocusFilter{Target: &p.permit}, key.Filter{Focus: &p.permit, Name: key.NameEscape}}
+	focus := p.permitHeld(gtx, it)
+	if focus == nil {
+		focus = &p.permit
+	}
+	filters := []event.Filter{key.FocusFilter{Target: &p.permit}, key.Filter{Focus: focus, Name: key.NameEscape}}
 	for d := 1; d <= permitDigits(it.Permission); d++ {
-		filters = append(filters, key.Filter{Focus: &p.permit, Name: key.Name(strconv.Itoa(d))})
+		filters = append(filters, key.Filter{Focus: focus, Name: key.Name(strconv.Itoa(d))})
 	}
 	for {
 		ev, ok := gtx.Event(filters...)
