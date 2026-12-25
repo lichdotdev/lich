@@ -111,6 +111,14 @@ func (s *commentStore) remove(target string, id int) {
 	s.byTarget[target] = slices.DeleteFunc(s.byTarget[target], func(c reviewComment) bool { return c.id == id })
 }
 
+// took drops c once its session has it, unless it was reworded since it left:
+// those words were never sent.
+func (s *commentStore) took(target string, c reviewComment) {
+	if now, _ := s.find(target, c.id); now.txt == c.txt {
+		s.remove(target, c.id)
+	}
+}
+
 // edit rewords a comment in place, keeping where it points.
 func (s *commentStore) edit(target string, id int, text string) {
 	s.rev++
@@ -151,13 +159,15 @@ func (s *commentStore) keep(target string, c reviewComment) {
 }
 
 // sendAlone hands c to submit, leaving the rest of target's batch as it is, and
-// reports whether a session could take it.
+// reports whether a session could take it. One of the batch holds the words
+// sent from then on, so an edit made before the answer tells itself apart.
 func (s *commentStore) sendAlone(target string, c reviewComment, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) bool {
 	result := make(chan error, 1)
 	if !submit(reviewCommentsRequest([]reviewComment{c}, ""), func(err error) { result <- err }) {
 		notify(noSessionToast())
 		return false
 	}
+	s.edit(target, c.id, c.txt)
 	s.sending = append(s.sending, loneSend{target, c, result})
 	return true
 }
@@ -169,10 +179,10 @@ func (s *commentStore) settle() {
 	s.sending = slices.DeleteFunc(s.sending, func(sent loneSend) bool {
 		select {
 		case err := <-sent.result:
-			if err != nil {
-				s.keep(sent.target, sent.c)
-			} else {
-				s.remove(sent.target, sent.c.id)
+			if err == nil {
+				s.took(sent.target, sent.c)
+			} else if _, waits := s.find(sent.target, sent.c.id); !waits {
+				s.add(sent.target, sent.c.path, sent.c.lines, sent.c.txt)
 			}
 			return true
 		default:
@@ -388,7 +398,7 @@ type commentBatch struct {
 // batchSend is one send in flight: what to drop once the session took it.
 type batchSend struct {
 	target string
-	ids    []int
+	sent   []reviewComment
 	note   string
 	result chan error
 }
@@ -512,10 +522,7 @@ func (b *commentBatch) update(gtx C, store *commentStore, target string, submit 
 // settle learns the session took it.
 func (b *commentBatch) sendBatch(store *commentStore, target string, submit func(api.RequestOptions, func(error)) bool, notify func(ui.Toast)) {
 	comments := store.list(target)
-	send := &batchSend{target: target, note: b.note.Text(), result: make(chan error, 1)}
-	for _, c := range comments {
-		send.ids = append(send.ids, c.id)
-	}
+	send := &batchSend{target: target, sent: slices.Clone(comments), note: b.note.Text(), result: make(chan error, 1)}
 	if !submit(reviewCommentsRequest(comments, send.note), func(err error) { send.result <- err }) {
 		notify(noSessionToast())
 		return
@@ -523,8 +530,8 @@ func (b *commentBatch) sendBatch(store *commentStore, target string, submit func
 	b.sending = send
 }
 
-// settle drops the sent comments once the session took them, and leaves
-// them all in place when it refused.
+// settle drops the sent comments once the session took them, but for one
+// reworded meanwhile, and leaves them all in place when it refused.
 func (b *commentBatch) settle(store *commentStore) {
 	if b.sending == nil {
 		return
@@ -540,8 +547,8 @@ func (b *commentBatch) settle(store *commentStore) {
 	if err != nil {
 		return
 	}
-	for _, id := range send.ids {
-		store.remove(send.target, id)
+	for _, c := range send.sent {
+		store.took(send.target, c)
 	}
 	if b.note.Text() == send.note {
 		b.note.SetText("")

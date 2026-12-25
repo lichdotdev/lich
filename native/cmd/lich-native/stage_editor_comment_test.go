@@ -538,6 +538,61 @@ func TestAPressLeavesTheBoxBeforeAnythingIsDrawn(t *testing.T) {
 	}
 }
 
+// An edit saved between a send and the session's answer was not sent: it stays
+// in the batch, taken or refused, while a comment nobody touched goes.
+func TestAnEditMadeWhileItsCommentIsSentStays(t *testing.T) {
+	refused := errors.New("stopped")
+	for name, c := range map[string]struct {
+		alone, edited bool
+		answer        error
+		left          []string
+	}{
+		"batch, taken":              {false, true, nil, []string{"Say why, twice"}},
+		"batch, refused":            {false, true, refused, []string{"Say why, twice", "waits"}},
+		"batch, untouched":          {false, false, nil, nil},
+		"alone, taken":              {true, true, nil, []string{"Say why, now, twice", "waits"}},
+		"alone, refused":            {true, true, refused, []string{"Say why, now, twice", "waits"}},
+		"alone, untouched":          {true, false, nil, []string{"waits"}},
+		"alone, untouched, refused": {true, false, refused, []string{"Say why, now", "waits"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := commentFrames(t, image.Pt(900, 700), commentedFile)
+			r.store.add("/c", "a.go", "2", "Say why")
+			r.store.add("/c", "b.go", "9", "waits")
+			r.frames(2)
+			if c.alone {
+				r.clickLine(t, 2, 10)
+				r.write(", now")
+				r.pressWith(key.NameReturn, key.ModShortcut)
+				r.frames(2)
+			} else {
+				r.pressLabel(t, i18n.T("diff.commentBatch.send"))
+			}
+			if len(r.answers) != 1 {
+				t.Fatalf("%d sends, want one", len(r.answers))
+			}
+			if c.edited {
+				r.clickLine(t, 2, 10)
+				text := "Say why, twice"
+				if c.alone {
+					text = "Say why, now, twice"
+				}
+				r.f.comment.editor.SetText(text)
+				r.clickLine(t, 1, 4)
+			}
+			r.answers[0](c.answer)
+			r.frames(2)
+			var left []string
+			for _, m := range r.store.list("/c") {
+				left = append(left, m.txt)
+			}
+			if !slices.Equal(left, c.left) {
+				t.Errorf("batch %q, want %q", left, c.left)
+			}
+		})
+	}
+}
+
 // An edit of a comment that was sent meanwhile is a comment of its own.
 func TestAnEditOutlivesItsComment(t *testing.T) {
 	c := commentFrames(t, image.Pt(900, 700), commentedFile)

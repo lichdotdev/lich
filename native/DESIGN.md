@@ -1829,7 +1829,8 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
   - **The bar** of the comments waiting (`commentBatch`) stands at the editor's foot, on the strips' edges, under
     Vim's line. There is one bar at a time: the dock's Code tab draws it only while no file is open.
   - **Sent**, by the bar or alone by the arrow, only the marks of what went leave, and a toast names the session,
-    with Show. Refused, the comments stay in the batch.
+    with Show. Refused, the comments stay in the batch. One reworded before the session answered stays either way,
+    with its new words.
   - Esc or a press elsewhere closes the box and keeps a new comment's words for the next Comment on the same lines.
     On a comment already in the batch a press elsewhere saves the edit, as does the editor leaving the screen or its
     file closing; Esc does not, and keeps it for when the mark is clicked. An edit with no words left changes nothing.
