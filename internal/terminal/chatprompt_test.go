@@ -47,9 +47,9 @@ func (*wakeSink) Take(string, string, []api.DropAttachment) (relay.HandedPrompt,
 	return relay.HandedPrompt{}, nil
 }
 func (*wakeSink) SteerRunning(string, string) (bool, error) { return false, nil }
-func (*wakeSink) LastAnswer(string) string     { return "" }
-func (w *wakeSink) TurnFault(string) TurnFault { return w.fault }
-func (*wakeSink) BackgroundWork(string) bool   { return false }
+func (*wakeSink) LastAnswer(string) string                  { return "" }
+func (w *wakeSink) TurnFault(string) TurnFault              { return w.fault }
+func (*wakeSink) BackgroundWork(string) bool                { return false }
 func (*wakeSink) Relaunch(context.Context, string, func() error) error {
 	return nil
 }
