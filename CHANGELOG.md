@@ -63,7 +63,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Notices stay in the bottom-right corner of the window on every screen.** In a chat or a channel they no longer climb above the message box or hide while one of its lists is open. A notice in that corner can cover Send until it goes.
 - **Settings pages are redrawn.** Every page has one header line, shorter rows and controls of one size, and a detail page goes back from the arrow beside its name.
 - **Group titles read in sentence case.** Settings, pull requests, the palette, sidebar search, the Bot tab, hotkeys, Usage and the new tab page no longer write them in capitals.
 - **Channels in the Bot tab show their members' faces.** They are the same picture the sidebar gives each channel.
@@ -141,6 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Notices are back in the bottom-right corner of the window on every screen.** In a chat or a channel they no longer climb above the message box or hide while one of its lists is open. A notice in that corner can cover Send until it goes.
 - **The `@` list in a channel shows a bot's own face, not its agent's icon, while its chat is closed.**
 - **The dock's scrollbar no longer covers or pushes what you read.** In the Code tab's tree and search, the comments to send and the Artifacts tab, the bar now stands in the margin beside the content.
 - **The install confirmation of an extension no longer changes under you.** A folder chosen late, with the confirmation already open, is ignored, so Install takes exactly what is on screen.
