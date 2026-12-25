@@ -42,7 +42,7 @@ a fork or a handoff: it stays under the bot. No folder is created for a bot's su
 moved. A `folder` sent anyway is answered with a line saying it was ignored, not with an error, and so is a
 `file_session` on a bot's session from a session that also works for a bot; a plain session can still file one.
 Their tool list has no folder tools and an `open_session` without `folder`. The window lists them under the bot
-in the Bots list, whatever folder their row carries.
+in the Bots list, whatever folder their row carries, always shown: nothing there folds.
 
 ## Skills
 

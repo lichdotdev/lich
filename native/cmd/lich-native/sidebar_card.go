@@ -190,7 +190,8 @@ func (s *sidebar) renaming(id string) bool {
 // request are the tooltip's alone.
 func (s *sidebar) cardBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widget, hovered bool) D {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	sv.place.hot = hovered && sv.place.kids > 0
+	// Nothing folds in the Bots list.
+	sv.place.hot = hovered && sv.place.kids > 0 && !sv.ofBot
 	if sv.isBot() {
 		return s.botBody(gtx, th, sv, more, hovered)
 	}
@@ -260,12 +261,7 @@ func (s *sidebar) botBody(gtx C, th *ui.Theme, sv *sessionView, more layout.Widg
 		bottom = append(bottom, foldedCount(th, sv.place.kids, sv.place.mark)...)
 	}
 	bottom = append(bottom, ui.Gap(1.5), layout.Rigid(func(gtx C) D { return s.cardSlot(gtx, th, sv, more, hovered) }))
-	face := func(gtx C) D {
-		if sv.place.kids == 0 {
-			return s.cardLead(gtx, th, sv, hovered)
-		}
-		return clickable(s.mothers, sv.ID).Layout(gtx, func(gtx C) D { return s.cardLead(gtx, th, sv, hovered) })
-	}
+	face := func(gtx C) D { return s.cardLead(gtx, th, sv, hovered) }
 	return itemRow(gtx, face, top, bottom)
 }
 
@@ -300,7 +296,7 @@ func (s *sidebar) cardMarks(th *ui.Theme, sv *sessionView) []layout.FlexChild {
 func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout.FlexChild {
 	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
-			if sv.place.kids == 0 {
+			if sv.place.kids == 0 || sv.ofBot {
 				return s.cardLead(gtx, th, sv, hovered)
 			}
 			// A mother's lead is her fold: it shows the chevron under the pointer.
@@ -309,7 +305,7 @@ func (s *sidebar) titleRow(th *ui.Theme, sv *sessionView, hovered bool) []layout
 		ui.Gap(2),
 	}
 	if sv.place.inset > 0 {
-		row = append(row, layout.Rigid(func(gtx C) D { return D{Size: image.Pt(gtx.Dp(underBotInset), 0)} }))
+		row[1] = layout.Rigid(layout.Spacer{Width: underBotGap}.Layout)
 	}
 	row = append(row, s.cardMarks(th, sv)...)
 	if s.renaming(sv.ID) {
@@ -385,7 +381,7 @@ func (s *sidebar) statusRing(gtx C, th *ui.Theme, sv *sessionView) D {
 }
 
 // statusGlyph is the session's provider: its book's mark in pixel art, or
-// the vector mark of a provider with no book. A mother shows her fold's
+// the vector mark of a provider with no book. A mother that folds shows her
 // chevron in its place under the pointer.
 func (s *sidebar) statusGlyph(gtx C, th *ui.Theme, sv *sessionView) D {
 	size := gtx.Dp(2 * sessionTreeRingR)
@@ -411,35 +407,24 @@ type cardLead int
 const (
 	leadRing cardLead = iota
 	leadLook
-	leadFold
 )
 
 // cardLeadOf is the ring, or for a bot its look, which plays the state the
-// ring would show; a bot's fold takes the look's room under the pointer, so
-// the title does not move.
+// ring would show.
 func cardLeadOf(sv *sessionView) cardLead {
-	switch {
-	case !sv.isBot():
+	if !sv.isBot() {
 		return leadRing
-	case sv.place.hot:
-		return leadFold
 	}
 	return leadLook
 }
 
 func (s *sidebar) cardLead(gtx C, th *ui.Theme, sv *sessionView, hovered bool) D {
-	lead := cardLeadOf(sv)
-	if lead == leadRing {
+	if cardLeadOf(sv) == leadRing {
 		return s.statusRing(gtx, th, sv)
 	}
-	// Tracked under the chevron too, so the eyes leave the pointer on their way
-	// out when the look comes back.
 	pose := s.rowPose(sv, hovered, gtx.Now)
 	size := image.Pt(gtx.Dp(botTile), gtx.Dp(botTile))
 	gtx.Constraints = layout.Exact(size)
-	if lead == leadFold {
-		return ui.CenteredIcon(gtx, foldIcon(!sv.place.folded), 13, th.Foreground)
-	}
 	face := gtx.Dp(botFaceSize)
 	defer op.Offset(image.Pt((size.X-face)/2, (size.Y-face)/2)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(face, face))

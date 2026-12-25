@@ -158,19 +158,19 @@ func (s *sidebar) dragSlot(gtx C, th *ui.Theme, d *dragLine) {
 	if r.depth > 0 {
 		width := float32(gtx.Dp(sessionTreeStroke))
 		// One stroke a dash, as slotRing's.
-		for _, dash := range dashed(elbowPoints(gtx, r.depth, float32(height)), float32(gtx.Dp(dragDash))) {
+		for _, dash := range dashed(elbowPoints(gtx, r.depth, r.inset, float32(height)), float32(gtx.Dp(dragDash))) {
 			strokeLinks(gtx, []linkSeg{dash}, size, c, width)
 		}
 	}
-	ui.DashedCircle(gtx, f32.Pt(treeColumn(gtx, r.depth), float32(height)/2), sessionTreeRingR, sessionTreeStroke, dragDash, c)
+	ui.DashedCircle(gtx, f32.Pt(treeColumn(gtx, r.depth, r.inset), float32(height)/2), sessionTreeRingR, sessionTreeStroke, dragDash, c)
 }
 
 // elbowPoints is a row's elbow as a polyline: down its parent's line to the
 // bend, round it, and across to its ring.
-func elbowPoints(gtx C, depth int, h float32) []f32.Point {
-	px, mid := treeColumn(gtx, depth-1), h/2
+func elbowPoints(gtx C, depth int, inset unit.Dp, h float32) []f32.Point {
+	px, mid := treeColumn(gtx, depth-1, inset), h/2
 	elbow := float32(gtx.Dp(sessionTreeElbow))
-	ring := treeColumn(gtx, depth) - float32(gtx.Dp(sessionTreeRingR))
+	ring := treeColumn(gtx, depth, inset) - float32(gtx.Dp(sessionTreeRingR))
 	const steps = 6
 	pts := make([]f32.Point, 0, steps+2)
 	for i := range steps + 1 {

@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A bot's sessions are always shown, under its name.** In the Bots list and in a layout's sidebar they are indented to where the bot's name starts, and nothing there collapses anymore. The Sessions list collapses as before.
 - **Settings pages are redrawn.** Every page has one header line, shorter rows and controls of one size, and a detail page goes back from the arrow beside its name.
 - **Group titles read in sentence case.** Settings, pull requests, the palette, sidebar search, the Bot tab, hotkeys, Usage and the new tab page no longer write them in capitals.
 - **Channels in the Bot tab show their members' faces.** They are the same picture the sidebar gives each channel.

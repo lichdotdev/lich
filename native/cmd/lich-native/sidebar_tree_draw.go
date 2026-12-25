@@ -29,8 +29,7 @@ type treePlace struct {
 	// sidebar, which its ring is mixed over whatever the row paints.
 	ground color.NRGBA
 	sessionRowLinks
-	inset unit.Dp
-	kids  int
+	kids int
 	// descendants is every session under the card's, what its menu closes
 	// with Close child sessions.
 	descendants []string
@@ -43,6 +42,8 @@ type treePlace struct {
 // names).
 type sessionRowLinks struct {
 	depth int
+	// inset is the room before a row under a bot, which its lines move with.
+	inset unit.Dp
 	lanes []bool
 	tail  bool
 	stub  bool
@@ -81,10 +82,16 @@ var (
 	// treeRowInset is a row's padding; its height is the row's role
 	// (itemNode, botRow, childRow).
 	treeRowInset = layout.Inset{Left: rowInset, Right: rowInset}
-	// underBotInset puts a session's mark under its bot's face, the middle of
-	// the botTile column, and as much room after it puts the name under the
-	// bot's.
-	underBotInset = (botTile - 2*sessionTreeRingR) / 2
+	// underBotInset starts a session's mark, underBotMark wide in the middle
+	// of its node, where its bot's name starts, and underBotGap after the node
+	// puts its own name 22 after.
+	underBotMark  = ui.Space(3.5)
+	underBotGap   = ui.Space(1.5)
+	underBotInset = botTile + ui.Space(2) - (2*sessionTreeRingR-underBotMark)/2
+	// botChildInset starts a bot's own browser or file under its name,
+	// underBotChildInset one of a session's under that session's name.
+	botChildInset      = botTile + ui.Space(2) - childRowLead
+	underBotChildInset = underBotInset + 2*sessionTreeRingR + underBotGap - childRowLead
 	// itemNode is a session's or a channel's row, botRow a bot's, whose face
 	// is taller, and childRow one that hangs under an item: a browser, an
 	// editor.
@@ -101,9 +108,9 @@ var (
 	childRowLead = 2*sessionTreeRingR + ui.Space(2)
 )
 
-// treeColumn is the x of the ring centre at level k.
-func treeColumn(gtx C, k int) float32 {
-	return float32(gtx.Dp(rowInset) + k*gtx.Dp(sessionTreeIndent) + gtx.Dp(sessionTreeRingR))
+// treeColumn is the x of the ring centre at level k of a row inset by inset.
+func treeColumn(gtx C, k int, inset unit.Dp) float32 {
+	return float32(gtx.Dp(rowInset) + gtx.Dp(inset) + k*gtx.Dp(sessionTreeIndent) + gtx.Dp(sessionTreeRingR))
 }
 
 // inNodeColumn lays w centred in a column as wide as a tree node, so a
@@ -157,14 +164,14 @@ func treeLinks(gtx C, th *ui.Theme, l sessionRowLinks, size image.Point) {
 	width := float32(gtx.Dp(sessionTreeStroke))
 	strokeLinks(gtx, whole, image.Pt(size.X, int(math.Ceil(float64(end)))), c, width)
 	if len(own) > 0 {
-		px, ring := treeColumn(gtx, l.depth-1), treeColumn(gtx, l.depth)-float32(gtx.Dp(sessionTreeRingR))
+		px, ring := treeColumn(gtx, l.depth-1, l.inset), treeColumn(gtx, l.depth, l.inset)-float32(gtx.Dp(sessionTreeRingR))
 		reach := px - width + (ring-px+2*width)*(1-l.cut)
 		strokeLinks(gtx, own, image.Pt(int(reach), size.Y), c, width)
 	}
 	if l.sweep != nil {
 		reach := l.sweep.rows * h
 		strokeLinks(gtx, down, image.Pt(size.X, int(reach)), c, width)
-		turned := treeColumn(gtx, l.depth-1) + max(0, reach-(h/2-float32(gtx.Dp(sessionTreeElbow))))
+		turned := treeColumn(gtx, l.depth-1, l.inset) + max(0, reach-(h/2-float32(gtx.Dp(sessionTreeElbow))))
 		strokeLinks(gtx, turn, image.Pt(int(turned), size.Y), c, width)
 	}
 }
@@ -186,8 +193,8 @@ func linkSegs(gtx C, l sessionRowLinks, h, end float32) (whole, down, turn, own 
 		return &whole
 	}
 	if l.depth > 0 {
-		px := treeColumn(gtx, l.depth-1)
-		ring := treeColumn(gtx, l.depth) - float32(gtx.Dp(sessionTreeRingR))
+		px := treeColumn(gtx, l.depth-1, l.inset)
+		ring := treeColumn(gtx, l.depth, l.inset) - float32(gtx.Dp(sessionTreeRingR))
 		*in(l.depth - 1) = append(*in(l.depth - 1), vline(px, 0, mid-elbow))
 		bend := func(p *clip.Path) {
 			p.MoveTo(f32.Pt(px, mid-elbow))
@@ -208,11 +215,11 @@ func linkSegs(gtx C, l sessionRowLinks, h, end float32) (whole, down, turn, own 
 	}
 	for k, on := range l.lanes {
 		if on {
-			*in(k) = append(*in(k), vline(treeColumn(gtx, k), 0, end))
+			*in(k) = append(*in(k), vline(treeColumn(gtx, k, l.inset), 0, end))
 		}
 	}
 	if l.stub {
-		x := treeColumn(gtx, l.depth)
+		x := treeColumn(gtx, l.depth, l.inset)
 		whole = append(whole, vline(x, mid+float32(gtx.Dp(sessionTreeRingR)), end))
 	}
 	return whole, down, turn, own
@@ -255,7 +262,7 @@ func foldedCount(th *ui.Theme, kids int, mark string) []layout.FlexChild {
 // under the name of the session it hangs from.
 func childLead(p treePlace) layout.FlexChild {
 	return layout.Rigid(func(gtx C) D {
-		return D{Size: image.Pt(gtx.Dp(sessionTreeIndent)*max(p.depth-1, 0)+gtx.Dp(childRowLead), 0)}
+		return D{Size: image.Pt(gtx.Dp(sessionTreeIndent)*max(p.depth-1, 0)+gtx.Dp(childRowLead)+gtx.Dp(p.inset), 0)}
 	})
 }
 

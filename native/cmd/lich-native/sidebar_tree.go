@@ -171,7 +171,7 @@ func hungUnder(sessions []sessionView, bot string) []sessionView {
 }
 
 // underBot sets the rows under each bot that hangs from nobody a level up: they
-// stand under it in its face's column, with no line to it.
+// stand under its name, with no line to it.
 func underBot(rows []sessionRow) {
 	under := false
 	for i := range rows {
@@ -185,11 +185,15 @@ func underBot(rows []sessionRow) {
 		if !under {
 			continue
 		}
-		// A browser or a file starts under the name, a session's mark under
-		// the face.
-		r.inset = underBotInset
-		if r.kind != rowCard {
-			r.inset = 2 * underBotInset
+		// A session's mark starts under the bot's name, a browser or a file
+		// under its own session's.
+		switch {
+		case r.kind == rowCard:
+			r.inset = underBotInset
+		case r.depth == 1:
+			r.inset = botChildInset
+		default:
+			r.inset = underBotChildInset
 		}
 		r.depth--
 		if len(r.lanes) > 0 {

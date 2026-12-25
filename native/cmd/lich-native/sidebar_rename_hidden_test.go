@@ -4,7 +4,6 @@ import (
 	"image"
 	"testing"
 
-	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -13,7 +12,6 @@ import (
 // The row is renamed on a layout's sidebar, which draws every pane, and the
 // layout then leaves the stage for a list that has it folded away.
 func TestARenameFieldClosesWithItsRow(t *testing.T) {
-	bot := []api.Bot{{SessionID: "orch", Label: "orchestrator", Role: "Plans", ProjectID: "lich"}}
 	for name, c := range map[string]struct {
 		prep func(m *model)
 		fold string
@@ -22,10 +20,6 @@ func TestARenameFieldClosesWithItsRow(t *testing.T) {
 		"a folded folder": {
 			prep: func(m *model) { m.projects[0].Sessions[1].Folder = "F" },
 			fold: folderKey("F"), to: "plain",
-		},
-		"a folded bot": {
-			prep: func(m *model) { m.bots.set("", bot); m.projects[0].Sessions[1].OriginSessionID = "orch" },
-			fold: motherKey("orch"), to: "orch",
 		},
 		"a folded mother": {
 			prep: func(m *model) { m.projects[0].Sessions[1].OriginSessionID = "orch" },
