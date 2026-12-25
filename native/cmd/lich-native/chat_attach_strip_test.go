@@ -18,6 +18,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // writePNG writes a small gradient PNG at path, for a card's thumbnail.
@@ -253,9 +254,9 @@ func TestAnAttachmentsCrossRemovesAndNeverOpens(t *testing.T) {
 	}
 }
 
-// The × of a low card covers no part of its name: the name ends before it
-// while it shows, the card keeping its width and its neighbour its place.
-func TestAnAttachmentsNameGivesWayToItsCross(t *testing.T) {
+// A low card in the box keeps its end free past the name, where the × stands
+// while the pointer is on it, and is filled as the island is.
+func TestAnAttachmentsCrossCoversNoName(t *testing.T) {
 	u, r, _, _ := bodyRigIn(t, api.ViewChat)
 	r.reading = readsPending(u)
 	dir := t.TempDir()
@@ -266,12 +267,26 @@ func TestAnAttachmentsNameGivesWayToItsCross(t *testing.T) {
 	})
 	r.settle(t)
 	rest, next := labelBox(t, r, name), labelBox(t, r, "next.png")
+	right := next.Min.X - int(chatCardGap)
+	img := renderGrounded(t, r)
+	fill := img.RGBAAt(right-3, rest.Min.Y)
+	if island := img.RGBAAt(next.Min.X, next.Min.Y-int(ui.Space(30))); fill != island {
+		t.Errorf("the card is filled %v, want the island's %v", fill, island)
+	}
+	free := image.Rect(right-int(chatCardRemoveRoom), rest.Min.Y, right-2, rest.Min.Y+int(ui.Space(4)))
+	for y := free.Min.Y; y < free.Max.Y; y++ {
+		for x := free.Min.X; x < free.Max.X; x++ {
+			if img.RGBAAt(x, y) != fill {
+				t.Fatalf("the name reaches into the ×'s end at (%d,%d), inside %v", x, y, free)
+			}
+		}
+	}
 	r.hover(layout.FPt(rest.Min.Add(image.Pt(4, 4))))
 	r.settle(t)
 	var cross image.Rectangle
 	for _, n := range r.nodes() {
 		b := n.Desc.Bounds
-		if n.Desc.Class == semantic.Button && b.Overlaps(image.Rect(rest.Min.X, rest.Min.Y, next.Min.X, rest.Max.Y)) && b.Min.X > rest.Min.X && b.Dx() == b.Dy() {
+		if n.Desc.Class == semantic.Button && b.Min.X > rest.Min.X && b.Max.X <= next.Min.X && b.Dx() == b.Dy() {
 			cross = b
 		}
 	}
@@ -279,28 +294,10 @@ func TestAnAttachmentsNameGivesWayToItsCross(t *testing.T) {
 		t.Fatalf("no × over the card:\n%s", r.drawn())
 	}
 	writeShot(t, r, "card-cross.png")
-	if got := lowestBox(t, r, name); got.Max.X > cross.Min.X {
-		t.Errorf("the name at %v runs under the × at %v", got, cross)
+	if cross.Min.X < free.Min.X {
+		t.Errorf("the × at %v starts before the card's free end at x=%d", cross, free.Min.X)
 	}
 	if got := labelBox(t, r, "next.png"); got != next {
 		t.Errorf("the neighbour moved from %v to %v", next, got)
 	}
-	r.hover(layout.FPt(image.Pt(1, 1)))
-	r.settle(t)
-	if got := labelBox(t, r, name); got != rest {
-		t.Errorf("left alone the name stands at %v, want %v again", got, rest)
-	}
-}
-
-// lowestBox is the lowest node labelled label: a card's name, under the
-// tooltip that repeats it.
-func lowestBox(t *testing.T, r *frameRig, label string) image.Rectangle {
-	t.Helper()
-	low := labelBox(t, r, label)
-	for _, n := range r.nodes() {
-		if n.Desc.Label == label && n.Desc.Bounds.Min.Y > low.Min.Y {
-			low = n.Desc.Bounds
-		}
-	}
-	return low
 }

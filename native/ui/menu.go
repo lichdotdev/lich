@@ -186,6 +186,8 @@ type menuGeometry struct {
 	minWidth, subMinWidth unit.Dp
 	itemPadX, shortcutPL  unit.Dp
 	root, sub             popupPlace
+	// over, when set, is what the root panel opens over (DropdownMenu.OverBox).
+	over event.Tag
 }
 
 const (
@@ -533,6 +535,9 @@ func (m menuCore) drawOverlay(gtx C) {
 	anchor, place, minWidth, entries, cols := m.s.anchor, m.geo.root, m.geo.minWidth, m.entries, 0
 	if m.s.under {
 		place = popupPlace{side: SideBottom, align: alignStart, sideOffset: menuSubGap}
+	}
+	if m.geo.over != nil {
+		place, anchor, _ = place.over(gtx, m.geo.over, anchor)
 	}
 	for _, lv := range m.s.levels {
 		box := m.drawPanel(gtx, lv, anchor, place, func(gtx C, maxH int) image.Point {

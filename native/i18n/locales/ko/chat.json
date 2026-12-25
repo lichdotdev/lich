@@ -136,6 +136,7 @@
   },
   "composer": {
     "placeholder": "이 프로젝트에 대해 {provider}에게 물어보세요",
+    "queuePlaceholder": "메시지를 대기열에 추가",
     "botPlaceholder": "{name}에게 메시지",
     "send": "보내기",
     "stop": "중지",

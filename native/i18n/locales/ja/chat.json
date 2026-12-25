@@ -136,6 +136,7 @@
   },
   "composer": {
     "placeholder": "このプロジェクトについて{provider}に質問",
+    "queuePlaceholder": "メッセージをキューに追加",
     "botPlaceholder": "{name} にメッセージ",
     "send": "送信",
     "stop": "停止",

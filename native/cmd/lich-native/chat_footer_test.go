@@ -571,7 +571,7 @@ func TestAModesIconGoesByItsID(t *testing.T) {
 			{claudeKind, "acceptEdits", icEdits},
 			{claudeKind, "plan", icPlan},
 			{claudeKind, "auto", icMode},
-			{claudeKind, "dontAsk", icMode},
+			{claudeKind, "dontAsk", icDenied},
 			{codexKind, ":read-only", icMode},
 			{codexKind, ":workspace", icMode},
 			{"antigravity", "default", icManual},

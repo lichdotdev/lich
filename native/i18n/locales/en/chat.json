@@ -154,6 +154,7 @@
   },
   "composer": {
     "placeholder": "Ask {provider} about this project",
+    "queuePlaceholder": "Queue a message",
     "botPlaceholder": "Message {name}",
     "send": "Send",
     "stop": "Stop",

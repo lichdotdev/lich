@@ -1103,6 +1103,7 @@ never makes the Latest pill show.
   lists (`/`, `@`, `#`) and its model panel are floating panels over the box, their rows 28 tall.
   Its text and its placeholder, "Ask {provider} about this project", are in the interface font at the body size
   and leading of the messages (15sp at 1.5), `Space(3)` in from the left and down from the top.
+  While what Enter sends waits in the queue, the placeholder is "Queue a message".
   A suggested next message takes the placeholder's place, in its muted ink and at its spot, with no key hint
   drawn, only while the box is idle (empty, no file, no turn, nothing queued or waiting to go); Tab puts it in
   the box as text; typing hides it and an emptied box shows it back, until a message is sent or queued
@@ -1111,7 +1112,8 @@ never makes the Latest pill show.
   `SizeIconXS` button with Lucide's `plus` and "Attach files" in its tooltip, always there whatever the footer's
   layout holds, which opens the file picker for that pane's own session; then the model with its effort in one chip
   ("Opus 5.5 · high") and the mode, each a ghost chip with a chevron, the mode's with a glyph of what it is (a hand
-  for asking, `file-pen` for accepting edits, `list-checks` for a plan, `shield-check` for any other).
+  for asking, `file-pen` for accepting edits, `list-checks` for a plan, `lock` for only what is pre-approved,
+  `shield-check` for any other).
   At the right, before Send, the footer's context ring with its percentage, the same readout as the terminal's
   footer, when the session reports a window; "Drop to attach" takes its place while a file is dragged over the
   session, and it is left out while the box searches or takes a shell command.
@@ -1136,7 +1138,9 @@ never makes the Latest pill show.
   right, the effort when the provider offers it: its title, muted `TextXS` semibold in sentence case, and a row
   per level with a check on the current. Choosing a model leaves the
   panel open for the effort; choosing an effort closes it. A provider with only one of the two has that
-  column alone. The panel opens above the chip, a gap over it, and holds at 420px or the room above, whichever is
+  column alone. The panel opens over the whole box, the tray included, `Space(2)` above it and on its left edge,
+  and the mode's menu the same, starting where its chip does (`OverBox`): neither covers what is typed or flips
+  under the box. It holds at 420px or the room above, whichever is
   less: the search and the effort stay put and the models scroll under the search. A category the provider does not offer has no chip. A
   dangerous choice (`Danger`, Claude Code's bypass mode) wears a bolt in `ToneWait` while it is active. At the
   right end, Send, a `Primary` icon button (arrow up), or Stop, an outline one (square), each named by a
@@ -1172,7 +1176,7 @@ never makes the Latest pill show.
   in a column `Space(52)` wide, the description muted on the rest of the line, lit on `Accent` under the cursor, with
   `↵` in a key cap at its end (`toolsPick`). Where the provider tells its skills from its commands and both are in
   the list, each part has a head, "Commands" and "Skills", muted `TextXS` semibold on a `Space(6)` line, commands
-  first; else one list with no head. A channel's `@` list heads its paths "Files" the same way, past its members.
+  first; else one list with no head. A channel's `@` list heads its paths "Files" the same way, past its members and `Space(2)` under them.
   The list stands over the tray. Scrolling, the `/`, `@` and `#` lists put their bar in the panel's own `Space(1)` margin, over no row and narrowing none (`surfaceOverBox`). It grows out of the box's left corner, where it was typed (`panelMotion`, see Motion).
   Typing filters it,
   names that start with what was typed first; the arrows walk it, Enter or Tab put the command in place of what
@@ -1250,8 +1254,8 @@ never makes the Latest pill show.
   a sent one is (`lowCard`): its type's icon, or the OS's picture of it where there is one (`attach_thumb.go`,
   `Space(10)`), its name and, muted under it, its type and size (no size for a file on a server), `RadiusLG`, the
   raised fill and a `Border` hairline. The ×, a `SizeIconXS` secondary button `Space(1.5)` in from the top right
-  corner, shows while the pointer is on the card and removes without opening. While it shows, a low card's name ends
-  before it, the card keeping its width. A click on the card opens the picture
+  corner, shows while the pointer is on the card and removes without opening. A low card in the box is filled as the
+  island is and keeps `Space(7.5)` free past its name (`chatCardRemoveRoom`), where the × stands. A click on the card opens the picture
   screen, on the attached pictures where it is one, with the box as it was on leaving. In the conversation an
   attached image is the picture itself, as an answer's (below), `Space(28)` high, and any other file the same low
   card; the person's at the column's right over the text.

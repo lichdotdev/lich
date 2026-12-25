@@ -67,7 +67,7 @@ func modeDetail(kind string, c backend.ChatChoice) string {
 // modeIcons is the glyph of each mode lich knows, by provider and id.
 // oh-my-pi's default is out: it never asks.
 var modeIcons = map[string]map[string]*icons.Icon{
-	claudeKind:      {"default": icManual, "acceptEdits": icEdits, "plan": icPlan},
+	claudeKind:      {"default": icManual, "acceptEdits": icEdits, "plan": icPlan, "dontAsk": icDenied},
 	antigravityKind: {"default": icManual, "accept-edits": icEdits, "plan": icPlan},
 	ompKind:         {"plan": icPlan},
 	cursorKind:      {"plan": icPlan, "ask": icManual},

@@ -84,6 +84,7 @@ type DropdownPanelStyle struct {
 	// way Content is laid out with the height it may take as its maximum, and
 	// scrolls inside it if it asks for more.
 	MaxHeight unit.Dp
+	over      event.Tag
 	above     bool
 	beside    bool
 	span      bool
@@ -97,6 +98,10 @@ func (p DropdownPanelStyle) Rounded(r unit.Dp) DropdownPanelStyle { p.radius = r
 
 // Above makes the panel prefer the room above its trigger to the room below.
 func (p DropdownPanelStyle) Above() DropdownPanelStyle { p.above = true; return p }
+
+// OverBox opens the panel over the box whose top left corner holds box, on its
+// left edge, whatever the trigger's place in it.
+func (p DropdownPanelStyle) OverBox(box event.Tag) DropdownPanelStyle { p.over = box; return p }
 
 // Centered centres the panel on its trigger, for one centred in its column.
 func (p DropdownPanelStyle) Centered() DropdownPanelStyle { p.centered = true; return p }
@@ -191,7 +196,7 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 		maxH = min(maxH, gtx.Dp(p.MaxHeight))
 	}
 	size, call := p.measure(gtx, core, on, maxH)
-	anchor := p.anchor(size)
+	place, anchor := p.place(gtx, place, size)
 	// A panel taller than the room on its side is laid out again in what the
 	// room is, so its content holds to it, never moved over the trigger.
 	if lim := place.limit(gtx, anchor, size, window); size.Y > lim.Y {
@@ -203,7 +208,7 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 		s.open = false
 		p.Root.menus--
 	}
-	anchor = p.anchor(size)
+	place, anchor = p.place(gtx, place, size)
 	box, side := place.box(gtx, anchor, size, window)
 	s.box = box
 	area := clip.Rect(box).Push(gtx.Ops)
@@ -214,6 +219,17 @@ func (p DropdownPanelStyle) overlay(gtx C) {
 	defer enter()
 	p.Root.popups = append(p.Root.popups, menuCover(gtx, motion, box.Min, size, p.radius))
 	call.Add(gtx.Ops)
+}
+
+// place is where a panel of size goes: by its trigger, or over the box.
+func (p DropdownPanelStyle) place(gtx C, place popupPlace, size image.Point) (popupPlace, image.Rectangle) {
+	anchor := p.anchor(size)
+	if p.over == nil {
+		return place, anchor
+	}
+	place, anchor, corner := place.over(gtx, p.over, anchor)
+	anchor.Min.X = corner.X
+	return place, anchor
 }
 
 // anchor is the trigger's box, its start moved so that a panel of size ends

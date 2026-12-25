@@ -154,6 +154,7 @@
   },
   "composer": {
     "placeholder": "Pregúntale a {provider} sobre este proyecto",
+    "queuePlaceholder": "Pon un mensaje en cola",
     "botPlaceholder": "Escribe a {name}",
     "send": "Enviar",
     "stop": "Detener",

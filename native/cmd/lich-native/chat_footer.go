@@ -26,6 +26,7 @@ var (
 	icManual = icons.Lucide("hand")
 	icEdits  = icons.Lucide("file-pen")
 	icPlan   = icons.Lucide("list-checks")
+	icDenied = icons.Lucide("lock")
 	icDanger = icons.Lucide("zap")
 )
 
@@ -450,7 +451,7 @@ func (u *window) modelChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	}
 	panel := th.DropdownPanel(&u.root, &pk.panel, width, func(gtx C, pth *ui.Theme) D { return u.modelPanel(gtx, pth, p, sv) })
 	panel.MaxHeight = pickerMaxH
-	panel = panel.Above()
+	panel = panel.OverBox(&p.boxTop)
 	return th.Tooltip(&u.root, &w.tip, title).Layout(gtx, func(gtx C) D {
 		return panel.Layout(gtx, func(gtx C) D { return buttonFace(gtx, th, true, pk.panel.Opened(), false, content) })
 	})
@@ -486,7 +487,7 @@ func (u *window) optionChip(gtx C, th *ui.Theme, p *chatPane, id, title string, 
 	}
 	menu := p.optionMenu(id)
 	return th.Tooltip(&u.root, &w.tip, title).Layout(gtx, func(gtx C) D {
-		return th.DropdownMenu(&u.root, menu, entries()).Layout(gtx, func(gtx C) D {
+		return th.DropdownMenu(&u.root, menu, entries()).OverBox(&p.boxTop).Layout(gtx, func(gtx C) D {
 			return buttonFace(gtx, th, true, menu.Opened(), false, content)
 		})
 	})

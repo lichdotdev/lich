@@ -315,7 +315,8 @@ func (m *chatMention) layout(gtx C, th *ui.Theme, room int) {
 	for i := range n {
 		// a channel's files stand under a head of their own, past its members
 		if i == len(people) && i > 0 {
-			rows = append(rows, listHead(th.On(th.Popover), i18n.T("chat.mention.files")))
+			head := listHead(th.On(th.Popover), i18n.T("chat.mention.files"))
+			rows = append(rows, func(gtx C) D { return layout.Inset{Top: ui.Space(2)}.Layout(gtx, head) })
 		}
 		if i == m.cursor {
 			at = len(rows)

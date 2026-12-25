@@ -190,6 +190,7 @@
   },
   "composer": {
     "placeholder": "Спросите {provider} об этом проекте",
+    "queuePlaceholder": "Поставьте сообщение в очередь",
     "botPlaceholder": "Сообщение для {name}",
     "send": "Отправить",
     "stop": "Остановить",

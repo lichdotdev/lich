@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 
+	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/unit"
@@ -27,8 +28,13 @@ type DropdownMenuStyle struct {
 	Entries []MenuEntry
 	// MinWidth widens the panel past min-w-32, for a menu of short labels.
 	MinWidth unit.Dp
+	over     event.Tag
 	theme    *Theme
 }
+
+// OverBox opens the menu over the box whose top left corner holds box, still
+// starting where its trigger does.
+func (d DropdownMenuStyle) OverBox(box event.Tag) DropdownMenuStyle { d.over = box; return d }
 
 func (th *Theme) DropdownMenu(root *Root, state *MenuState, entries []MenuEntry) DropdownMenuStyle {
 	return DropdownMenuStyle{Root: root, State: state, Entries: entries, theme: th.Floating()}
@@ -45,7 +51,7 @@ func (d DropdownMenuStyle) Layout(gtx C, trigger layout.Widget) D {
 		s.menuOpen(image.Rectangle{Min: origin, Max: origin.Add(dims.Size)}, origin)
 	}
 	geo := dropdownGeometry
-	geo.minWidth = max(geo.minWidth, d.MinWidth)
+	geo.minWidth, geo.over = max(geo.minWidth, d.MinWidth), d.over
 	menuCore{th: d.theme, root: d.Root, s: s, entries: d.Entries, geo: &geo}.layout(gtx)
 	return dims
 }

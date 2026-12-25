@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -182,7 +183,12 @@ type chatView struct {
 	openOnEnter *sessionView
 	// trayH is the tray's height this frame, with the room under it: what
 	// opens over the box stands over the tray.
-	trayH   int
+	trayH int
+	// queues is whether what Enter sends now waits in the queue.
+	queues bool
+	// boxTop holds the top left corner of the tray and the box, which the
+	// chips' menus open over.
+	boxTop  struct{ _ byte }
 	search  chatSearch
 	history chatHistory
 	// attached are the files the next message carries, drawn as cards over
@@ -655,6 +661,8 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	p.cardActs(gtx)
 	p.quoteActs(gtx)
 	p.dropQuizzes(asking)
+	// as submitChat decides it
+	p.queues = asking == nil && u.model.chat.isRunning(sv.ID)
 	if asking != nil {
 		u.questionActs(gtx, p, sv, asking)
 	} else if waiting != nil {
@@ -864,6 +872,9 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			fill := composerFill(th, shell)
 			on := th.On(fill)
 			hint := u.shownSuggestion(p, sv.ID)
+			if hint == "" && p.queues {
+				hint = i18n.T("chat.composer.queuePlaceholder")
+			}
 			if hint == "" {
 				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": name})
 				if bot := sv.botName(); bot != "" {
@@ -895,6 +906,9 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			gtx.Constraints.Max.X = d.Size.X
 			// the lists open over the tray
 			over := op.Offset(image.Pt(0, -p.trayH)).Push(gtx.Ops)
+			corner := clip.Rect{Max: image.Pt(1, 1)}.Push(gtx.Ops)
+			event.Op(gtx.Ops, &p.boxTop)
+			corner.Pop()
 			p.slash.layout(gtx, th, p.slashRoom-p.trayH-d.Size.Y-gtx.Dp(2*chatComposerGap))
 			files, _, _ := p.files.get()
 			p.mention.refresh(gtx, &p.editor, files, nil, u.theme.Overlays)
