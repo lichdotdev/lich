@@ -88,6 +88,18 @@ func TestADisabledDefaultLabelDoesNotVanish(t *testing.T) {
 	}
 }
 
+func TestThePrimaryButtonsKeysReadLikeItsLabel(t *testing.T) {
+	for name, palette := range map[string]Palette{"dark": Dark, "light": Light} {
+		th := &Theme{Palette: palette, Surface: palette.Background}
+		b := th.Button(new(Clickable), "Allow")
+		b.Variant = VariantPrimary
+		col := b.colors(false)
+		if k := b.keyCap("1", col.fg); k.Ink != col.fg {
+			t.Errorf("%s: the key is %v, want the label's %v", name, k.Ink, col.fg)
+		}
+	}
+}
+
 func TestTheDefaultButtonsKeysReadLikeItsLabel(t *testing.T) {
 	for name, palette := range map[string]Palette{"dark": Dark, "light": Light} {
 		th := &Theme{Palette: palette, Surface: palette.Background}

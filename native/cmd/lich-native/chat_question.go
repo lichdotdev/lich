@@ -44,7 +44,35 @@ type chatQuiz struct {
 	// proposal is a card that asks to start on a plan, whose field keeps the
 	// agent planning.
 	proposal bool
+	// away is the keyboard standing elsewhere, no row then lit and no Enter cap.
+	// A chat's card takes the keys as it comes, so only a channel's sets it.
+	away bool
 }
+
+// button is the card's control, past its fields, that has the keys, nil for
+// none.
+func (q *chatQuiz) button(gtx C) event.Tag {
+	for _, c := range q.controls() {
+		if c.Focused(gtx) {
+			return &c.Clickable
+		}
+	}
+	return nil
+}
+
+func (q *chatQuiz) controls() []*ui.Clickable {
+	out := []*ui.Clickable{&q.send, &q.decline, &q.lead}
+	for j := range q.rows[q.step] {
+		out = append(out, &q.rows[q.step][j])
+	}
+	for i := range q.steps {
+		out = append(out, &q.steps[i])
+	}
+	return out
+}
+
+// held is whether anything of the card has the keys.
+func (q *chatQuiz) held(gtx C) bool { return q.holds(gtx) || q.button(gtx) != nil }
 
 // quiz is question item id's state, made for its asks.
 func (v *chatView) quiz(id string, asks []api.ChatAsk) *chatQuiz {
@@ -247,8 +275,14 @@ func (q *chatQuiz) keys(gtx C, asks []api.ChatAsk, reply func(api.ChatQReplied),
 		key.Filter{Focus: q, Name: key.NameReturn}, key.Filter{Focus: q, Name: key.NameEnter},
 		key.Filter{Focus: q, Name: key.NameSpace}, key.Filter{Focus: q, Name: key.NameEscape},
 	}
+	focus := event.Tag(q)
+	// A button presses itself with Enter and Space: the card only adds its
+	// digits and Esc there.
+	if b := q.button(gtx); b != nil {
+		focus, filters = b, []event.Filter{key.Filter{Focus: b, Name: key.NameEscape}}
+	}
 	for d := 1; d <= min(len(a.Options)+1, chatQuizDigits); d++ {
-		filters = append(filters, key.Filter{Focus: q, Name: key.Name(strconv.Itoa(d))})
+		filters = append(filters, key.Filter{Focus: focus, Name: key.Name(strconv.Itoa(d))})
 	}
 	for {
 		ev, ok := gtx.Event(filters...)

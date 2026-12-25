@@ -31,6 +31,8 @@ type ChatSink interface {
 	// TurnFault is how session id's last turn failed, the zero one for a turn
 	// that did not.
 	TurnFault(id string) TurnFault
+	// TurnWasStopped is whether the person stopped session id's last turn.
+	TurnWasStopped(id string) bool
 	// BackgroundWork is whether session id's agent has work of its own
 	// running in the background, where its protocol says so.
 	BackgroundWork(id string) bool
@@ -121,6 +123,14 @@ func (s *Service) FinalMessage(id string) (string, bool) {
 		return "", true
 	}
 	return s.recap.said(id, src), true
+}
+
+// TurnWasStopped is whether the person stopped session id's last turn in its
+// chat, which ends as a done all the same. A turn stopped in a terminal is
+// reported as `interrupted` instead.
+func (s *Service) TurnWasStopped(id string) bool {
+	sink := s.chatSink(id)
+	return sink != nil && sink.TurnWasStopped(id)
 }
 
 // BackgroundWork is whether session id's agent ended its last turn with work

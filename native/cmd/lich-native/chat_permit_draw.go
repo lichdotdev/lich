@@ -9,6 +9,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -32,8 +33,9 @@ const codexPermissionsTool = "request_permissions"
 // where the conversation's and the composer's do.
 var chatPermitPad = chatComposerPadX
 
-// chatPermitBar is how far into the box's padding its scrollbar stands.
-var chatPermitBar = ui.Space(3)
+// chatPermitBar is how far into the box's padding its scrollbar reaches: the
+// bar stands in the middle of it, clear of the text and of the amber edge.
+var chatPermitBar = (chatPermitPad + ui.ThinScrollbarWidth) / 2
 
 var icPermitDenied = icons.Lucide("ban")
 
@@ -63,6 +65,33 @@ func chatAskDot(gtx C, th *ui.Theme) D {
 	return d
 }
 
+// chatAskHead is what differs between a waiting box in a chat and in a
+// channel: the mark before its words, who asks, and a channel's tabs when
+// several members wait, the plan asked about and the keys' own handling.
+type chatAskHead struct {
+	mark, tabs, plan func(C, *ui.Theme) D
+	who              string
+	keys             func(C)
+}
+
+// act runs keys where the box is drawn, so Tab reaches it in its place.
+func (h chatAskHead) act(gtx C) {
+	if h.keys != nil {
+		h.keys(gtx)
+	}
+}
+
+// top is what stands over the head's line.
+func (h chatAskHead) top(th *ui.Theme) layout.FlexChild {
+	return layout.Rigid(func(gtx C) D {
+		h.act(gtx)
+		if h.tabs == nil {
+			return D{}
+		}
+		return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return h.tabs(gtx, th) })
+	})
+}
+
 // chatPermitting is the waiting permission's box, over the composer, a gap
 // under it; nothing while none waits or a question does.
 func (u *window) chatPermitting(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
@@ -74,7 +103,9 @@ func (u *window) chatPermitting(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	}
 	p.permit.motion.track(gtx.Now, true, "")
 	m := op.Record(gtx.Ops)
-	d := layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return u.chatPermission(gtx, th, p, sv, *it) })
+	d := layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		return u.chatPermission(gtx, th, p, sv, *it, chatAskHead{mark: chatAskDot, who: u.providerName(sv)})
+	})
 	call := m.Stop()
 	defer p.permit.motion.push(gtx, d.Size, 0)()
 	call.Add(gtx.Ops)
@@ -83,7 +114,7 @@ func (u *window) chatPermitting(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 
 // chatPermission is the box: who asks for what, what it would run or change,
 // whole, and the answers under it.
-func (u *window) chatPermission(gtx C, th *ui.Theme, p *chatPane, sv sessionView, it backend.ChatItem) D {
+func (u *window) chatPermission(gtx C, th *ui.Theme, p *chatPane, sv sessionView, it backend.ChatItem, head chatAskHead) D {
 	box := th.On(th.Raised())
 	files := permitFiles(&it.Permission.Tool)
 	return layout.Background{}.Layout(gtx,
@@ -92,13 +123,15 @@ func (u *window) chatPermission(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 			return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(3), Left: chatPermitPad, Right: chatPermitPad}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					head.top(box),
 					layout.Rigid(func(gtx C) D {
 						gtx.Constraints.Min.Y = gtx.Dp(chatAskHeadH)
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx C) D { return chatAskDot(gtx, box) }),
-							ui.Gap(2),
-							layout.Flexed(1, box.Text(ui.TextSM, permitAsks(u.providerName(sv), &it.Permission.Tool, len(files))).Weight(font.SemiBold).Wrapped().Layout),
-						)
+						words := layout.Flexed(1, box.Text(ui.TextSM, permitAsks(head.who, &it.Permission.Tool, len(files))).Weight(font.SemiBold).Wrapped().Layout)
+						row := []layout.FlexChild{words}
+						if head.mark != nil {
+							row = []layout.FlexChild{layout.Rigid(func(gtx C) D { return head.mark(gtx, box) }), ui.Gap(2), words}
+						}
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 					}),
 					ui.VGap(1),
 					layout.Rigid(func(gtx C) D { return u.chatPermitBody(gtx, box, p, sv, it, files) }),
@@ -118,21 +151,26 @@ func (u *window) chatPermitBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	}
 	gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, int(float32(p.slashRoom)*chatPermitShare))
 	gtx.Constraints.Min.Y = 0
-	// The bar stands in the box's padding, clear of the counts at the right.
-	gtx.Constraints.Max.X += gtx.Dp(chatPermitBar)
-	p.permit.list.Axis = layout.Vertical
-	return th.ThinScrollArea(&p.permit.list).Layout(gtx, max(len(files), 1), func(gtx C, i int) D {
-		return layout.Inset{Right: chatPermitBar}.Layout(gtx, func(gtx C) D {
-			if len(files) == 0 {
-				var lead *icons.Icon
-				if kindOf(it.Permission.Tool.Name) == callRan {
-					lead = icToolRun
-				}
-				return chatWell(gtx, th, lead, expandTabs(strings.TrimSpace(it.Permission.Tool.Title)))
+	return chatBoxScroll(gtx, th, &p.permit.list, max(len(files), 1), func(gtx C, i int) D {
+		if len(files) == 0 {
+			var lead *icons.Icon
+			if kindOf(it.Permission.Tool.Name) == callRan {
+				lead = icToolRun
 			}
-			fold := p.fold("permit:" + it.ID + "#" + strconv.Itoa(i))
-			return u.chatPermitFile(gtx, th, p, sv, fold, files[i], it.Permission.Tool.Unplaced)
-		})
+			return chatWell(gtx, th, lead, expandTabs(strings.TrimSpace(it.Permission.Tool.Title)))
+		}
+		fold := p.fold("permit:" + it.ID + "#" + strconv.Itoa(i))
+		return u.chatPermitFile(gtx, th, p, sv, fold, files[i], it.Permission.Tool.Unplaced)
+	})
+}
+
+// chatBoxScroll is a waiting box's body scrolling, its bar in the box's
+// padding.
+func chatBoxScroll(gtx C, th *ui.Theme, list *widget.List, n int, row layout.ListElement) D {
+	gtx.Constraints.Max.X += gtx.Dp(chatPermitBar)
+	list.Axis = layout.Vertical
+	return th.ThinScrollArea(list).Layout(gtx, n, func(gtx C, i int) D {
+		return layout.Inset{Right: chatPermitBar}.Layout(gtx, func(gtx C) D { return row(gtx, i) })
 	})
 }
 
@@ -207,6 +245,9 @@ func chatPermitAnswers(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem) D 
 		b.Size, b.Variant = ui.SizeSM, ui.VariantSecondary
 		if i < permitDigits(perm) {
 			b.Keys = strconv.Itoa(i + 1)
+		}
+		if p.permit.away {
+			b.Keys, b.AlsoKeys = "", ""
 		}
 		if o.ID == primary {
 			b.Variant = ui.VariantPrimary

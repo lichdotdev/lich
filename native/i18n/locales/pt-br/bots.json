@@ -182,6 +182,10 @@
       "one": "Esperando {count} sessão",
       "other": "Esperando {count} sessões"
     },
+    "sessionsGoOn": {
+      "one": "A sessão que ele abriu continua rodando.",
+      "other": "As {count} sessões que ele abriu continuam rodando."
+    },
     "seatTitle": "{name} em {channel}",
     "seatComposer": "Mensagem para {name} em {channel}",
     "addMember": "Adicionar membro",
