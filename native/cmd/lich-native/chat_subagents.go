@@ -123,14 +123,14 @@ func (u *window) subagentsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 	return t.scrolled(gtx, th, head, lines, nil)
 }
 
-// subagentRow is a subagent's line, on a picker row's height and inset with
+// subagentRow is a subagent's line, on a panel row's height and inset with
 // no hover, since it opens nothing.
 func subagentRow(gtx C, th *ui.Theme, a backend.ChatSubagent) D {
 	name, desc := subagentNames(a)
 	words := agentWords(th, subagentWords(gtx, a), a.State == api.SubagentRunning, a.State == api.SubagentFailed)
-	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(pickerRowH))
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(panelRowH))
 	return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min.Y = gtx.Dp(pickerRowH)
+		gtx.Constraints.Min.Y = gtx.Dp(panelRowH)
 		return layout.W.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return agentLine(gtx, th, th.Text(ui.TextSM, cleanLine(name)), th.Text(ui.TextXS, cleanLine(desc)).Muted(), words)

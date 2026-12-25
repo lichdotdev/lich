@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Files and links in a chat read as names, and a plain click opens them.** Right-click one to copy its path or address. The chat no longer wears provider marks: another session's agent is in the tooltip of its name.
+- **The chat's panels above the message box now do everything in the row.** In /mcp, /skills, /plugin, /permissions, /hooks, /memory and /agents, turn things on and off with a switch, sign in or reconnect where the problem is shown, and click a row to see the rest without leaving the list.
 - **Pictures in a chat open on a screen of their own.** Click one to see it large, go through the message's other pictures with the arrows, click again for 100%, or copy it. Copying on Linux needs wl-clipboard or xclip.
 - **Files under a kilobyte show their size in bytes.** It applies to the picture screen and to Review's previews.
 - **The Services screen puts the service you pick in the foreground: its command, its address and its buttons stand over the output.** The list is one short line a service, with its port or exit code, and the screen opens on a failed one when there is one. Edit is now there while it runs, and the Ctrl+C hint is Stop's tooltip.

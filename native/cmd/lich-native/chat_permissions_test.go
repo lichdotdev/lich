@@ -47,7 +47,7 @@ func permFrames(t *testing.T, command string) (*window, *frameRig, *chatBackend,
 }
 
 // /permissions opens on the allow rules, each with its plain reading and its
-// source, and Add a rule first; it never reaches the agent.
+// source, and Add a rule after them; it never reaches the agent.
 func TestPermissionsOpenOnTheAllowRules(t *testing.T) {
 	u, r, f, p := toolsFrames(t, "/permissions")
 	if u.model.chat.isRunning("s1") || f.callsOf(api.ChatPrompt.Name) != 0 || p.editor.Len() != 0 {
@@ -57,8 +57,10 @@ func TestPermissionsOpenOnTheAllowRules(t *testing.T) {
 		t.Fatal("/permissions read no rules")
 	}
 	_, r, _, _ = permFrames(t, chatPermissionsCommand)
-	if !r.showsAll("Permissions", "3 rules", "Allow", "Ask", "Deny", "Folders", "Add a rule…", "Bash(npm run *)",
-		"Any Bash command starting with npm run", "Project", "Launch flag") {
+	// The tabs count the rules, the head none; the sources and Add a rule read
+	// as drawn (contract changed: composer panels redraw).
+	if !r.showsAll("Permissions", "Allow", "Ask", "Deny", "Folders", "Add a rule", "Bash(npm run *)",
+		"Any Bash command starting with npm run", "This project", "Launch flag") {
 		t.Errorf("the allow rules are not drawn:\n%s", r.drawn())
 	}
 	if r.shows("Read(./.env)") {
@@ -70,10 +72,11 @@ func TestPermissionsOpenOnTheAllowRules(t *testing.T) {
 // picked, Enter on the second row the project's.
 func TestARuleIsAddedToTheFilePicked(t *testing.T) {
 	_, r, f, p := permFrames(t, chatPermissionsCommand)
-	r.press(key.NameReturn)
-	// Group labels are uppercase since the composer panels share the palette's
-	// group heading (contract changed).
-	if !r.showsAll("New allow rule", "SAVE IN", "This checkout only, not shared", ".claude/settings.local.json", "Everyone in the project, checked in") {
+	// Add a rule stands after the rules and unfolds in place (contract
+	// changed), so the cursor no longer opens on it.
+	r.click(t, r.at(t, "Add a rule"))
+	// Group labels read as drawn, not uppercase (contract changed).
+	if !r.showsAll("New allow rule", "Save in", "This checkout only, not shared", ".claude/settings.local.json", "Everyone in the project, checked in") {
 		t.Fatalf("the add form is not drawn:\n%s", r.drawn())
 	}
 	p.tools.set.rule.SetText("WebFetch(domain:go.dev)")
@@ -115,7 +118,7 @@ func TestFoldersTab(t *testing.T) {
 	_, r, _, p := permFrames(t, chatPermissionsCommand)
 	p.tools.set.tabs.Selected = permTabFolders
 	r.frames(2)
-	if !r.showsAll("Started in", "/repo", "/srv/data", "Local") || r.shows("Add a rule…") {
+	if !r.showsAll("Started in", "/repo", "/srv/data", "Only you, here") || r.shows("Add a rule") {
 		t.Errorf("the folders are not drawn:\n%s", r.drawn())
 	}
 }
@@ -147,12 +150,13 @@ func TestCodexPermissionsAreItsModes(t *testing.T) {
 // trusts it with the hash it showed.
 func TestHooksListAndTrust(t *testing.T) {
 	_, r, f, _ := permFrames(t, chatHooksCommand)
-	// an event heads its hooks as a group's label, uppercase (contract changed)
-	if !r.showsAll("Hooks", "2 hooks", "PRETOOLUSE", "echo pre", "Bash", "User", "STOP", "Stopping", "Project") {
+	// The hook waiting for trust comes first with its reason, out of its
+	// event's group; the head counts nothing (contract changed).
+	if !r.showsAll("Hooks", "echo pre", "Needs your trust", "Trust", "Yours", "Stop", "Stopping", "This project") {
 		t.Fatalf("the hooks are not drawn:\n%s", r.drawn())
 	}
 	r.click(t, r.at(t, "echo pre"))
-	if !r.showsAll("needs your trust", "For tools", "Runs", "Trust") || r.shows("Turn on") {
+	if !r.showsAll("Needs your trust", "For tools", "Runs", "Trust") || r.shows("Turn on") {
 		t.Fatalf("the hook's detail is not drawn:\n%s", r.drawn())
 	}
 	r.click(t, r.at(t, "Trust"))

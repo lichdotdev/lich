@@ -722,8 +722,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   an installed plugin: lich reads its text, runs at most four at once and keeps each answer by install path, and a
   wording it cannot read leaves the row without it. A newer version is known only for a plugin read from a folder
   (`folderVersion`): the CLI's list says nothing of one for any other, and lich does not read the marketplace's
-  manifest, where most plugins measured named no version anyway. So Update is offered on every installed plugin
-  and says when it was already the latest. Each change is the CLI with `--json` and the plugin's
+  manifest, where most plugins measured named no version anyway. So Update is offered in every installed plugin's
+  unfolded row, and says when it was already the latest. Each change is the CLI with `--json` and the plugin's
   scope, then `reload_plugins` so the running chat takes it (measured on a turned-off plugin, whose skill left the
   slash list); an update says it applies on a restart, which the panel repeats, and was measured only on a plugin
   read from a folder. lich never passes `-y`, so an install whose marketplace declares a command to run is refused
@@ -778,7 +778,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `trusted_hash` of the hash the person saw, and turning one off `enabled = false`, both in its `hooks.state`
   entry of `config.toml` through `config/batchWrite` with an upsert, which keeps every other entry and field
   (lich-plugin's trust among them), and `reloadUserConfig`. Its /hooks "trust all" is not offered: each hook is
-  trusted from its own detail. Antigravity, opencode, oh-my-pi, Crush, Cursor CLI and Kiro CLI report neither over
+  trusted from its own row. Antigravity, opencode, oh-my-pi, Crush, Cursor CLI and Kiro CLI report neither over
   ACP, so /permissions and /hooks go to their agent as typed, as /plugin does there.
 
 - **The Welcome and Settings › Providers install a provider with the vendor's own command, and only where that

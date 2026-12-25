@@ -57,9 +57,9 @@ func memoryFrames(t *testing.T, command string) (*window, *frameRig, *chatBacken
 // instead of reaching the agent.
 func TestMemoryOpensTheFilesInsteadOfSending(t *testing.T) {
 	u, r, f, _ := memoryFrames(t, "/memory")
-	// Group labels are uppercase since the composer panels share the palette's
-	// group heading (contract changed).
-	if !r.showsAll("Memory", "User instructions", "not created yet", "Project instructions", filepath.FromSlash("docs/rules.md"), "Auto-memory", "SAVED MEMORIES", "lich-uses-pnpm", "frontend is pnpm") {
+	// Labels and groups read as drawn (contract changed: composer panels
+	// redraw).
+	if !r.showsAll("Memory", "Instructions", "Yours", "not created yet", "This project", filepath.FromSlash("docs/rules.md"), "What it saves", "Auto-memory", "1 saved", "lich-uses-pnpm", "frontend is pnpm") {
 		t.Errorf("the memory is not drawn:\n%s", r.drawn())
 	}
 	if u.model.chat.isRunning("s1") || f.callsOf(api.ChatPrompt.Name) != 0 {
@@ -75,14 +75,14 @@ func TestMemoryRowsOpenCreateAndTurn(t *testing.T) {
 	if body := f.waitCall(t, api.ChatSetMemory.Name); !strings.Contains(body, `"setting":"auto-memory"`) || strings.Contains(body, `"enabled":true`) {
 		t.Errorf("the setting asked %s", body)
 	}
-	r.click(t, r.at(t, "Project instructions"))
+	r.click(t, r.at(t, "This project"))
 	if ed := u.shownEditor(); ed == nil || ed.rel != "CLAUDE.md" || ed.dir != "" || p.tools.opened() {
 		t.Fatalf("the project's file did not open in the checkout's editor: %+v", ed)
 	}
 	p.tools.open(chatMemoryCommand)
 	u.fetchTools(p, "s1")
 	toolsSettle(r)
-	r.click(t, r.at(t, "User instructions"))
+	r.click(t, r.at(t, "Yours"))
 	userFile, _ := json.Marshal(osPath("/Users/me/.claude/CLAUDE.md"))
 	if body := f.waitCall(t, api.ChatCreateMemory.Name); !strings.Contains(body, string(userFile)) {
 		t.Errorf("create asked %s", body)
@@ -98,9 +98,9 @@ func TestMemoryRowsOpenCreateAndTurn(t *testing.T) {
 // it, a plugin's read only, and the fields add a new one.
 func TestAgentsListOpenAndAdd(t *testing.T) {
 	u, r, f, p := memoryFrames(t, "/agents")
-	// Group labels are uppercase since the composer panels share the palette's
-	// group heading (contract changed).
-	if !r.showsAll("Subagents", "PROJECT", "USER", filepath.FromSlash("~/.claude/agents"), "BUILT-IN", "reviewer", "sonnet · 2 tools", "PLUGIN", "Add to this project", "Add to all projects") {
+	// Group labels read as drawn, and the fields wait folded under Add a
+	// subagent (contract changed: composer panels redraw).
+	if !r.showsAll("Subagents", "This project", "Yours", filepath.FromSlash("~/.claude/agents"), "Built in", "reviewer", "sonnet · 2 tools", "Plugin", "Add a subagent") {
 		t.Fatalf("the subagents are not drawn:\n%s", r.drawn())
 	}
 	writeShot(t, r, "agents-list.png")
@@ -111,6 +111,10 @@ func TestAgentsListOpenAndAdd(t *testing.T) {
 	p.tools.open(chatAgentsCommand)
 	u.fetchTools(p, "s1")
 	toolsSettle(r)
+	r.click(t, r.at(t, "Add a subagent"))
+	if !r.showsAll("Add to this project", "Add to all projects") {
+		t.Fatalf("the new subagent's fields did not unfold:\n%s", r.drawn())
+	}
 	p.tools.mem.name.SetText("scout")
 	r.frames(2)
 	r.press(key.NameReturn)

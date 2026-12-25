@@ -52,7 +52,8 @@ type memoryRow struct {
 }
 
 // memoryRows is the panel's rows in its order: the files as the provider
-// lists them, its settings, then the memories it saved.
+// lists them, its auto memory with the memories it saved, then the rest of its
+// settings.
 func memoryRows(l api.ChatMemoryList) []memoryRow {
 	var rows []memoryRow
 	for i := range l.Files {
@@ -61,11 +62,11 @@ func memoryRows(l api.ChatMemoryList) []memoryRow {
 	if l.AutoMemory != nil {
 		rows = append(rows, memoryRow{setting: api.MemoryAuto, toggle: l.AutoMemory})
 	}
-	if l.AutoDream != nil {
-		rows = append(rows, memoryRow{setting: api.MemoryDream, toggle: l.AutoDream})
-	}
 	for i := range l.Memories {
 		rows = append(rows, memoryRow{note: &l.Memories[i]})
+	}
+	if l.AutoDream != nil {
+		rows = append(rows, memoryRow{setting: api.MemoryDream, toggle: l.AutoDream})
 	}
 	return rows
 }
@@ -93,46 +94,18 @@ func agentGroup(source string) string {
 	return api.AgentOther
 }
 
-// memoryActs is the /memory panel's rows and what Enter does on one.
-func (u *window) memoryActs(p *chatPane, sv sessionView, l api.ChatMemoryList) (int, func(int)) {
-	rows := memoryRows(l)
-	return len(rows), func(i int) {
-		r := rows[i]
-		switch {
-		case r.toggle != nil:
-			u.setMemory(p, sv.ID, r.setting, r.toggle)
-		case r.file != nil:
-			u.openMemoryFile(p, sv, *r.file)
-		default:
-			u.openChatFile(p, sv, r.note.Path, false)
-		}
-	}
-}
-
-// agentsActs is the /agents panel's rows, what Enter does on one, and its
-// buttons that add a subagent.
-func (u *window) agentsActs(gtx C, p *chatPane, sv sessionView, l api.ChatAgentList) (int, func(int)) {
+// agentFieldActs follows the keys to the new subagent's field clicked; a move
+// lich asked for (t.focus) lands on the next frame first.
+func (u *window) agentFieldActs(gtx C, p *chatPane) {
 	m := &p.tools.mem
-	// a click moves the keys to the field clicked; a move lich asked for
-	// (t.focus) lands on the next frame first
-	if !p.tools.focus {
-		switch {
-		case gtx.Focused(&m.desc):
-			m.onDesc = true
-		case gtx.Focused(&m.name):
-			m.onDesc = false
-		}
+	if p.tools.focus {
+		return
 	}
-	for _, scope := range l.Create {
-		if p.tools.act(agentAddKey(scope)).Clicked(gtx) {
-			u.newAgent(p, sv.ID, scope)
-		}
-	}
-	agents := agentsOrdered(l.Agents)
-	return len(agents), func(i int) {
-		if a := agents[i]; a.Path != "" {
-			u.openChatFile(p, sv, a.Path, a.ReadOnly)
-		}
+	switch {
+	case gtx.Focused(&m.desc):
+		m.onDesc = true
+	case gtx.Focused(&m.name):
+		m.onDesc = false
 	}
 }
 
@@ -144,10 +117,7 @@ func (u *window) setMemory(p *chatPane, id, setting string, t *api.ChatMemoryTog
 		return
 	}
 	on := !t.Enabled
-	go func() {
-		u.chatFailed(u.client.For(id).ChatSetMemory(u.ctx, id, setting, on))
-		u.fetchTools(p, id)
-	}()
+	u.toolsCall(p, id, "memory|"+setting, func() error { return u.client.For(id).ChatSetMemory(u.ctx, id, setting, on) })
 }
 
 // openMemoryFile opens f, created first when the provider lists it as

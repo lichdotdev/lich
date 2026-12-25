@@ -240,34 +240,29 @@
     "done": "{done}/{total} 완료"
   },
   "tools": {
-    "keys": {
-      "close": "닫기",
-      "back": "뒤로"
-    },
     "mcpTitle": "MCP 서버",
     "toolCount": {
       "other": "도구 {count}개"
     },
     "group": {
-      "user": "사용자",
-      "project": "프로젝트",
-      "local": "로컬",
+      "user": "내 설정",
+      "project": "이 프로젝트",
+      "local": "여기서 나만",
       "claudeai": "claude.ai",
-      "misc": "기타"
+      "misc": "기타",
+      "plugins": "플러그인 제공",
+      "builtIn": "내장"
     },
     "status": {
-      "connected": "연결됨",
-      "pending": "연결 중",
+      "pending": "연결 중…",
       "failed": "실패",
-      "needsAuth": "로그인 필요",
-      "disabled": "이 프로젝트에서 꺼짐"
+      "needsAuth": "로그인 필요"
     },
     "mcpNone": "{provider}는 lich에 MCP 서버를 알려 주지 않습니다. TUI로 바꾸고 {provider}의 /mcp를 사용하세요.",
     "noServers": "설정된 MCP 서버가 없습니다.",
     "skillsNone": "{provider}는 스킬을 다른 명령과 구분하지 않습니다. / 목록에 있습니다.",
     "noSkills": "설정된 스킬이 없습니다.",
     "noSkillMatch": "맞는 스킬이 없습니다.",
-    "back": "서버",
     "act": {
       "signIn": "로그인",
       "reconnect": "다시 연결",
@@ -312,24 +307,7 @@
     "running": {
       "other": "{count}개 실행 중"
     },
-    "skillsOn": "{on}개 켜짐 · 전체 {count}개",
-    "statusCount": {
-      "connected": {
-        "other": "{count}개 연결됨"
-      },
-      "pending": {
-        "other": "{count}개 연결 중"
-      },
-      "failed": {
-        "other": "{count}개 실패"
-      },
-      "needsAuth": {
-        "other": "{count}개 로그인 필요"
-      },
-      "disabled": {
-        "other": "{count}개 꺼짐"
-      }
-    }
+    "fixed": "lich는 모든 세션에 자체 서버를 추가합니다."
   },
   "shells": {
     "move": "백그라운드로",
@@ -437,9 +415,6 @@
   },
   "plugins": {
     "title": "플러그인",
-    "installedCount": {
-      "other": "{count}개 설치됨"
-    },
     "tab": {
       "discover": "찾아보기",
       "installed": "설치됨",
@@ -451,9 +426,9 @@
     "noMarkets": "추가한 마켓플레이스가 없습니다.",
     "noneInstalled": "여기에 설치된 플러그인이 없습니다.",
     "scope": {
-      "user": "사용자",
-      "project": "프로젝트",
-      "local": "로컬"
+      "user": "내 설정",
+      "project": "이 프로젝트",
+      "local": "여기서 나만"
     },
     "installs": {
       "other": "설치 {n}회"
@@ -461,23 +436,17 @@
     "pluginCount": {
       "other": "플러그인 {count}개"
     },
-    "back": "플러그인",
-    "backMarkets": "마켓플레이스",
     "fact": {
       "version": "버전",
-      "state": "상태",
       "scope": "설치 위치",
       "brings": "포함",
       "cost": "비용",
       "installs": "설치 수",
       "source": "소스",
-      "plugins": "플러그인"
+      "plugins": "플러그인",
+      "marketplace": "마켓플레이스"
     },
     "versionNewer": "{version}, {latest} 출시됨",
-    "state": {
-      "on": "켜짐",
-      "off": "꺼짐"
-    },
     "part": {
       "agents": {
         "other": "에이전트 {count}개"
@@ -505,23 +474,17 @@
     "restart": "업데이트했습니다. 채팅을 다시 시작하면 새 버전으로 실행됩니다.",
     "current": "이미 최신 버전입니다.",
     "fixed": "이 플러그인은 lich가 직접 설치하고 업데이트합니다.",
-    "updateCount": {
-      "other": "업데이트 {count}개"
-    },
     "versionTo": "{version} → {latest}"
   },
   "permissions": {
     "title": "권한",
-    "ruleCount": {
-      "other": "규칙 {count}개"
-    },
     "tab": {
       "allow": "허용",
       "ask": "확인",
       "deny": "거부",
       "folders": "폴더"
     },
-    "add": "규칙 추가…",
+    "add": "규칙 추가",
     "addTitle": {
       "allow": "새 허용 규칙",
       "ask": "새 확인 규칙",
@@ -535,16 +498,15 @@
       "user": "나, 모든 프로젝트"
     },
     "source": {
-      "user": "사용자",
-      "project": "프로젝트",
-      "local": "로컬",
+      "user": "내 설정",
+      "project": "이 프로젝트",
+      "local": "여기서 나만",
       "managed": "조직 관리",
       "flag": "실행 플래그",
       "session": "이 세션",
       "plugin": "플러그인",
       "misc": "기타"
     },
-    "back": "권한",
     "noRules": "이 탭에는 규칙이 없습니다.",
     "startedIn": "시작 폴더",
     "fact": {
@@ -562,7 +524,6 @@
     "title": "훅",
     "noHooks": "설정된 훅이 없습니다.",
     "none": "{provider}은(는) 훅을 lich에 알려 주지 않습니다. TUI로 바꿔서 그쪽 /hooks를 쓰세요.",
-    "back": "훅",
     "act": {
       "trust": "신뢰"
     },
@@ -591,39 +552,36 @@
       "off": "훅이 꺼져 있어 (disableAllHooks) 이 중 어느 것도 실행되지 않습니다.",
       "safeMode": "안전 모드라서 이 훅들은 실행되지 않습니다.",
       "bareMode": "베어 모드라서 이 훅들은 실행되지 않습니다."
-    },
-    "needTrust": {
-      "other": "{count}개 신뢰 필요"
     }
   },
   "memory": {
     "title": "메모리",
-    "fileCount": {
-      "other": "파일 {count}개"
-    },
     "none": "{provider}은(는) 불러오는 지침 파일을 lich에 알려 주지 않습니다.",
-    "user": "사용자 지침",
-    "project": "프로젝트 지침",
+    "user": "내 지침",
+    "project": "이 프로젝트",
     "missing": "아직 만들지 않음",
-    "saved": "저장된 메모리",
     "auto": "자동 메모리",
-    "dream": "Auto-dream"
+    "dream": "Auto-dream",
+    "instructions": "지침",
+    "whatItSaves": "저장하는 내용",
+    "savedCount": {
+      "other": "{count}개 저장됨"
+    },
+    "locked": "여기서는 바꿀 수 없습니다."
   },
   "agents": {
     "title": "서브에이전트",
-    "count": {
-      "other": "서브에이전트 {count}개"
-    },
     "none": "{provider}은(는) 서브에이전트를 lich에 알려 주지 않습니다.",
     "group": {
       "plugin": "플러그인",
       "managed": "관리형",
-      "builtIn": "기본 제공"
+      "builtIn": "내장"
     },
     "name": "이름",
     "description": "사용할 때",
     "addProject": "이 프로젝트에 추가",
-    "addUser": "모든 프로젝트에 추가"
+    "addUser": "모든 프로젝트에 추가",
+    "add": "서브에이전트 추가"
   },
   "notification": {
     "from": "{label}에서 보냄",

@@ -240,34 +240,29 @@
     "done": "已完成 {done}/{total}"
   },
   "tools": {
-    "keys": {
-      "close": "关闭",
-      "back": "返回"
-    },
     "mcpTitle": "MCP 服务器",
     "toolCount": {
       "other": "{count} 个工具"
     },
     "group": {
-      "user": "用户",
-      "project": "项目",
-      "local": "本地",
+      "user": "你的",
+      "project": "本项目",
+      "local": "仅你在此",
       "claudeai": "claude.ai",
-      "misc": "其他"
+      "misc": "其他",
+      "plugins": "来自插件",
+      "builtIn": "内置"
     },
     "status": {
-      "connected": "已连接",
-      "pending": "连接中",
+      "pending": "连接中…",
       "failed": "失败",
-      "needsAuth": "需要登录",
-      "disabled": "在此项目中已关闭"
+      "needsAuth": "需要登录"
     },
     "mcpNone": "{provider} 不会告诉 lich 它的 MCP 服务器。切换到 TUI，使用它自己的 /mcp。",
     "noServers": "没有设置 MCP 服务器。",
     "skillsNone": "{provider} 不区分技能和其他命令。它们在 / 列表里。",
     "noSkills": "没有设置技能。",
     "noSkillMatch": "没有匹配的技能。",
-    "back": "服务器",
     "act": {
       "signIn": "登录",
       "reconnect": "重新连接",
@@ -312,24 +307,7 @@
     "running": {
       "other": "{count} 个运行中"
     },
-    "skillsOn": "已开启 {on} 个 · 共 {count} 个",
-    "statusCount": {
-      "connected": {
-        "other": "{count} 个已连接"
-      },
-      "pending": {
-        "other": "{count} 个连接中"
-      },
-      "failed": {
-        "other": "{count} 个失败"
-      },
-      "needsAuth": {
-        "other": "{count} 个需要登录"
-      },
-      "disabled": {
-        "other": "{count} 个已关闭"
-      }
-    }
+    "fixed": "lich 会把自己的服务器添加到每个会话。"
   },
   "shells": {
     "move": "转到后台",
@@ -437,9 +415,6 @@
   },
   "plugins": {
     "title": "插件",
-    "installedCount": {
-      "other": "已安装 {count} 个"
-    },
     "tab": {
       "discover": "发现",
       "installed": "已安装",
@@ -451,9 +426,9 @@
     "noMarkets": "尚未添加任何市场。",
     "noneInstalled": "这里没有安装任何插件。",
     "scope": {
-      "user": "用户",
-      "project": "项目",
-      "local": "本地"
+      "user": "你的",
+      "project": "本项目",
+      "local": "仅你在此"
     },
     "installs": {
       "other": "{n} 次安装"
@@ -461,23 +436,17 @@
     "pluginCount": {
       "other": "{count} 个插件"
     },
-    "back": "插件",
-    "backMarkets": "市场",
     "fact": {
       "version": "版本",
-      "state": "状态",
       "scope": "安装位置",
       "brings": "包含",
       "cost": "开销",
       "installs": "安装次数",
       "source": "来源",
-      "plugins": "插件"
+      "plugins": "插件",
+      "marketplace": "市场"
     },
     "versionNewer": "{version}，{latest} 已发布",
-    "state": {
-      "on": "已开启",
-      "off": "已关闭"
-    },
     "part": {
       "agents": {
         "other": "{count} 个代理"
@@ -505,23 +474,17 @@
     "restart": "已更新。重启聊天后运行新版本。",
     "current": "已经是最新版本。",
     "fixed": "lich 会自己安装和更新这个插件。",
-    "updateCount": {
-      "other": "{count} 个可更新"
-    },
     "versionTo": "{version} → {latest}"
   },
   "permissions": {
     "title": "权限",
-    "ruleCount": {
-      "other": "{count} 条规则"
-    },
     "tab": {
       "allow": "允许",
       "ask": "询问",
       "deny": "拒绝",
       "folders": "文件夹"
     },
-    "add": "添加规则…",
+    "add": "添加规则",
     "addTitle": {
       "allow": "新的允许规则",
       "ask": "新的询问规则",
@@ -535,16 +498,15 @@
       "user": "你自己，所有项目"
     },
     "source": {
-      "user": "用户",
-      "project": "项目",
-      "local": "本地",
+      "user": "你的",
+      "project": "本项目",
+      "local": "仅你在此",
       "managed": "组织管理",
       "flag": "启动参数",
       "session": "本次会话",
       "plugin": "插件",
       "misc": "其他"
     },
-    "back": "权限",
     "noRules": "这个标签页里没有规则。",
     "startedIn": "启动于",
     "fact": {
@@ -562,7 +524,6 @@
     "title": "钩子",
     "noHooks": "没有设置钩子。",
     "none": "{provider} 不把钩子告诉 lich。切换到 TUI，使用它自己的 /hooks。",
-    "back": "钩子",
     "act": {
       "trust": "信任"
     },
@@ -591,29 +552,25 @@
       "off": "钩子已关闭（disableAllHooks），所以这些都不会运行。",
       "safeMode": "安全模式已开启，所以这些钩子不会运行。",
       "bareMode": "精简模式已开启，所以这些钩子不会运行。"
-    },
-    "needTrust": {
-      "other": "{count} 个待信任"
     }
   },
   "memory": {
     "title": "记忆",
-    "fileCount": {
-      "other": "{count} 个文件"
-    },
     "none": "{provider} 不会告诉 lich 它加载了哪些指令文件。",
-    "user": "用户指令",
-    "project": "项目指令",
+    "user": "你的",
+    "project": "本项目",
     "missing": "尚未创建",
-    "saved": "已保存的记忆",
     "auto": "自动记忆",
-    "dream": "Auto-dream"
+    "dream": "Auto-dream",
+    "instructions": "指令",
+    "whatItSaves": "它保存的内容",
+    "savedCount": {
+      "other": "已保存 {count} 条"
+    },
+    "locked": "无法在此更改。"
   },
   "agents": {
     "title": "子代理",
-    "count": {
-      "other": "{count} 个子代理"
-    },
     "none": "{provider} 不会告诉 lich 它的子代理。",
     "group": {
       "plugin": "插件",
@@ -623,7 +580,8 @@
     "name": "名称",
     "description": "何时使用",
     "addProject": "添加到此项目",
-    "addUser": "添加到所有项目"
+    "addUser": "添加到所有项目",
+    "add": "添加子代理"
   },
   "notification": {
     "from": "来自 {label}",

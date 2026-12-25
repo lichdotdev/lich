@@ -45,8 +45,8 @@ func pluginFrames(t *testing.T) (*frameRig, *chatBackend, *chatPane) {
 	return r, f, p
 }
 
-// /plugin opens on the installed plugins, each marketplace's under its
-// name, with what each costs and whether an update is out.
+// /plugin opens on the installed plugins, one with an update out first, with
+// what each costs.
 func TestPluginOpensOnTheInstalledOnes(t *testing.T) {
 	u, r, f, p := toolsFrames(t, "/plugin")
 	if u.model.chat.isRunning("s1") || f.callsOf(api.ChatPrompt.Name) != 0 || p.editor.Len() != 0 {
@@ -56,11 +56,11 @@ func TestPluginOpensOnTheInstalledOnes(t *testing.T) {
 		t.Fatal("/plugin read no plugins")
 	}
 	r, _, _ = pluginFrames(t)
-	// Group labels are uppercase since the composer panels share the palette's
-	// group heading (contract changed). An update is its versions in the row and
-	// a count in the head, no chip (contract changed).
-	if !r.showsAll("Plugins", "3 installed", " · 1 update", "Discover", "Installed", "Marketplaces", "ponytail", "Lazy senior developer",
-		"1.8.0 → 1.9.0", " · user · ~640 tokens", "OFFICIAL", "project · ~120 tokens") {
+	// No marketplace headings and no counts in the head: the tabs count, and a
+	// row with an update shows its versions in place of its facts (contract
+	// changed: composer panels redraw).
+	if !r.showsAll("Plugins", "Installed", "Discover", "Marketplaces", "ponytail", "Lazy senior developer",
+		"1.8.0 → 1.9.0", "Update", "This project · ~120 tokens") {
 		t.Errorf("the installed plugins are not drawn:\n%s", r.drawn())
 	}
 	writeShot(t, r, "plugins-installed.png")
@@ -69,22 +69,23 @@ func TestPluginOpensOnTheInstalledOnes(t *testing.T) {
 	}
 }
 
-// A plugin opens on a click with what it brings and what can be done to it;
-// Turn off reaches the backend in its scope, Escape goes back and shuts.
+// A plugin unfolds on a click with what it brings and what can be done to it;
+// its switch reaches the backend in its scope, Escape folds and shuts.
 func TestAnInstalledPluginOpensAndTurnsOff(t *testing.T) {
 	r, f, p := pluginFrames(t)
 	r.click(t, r.at(t, "skill-creator"))
-	if !r.showsAll("Create skills", "2.0.1", "off", "project", "1 skill", "~120 tokens", "Update", "Turn on", "Uninstall") {
+	// Its state and turning it on are the switch (contract changed).
+	if !r.showsAll("Create skills", "2.0.1", "official", "This project", "1 skill", "~120 tokens", "Update", "Uninstall") {
 		t.Fatalf("the plugin's detail is not drawn:\n%s", r.drawn())
 	}
-	r.click(t, r.at(t, "Turn on"))
+	r.click(t, r.switchOf(t, "skill-creator"))
 	if body := f.waitCall(t, api.ChatPluginAct.Name); !strings.Contains(body, `"action":"enable"`) ||
 		!strings.Contains(body, `"target":"skill-creator@official"`) || !strings.Contains(body, `"scope":"project"`) {
 		t.Errorf("Turn on asked %s", body)
 	}
 	r.press(key.NameEscape)
-	if !r.shows("3 installed") {
-		t.Errorf("Escape did not go back to the list:\n%s", r.drawn())
+	if r.shows("Uninstall") || !r.shows("Installed") {
+		t.Errorf("Escape did not fold the row:\n%s", r.drawn())
 	}
 	r.press(key.NameEscape)
 	if p.tools.opened() {
@@ -113,15 +114,18 @@ func TestAnUpdateSaysItNeedsARestart(t *testing.T) {
 
 // lich's own plugin offers nothing to do, and says why.
 func TestLichsOwnPluginTakesNoAction(t *testing.T) {
-	r, _, _ := pluginFrames(t)
+	r, f, _ := pluginFrames(t)
 	r.click(t, r.at(t, "lich"))
-	if !r.shows("lich installs and updates this plugin itself.") || r.shows("Uninstall") || r.shows("Turn off") {
+	// Its switch stands dim (contract changed: there was no button).
+	r.click(t, r.switchOf(t, "lich"))
+	toolsSettle(r)
+	if !r.shows("lich installs and updates this plugin itself.") || r.shows("Uninstall") || f.callsOf(api.ChatPluginAct.Name) != 0 {
 		t.Errorf("lich's plugin offers an action:\n%s", r.drawn())
 	}
 }
 
-// lich's own plugin, off, runs none of lich's hooks, so its detail offers
-// Turn on and nothing else.
+// lich's own plugin, off, runs none of lich's hooks, so its switch turns it
+// on and nothing else is offered.
 func TestLichsOwnPluginOffTurnsOn(t *testing.T) {
 	u, r, f, p := toolsFrames(t, "/plugin")
 	list := toolsPlugins
@@ -139,11 +143,13 @@ func TestLichsOwnPluginOffTurnsOn(t *testing.T) {
 	toolsSettle(r)
 	r.click(t, r.at(t, "lich"))
 	toolsSettle(r)
-	if !r.showsAll("off", "Turn on", "lich installs and updates this plugin itself.") || r.shows("Uninstall") || r.shows("Update") {
+	// Turn on is the switch (contract changed). The one Update is another
+	// plugin's row.
+	if !r.shows("lich installs and updates this plugin itself.") || r.shows("Uninstall") || strings.Count(r.drawn(), `"Update"`) != 1 {
 		t.Fatalf("lich's plugin, off, does not offer Turn on alone:\n%s", r.drawn())
 	}
 	writeShot(t, r, "plugins-lich-off.png")
-	r.click(t, r.at(t, "Turn on"))
+	r.click(t, r.switchOf(t, "lich"))
 	if body := f.waitCall(t, api.ChatPluginAct.Name); !strings.Contains(body, `"action":"enable"`) ||
 		!strings.Contains(body, `"target":"lich@lich-plugin"`) || !strings.Contains(body, `"scope":"user"`) {
 		t.Errorf("Turn on asked %s", body)
@@ -228,7 +234,8 @@ func TestARunningUpdateSpinsAndTheButtonsWait(t *testing.T) {
 	writeShot(t, r, "plugin-update-busy.png")
 	// The buttons are disabled, with no clickable for at to aim at: the press
 	// goes on their glyph, inside the panel, not on the conversation behind it.
-	r.click(t, r.glyphAt(t, "Turn off"))
+	// Turning off is the row's switch (contract changed).
+	r.click(t, r.switchOf(t, "ponytail"))
 	r.click(t, r.glyphAt(t, "Update"))
 	time.Sleep(20 * time.Millisecond)
 	if n := f.callsOf(api.ChatPluginAct.Name); n != 0 {

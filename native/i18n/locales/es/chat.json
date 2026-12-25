@@ -261,35 +261,30 @@
     "done": "{done} de {total} hechas"
   },
   "tools": {
-    "keys": {
-      "close": "cerrar",
-      "back": "volver"
-    },
     "mcpTitle": "Servidores MCP",
     "toolCount": {
       "one": "{count} herramienta",
       "other": "{count} herramientas"
     },
     "group": {
-      "user": "Del usuario",
-      "project": "Del proyecto",
-      "local": "Locales",
+      "user": "Tuyos",
+      "project": "Este proyecto",
+      "local": "Solo tú, aquí",
       "claudeai": "claude.ai",
-      "misc": "Otros"
+      "misc": "Otros",
+      "plugins": "De plugins",
+      "builtIn": "Integradas"
     },
     "status": {
-      "connected": "conectado",
-      "pending": "conectando",
-      "failed": "falló",
-      "needsAuth": "falta iniciar sesión",
-      "disabled": "desactivado en este proyecto"
+      "pending": "Conectando…",
+      "failed": "Falló",
+      "needsAuth": "Requiere iniciar sesión"
     },
     "mcpNone": "{provider} no le dice a lich cuáles son sus servidores MCP. Cambia a TUI y usa su propio /mcp.",
     "noServers": "No hay ningún servidor MCP configurado.",
     "skillsNone": "{provider} no separa sus skills de los demás comandos. Están en la lista de /.",
     "noSkills": "No hay ninguna skill configurada.",
     "noSkillMatch": "Ninguna skill coincide.",
-    "back": "Servidores",
     "act": {
       "signIn": "Iniciar sesión",
       "reconnect": "Reconectar",
@@ -327,39 +322,17 @@
       }
     },
     "lock": {
-      "author": "bloqueada por su autor",
-      "plugin": "bloqueada por su plugin",
-      "policy": "bloqueada por política",
-      "any": "bloqueada"
+      "author": "Bloqueada por su autor",
+      "plugin": "Bloqueada por su plugin",
+      "policy": "Bloqueada por política",
+      "any": "Bloqueada"
     },
     "pluginSkills": "Las skills de un plugin se gestionan con /plugin.",
     "running": {
       "one": "{count} en curso",
       "other": "{count} en curso"
     },
-    "skillsOn": "{on} activas · {count}",
-    "statusCount": {
-      "connected": {
-        "one": "{count} conectado",
-        "other": "{count} conectados"
-      },
-      "pending": {
-        "one": "{count} conectando",
-        "other": "{count} conectando"
-      },
-      "failed": {
-        "one": "{count} falló",
-        "other": "{count} fallaron"
-      },
-      "needsAuth": {
-        "one": "{count} sin sesión",
-        "other": "{count} sin sesión"
-      },
-      "disabled": {
-        "one": "{count} desactivado",
-        "other": "{count} desactivados"
-      }
-    }
+    "fixed": "lich añade su propio servidor a cada sesión."
   },
   "shells": {
     "move": "al segundo plano",
@@ -474,10 +447,6 @@
   },
   "plugins": {
     "title": "Plugins",
-    "installedCount": {
-      "one": "{count} instalado",
-      "other": "{count} instalados"
-    },
     "tab": {
       "discover": "Descubrir",
       "installed": "Instalados",
@@ -489,9 +458,9 @@
     "noMarkets": "No hay ningún marketplace añadido.",
     "noneInstalled": "No hay ningún plugin instalado aquí.",
     "scope": {
-      "user": "usuario",
-      "project": "proyecto",
-      "local": "local"
+      "user": "Tuyo",
+      "project": "Este proyecto",
+      "local": "Solo tú, aquí"
     },
     "installs": {
       "one": "{n} instalación",
@@ -501,23 +470,17 @@
       "one": "{count} plugin",
       "other": "{count} plugins"
     },
-    "back": "Plugins",
-    "backMarkets": "Marketplaces",
     "fact": {
       "version": "Versión",
-      "state": "Estado",
       "scope": "Instalado en",
       "brings": "Trae",
       "cost": "Coste",
       "installs": "Instalaciones",
       "source": "Origen",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "marketplace": "Marketplace"
     },
     "versionNewer": "{version}, ya salió la {latest}",
-    "state": {
-      "on": "activado",
-      "off": "desactivado"
-    },
     "part": {
       "agents": {
         "one": "{count} agente",
@@ -548,25 +511,17 @@
     "restart": "Actualizado. El chat usa la versión nueva cuando se reinicia.",
     "current": "Ya es la versión más reciente.",
     "fixed": "lich instala y actualiza este plugin por su cuenta.",
-    "updateCount": {
-      "one": "{count} actualización",
-      "other": "{count} actualizaciones"
-    },
     "versionTo": "{version} → {latest}"
   },
   "permissions": {
     "title": "Permisos",
-    "ruleCount": {
-      "one": "{count} regla",
-      "other": "{count} reglas"
-    },
     "tab": {
       "allow": "Permitir",
       "ask": "Preguntar",
       "deny": "Denegar",
       "folders": "Carpetas"
     },
-    "add": "Añadir una regla…",
+    "add": "Añadir una regla",
     "addTitle": {
       "allow": "Nueva regla de permitir",
       "ask": "Nueva regla de preguntar",
@@ -580,16 +535,15 @@
       "user": "Tú, en todos los proyectos"
     },
     "source": {
-      "user": "Usuario",
-      "project": "Proyecto",
-      "local": "Local",
+      "user": "Tuya",
+      "project": "Este proyecto",
+      "local": "Solo tú, aquí",
       "managed": "Gestionada",
       "flag": "Flag de arranque",
       "session": "Esta sesión",
       "plugin": "Plugin",
       "misc": "Otra"
     },
-    "back": "Permisos",
     "noRules": "No hay reglas en esta pestaña.",
     "startedIn": "Empezó en",
     "fact": {
@@ -607,15 +561,14 @@
     "title": "Hooks",
     "noHooks": "No hay ningún hook configurado.",
     "none": "{provider} no le dice a lich sus hooks. Cambia a la TUI y usa su propio /hooks.",
-    "back": "Hooks",
     "act": {
       "trust": "Confiar"
     },
     "state": {
-      "on": "se ejecuta",
-      "off": "apagado",
-      "untrusted": "necesita tu confianza",
-      "modified": "cambió desde que confiaste en él"
+      "on": "Se ejecuta",
+      "off": "Apagado",
+      "untrusted": "Necesita tu confianza",
+      "modified": "Cambió desde que confiaste en él"
     },
     "fact": {
       "event": "Evento",
@@ -637,32 +590,26 @@
       "off": "Los hooks están apagados (disableAllHooks), así que ninguno de estos se ejecuta.",
       "safeMode": "El modo seguro está activo, así que estos hooks no se ejecutan.",
       "bareMode": "El modo bare está activo, así que estos hooks no se ejecutan."
-    },
-    "needTrust": {
-      "one": "{count} necesita confianza",
-      "other": "{count} necesitan confianza"
     }
   },
   "memory": {
     "title": "Memoria",
-    "fileCount": {
-      "one": "{count} archivo",
-      "other": "{count} archivos"
-    },
     "none": "{provider} no le dice a lich qué archivos de instrucciones carga.",
-    "user": "Instrucciones del usuario",
-    "project": "Instrucciones del proyecto",
+    "user": "Tuyas",
+    "project": "Este proyecto",
     "missing": "aún sin crear",
-    "saved": "Memorias guardadas",
     "auto": "Memoria automática",
-    "dream": "Auto-dream"
+    "dream": "Auto-dream",
+    "instructions": "Instrucciones",
+    "whatItSaves": "Lo que guarda",
+    "savedCount": {
+      "one": "{count} guardada",
+      "other": "{count} guardadas"
+    },
+    "locked": "No se puede cambiar desde aquí."
   },
   "agents": {
     "title": "Subagentes",
-    "count": {
-      "one": "{count} subagente",
-      "other": "{count} subagentes"
-    },
     "none": "{provider} no le dice a lich sus subagentes.",
     "group": {
       "plugin": "Plugin",
@@ -672,7 +619,8 @@
     "name": "Nombre",
     "description": "Cuándo usarlo",
     "addProject": "Añadir a este proyecto",
-    "addUser": "Añadir a todos los proyectos"
+    "addUser": "Añadir a todos los proyectos",
+    "add": "Añadir un subagente"
   },
   "notification": {
     "from": "De {label}",

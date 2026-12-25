@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 
 	"gioui.org/layout"
@@ -9,127 +10,95 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-var icMarket = icons.Lucide("store")
-
-// pluginsView is the /plugin panel: its title, the Discover, Installed and
-// Marketplaces tabs and the tab shown, or the detail open.
-func (u *window) pluginsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView, l api.ChatPluginList) D {
+// pluginItems is the rows of the /plugin tab shown.
+func (u *window) pluginItems(p *chatPane, id string) []panelItem {
 	t := &p.tools
-	if !l.Reported {
-		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.plugins.none", i18n.Args{"provider": u.providerName(sv)}))
-	}
-	if t.detail != "" {
-		return u.pluginDetailView(gtx, th, t, l)
-	}
 	t.mu.Lock()
-	gen := t.gen
+	l, gen, running := t.plugins, t.gen, t.plug.running
 	t.mu.Unlock()
-	var lines []layout.Widget
-	var foot layout.Widget
-	search := false
 	switch t.plug.tabs.Selected {
 	case pluginTabDiscover:
-		search = true
-		lines = t.pluginLines(th, t.discovered(l.Plugins, gen), false, i18n.T("chat.plugins.noneFound"))
+		var items []panelItem
+		for _, pl := range t.discovered(l.Plugins, gen) {
+			items = append(items, u.pluginItem(p, id, l, pl, pl.ID, running))
+		}
+		return items
 	case pluginTabMarkets:
-		lines, foot = t.marketLines(th, l.Marketplaces), t.addMarketLine(th)
-		if len(l.Marketplaces) == 0 {
-			lines = []layout.Widget{func(gtx C) D { return toolsNote(gtx, th, i18n.T("chat.plugins.noMarkets")) }}
-		}
-	default:
-		lines = t.pluginLines(th, installedPlugins(l.Plugins), true, i18n.T("chat.plugins.noneInstalled"))
+		return u.marketItems(p, id, l, running)
 	}
-	head := func(gtx C) D { return t.pluginsHead(gtx, th, l, search) }
-	return t.scrolled(gtx, th, head, lines, foot)
+	shown := raise(t, installedPlugins(l.Plugins), chatPluginKey, func(pl api.ChatPlugin) bool { return pluginUpdatable(pl, l) })
+	// An install or uninstall moves a plugin between the tabs: the one unfolded
+	// is found by its ID then.
+	if open, ok := chatPluginShown(l.Plugins, t.detail); ok && t.detail != "" && open.Installed {
+		t.detail = chatPluginKey(open)
+	}
+	items := make([]panelItem, 0, len(shown))
+	for _, pl := range shown {
+		items = append(items, u.pluginItem(p, id, l, pl, chatPluginKey(pl), running))
+	}
+	return items
 }
 
-func (t *chatTools) pluginsHead(gtx C, th *ui.Theme, l api.ChatPluginList, search bool) D {
-	installed, updates := 0, 0
-	for _, pl := range l.Plugins {
-		if pl.Installed {
-			installed++
-		}
-		if pl.Installed && pl.Latest != "" {
-			updates++
-		}
-	}
-	count := []toned{{text: i18n.T("chat.plugins.installedCount", i18n.Args{"count": installed})}}
-	if updates > 0 {
-		count = append(count, toned{text: i18n.T("chat.plugins.updateCount", i18n.Args{"count": updates}), ink: th.ToneWait})
-	}
-	tabs := th.Tabs(&t.plug.tabs,
-		ui.TabsTrigger{Text: i18n.T("chat.plugins.tab.discover")},
-		ui.TabsTrigger{Text: i18n.T("chat.plugins.tab.installed")},
-		ui.TabsTrigger{Text: i18n.T("chat.plugins.tab.markets")},
-	)
-	tabs.Variant = ui.TabsVariantGhost
-	rows := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D {
-			return toolsHeadTones(gtx, th, i18n.T("chat.plugins.title"), count, nil)
-		}),
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Min.X = 0
-			d := layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D { return tabs.Layout(gtx) })
-			// The tabs read their clicks as they draw, after the rows of the
-			// old one: the next frame draws the new one, from its top.
-			if t.plug.tabs.Changed() {
-				t.cursor, t.moved, t.focus = 0, true, true
-				t.mu.Lock()
-				t.plug.note = ""
-				t.mu.Unlock()
-				gtx.Execute(op.InvalidateCmd{})
-			}
-			return d
-		}),
-	}
-	if search {
-		rows = append(rows, layout.Rigid(func(gtx C) D {
-			in := th.Input(&t.query, i18n.T("chat.plugins.search"))
-			in.Bare, in.Height = true, pickerRowH
-			return in.Layout(gtx)
-		}))
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+// pluginUpdatable is whether pl has a newer version the provider takes.
+func pluginUpdatable(pl api.ChatPlugin, l api.ChatPluginList) bool {
+	return pl.Installed && pl.Latest != "" &&
+		slices.ContainsFunc(chatPluginActions(pl, l), func(a chatPluginAction) bool { return a.action == api.PluginUpdate })
 }
 
-// pluginLines is the rows of plugins, each marketplace's under its name when
-// grouped, or the empty note when there are none.
-func (t *chatTools) pluginLines(th *ui.Theme, plugins []api.ChatPlugin, grouped bool, empty string) []layout.Widget {
-	if len(plugins) == 0 {
-		return []layout.Widget{func(gtx C) D { return toolsNote(gtx, th, empty) }}
+// pluginButton is a's button on target, waiting while running, the key of
+// the action still going, is set. What removes is destructive.
+func (u *window) pluginButton(p *chatPane, id, key, target string, a chatPluginAction, running string) panelButton {
+	b := panelButton{id: key + "|" + a.key(), label: a.label, variant: ui.VariantSecondary,
+		busy: running == a.key(), disabled: running != "" && running != a.key(),
+		run: func() { u.pluginAct(p, id, a.action, target, a.scope) }}
+	if a.removes() {
+		b.variant = ui.VariantDestructive
 	}
-	t.ensureRows(len(plugins))
-	var lines []layout.Widget
-	market := ""
-	for i, pl := range plugins {
-		if grouped && pl.Marketplace != market {
-			market = pl.Marketplace
-			lines = append(lines, toolsGroupLine(th, market, ""))
-		}
-		lines = append(lines, func(gtx C) D {
-			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D { return chatPluginRow(gtx, th, pl) })
-		})
-	}
-	return lines
+	return b
 }
 
-// pluginGlyph is a plugin's mark: on, off, or not installed.
-func pluginGlyph(th *ui.Theme, pl api.ChatPlugin) layout.Widget {
-	ic, ink := icDownload, th.MutedForeground
-	switch {
-	case pl.Installed && pl.Enabled:
-		ic, ink = icCheck, th.TonePass
-	case pl.Installed:
-		ic = icToolsOff
+func (u *window) pluginItem(p *chatPane, id string, l api.ChatPluginList, pl api.ChatPlugin, key, running string) panelItem {
+	it := panelItem{key: key, body: pluginBody(pl), more: pluginMore(pl)}
+	for _, a := range chatPluginActions(pl, l) {
+		b := u.pluginButton(p, id, key, pl.ID, a, running)
+		switch {
+		case a.action == api.PluginEnable || a.action == api.PluginDisable:
+			// the switch's
+		case a.action == api.PluginUpdate && pl.Latest != "":
+			it.buttons = append(it.buttons, b)
+		case a.removes():
+			it.extra = slices.Insert(it.extra, 0, b)
+		default:
+			it.extra = append(it.extra, b)
+		}
 	}
-	return func(gtx C) D { return ic.Layout(gtx, toolsGlyph, ink) }
+	it.toggle = u.pluginToggle(p, id, l, pl, key, running)
+	return it
+}
+
+// pluginToggle is pl's switch, nil on one not installed and where the
+// provider turns no plugin on or off.
+func (u *window) pluginToggle(p *chatPane, id string, l api.ChatPluginList, pl api.ChatPlugin, key, running string) *panelToggle {
+	if !pl.Installed || !slices.Contains(l.Actions, api.PluginEnable) && !slices.Contains(l.Actions, api.PluginDisable) {
+		return nil
+	}
+	act, tip := api.PluginEnable, i18n.T("chat.plugins.act.enable")
+	if pl.Enabled {
+		act, tip = api.PluginDisable, i18n.T("chat.plugins.act.disable")
+	}
+	offered := slices.ContainsFunc(chatPluginActions(pl, l), func(a chatPluginAction) bool { return a.action == act })
+	if pl.Fixed && !offered {
+		tip = i18n.T("chat.plugins.fixed")
+	}
+	return &panelToggle{id: "plugin|" + key, on: pl.Enabled, live: offered && running == "", tip: tip,
+		run: func() { u.pluginAct(p, id, act, pl.ID, pl.Scope) }}
 }
 
 // pluginMeta is what a plugin's row says at its end: where an installed one
-// is and what it costs, how many installed one on offer.
+// is when that is not the person's own and what it costs, how many installed
+// one on offer.
 func pluginMeta(pl api.ChatPlugin) string {
 	if !pl.Installed {
 		if pl.Installs == 0 {
@@ -137,7 +106,10 @@ func pluginMeta(pl api.ChatPlugin) string {
 		}
 		return pluginInstalls(pl.Installs)
 	}
-	parts := []string{pluginScopeLabel(pl.Scope)}
+	var parts []string
+	if pl.Scope == api.PluginScopeProject || pl.Scope == api.PluginScopeLocal {
+		parts = append(parts, pluginScopeLabel(pl.Scope))
+	}
 	if pl.Parts != nil && pl.Parts.Tokens > 0 {
 		parts = append(parts, i18n.T("chat.tools.skill.tokens", i18n.Args{"count": pl.Parts.Tokens}))
 	}
@@ -154,51 +126,169 @@ func pluginScopeLabel(scope string) string {
 	return i18n.T("chat.plugins.scope.user")
 }
 
-func chatPluginRow(gtx C, th *ui.Theme, pl api.ChatPlugin) D {
-	name := th.Text(ui.TextSM, pl.Name)
-	if pl.Installed && !pl.Enabled {
-		name = name.Muted()
-	}
-	end := []layout.FlexChild{}
-	meta := pluginMeta(pl)
-	if pl.Latest != "" {
-		if meta != "" {
-			meta = " · " + meta
+// pluginBody is a plugin's line, the newer version on offer in place of its
+// facts.
+func pluginBody(pl api.ChatPlugin) func(gtx C, th *ui.Theme) D {
+	return func(gtx C, th *ui.Theme) D {
+		name := panelName(th, pl.Name, pl.Installed && !pl.Enabled)
+		desc := th.Text(ui.TextXS, cleanLine(pl.Description)).Muted()
+		if pl.Latest == "" || !pl.Installed {
+			return panelBody(name, desc, pluginMeta(pl))(gtx, th)
 		}
 		update := i18n.T("chat.plugins.versionTo", i18n.Args{"version": pl.Version, "latest": pl.Latest})
-		end = append(end, layout.Rigid(th.Text(ui.TextXS, update).In(th.ToneWait).Layout))
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D { return panelBody(name, desc, "")(gtx, th) }),
+			ui.Gap(toolsMetaGap),
+			layout.Rigid(th.Text(ui.TextXS, update).Mono().In(th.ToneWait).Layout),
+		)
 	}
-	end = append(end, layout.Rigid(th.Text(ui.TextXS, meta).Muted().Layout))
-	return descRow(gtx, th, pluginGlyph(th, pl), name.Truncated().Layout, pl.Description, end)
 }
 
-// descRow is a glyph, a name, its muted description on the rest of the line,
-// and the row's end.
-func descRow(gtx C, th *ui.Theme, glyph, name layout.Widget, desc string, end []layout.FlexChild) D {
-	row := []layout.FlexChild{
-		layout.Rigid(glyph),
-		ui.Gap(2),
-		layout.Rigid(toolsName(name)),
-		ui.Gap(2),
-		layout.Flexed(1, th.Text(ui.TextXS, cleanLine(desc)).Muted().Truncated().Layout),
-		ui.Gap(toolsMetaGap),
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(row, end...)...)
-}
-
-func (t *chatTools) marketLines(th *ui.Theme, markets []api.ChatMarketplace) []layout.Widget {
-	t.ensureRows(len(markets))
-	lines := make([]layout.Widget, len(markets))
-	for i, m := range markets {
-		lines[i] = func(gtx C) D {
-			return toolsPick(gtx, th, &t.rows[i], i == t.cursor, func(gtx C, th *ui.Theme) D {
-				glyph := func(gtx C) D { return icMarket.Layout(gtx, toolsGlyph, th.MutedForeground) }
-				count := th.Text(ui.TextXS, i18n.T("chat.plugins.pluginCount", i18n.Args{"count": m.Plugins})).Muted().Layout
-				return descRow(gtx, th, glyph, th.Text(ui.TextSM, m.Name).Truncated().Layout, m.Source, []layout.FlexChild{layout.Rigid(count)})
+// pluginMore is an unfolded plugin: its description, then its version,
+// marketplace, scope, what it brings and costs, and why lich's own takes no
+// action.
+func pluginMore(pl api.ChatPlugin) func(th *ui.Theme) []layout.Widget {
+	return func(th *ui.Theme) []layout.Widget {
+		var lines []layout.Widget
+		if pl.Description != "" {
+			lines = append(lines, func(gtx C) D {
+				return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, th.Text(ui.TextXS, pl.Description).Wrapped().Layout)
 			})
 		}
+		if pl.Fixed {
+			note := th.Text(ui.TextXS, i18n.T("chat.plugins.fixed")).Muted().Wrapped()
+			lines = append(lines, func(gtx C) D { return layout.Inset{Bottom: ui.Space(1)}.Layout(gtx, note.Layout) })
+		}
+		text := func(label, value string) {
+			if value != "" {
+				lines = append(lines, panelFact(th, label, th.Text(ui.TextXS, value).Truncated().Layout))
+			}
+		}
+		if pl.Latest != "" {
+			text(i18n.T("chat.plugins.fact.version"), i18n.T("chat.plugins.versionNewer", i18n.Args{"version": pl.Version, "latest": pl.Latest}))
+		} else {
+			text(i18n.T("chat.plugins.fact.version"), pl.Version)
+		}
+		text(i18n.T("chat.plugins.fact.marketplace"), pl.Marketplace)
+		if !pl.Installed {
+			if pl.Installs > 0 {
+				text(i18n.T("chat.plugins.fact.installs"), pluginInstalls(pl.Installs))
+			}
+			return lines
+		}
+		text(i18n.T("chat.plugins.fact.scope"), pluginScopeLabel(pl.Scope))
+		if pl.Parts != nil {
+			text(i18n.T("chat.plugins.fact.brings"), pluginBrings(*pl.Parts))
+			if pl.Parts.Tokens > 0 {
+				text(i18n.T("chat.plugins.fact.cost"), i18n.T("chat.tools.skill.tokens", i18n.Args{"count": pl.Parts.Tokens}))
+			}
+		}
+		return lines
 	}
-	return lines
+}
+
+// pluginBrings is what a plugin brings in words, the kinds it has none of
+// left out.
+func pluginBrings(p api.ChatPluginParts) string {
+	var parts []string
+	add := func(n int, text string) {
+		if n > 0 {
+			parts = append(parts, text)
+		}
+	}
+	add(p.Skills, i18n.T("chat.tools.skillCount", i18n.Args{"count": p.Skills}))
+	add(p.Agents, i18n.T("chat.plugins.part.agents", i18n.Args{"count": p.Agents}))
+	add(p.Hooks, i18n.T("chat.plugins.part.hooks", i18n.Args{"count": p.Hooks}))
+	add(p.MCP, i18n.T("chat.plugins.part.mcp", i18n.Args{"count": p.MCP}))
+	return strings.Join(parts, " · ")
+}
+
+func (u *window) marketItems(p *chatPane, id string, l api.ChatPluginList, running string) []panelItem {
+	items := make([]panelItem, 0, len(l.Marketplaces))
+	for _, m := range l.Marketplaces {
+		key := "market|" + m.Name
+		it := panelItem{key: m.Name, more: marketMore(m), body: func(gtx C, th *ui.Theme) D {
+			count := i18n.T("chat.plugins.pluginCount", i18n.Args{"count": m.Plugins})
+			return panelBody(panelName(th, m.Name, false), th.Text(ui.TextXS, m.Source).Muted(), count)(gtx, th)
+		}}
+		for _, a := range marketActions(m, l) {
+			b := u.pluginButton(p, id, key, m.Name, a, running)
+			if a.removes() {
+				it.extra = slices.Insert(it.extra, 0, b)
+			} else {
+				it.extra = append(it.extra, b)
+			}
+		}
+		items = append(items, it)
+	}
+	return items
+}
+
+func marketMore(m api.ChatMarketplace) func(th *ui.Theme) []layout.Widget {
+	return func(th *ui.Theme) []layout.Widget {
+		return []layout.Widget{
+			panelFact(th, i18n.T("chat.plugins.fact.source"), th.Text(ui.TextXS, m.Source).Mono().Truncated().Layout),
+			panelFact(th, i18n.T("chat.plugins.fact.plugins"), th.Text(ui.TextXS, i18n.T("chat.plugins.pluginCount", i18n.Args{"count": m.Plugins})).Layout),
+		}
+	}
+}
+
+// pluginsView is the /plugin panel: its title, the Installed, Discover and
+// Marketplaces tabs and the tab shown.
+func (u *window) pluginsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
+	t := &p.tools
+	t.mu.Lock()
+	l, note := t.plugins, t.plug.note
+	t.mu.Unlock()
+	if !l.Reported {
+		return toolsEmpty(gtx, th, toolsTitle(t.kind), i18n.T("chat.plugins.none", i18n.Args{"provider": u.providerName(sv)}))
+	}
+	items := u.pluginItems(p, sv.ID)
+	empty, search := i18n.T("chat.plugins.noneInstalled"), false
+	var foot layout.Widget
+	switch t.plug.tabs.Selected {
+	case pluginTabDiscover:
+		empty, search = i18n.T("chat.plugins.noneFound"), true
+	case pluginTabMarkets:
+		empty, foot = i18n.T("chat.plugins.noMarkets"), t.addMarketLine(th)
+	}
+	var notes []layout.Widget
+	if len(items) == 0 {
+		notes = append(notes, func(gtx C) D { return toolsNote(gtx, th, empty) })
+	}
+	if note != "" {
+		notes = append(notes, toolsFootNote(th, note))
+	}
+	head := func(gtx C) D { return t.pluginsHead(gtx, th, l, search) }
+	return u.itemList(gtx, th, t, head, items, notes, foot)
+}
+
+func (t *chatTools) pluginsHead(gtx C, th *ui.Theme, l api.ChatPluginList, search bool) D {
+	installed := len(installedPlugins(l.Plugins))
+	tabs := th.Tabs(&t.plug.tabs,
+		toolsTab(th, i18n.T("chat.plugins.tab.installed"), installed),
+		toolsTab(th, i18n.T("chat.plugins.tab.discover"), 0),
+		toolsTab(th, i18n.T("chat.plugins.tab.markets"), len(l.Marketplaces)),
+	)
+	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+		return toolsTabsHead(gtx, th, i18n.T("chat.plugins.title"), func(gtx C) D {
+			d := tabs.Layout(gtx)
+			// The tabs read their clicks as they draw, after the rows of the
+			// old one: the next frame draws the new one, from its top.
+			if t.plug.tabs.Changed() {
+				t.cursor, t.moved, t.focus, t.detail = 0, true, true, ""
+				t.mu.Lock()
+				t.plug.note = ""
+				t.mu.Unlock()
+				gtx.Execute(op.InvalidateCmd{})
+			}
+			return d
+		})
+	})}
+	if search {
+		rows = append(rows, layout.Rigid(func(gtx C) D { return toolsSearch(gtx, th, t, i18n.T("chat.plugins.search")) }))
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
 // addMarketLine is the Marketplaces tab's foot: the source to add and its
