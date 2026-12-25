@@ -51,9 +51,9 @@ func TestWorkflowLineOpensItsAgents(t *testing.T) {
 	// the panel grows in over a few frames before the shot
 	r.frames(1)
 	writeShot(t, r, "workflow-panel.png")
-	// Group labels are uppercase since the composer panels share the palette's
-	// group heading (contract changed).
-	if !r.showsAll("MEASURE", "title:antigravity", "title:kiro", "1m 48s") {
+	// Group labels read as drawn, not uppercase, as every panel's (contract
+	// changed).
+	if !r.showsAll("Measure", "title:antigravity", "title:kiro", "1m 48s") {
 		t.Fatalf("the agents are not listed:\n%s", r.drawn())
 	}
 	r.click(t, r.at(t, "title:opencode"))

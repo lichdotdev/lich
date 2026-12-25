@@ -64,7 +64,9 @@ func TestTheComposerListsTheSessionsThisOneOpened(t *testing.T) {
 	if r.shows("Someone else's") {
 		t.Errorf("the list holds a session this one did not open")
 	}
-	if r.shows(i18n.T("chat.tools.keys.close")) {
+	// No panel has a keys' line any more, and its string left the catalogs
+	// (contract changed).
+	if r.shows("Esc") {
 		t.Errorf("the list spells Esc out in a legend:\n%s", r.drawn())
 	}
 	if a, b := labelTop(t, r, "Fix #417: menu bar icon"), labelTop(t, r, "Fix #412: relay handshake"); a >= b {

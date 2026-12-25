@@ -14,8 +14,8 @@ import (
 
 // The /plugin panel's tabs, in the order they are drawn.
 const (
-	pluginTabDiscover = iota
-	pluginTabInstalled
+	pluginTabInstalled = iota
+	pluginTabDiscover
 	pluginTabMarkets
 )
 
@@ -165,52 +165,11 @@ func marketActions(m api.ChatMarketplace, l api.ChatPluginList) []chatPluginActi
 	return acts
 }
 
-// pluginActs runs the /plugin panel's tabs, detail and add button, and gives
-// toolsActs the rows of the tab shown and what Enter does on one.
-func (u *window) pluginActs(gtx C, p *chatPane, id string, l api.ChatPluginList) (int, func(int)) {
-	t := &p.tools
-	c := &t.plug
-	open := func(key string) { t.detail, t.focus = key, true }
-	switch {
-	case t.detail != "":
-		u.pluginDetailActs(gtx, p, id, l)
-		return 0, func(int) {}
-	case c.tabs.Selected == pluginTabDiscover:
-		t.mu.Lock()
-		gen := t.gen
-		t.mu.Unlock()
-		shown := t.discovered(l.Plugins, gen)
-		return len(shown), func(i int) { open(shown[i].ID) }
-	case c.tabs.Selected == pluginTabMarkets:
-		if c.add.Clicked(gtx) {
-			u.submitSource(p, id, &c.source)
-		}
-		return len(l.Marketplaces), func(i int) { open(l.Marketplaces[i].Name) }
-	}
-	shown := installedPlugins(l.Plugins)
-	return len(shown), func(i int) { open(chatPluginKey(shown[i])) }
-}
-
-// pluginDetailActs runs a detail's Back and its actions.
-func (u *window) pluginDetailActs(gtx C, p *chatPane, id string, l api.ChatPluginList) {
-	t := &p.tools
-	var target string
-	var acts []chatPluginAction
-	if t.plug.tabs.Selected == pluginTabMarkets {
-		if i := slices.IndexFunc(l.Marketplaces, func(m api.ChatMarketplace) bool { return m.Name == t.detail }); i >= 0 {
-			target, acts = l.Marketplaces[i].Name, marketActions(l.Marketplaces[i], l)
-		}
-	} else if pl, ok := chatPluginShown(l.Plugins, t.detail); ok {
-		target, acts = pl.ID, chatPluginActions(pl, l)
-	}
-	if t.back.Clicked(gtx) || target == "" {
-		t.detail, t.focus = "", true
-		return
-	}
-	for _, a := range acts {
-		if t.act(a.key()).Clicked(gtx) {
-			u.pluginAct(p, id, a.action, target, a.scope)
-		}
+// marketActs runs the Marketplaces tab's add button.
+func (u *window) marketActs(gtx C, p *chatPane, id string) {
+	c := &p.tools.plug
+	if c.add.Clicked(gtx) {
+		u.submitSource(p, id, &c.source)
 	}
 }
 
@@ -248,7 +207,7 @@ func (u *window) pluginAct(p *chatPane, id, action, target, scope string) {
 			note = i18n.T("chat.plugins.current")
 		}
 		t.mu.Lock()
-		t.plug.running, t.plug.note = "", note
+		t.settle = append(t.settle, func() { t.plug.running, t.plug.note = "", note })
 		t.mu.Unlock()
 		u.chatFailed(err)
 		u.fetchTools(p, id)

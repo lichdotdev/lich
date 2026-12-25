@@ -9,12 +9,12 @@ import (
 )
 
 // homeRoot matches a home directory prefix on Linux, macOS and Windows.
-var homeRoot = regexp.MustCompile(`^(?:/home/[^/]+|/Users/[^/]+|[A-Za-z]:\\Users\\[^\\]+)`)
+var homeRoot = regexp.MustCompile(`^(?:/root|/home/[^/]+|/Users/[^/]+|[A-Za-z]:\\Users\\[^\\]+)(/|\\|$)`)
 
 // displayPath is path as its own machine names it, a server's key left out,
 // with a home directory prefix collapsed to "~", as shells render it.
 func displayPath(path string) string {
-	return homeRoot.ReplaceAllLiteralString(backend.IDOf(path), "~")
+	return homeRoot.ReplaceAllString(backend.IDOf(path), "~${1}")
 }
 
 // shortPathParts is how many of a long path's last parts shortPath keeps:

@@ -160,6 +160,12 @@ func (m Cache) LayoutDocumentWindow(gtx C, th *ui.Theme, key, src string, open f
 	return m.layoutAs(gtx, th, key, src, Links{Open: open}, window, documentLook)
 }
 
+// LayoutCompact is Layout with every block's text at TextXS, for Markdown
+// among a panel's small facts.
+func (m Cache) LayoutCompact(gtx C, th *ui.Theme, key, src string) D {
+	return m.layoutAs(gtx, th, key, src, Links{}, whole, compactLook)
+}
+
 // LayoutLinks is layout handing what src links to, paths included, to l.
 func (m Cache) LayoutLinks(gtx C, th *ui.Theme, key, src string, l Links) D {
 	return m.layout(gtx, th, key, src, l, whole)

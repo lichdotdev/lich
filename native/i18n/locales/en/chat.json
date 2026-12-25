@@ -279,35 +279,30 @@
     "done": "{done} of {total} done"
   },
   "tools": {
-    "keys": {
-      "close": "close",
-      "back": "back"
-    },
     "mcpTitle": "MCP servers",
     "toolCount": {
       "one": "{count} tool",
       "other": "{count} tools"
     },
     "group": {
-      "user": "User",
-      "project": "Project",
-      "local": "Local",
+      "user": "Yours",
+      "project": "This project",
+      "local": "Only you, here",
       "claudeai": "claude.ai",
-      "misc": "Other"
+      "misc": "Other",
+      "plugins": "From plugins",
+      "builtIn": "Built in"
     },
     "status": {
-      "connected": "connected",
-      "pending": "connecting",
-      "failed": "failed",
-      "needsAuth": "needs sign-in",
-      "disabled": "off in this project"
+      "pending": "Connecting…",
+      "failed": "Failed",
+      "needsAuth": "Needs sign-in"
     },
     "mcpNone": "{provider} does not tell lich its MCP servers. Switch to TUI and use its own /mcp.",
     "noServers": "No MCP server is set up.",
     "skillsNone": "{provider} does not tell lich its skills apart from its commands. They are in the / list.",
     "noSkills": "No skill is set up.",
     "noSkillMatch": "No skill matches.",
-    "back": "Servers",
     "act": {
       "signIn": "Sign in",
       "reconnect": "Reconnect",
@@ -345,39 +340,17 @@
       }
     },
     "lock": {
-      "author": "locked by its author",
-      "plugin": "locked by its plugin",
-      "policy": "locked by policy",
-      "any": "locked"
+      "author": "Locked by its author",
+      "plugin": "Locked by its plugin",
+      "policy": "Locked by policy",
+      "any": "Locked"
     },
     "pluginSkills": "Plugin skills are managed with /plugin.",
     "running": {
       "one": "{count} running",
       "other": "{count} running"
     },
-    "skillsOn": "{on} on · {count}",
-    "statusCount": {
-      "connected": {
-        "one": "{count} connected",
-        "other": "{count} connected"
-      },
-      "pending": {
-        "one": "{count} connecting",
-        "other": "{count} connecting"
-      },
-      "failed": {
-        "one": "{count} failed",
-        "other": "{count} failed"
-      },
-      "needsAuth": {
-        "one": "{count} needs sign-in",
-        "other": "{count} need sign-in"
-      },
-      "disabled": {
-        "one": "{count} off",
-        "other": "{count} off"
-      }
-    }
+    "fixed": "lich adds its own server to every session."
   },
   "shells": {
     "move": "to the background",
@@ -492,10 +465,6 @@
   },
   "plugins": {
     "title": "Plugins",
-    "installedCount": {
-      "one": "{count} installed",
-      "other": "{count} installed"
-    },
     "tab": {
       "discover": "Discover",
       "installed": "Installed",
@@ -507,9 +476,9 @@
     "noMarkets": "No marketplace is added.",
     "noneInstalled": "No plugin is installed here.",
     "scope": {
-      "user": "user",
-      "project": "project",
-      "local": "local"
+      "user": "Yours",
+      "project": "This project",
+      "local": "Only you, here"
     },
     "installs": {
       "one": "{n} install",
@@ -519,23 +488,16 @@
       "one": "{count} plugin",
       "other": "{count} plugins"
     },
-    "back": "Plugins",
-    "backMarkets": "Marketplaces",
     "fact": {
       "version": "Version",
-      "state": "State",
       "scope": "Installed in",
       "brings": "Brings",
-      "cost": "Cost",
       "installs": "Installs",
       "source": "Source",
-      "plugins": "Plugins"
+      "plugins": "Plugins",
+      "marketplace": "Marketplace"
     },
     "versionNewer": "{version}, {latest} is out",
-    "state": {
-      "on": "on",
-      "off": "off"
-    },
     "part": {
       "agents": {
         "one": "{count} agent",
@@ -566,25 +528,17 @@
     "restart": "Updated. The chat runs the new version once restarted.",
     "current": "This is already the latest version.",
     "fixed": "lich installs and updates this plugin itself.",
-    "updateCount": {
-      "one": "{count} update",
-      "other": "{count} updates"
-    },
     "versionTo": "{version} → {latest}"
   },
   "permissions": {
     "title": "Permissions",
-    "ruleCount": {
-      "one": "{count} rule",
-      "other": "{count} rules"
-    },
     "tab": {
       "allow": "Allow",
       "ask": "Ask",
       "deny": "Deny",
       "folders": "Folders"
     },
-    "add": "Add a rule…",
+    "add": "Add a rule",
     "addTitle": {
       "allow": "New allow rule",
       "ask": "New ask rule",
@@ -598,16 +552,15 @@
       "user": "You, in every project"
     },
     "source": {
-      "user": "User",
-      "project": "Project",
-      "local": "Local",
+      "user": "Yours",
+      "project": "This project",
+      "local": "Only you, here",
       "managed": "Managed",
       "flag": "Launch flag",
       "session": "This session",
       "plugin": "Plugin",
       "misc": "Other"
     },
-    "back": "Permissions",
     "noRules": "No rule in this tab.",
     "startedIn": "Started in",
     "fact": {
@@ -625,15 +578,14 @@
     "title": "Hooks",
     "noHooks": "No hook is set up.",
     "none": "{provider} does not tell lich its hooks. Switch to TUI and use its own /hooks.",
-    "back": "Hooks",
     "act": {
       "trust": "Trust"
     },
     "state": {
-      "on": "runs",
-      "off": "off",
-      "untrusted": "needs your trust",
-      "modified": "changed since you trusted it"
+      "on": "Runs",
+      "off": "Off",
+      "untrusted": "Needs your trust",
+      "modified": "Changed since you trusted it"
     },
     "fact": {
       "event": "Event",
@@ -655,42 +607,37 @@
       "off": "Hooks are turned off (disableAllHooks), so none of these run.",
       "safeMode": "Safe mode is on, so these hooks do not run.",
       "bareMode": "Bare mode is on, so these hooks do not run."
-    },
-    "needTrust": {
-      "one": "{count} needs trust",
-      "other": "{count} need trust"
     }
   },
   "memory": {
     "title": "Memory",
-    "fileCount": {
-      "one": "{count} file",
-      "other": "{count} files"
-    },
     "none": "{provider} does not tell lich which instruction files it loads.",
-    "user": "User instructions",
-    "project": "Project instructions",
+    "user": "Yours",
+    "project": "This project",
     "missing": "not created yet",
-    "saved": "Saved memories",
     "auto": "Auto-memory",
-    "dream": "Auto-dream"
+    "dream": "Auto-dream",
+    "instructions": "Instructions",
+    "whatItSaves": "What it saves",
+    "savedCount": {
+      "one": "{count} saved",
+      "other": "{count} saved"
+    },
+    "locked": "It cannot be changed from here."
   },
   "agents": {
     "title": "Subagents",
-    "count": {
-      "one": "{count} subagent",
-      "other": "{count} subagents"
-    },
     "none": "{provider} does not tell lich its subagents.",
     "group": {
       "plugin": "Plugin",
       "managed": "Managed",
-      "builtIn": "Built-in"
+      "builtIn": "Built in"
     },
     "name": "Name",
     "description": "When to use it",
     "addProject": "Add to this project",
-    "addUser": "Add to all projects"
+    "addUser": "Add to all projects",
+    "add": "Add a subagent"
   },
   "notification": {
     "from": "From {label}",

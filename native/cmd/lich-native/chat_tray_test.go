@@ -138,3 +138,41 @@ func TestAGroupBehindTheWaitingLineTakesNoKeys(t *testing.T) {
 		}
 	})
 }
+
+// A panel opens over the tray and inside a low window; Esc shuts it before it
+// folds the group, and neither press stops the agent.
+func TestAPanelStandsOverTheTrayAndTakesEscFirst(t *testing.T) {
+	u, r, f := childFrames(t)
+	f.answers = map[string]any{api.ChatMCP.Name: toolsServers}
+	u.model.client = u.client
+	head := i18n.T("chat.children.count", i18n.Args{"count": 3})
+	u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true})
+	r.size.Y = 460
+	r.frames(3)
+	r.click(t, r.at(t, head))
+	p := u.chats.pane("s1")
+	typeIn(r, p, "/mcp")
+	r.press(key.NameReturn)
+	r.press(key.NameReturn)
+	toolsSettle(r)
+	title, tray := labelBox(t, r, i18n.T("chat.tools.mcpTitle")), labelBox(t, r, head)
+	if title.Min.Y < 0 || title.Min.Y+int(ui.RowHeight) > tray.Min.Y {
+		t.Fatalf("the panel's title at %v is not between the window's top and the tray at %v", title, tray)
+	}
+	if last := labelBox(t, r, "ai-memory"); last.Min.Y+int(ui.RowHeight) > tray.Min.Y {
+		t.Errorf("the panel's last row at %v covers the tray at %v", last, tray)
+	}
+	r.press(key.NameEscape)
+	r.frames(10)
+	if p.tools.opened() || !p.children.open {
+		t.Fatalf("the first Esc left panel %v, group %v", p.tools.opened(), p.children.open)
+	}
+	r.press(key.NameEscape)
+	r.frames(10)
+	if p.children.open {
+		t.Error("the second Esc left the group unfolded")
+	}
+	if f.countCalls(api.ChatCancel.Name) != 0 {
+		t.Error("an Esc stopped the agent")
+	}
+}
