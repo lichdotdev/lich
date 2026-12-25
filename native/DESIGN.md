@@ -496,7 +496,8 @@ the current tool reads as a button that can switch tools.
 
 - **A key cap** (`th.KeyCap`) is the whole chord on one cap ("Ctrl+1", Enter reading ↵): mono `Text2XS` muted on
   the lifted fill, `RadiusSM`, 16 tall, no border. Inside a filled button it takes a wash of the button's ink,
-  and on `VariantPrimary` and `VariantDefault` its letters are the button's text color, not faded; in a ghost button it is the standalone cap.
+  and on `VariantPrimary`, `VariantDefault` and `VariantSecondary` its letters are the button's text
+  color, not faded; in a ghost button it is the standalone cap.
 - **A dialog** (`th.Dialog`) is 448 or 576 wide (`DialogWidthMD`, `DialogWidthXL`), no width of its own, over the
   one scrim. Title `TextSM` semibold, description `TextXS` muted `Space(1)` under it, `Space(4)` before the body
   and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields

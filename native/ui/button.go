@@ -321,7 +321,8 @@ func (b ButtonStyle) keyCap(keys string, fg color.NRGBA) KeyCapStyle {
 	}
 	// Faded on a full fill, a thin digit all but vanishes on the white one, and
 	// on the strong gray reads as a disabled button's.
-	if b.Variant == VariantDefault || b.Variant == VariantPrimary {
+	switch b.Variant {
+	case VariantDefault, VariantPrimary, VariantSecondary:
 		k.Ink = fg
 	}
 	return k
