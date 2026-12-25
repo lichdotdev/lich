@@ -3,9 +3,7 @@ package main
 import (
 	"image"
 	"strconv"
-	"strings"
 
-	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op/clip"
@@ -220,7 +218,7 @@ func searchHeading(th *ui.Theme, bots bool, n int) layout.FlexChild {
 	return layout.Rigid(func(gtx C) D {
 		return layout.Inset{Left: ui.Space(2), Top: ui.Space(2), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(th.Text(ui.TextXS, strings.ToUpper(title)).Weight(font.SemiBold).In(th.Dim()).Layout),
+				layout.Rigid(th.SectionHeading(title).Layout),
 				ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(n)).Mono().Muted().Layout))
 		})
 	})

@@ -30,7 +30,7 @@ func TestSidebarSearchBothLists(t *testing.T) {
 	b := searchRig(t)
 	b.router.Queue(key.EditEvent{Text: "a"})
 	b.frames(5)
-	if !b.showsAll("SESSIONS", "BOTS", "alpha", "beta", "plan", "patch", "launch") || b.shows("ops") {
+	if !b.showsAll("Sessions", "Bots", "alpha", "beta", "plan", "patch", "launch") || b.shows("ops") {
 		t.Fatal(b.drawn())
 	}
 	if got := b.onScreen(t, "alpha", "patch", "plan", "beta", "launch"); !slices.Equal(got, []string{"plan", "beta", "launch", "alpha", "patch"}) {
@@ -93,12 +93,12 @@ func TestSidebarSearchProviders(t *testing.T) {
 			}
 			b.router.Queue(key.EditEvent{Text: "PATch"})
 			b.frames(4)
-			if !b.showsAll("BOTS", "alpha", "patch") || b.shows("SESSIONS") || b.shows("beta") {
+			if !b.showsAll("Bots", "alpha", "patch") || b.shows("Sessions") || b.shows("beta") {
 				t.Fatal(b.drawn())
 			}
 			b.router.Queue(key.EditEvent{Text: "zzz"})
 			b.frames(4)
-			if b.shows("BOTS") || !b.shows("No results") {
+			if b.shows("Bots") || !b.shows("No results") {
 				t.Fatal(b.drawn())
 			}
 			b.press(key.NameEscape)

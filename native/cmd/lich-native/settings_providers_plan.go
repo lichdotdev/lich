@@ -80,7 +80,7 @@ func planLine(th *ui.Theme, g quotaGauge) layout.Widget {
 	return func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(planColumn(planLabelW, layout.W, th.Text(ui.TextXS, g.Label).Weight(font.Medium).Layout)),
-			layout.Flexed(1, func(gtx C) D { return th.SegmentedBar(gtx, g.Percent, contextSegments, bar) }),
+			layout.Flexed(1, func(gtx C) D { return th.GaugeBar(gtx, g.Percent, bar) }),
 			layout.Rigid(planColumn(planReadingW, layout.E, th.Text(ui.TextXS, g.Reading).Mono().Layout)),
 			ui.Gap(3),
 			layout.Rigid(planColumn(planWhenW, layout.W, th.Text(ui.TextXS, when).In(tone).Layout)),

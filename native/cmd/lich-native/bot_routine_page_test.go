@@ -458,9 +458,9 @@ func TestLastRunsAreTheRoutinesOwn(t *testing.T) {
 		api.RoutineRun{ID: 6, RoutineID: "r1", Outcome: api.RunReported, Summary: "third", Started: now},
 		api.RoutineRun{ID: 5, RoutineID: "r1", Outcome: api.RunReported, Summary: "fourth", Started: now})
 	f.await(t, "the history", func() bool { return f.shows("of a namesake") })
-	f.click(t, f.smallestRowUnder(t, "ROUTINES"))
+	f.click(t, f.smallestRowUnder(t, "Routines"))
 	f.frame()
-	if !f.showsAll("LAST RUNS", "Failed: gh: not logged in", "Nothing new", "third", "Show 1 more run") || f.shows("fourth") || f.shows("of a namesake") {
+	if !f.showsAll("Last runs", "Failed: gh: not logged in", "Nothing new", "third", "Show 1 more run") || f.shows("fourth") || f.shows("of a namesake") {
 		t.Fatalf("last runs:\n%s", f.drawn())
 	}
 	f.click(t, f.at(t, "Show 1 more run"))

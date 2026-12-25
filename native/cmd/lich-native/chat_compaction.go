@@ -18,11 +18,9 @@ import (
 )
 
 // The compaction's live line, mockup B: the fold glyph squeezing in place of
-// the flame, its bar of chatCompactSegments under the words, as wide as the
-// quota meter's.
+// the flame, its bar under the words.
 const (
-	chatCompactSegments = 11
-	chatCompactSqueeze  = 1400 * time.Millisecond
+	chatCompactSqueeze = 1400 * time.Millisecond
 	// chatCompactSquash is how far the glyph folds at the middle of a squeeze.
 	chatCompactSquash = 0.45
 )
@@ -59,8 +57,8 @@ func chatCompactSquish(now time.Time) float32 {
 }
 
 // chatCompacting is the live line of a turn that compacts: the glyph, the
-// words shimmering with the time it has run, and under them a wave across
-// the bar, which never fills: no provider says how far along it is.
+// words shimmering with the time it has run, and under them a stretch
+// running along the bar, which never fills: no provider says how far along it is.
 func chatCompacting(gtx C, th *ui.Theme, r chatRow) D {
 	var since time.Time
 	if r.took > 0 {
@@ -88,7 +86,7 @@ func chatCompacting(gtx C, th *ui.Theme, r chatRow) D {
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Left: chatCompactGlyph + ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(chatCompactBarW))
-				return th.WaveBar(gtx, chatCompactSegments, th.MutedForeground)
+				return th.SweepBar(gtx, th.MutedForeground)
 			})
 		}),
 	)

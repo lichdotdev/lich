@@ -40,7 +40,7 @@ func TestBotAccessListsGitSwitches(t *testing.T) {
 	}}
 	rig := accessRig(tab, bot)
 	rig.frame()
-	for _, want := range []string{"GIT", "Push branches", "git push", "Push tags", "git push --tags", "Merge pull requests", "gh pr merge",
+	for _, want := range []string{"Git", "Push branches", "git push", "Push tags", "git push --tags", "Merge pull requests", "gh pr merge",
 		"cursor runs no hooks in its chat, so these switches do not hold there",
 		"Some of its sessions run a lich-plugin too old to hold these switches"} {
 		rig.at(t, want)

@@ -98,7 +98,7 @@ func TestBotSpendRows(t *testing.T) {
 		"cost now":         {api.BotSpend{Unit: api.SpendUSD, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffUnitChanged}, []string{"Cost", "The 2M token limit is off: its agent now reports cost"}, nil},
 		"tokens now":       {api.BotSpend{Unit: api.SpendTokens, Limit: 5, LimitUnit: api.SpendUSD, Off: api.SpendOffUnitChanged}, []string{"Tokens", "The $5 limit is off: its agent now reports tokens"}, nil},
 		"resumed":          {api.BotSpend{Unit: api.SpendTokens, Used: 3e6, Limit: 2e6, LimitUnit: api.SpendTokens, Off: api.SpendOffResumed}, []string{"Tokens", "Off until midnight: you resumed this bot", "Turn on"}, nil},
-		"an older backend": {api.BotSpend{}, []string{"DAILY LIMITS", "Runs"}, []string{"Tokens", "Cost"}},
+		"an older backend": {api.BotSpend{}, []string{"Daily limits", "Runs"}, []string{"Tokens", "Cost"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			tab, rig, _ := pageRig(t, image.Pt(484, 1000), api.Bot{SessionID: "s1", Role: "Lead", Look: "king", DailyLimit: 48, Spend: c.spend})

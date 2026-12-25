@@ -47,24 +47,24 @@ func TestTheContextTooltipHasLinesOnlyForWhatItKnows(t *testing.T) {
 		return out
 	}
 	rows := contextRows(u, i18n.EN)
-	if got := labels(rows); len(got) != 2 || got[0] != "Tokens" || got[1] != "Model window" {
-		t.Errorf("lines %v with no cache and no cost, want Tokens and Model window", got)
+	if got := labels(rows); len(got) != 1 || got[0] != "Tokens" {
+		t.Errorf("lines %v with no cache and no cost, want Tokens alone: it names the window", got)
 	}
-	if rows[0].value != "585.7K" || rows[0].rest != " / 1M" || rows[1].value != "1M" {
-		t.Errorf("tokens %+v, window %+v", rows[0], rows[1])
+	if rows[0].value != "585.7K" || rows[0].rest != " / 1M" {
+		t.Errorf("tokens %+v", rows[0])
 	}
 	u.Cache = &api.SessionCache{Read: 100}
 	u.CacheReads = 124_600_000
 	u.CostUSD = new(11.39)
 	rows = contextRows(u, i18n.EN)
-	if got := labels(rows); len(got) != 5 || got[2] != "Cache" || got[3] != "Cache reads" || got[4] != "Session cost" {
+	if got := labels(rows); len(got) != 4 || got[1] != "Cache" || got[2] != "Cache reads" || got[3] != "Session cost" {
 		t.Fatalf("lines %v with cache, cache reads and cost", got)
 	}
-	if rows[3].value != "124.6M" {
-		t.Fatalf("cache reads %q, want 124.6M", rows[3].value)
+	if rows[2].value != "124.6M" {
+		t.Fatalf("cache reads %q, want 124.6M", rows[2].value)
 	}
-	if rows[2].value != "100% hit" || rows[4].value != "$11.39" {
-		t.Errorf("cache %q, cost %q", rows[2].value, rows[4].value)
+	if rows[1].value != "100% hit" || rows[3].value != "$11.39" {
+		t.Errorf("cache %q, cost %q", rows[1].value, rows[3].value)
 	}
 }
 
@@ -76,10 +76,12 @@ func TestTheTokensLineNamesTheLimitTheProviderCompactsAt(t *testing.T) {
 		usage  sessionUsage
 		value  string
 		rest   string
+		window string // the Model window line, empty when there is none
 	}{
-		{"reported", i18n.EN, limited, "59.6K", " · compacts at 512K"},
-		{"reported, in Portuguese", i18n.PtBR, limited, "59,6K", " · compacta em 512K"},
-		{"no limit", i18n.EN, sessionUsage{Percent: 5, Tokens: 57604, Window: 1_048_576}, "57.6K", " / 1M"},
+		{"reported", i18n.EN, limited, "59.6K", " · compacts at 512K", "1M"},
+		{"reported, in Portuguese", i18n.PtBR, limited, "59,6K", " · compacta em 512K", "1M"},
+		{"no limit", i18n.EN, sessionUsage{Percent: 5, Tokens: 57604, Window: 1_048_576}, "57.6K", " / 1M", ""},
+		{"limit at the window", i18n.EN, sessionUsage{Percent: 6, Tokens: 57604, Window: 1_000_000, CompactsAt: 1_000_000}, "57.6K", " · compacts at 1M", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -90,8 +92,14 @@ func TestTheTokensLineNamesTheLimitTheProviderCompactsAt(t *testing.T) {
 			if rows[0].value != tt.value || rows[0].rest != tt.rest {
 				t.Errorf("tokens line = %q + %q, want %q + %q", rows[0].value, rows[0].rest, tt.value, tt.rest)
 			}
-			if rows[1].value != "1M" {
-				t.Errorf("model window = %q, want the real one", rows[1].value)
+			window := ""
+			for _, r := range rows {
+				if r.label == i18n.T("shell.footerSession.modelWindow") {
+					window = r.value
+				}
+			}
+			if window != tt.window {
+				t.Errorf("model window = %q, want %q", window, tt.window)
 			}
 		})
 	}
@@ -110,10 +118,13 @@ func hoverRing(t *testing.T, r *frameRig) {
 
 func wantContextTip(t *testing.T, r *frameRig) {
 	t.Helper()
-	for _, label := range []string{"Context", "Tokens", "Model window", "200K", "Session cost", "$0.500"} {
+	for _, label := range []string{"Context", "Tokens", " / 200K", "Session cost", "$0.500"} {
 		if !r.shows(label) {
 			t.Errorf("the context tooltip lacks %q:\n%s", label, r.drawn())
 		}
+	}
+	if r.shows("Model window") {
+		t.Error("the tooltip says the window twice")
 	}
 	if r.shows("Until compaction") || r.shows("Compacted") {
 		t.Error("the tooltip says what lich does not know")

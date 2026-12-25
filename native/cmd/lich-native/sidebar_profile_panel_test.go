@@ -48,3 +48,24 @@ func TestTheAccountPanelIsAsWideAsTheSidebarsRow(t *testing.T) {
 		writeShot(t, r, fmt.Sprintf("account-panel-%d.png", row))
 	}
 }
+
+// The account row names its window as the usage menu does, "5h".
+func TestTheAccountRowWritesItsWindowAsTheUsageMenuDoes(t *testing.T) {
+	_, m, _ := profileFooterRig(t)
+	a, _ := m.focusedAccount()
+	a.plan, a.loaded = quotaPlan(backend.QuotaWindow{Label: "Session", Seconds: 5 * hour, Percent: 28}), true
+	var pf profileFooter
+	var root ui.Root
+	var act sidebarAction
+	r := newFrameRig(image.Pt(320, 700), nil)
+	r.draw = func(gtx C, th *ui.Theme) {
+		root.Layout(gtx, func(gtx C) D {
+			pf.layout(gtx, th, &root, m, a, &act, gtx.Metric.PxToDp(320))
+			return D{Size: gtx.Constraints.Max}
+		})
+	}
+	r.frame()
+	if !r.shows("5h") {
+		t.Errorf("no 5h on the account row:\n%s", r.drawn())
+	}
+}
