@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -98,11 +99,14 @@ func TestQuoteOfAMemberThatLeft(t *testing.T) {
 // Replies count against the cap agents' posts have per request.
 func TestRepliesStopAtTheAgentCap(t *testing.T) {
 	r, c := waitRig(t, "claude")
-	ada, linus := r.seatOf(t, c, "ada"), r.seatOf(t, c, "linus")
-	r.say(t, ada, "ping")
-	for i := range maxAgentPosts + 1 {
-		seat := []string{linus, ada}[i%2]
-		r.reply(t, seat, r.lastPost(t, c).ID, "pong")
+	ada := r.seatOf(t, c, "ada")
+	r.say(t, ada, "@linus ping 0")
+	for i := 1; i <= maxAgentPosts; i++ {
+		// A reply continues the request of the wake it answers: one sent before
+		// that wake lands starts a request, and a count, of its own.
+		seat := r.wokeWith(t, c, []string{"ada", "linus"}[i%2], fmt.Sprintf("ping %d", i-1))
+		r.reply(t, seat, r.lastPost(t, c).ID, fmt.Sprintf("ping %d", i))
+		r.turn(seat, "", stateDone)
 	}
 	if n := r.paused(t, c); n != 1 {
 		t.Fatalf("%d paused lines, want the chain stopped once", n)
