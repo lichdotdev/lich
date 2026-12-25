@@ -152,7 +152,15 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 	})
 	stack.Pop()
 	rowsClip.Pop()
-	t.widest = t.measure
+	// The sideways scroll is sized by the rows just measured, which a caller
+	// that replays its frame would otherwise never draw.
+	if t.measure != t.widest {
+		t.widest = t.measure
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	if margin > 0 {
+		overflowsY = t.List.Position.Length > content.Y && len(rows) > 0
+	}
 	t.bars(gtx, style, view, content, width, len(rows), overflowsY)
 	return D{Size: view}
 }

@@ -9,11 +9,13 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/input"
+	"gioui.org/layout"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/filetree"
 )
 
 // The dock's bar: a 6px thumb in the 8px margin, a pixel clear on each side.
@@ -194,6 +196,23 @@ func TestTheTreesSidewaysBarStandsUnderTheRows(t *testing.T) {
 	if c.rows.List.Position != before {
 		t.Errorf("dragging sideways scrolled the list to %+v", c.rows.List.Position)
 	}
+}
+
+// The Code tab replays the last frame it laid out until something asks for
+// another, so the frame that first draws a tree has to draw its bars, or ask.
+func TestTheTreesBarsComeWithoutAnyInput(t *testing.T) {
+	rows := filetree.Rows{BarMargin: botMargin}
+	rows.List.Axis = layout.Vertical
+	rows.Tree = filetree.Build(longTree(strings.Repeat("long-name-", 12)))
+	visible := filetree.VisibleRows(rows.Tree, func(string) bool { return false })
+	r := newFrameRig(image.Pt(dockWide, dockTall), func(gtx C, th *ui.Theme) { rows.Layout(gtx, th, visible, "") })
+	_, redraw := r.frame()
+	dockBar(t, r, dockWide, false)
+	if !redraw {
+		t.Fatal("the first frame measured the rows and asked for no other")
+	}
+	r.frame()
+	dockBar(t, r, dockTall, true)
 }
 
 func TestTheSearchResultsBarStandsInTheMargin(t *testing.T) {
