@@ -1947,6 +1947,10 @@ level with the title, unless one of its buttons already dismisses it. It goes by
 The same failure again updates the toast that is up (one `ID` per action and target) and never stacks a second. An
 error lich retries by itself still runs out, and the other kinds of toast keep the time their caller gives them.
 
+**Errors that pile up** stand behind the newest, two edges showing over it. Under the pointer the pile opens every
+toast, not only three; one that does not fit the window's height comes forward as those in front are closed. Closing
+the front one from the keyboard brings the next forward with the focus on its ×.
+
 ### Body
 
 Settings is one island: the nav (232px), a hairline, the pane. The nav's scrollbar stands in the 8 beside its
