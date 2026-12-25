@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"image"
 	"image/draw"
-	"slices"
 	"testing"
 	"time"
 
@@ -125,24 +124,31 @@ func TestABotsOldAnswersHoldStillWhileItWorks(t *testing.T) {
 	if len(still) != 1 || len(working) != 2 {
 		t.Fatalf("found %d then %d answer faces, want 1 then 2:\n%s", len(still), len(working), r.drawn())
 	}
-	// sampling a face at 1.5 times moves a few pixels with its height, so the
-	// finished one is held against what the working one changes
-	stayed, live := unlike(working[0], still[0]), unlike(working[1], still[0])
-	if live == 0 {
-		t.Error("the answer under way holds the still face")
+	// Sampled at 1.5 times, the same sprite moves pixels with its height and
+	// renderer: how far right it reaches does not, and the sceptre of the
+	// working pose reaches past the body.
+	idle, old, live := reach(still[0]), reach(working[0]), reach(working[1])
+	if live-idle < sceptreReach {
+		t.Errorf("the answer under way reaches %d and the still face %d: it holds still", live, idle)
 	}
-	if stayed*4 > live {
-		t.Errorf("the finished answer's face plays the work under way: %d pixels differ, the live one %d", stayed, live)
+	if old-idle >= sceptreReach {
+		t.Errorf("the finished answer reaches %d and the still face %d: it plays the work under way", old, idle)
 	}
 }
 
-// unlike is how many pixels of two faces differ.
-func unlike(a, b *image.RGBA) int {
-	n := 0
-	for i := 0; i < len(a.Pix); i += 4 {
-		if !slices.Equal(a.Pix[i:i+4], b.Pix[i:i+4]) {
-			n++
+// sceptreReach is the columns the working king adds at 1x, under the 4 it
+// measures and over the one sampling moves.
+const sceptreReach = 3
+
+// reach is the rightmost column of a face that is not its ground.
+func reach(face *image.RGBA) int {
+	ground, right := face.RGBAAt(0, 0), 0
+	for y := range face.Bounds().Dy() {
+		for x := right + 1; x < face.Bounds().Dx(); x++ {
+			if face.RGBAAt(x, y) != ground {
+				right = x
+			}
 		}
 	}
-	return n
+	return right
 }
