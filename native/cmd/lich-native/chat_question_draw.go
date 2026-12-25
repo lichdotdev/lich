@@ -95,15 +95,16 @@ func chatQuestionCard(gtx C, th *ui.Theme, q *chatQuiz, asks []api.ChatAsk, head
 		func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(3), Left: chatPermitPad, Right: chatPermitPad}.Layout(gtx, func(gtx C) D {
+				// Flexed, so a plan takes only what the question and its
+				// answers leave.
+				plan := layout.Rigid(func(C) D { return D{} })
+				if head.plan != nil {
+					plan = layout.Flexed(1, func(gtx C) D { return head.plan(gtx, box) })
+				}
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					head.top(box),
 					layout.Rigid(func(gtx C) D { return chatQuestionHead(gtx, box, q, asks, head.mark) }),
-					layout.Rigid(func(gtx C) D {
-						if head.plan == nil {
-							return D{}
-						}
-						return head.plan(gtx, box)
-					}),
+					plan,
 					layout.Rigid(func(gtx C) D { return chatAskText(gtx, box, q, asks) }),
 					layout.Rigid(func(gtx C) D { return chatQuestionBody(gtx, box, q, asks) }),
 				)

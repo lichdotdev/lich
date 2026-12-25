@@ -496,7 +496,7 @@ the current tool reads as a button that can switch tools.
 
 - **A key cap** (`th.KeyCap`) is the whole chord on one cap ("Ctrl+1", Enter reading ↵): mono `Text2XS` muted on
   the lifted fill, `RadiusSM`, 16 tall, no border. Inside a filled button it takes a wash of the button's ink,
-  and on `VariantDefault` its letters are the button's text color, not faded; in a ghost button it is the standalone cap.
+  and on `VariantPrimary` and `VariantDefault` its letters are the button's text color, not faded; in a ghost button it is the standalone cap.
 - **A dialog** (`th.Dialog`) is 448 or 576 wide (`DialogWidthMD`, `DialogWidthXL`), no width of its own, over the
   one scrim. Title `TextSM` semibold, description `TextXS` muted `Space(1)` under it, `Space(4)` before the body
   and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields
@@ -2814,9 +2814,10 @@ the channel it was opened on.
   under them a muted line says the sessions it opened that still run keep running. Stop asks nothing first and
   closes the card.
 - **A seat that waits on the person** is answered over the channel's composer, `Space(2)` above it, in the chat's
-  own permission or question box (`channel_ask.go`): the bot's face (`mentionFaceSize`) where the chat has its
-  dot, its name where the chat names the provider, and a plan inside the box, scrolling, since the channel has no
-  conversation to hold it. Several waiting get a pill per bot over the head, in the order they asked, the face in
+  own permission or question box (`channel_ask.go`): the bot's face (`mentionFaceSize`, still, with no waiting
+  badge) where the chat has its dot, its name where the chat names the provider, and a plan inside the box, since
+  the channel has no conversation to hold it: the plan alone scrolls, its question and answers always in view.
+  A box's scrollbar stands in the middle of the padding, clear of the text and the edge. Several waiting get a pill per bot over the head, in the order they asked, the face in
   each and none on the head; the one on show stays until answered. The box never takes the keyboard: a click on
   it or Tab puts it there, and only then do the answers wear their key caps and a row light. A seat in a terminal
   keeps the wait row, which opens its session.

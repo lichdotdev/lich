@@ -9,6 +9,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -32,8 +33,9 @@ const codexPermissionsTool = "request_permissions"
 // where the conversation's and the composer's do.
 var chatPermitPad = chatComposerPadX
 
-// chatPermitBar is how far into the box's padding its scrollbar stands.
-var chatPermitBar = ui.Space(3)
+// chatPermitBar is how far into the box's padding its scrollbar reaches: the
+// bar stands in the middle of it, clear of the text and of the amber edge.
+var chatPermitBar = (chatPermitPad + ui.ThinScrollbarWidth) / 2
 
 var icPermitDenied = icons.Lucide("ban")
 
@@ -149,21 +151,26 @@ func (u *window) chatPermitBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	}
 	gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, int(float32(p.slashRoom)*chatPermitShare))
 	gtx.Constraints.Min.Y = 0
-	// The bar stands in the box's padding, clear of the counts at the right.
-	gtx.Constraints.Max.X += gtx.Dp(chatPermitBar)
-	p.permit.list.Axis = layout.Vertical
-	return th.ThinScrollArea(&p.permit.list).Layout(gtx, max(len(files), 1), func(gtx C, i int) D {
-		return layout.Inset{Right: chatPermitBar}.Layout(gtx, func(gtx C) D {
-			if len(files) == 0 {
-				var lead *icons.Icon
-				if kindOf(it.Permission.Tool.Name) == callRan {
-					lead = icToolRun
-				}
-				return chatWell(gtx, th, lead, expandTabs(strings.TrimSpace(it.Permission.Tool.Title)))
+	return chatBoxScroll(gtx, th, &p.permit.list, max(len(files), 1), func(gtx C, i int) D {
+		if len(files) == 0 {
+			var lead *icons.Icon
+			if kindOf(it.Permission.Tool.Name) == callRan {
+				lead = icToolRun
 			}
-			fold := p.fold("permit:" + it.ID + "#" + strconv.Itoa(i))
-			return u.chatPermitFile(gtx, th, p, sv, fold, files[i], it.Permission.Tool.Unplaced)
-		})
+			return chatWell(gtx, th, lead, expandTabs(strings.TrimSpace(it.Permission.Tool.Title)))
+		}
+		fold := p.fold("permit:" + it.ID + "#" + strconv.Itoa(i))
+		return u.chatPermitFile(gtx, th, p, sv, fold, files[i], it.Permission.Tool.Unplaced)
+	})
+}
+
+// chatBoxScroll is a waiting box's body scrolling, its bar in the box's
+// padding.
+func chatBoxScroll(gtx C, th *ui.Theme, list *widget.List, n int, row layout.ListElement) D {
+	gtx.Constraints.Max.X += gtx.Dp(chatPermitBar)
+	list.Axis = layout.Vertical
+	return th.ThinScrollArea(list).Layout(gtx, n, func(gtx C, i int) D {
+		return layout.Inset{Right: chatPermitBar}.Layout(gtx, func(gtx C) D { return row(gtx, i) })
 	})
 }
 

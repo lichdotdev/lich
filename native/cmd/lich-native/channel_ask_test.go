@@ -285,3 +285,19 @@ func TestAMembersCardStopsItsTurn(t *testing.T) {
 		})
 	}
 }
+
+// Only a long plan scrolls: the question and its answers stay in view, in a
+// short window too.
+func TestALongPlanKeepsItsAnswersInView(t *testing.T) {
+	u, r, _ := seatAskFrames(t, "claude", api.ViewChat)
+	r.size.Y = 520
+	seatAsks(t, u, r, "atlas-seat", backend.ChatItem{ID: "q1", Kind: api.ItemQuestion, Question: &api.ChatQuestion{
+		Proposal:  &api.ChatProposal{Plan: strings.Repeat("Ship the banner first.\n\n", 60)},
+		Questions: []api.ChatAsk{{Options: []api.ChatOffer{{Label: "acceptEdits"}, {Label: "default"}}}},
+	}})
+	for _, label := range []string{i18n.T("chat.proposal.ask"), i18n.T("chat.proposal.change")} {
+		if y := r.at(t, label).Y; y < 0 || int(y) > r.size.Y {
+			t.Errorf("%q is out of the window, at %v", label, y)
+		}
+	}
+}

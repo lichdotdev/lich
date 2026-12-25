@@ -85,11 +85,20 @@ func (s *channelAskState) shownAsk(id string, asks []channelAsk) channelAsk {
 }
 
 // channelFoot is the box of what waits, when something does, over the
-// composer.
+// composer. The composer is measured first: a plan scrolls in what it leaves.
 func (u *window) channelFoot(gtx C, th *ui.Theme, p *chatPane, c api.Channel) D {
+	macro := op.Record(gtx.Ops)
+	composer := u.channelComposer(gtx, th, p, c)
+	call := macro.Stop()
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return u.channelAsking(gtx, th, p, c) }),
-		layout.Rigid(func(gtx C) D { return u.channelComposer(gtx, th, p, c) }),
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.Y = max(gtx.Constraints.Max.Y-composer.Size.Y, 0)
+			return u.channelAsking(gtx, th, p, c)
+		}),
+		layout.Rigid(func(gtx C) D {
+			call.Add(gtx.Ops)
+			return composer
+		}),
 	)
 }
 
@@ -148,7 +157,8 @@ func (u *window) channelAsking(gtx C, th *ui.Theme, p *chatPane, c api.Channel) 
 func (u *window) channelAskHead(c api.Channel, a channelAsk, asks []channelAsk) chatAskHead {
 	face := func(gtx C, th *ui.Theme, k channelAsk) D {
 		owner, _ := u.model.sessionViewOf(k.member.SessionID)
-		return memberFace(gtx, th, owner.look, k.seat, gtx.Now, mentionFaceSize)
+		// still: the face beside the message, the card and the rail say it waits
+		return stillFace(gtx, th, owner, mentionFaceSize)
 	}
 	head := chatAskHead{who: a.member.Label, mark: func(gtx C, th *ui.Theme) D { return face(gtx, th, a) }}
 	if len(asks) == 1 {
@@ -227,11 +237,10 @@ func (u *window) channelPlan(gtx C, th *ui.Theme, p *chatPane, it backend.ChatIt
 		p.permit.scrolled = it.ID
 		p.permit.list.ScrollTo(0)
 	}
-	gtx.Constraints.Max.Y = int(float32(p.slashRoom) * chatPermitShare)
-	gtx.Constraints.Min.Y = 0
-	p.permit.list.Axis = layout.Vertical
 	return layout.Inset{Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-		return th.ThinScrollArea(&p.permit.list).Layout(gtx, 1, func(gtx C, _ int) D { return u.chatProposal(gtx, th, p, it) })
+		gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, int(float32(p.slashRoom)*chatPermitShare))
+		gtx.Constraints.Min.Y = 0
+		return chatBoxScroll(gtx, th, &p.permit.list, 1, func(gtx C, _ int) D { return u.chatProposal(gtx, th, p, it) })
 	})
 }
 
