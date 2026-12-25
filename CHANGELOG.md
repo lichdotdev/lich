@@ -64,6 +64,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Settings pages are redrawn.** Every page has one header line, shorter rows and controls of one size, and a detail page goes back from the arrow beside its name.
+- **Group titles read in sentence case.** Settings, pull requests, the palette, sidebar search, the Bot tab, hotkeys, Usage and the new tab page no longer write them in capitals.
+- **Channels in the Bot tab show their members' faces.** They are the same picture the sidebar gives each channel.
+- **Every usage gauge is one continuous bar.** The context balloon, a provider's plan in Settings and the account's usage no longer draw segments, and a chat being compacted shows a stretch running along the bar. The context balloon names the model window only when it differs from the limit beside Tokens.
 - **Bots wear a flame with eyes instead of a robot.** It marks them on the app rail, the dock's Bot tab, New and a session's menu; a subagent keeps the robot.
 - **Quiet text is easier to read.** Times, counts and folder paths are brighter in lich's own dark and light themes, and a switch that is off no longer outshines one that is on.
 - **An error stays on screen until you close it.** It has a × at its top right, the same failure updates it instead of stacking another, and pointing at a pile shows every error that fits.

@@ -125,7 +125,7 @@ func TestABellAndGuidesInTheMenuStillOpen(t *testing.T) {
 // dotAt is the pixel in the middle of the corner dot of the button at p.
 func (a arrangeRig) dotAt(t *testing.T, p f32.Point) color.RGBA {
 	t.Helper()
-	return renderRig(t, a.frameRig).RGBAAt(int(p.X)+int(appRailButtonW)/2-8, int(p.Y)+8-int(ui.RowHeight)/2)
+	return renderRig(t, a.frameRig).RGBAAt(int(p.X)+int(appRailButtonW)/2-8, int(p.Y)+6-int(ui.RowHeight)/2)
 }
 
 func TestTheScrolledMenusBarStandsClearOfARowsDot(t *testing.T) {

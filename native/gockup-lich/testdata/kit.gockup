@@ -89,8 +89,8 @@ fragment Marks {
       Group title="Gauges" {
         Progress percent=30
         GaugeBar percent=70 tone=wait
-        GaugeBar percent=40 segments=20
-        WaveBar
+        GaugeBar percent=40
+        SweepBar
         GaugeRow label="Session" percent=12 left="4h 10m"
         GaugeRow label="Week" percent=78 left="2d" tone=wait
         Line { DonutGauge percent=60 DonutGauge percent=25 size=32 tone=wait Spinner Spinner ring=true tone=wait Skeleton width=160 }

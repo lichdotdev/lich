@@ -12,7 +12,10 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-var botSeatHeight = ui.Space(7)
+var (
+	botSeatHeight = ui.Space(7)
+	botSeatFace   = ui.Space(6)
+)
 
 // seatRows are the page's channels: each channel the bot is in, with what its
 // seat there did last and its state; a click opens the seat.
@@ -37,7 +40,7 @@ func (t *botTab) seatRow(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMember
 	last := t.seatLast(c.ID, m.SessionID, seat, alive)
 	return th.NavRow(gtx, click, false, botSeatHeight, botRowPad, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return icChannel.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
+			layout.Rigid(func(gtx C) D { return channelPicture(gtx, th, t.looks(c), botSeatFace) }),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, c.Name).Weight(font.Medium).Layout),
 			ui.Gap(2),

@@ -16,7 +16,7 @@ func compactItem(id string, turn int, cc api.ChatCompaction) backend.ChatItem {
 	return backend.ChatItem{ID: id, Kind: api.ItemCompaction, Turn: turn, Compaction: &cc}
 }
 
-// compactNow is the rigs' clock, half a WaveBar lap in so its wave shows; the
+// compactNow is the rigs' clock, half a SweepBar lap in so its stretch shows; the
 // person's /compact went 6 seconds before.
 const compactNow = 1_795_000_000_500
 

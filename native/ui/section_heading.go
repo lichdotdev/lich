@@ -1,14 +1,12 @@
 package ui
 
 import (
-	"strings"
-
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
 )
 
-// SectionHeadingStyle is a group's small, dim, uppercase label.
+// SectionHeadingStyle is a group's small, muted label, as it is written.
 type SectionHeadingStyle struct {
 	Text   string
 	Size   unit.Sp
@@ -20,11 +18,11 @@ type SectionHeadingStyle struct {
 }
 
 func (th *Theme) SectionHeading(text string) SectionHeadingStyle {
-	return SectionHeadingStyle{Text: text, Size: Text2XS, Weight: font.SemiBold, theme: th}
+	return SectionHeadingStyle{Text: text, Size: TextXS, Weight: font.SemiBold, theme: th}
 }
 
 func (h SectionHeadingStyle) Layout(gtx C) D {
-	l := h.theme.Text(h.Size, strings.ToUpper(h.Text)).In(h.theme.Dim()).Weight(h.Weight)
+	l := h.theme.Text(h.Size, h.Text).Muted().Weight(h.Weight)
 	if h.Leading != 0 {
 		l = l.Leading(h.Leading)
 	}

@@ -128,7 +128,7 @@ func TestSkillsScreen(t *testing.T) {
 	if !r.shows("1") {
 		t.Error("Global's nav lost the count of new skills")
 	}
-	if !r.showsAll(i18n.T("settings.settings.section.skills"), "codixel", "pdf", "deploy-preview", i18n.T("settings.librarySettings.moveInAll"), strings.ToUpper(i18n.T("settings.librarySettings.library"))) {
+	if !r.showsAll(i18n.T("settings.settings.section.skills"), "codixel", "pdf", "deploy-preview", i18n.T("settings.librarySettings.moveInAll"), i18n.T("settings.librarySettings.library")) {
 		t.Fatalf("drawn: %s", r.drawn())
 	}
 	if r.shows("chrome-devtools") || r.shows("postgres") {
@@ -257,7 +257,7 @@ func TestSkillDetail(t *testing.T) {
 // servers into last, saying so.
 func TestMCPScreenAndDetail(t *testing.T) {
 	_, r, _ := libraryFrames(t, sectionMCP)
-	if !r.showsAll("chrome-devtools", "postgres", "stdio", strings.ToUpper(i18n.T("settings.librarySettings.library"))) {
+	if !r.showsAll("chrome-devtools", "postgres", "stdio", i18n.T("settings.librarySettings.library")) {
 		t.Fatalf("drawn: %s", r.drawn())
 	}
 	shootBothThemes(t, r, "settings-mcp")
@@ -335,7 +335,7 @@ func TestLibraryInAProjectsScope(t *testing.T) {
 	r.frames(2)
 	eventually(t, "the project's scope loaded", func() bool { r.frames(1); return r.shows("sankhya-schema") })
 	r.settle(t)
-	if !r.showsAll(strings.ToUpper(i18n.T("settings.librarySettings.project")), "youtrack-snk", ".mcp.json, .codex/config.toml", "chrome-devtools") {
+	if !r.showsAll(i18n.T("settings.librarySettings.project"), "youtrack-snk", ".mcp.json, .codex/config.toml", "chrome-devtools") {
 		t.Fatalf("drawn: %s", r.drawn())
 	}
 	box := labelBox(t, r, "sankhya-schema")

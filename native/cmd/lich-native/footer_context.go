@@ -14,8 +14,6 @@ import (
 )
 
 const (
-	// contextSegments is the bar's parts, the sikemux meter's twenty.
-	contextSegments = 20
 	// contextWaitAbove and contextAlarmAbove are where the bar leaves its plain
 	// color for ToneWait and for Destructive, in percent of the window. They are
 	// the bar's own, higher than the ring's (toneOf): the bar says how much
@@ -24,7 +22,7 @@ const (
 	contextAlarmAbove = 90
 )
 
-// contextBarTone is the tone of the bar's lit segments at percent of the
+// contextBarTone is the tone of the bar's fill at percent of the
 // window: muted up to contextWaitAbove, wait up to contextAlarmAbove,
 // destructive past it.
 func contextBarTone(percent int) usageTone {
@@ -83,18 +81,21 @@ type contextRow struct {
 }
 
 // contextRows is the tooltip's lines for a report: tokens against the window or
-// the limit the provider compacts at, the window, the cache's hit rate, the
-// tokens the session read from the cache and its cost, the last three only when
+// the limit the provider compacts at, the window when that limit is not it,
+// the cache's hit rate, the
+// tokens the session read from the cache and its cost, all but the first only when
 // the report has them. The number of times the session was compacted is not
 // here: lich does not keep it.
 func contextRows(u sessionUsage, l i18n.Locale) []contextRow {
-	against := " / " + compactCount(u.Window, l)
+	window := compactCount(u.Window, l)
+	limit, against := window, " / "+window
 	if u.CompactsAt > 0 {
-		against = " · " + i18n.T("shell.footerSession.compactsAt", i18n.Args{"limit": compactCount(u.CompactsAt, l)})
+		limit = compactCount(u.CompactsAt, l)
+		against = " · " + i18n.T("shell.footerSession.compactsAt", i18n.Args{"limit": limit})
 	}
-	rows := []contextRow{
-		{label: i18n.T("shell.footerSession.tokens"), value: compactCount(u.Tokens, l), rest: against},
-		{label: i18n.T("shell.footerSession.modelWindow"), value: compactCount(u.Window, l)},
+	rows := []contextRow{{label: i18n.T("shell.footerSession.tokens"), value: compactCount(u.Tokens, l), rest: against}}
+	if limit != window {
+		rows = append(rows, contextRow{label: i18n.T("shell.footerSession.modelWindow"), value: window})
 	}
 	if hit, ok := cacheHit(u.Cache); ok {
 		rows = append(rows, contextRow{label: i18n.T("shell.footerSession.cache"), value: i18n.T("shell.footerSession.cacheHitShort", i18n.Args{"percent": hit})})
@@ -108,7 +109,7 @@ func contextRows(u sessionUsage, l i18n.Locale) []contextRow {
 	return rows
 }
 
-// contextBarColor is the color of the bar's lit segments at percent: the
+// contextBarColor is the color of the bar's fill at percent: the
 // foreground up to contextWaitAbove, then the wait and destructive tones.
 func contextBarColor(th *ui.Theme, percent int) color.NRGBA {
 	if t := contextBarTone(percent); t != toneMuted {
@@ -147,10 +148,10 @@ func tipRow(th *ui.Theme, r contextRow) layout.Widget {
 }
 
 // contextTip is the body of the context tooltip: its title with the share used
-// at the right, the segmented bar in the tone of how full it is, then a line
+// at the right, the bar in the tone of how full it is, then a line
 // per reading.
 func contextTip(th *ui.Theme, u sessionUsage) layout.Widget {
-	bar := func(gtx C) D { return th.SegmentedBar(gtx, u.Percent, contextSegments, contextBarColor(th, u.Percent)) }
+	bar := func(gtx C) D { return th.GaugeBar(gtx, u.Percent, contextBarColor(th, u.Percent)) }
 	widgets := []layout.Widget{tipHead(th, i18n.T("shell.footerSession.context"), fmt.Sprintf("%d%%", u.Percent)), bar}
 	for _, r := range contextRows(u, i18n.Current()) {
 		widgets = append(widgets, tipRow(th, r))
@@ -161,6 +162,6 @@ func contextTip(th *ui.Theme, u sessionUsage) layout.Widget {
 	}
 }
 
-// contextTipWide is the tooltip's width: room for twenty segments and the
+// contextTipWide is the tooltip's width: room for the
 // longest reading beside its label.
 var contextTipWide = ui.Space(60)

@@ -402,7 +402,6 @@ func notesGroupLabel(label string) string {
 // notesGroupHeading is a group's dot and label, set off from what is above it.
 func notesGroupHeading(th *ui.Theme, label string, gap bool) layout.Widget {
 	heading := th.SectionHeading(notesGroupLabel(label))
-	heading.Weight = font.SemiBold
 	return func(gtx C) D {
 		children := []layout.FlexChild{}
 		if gap {

@@ -86,11 +86,16 @@ func TestClaudeCodesSubagentPage(t *testing.T) {
 	onOf := func(on, count int) string {
 		return i18n.T("settings.subagentsSettings.onOf", i18n.Args{"on": on, "count": count})
 	}
-	if !r.showsAll(i18n.T("settings.subagentsSettings.subtitleLean"), strings.ToUpper(i18n.T("settings.settings.section.mcp")),
-		strings.ToUpper(i18n.T("settings.settings.section.plugins")), strings.ToUpper(i18n.T("settings.subagentsSettings.also")),
+	if !r.showsAll(i18n.T("settings.subagentsSettings.subtitleLean"), i18n.T("settings.settings.section.mcp"),
+		i18n.T("settings.settings.section.plugins"), i18n.T("settings.subagentsSettings.also"),
 		onOf(1, 2), "ai-memory", ".claude.json", i18n.T("settings.subagentsSettings.originLibrary"), "hyperframes", "heygen",
 		i18n.T("settings.subagentsSettings.memory")) {
 		t.Fatalf("drawn: %s", r.drawn())
+	}
+	for _, key := range []string{"settings.settings.section.mcp", "settings.settings.section.plugins", "settings.subagentsSettings.also"} {
+		if !r.inSettingsPage(i18n.T(key)) {
+			t.Errorf("no %q group:\n%s", i18n.T(key), r.drawn())
+		}
 	}
 	if r.shows(i18n.T("settings.subagentsSettings.skillsDetail")) {
 		t.Error("Claude Code's page offers a Skills switch, which saves a card nothing")
@@ -113,7 +118,7 @@ func TestOpencodesSubagentPage(t *testing.T) {
 	if !r.showsAll("github", i18n.T("settings.subagentsSettings.claudeSetup"), i18n.T("settings.subagentsSettings.opencodePlugins")) {
 		t.Fatalf("drawn: %s", r.drawn())
 	}
-	if r.shows(strings.ToUpper(i18n.T("settings.settings.section.plugins"))) {
+	if r.inSettingsPage(i18n.T("settings.settings.section.plugins")) {
 		t.Error("opencode's page lists plugins it cannot leave out")
 	}
 }
@@ -129,7 +134,7 @@ func TestSubagentPagesWithNothingToChoose(t *testing.T) {
 	}
 	s.subagents.open = "codex"
 	r.settle(t)
-	if !r.shows(i18n.T("settings.subagentsSettings.subtitleEverything", i18n.Args{"provider": "Codex"})) || r.shows(strings.ToUpper(i18n.T("settings.subagentsSettings.also"))) {
+	if !r.shows(i18n.T("settings.subagentsSettings.subtitleEverything", i18n.Args{"provider": "Codex"})) || r.inSettingsPage(i18n.T("settings.subagentsSettings.also")) {
 		t.Fatalf("codex, drawn: %s", r.drawn())
 	}
 	r.click(t, r.controlOf(t, "Codex"))

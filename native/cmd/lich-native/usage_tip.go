@@ -76,7 +76,7 @@ func usageStack(blocks []layout.Widget) layout.Widget {
 }
 
 // windowBlock is one window: its name with the share spent at the right, the
-// segmented bar, the provider's lock reason when it gave one, when it resets
+// bar, the provider's lock reason when it gave one, when it resets
 // and, when the pace so far empties it first, when it runs out.
 func windowBlock(th *ui.Theme, g quotaGauge) layout.Widget {
 	bar := contextBarColor(th, g.Percent)
@@ -85,7 +85,7 @@ func windowBlock(th *ui.Theme, g quotaGauge) layout.Widget {
 	}
 	parts := []layout.Widget{
 		tipHead(th, g.Label, g.Reading),
-		func(gtx C) D { return th.SegmentedBar(gtx, g.Percent, contextSegments, bar) },
+		func(gtx C) D { return th.GaugeBar(gtx, g.Percent, bar) },
 	}
 	if g.Locked != "" {
 		parts = append(parts, para(th.Text(ui.TextXS, g.Locked).In(th.Destructive)).Layout)
@@ -111,7 +111,7 @@ func extraBlock(th *ui.Theme, e backend.QuotaExtra, l i18n.Locale) layout.Widget
 	parts[0] = tipHead(th, i18n.T("shell.planQuota.extraUsage"), reading)
 	if e.Limit != nil && *e.Limit > 0 {
 		percent := int(min((e.Used*100+*e.Limit/2) / *e.Limit, 100))
-		parts = append(parts, func(gtx C) D { return th.SegmentedBar(gtx, percent, contextSegments, contextBarColor(th, percent)) })
+		parts = append(parts, func(gtx C) D { return th.GaugeBar(gtx, percent, contextBarColor(th, percent)) })
 	}
 	return ui.Stack(usageLineGap, parts...)
 }

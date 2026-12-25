@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -43,7 +42,7 @@ func branchRows(b *backend.Branches, query string) []wtRow {
 	var rows []wtRow
 	group := func(title string, opts []wtRow) {
 		if len(opts) > 0 {
-			rows = append(rows, wtRow{heading: fmt.Sprintf("%s (%d)", strings.ToUpper(title), len(opts))})
+			rows = append(rows, wtRow{heading: fmt.Sprintf("%s (%d)", title, len(opts))})
 			rows = append(rows, opts...)
 		}
 	}
@@ -335,7 +334,7 @@ func (d *worktreeDialog) branchList(gtx C, th *ui.Theme, ctx context.Context, v 
 func (d *worktreeDialog) branchRow(gtx C, th *ui.Theme, ctx context.Context, r wtRow, chosen bool) D {
 	if r.heading != "" {
 		return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(1), Left: ui.Space(2)}.Layout(gtx,
-			th.Text(ui.TextXS, r.heading).Muted().Weight(font.SemiBold).Layout)
+			th.SectionHeading(r.heading).Layout)
 	}
 	if d.rows == nil {
 		d.rows = map[string]*ui.Clickable{}
