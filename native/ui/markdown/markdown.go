@@ -185,6 +185,7 @@ func (m Cache) LayoutLinksWindow(gtx C, th *ui.Theme, key, src string, l Links, 
 func (m Cache) LayoutMessageWindow(gtx C, th *ui.Theme, key, src string, l Links, window Window) D {
 	on := *th
 	on.Border = th.Over(ui.Alpha(th.Foreground, messageEdge))
+	l.message = true
 	return m.layoutAs(gtx, &on, key, src, l, window, messageLook)
 }
 
@@ -205,6 +206,7 @@ func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Wi
 	if column := gtx.Dp(lk.column); column > 0 && gtx.Constraints.Max.X > column {
 		left, gtx.Constraints.Max.X = (gtx.Constraints.Max.X-column)/2, column
 	}
+	var rules []int
 	for i, b := range t.blocks {
 		if i > 0 {
 			y += gtx.Dp(ui.Space(lk.gapBefore(t.blocks, i)))
@@ -220,12 +222,29 @@ func (m Cache) layoutAs(gtx C, th *ui.Theme, key, src string, l Links, window Wi
 		g := gtx
 		g.Constraints.Min = image.Point{}
 		stack := op.Offset(image.Pt(left, y)).Push(gtx.Ops)
+		if b.rule && lk.answers {
+			// drawn once the text says how wide the message is
+			g.Constraints.Max.X = 0
+		}
 		dims := b.layout(g, th, l)
 		dims.Size.Y += b.layoutShots(g, th, l, dims.Size.Y)
 		stack.Pop()
 		t.heights[i] = dims.Size.Y
+		if b.rule && lk.answers {
+			rules = append(rules, y)
+		}
 		y += dims.Size.Y
 		width = max(width, left+dims.Size.X)
+	}
+	if width == 0 && len(rules) > 0 {
+		width = gtx.Constraints.Max.X
+	}
+	for _, at := range rules {
+		g := gtx
+		g.Constraints.Max.X = width
+		stack := op.Offset(image.Pt(0, at)).Push(gtx.Ops)
+		th.Separator(g)
+		stack.Pop()
 	}
 	t.settleSelection(gtx, th)
 	return D{Size: image.Pt(width, y)}
@@ -304,7 +323,11 @@ func (b markdownBlock) layout(gtx C, th *ui.Theme, l Links) D {
 		return b.list.layout(gtx, th, l)
 	}
 	if b.quote {
-		return layoutQuote(gtx, th, b.alert.tone(th), func(gtx C) D {
+		bar, inset := quoteBar, quoteInset
+		if l.message {
+			bar, inset = MessageQuoteBar, MessageQuoteInset
+		}
+		return layoutQuote(gtx, b.alert.tone(th), bar, inset, func(gtx C) D {
 			if b.alert != noAlert {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return layoutAlertHead(gtx, th, b.alert) }),

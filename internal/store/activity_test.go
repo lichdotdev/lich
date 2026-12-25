@@ -63,3 +63,35 @@ func TestAChannelsLastLine(t *testing.T) {
 		t.Errorf("the person's file: %q by %q", c.LastText, c.LastAuthor)
 	}
 }
+
+// A message that opens with a quote, as one with comments does, is read by what
+// it says of it, and by the quote when it says nothing. Any other is as written.
+func TestTheLastLineOfAMessageThatQuotes(t *testing.T) {
+	for text, want := range map[string]string{
+		"> it stays 300 ms, so\n> it can be reached.\n\n300 ms feels slow, try 150.": "300 ms feels slow, try 150.",
+		"> one\n\nYes.\n\n> two\n\nNo.\n\n---\n\n@Atlas go on.":                      "Yes. No. @Atlas go on.",
+		"> one\n\nBoth?":                    "Both?",
+		"> first line\n>\n> third line":     "first line third line",
+		"> one\n\n> two":                    "one two",
+		"plain\nwords":                      "plain words",
+		"I said:\n\n> this\n\n---\n\n5 > 3": "I said: > this --- 5 > 3",
+		"":                                  "",
+	} {
+		for _, author := range []string{"", "Atlas"} {
+			svc := botTestStore(t)
+			if _, err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "team", Members: []string{"s1"}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.AddMessage(api.ChannelMessage{ChannelID: "c1", At: 10, Kind: api.MessagePost, Author: author, AuthorLabel: author, Text: text}); err != nil {
+				t.Fatal(err)
+			}
+			chans, err := svc.Channels()
+			if err != nil || len(chans) != 1 {
+				t.Fatalf("channels = %v, %v", chans, err)
+			}
+			if chans[0].LastText != want {
+				t.Errorf("%q by %q reads %q, want %q", text, author, chans[0].LastText, want)
+			}
+		}
+	}
+}

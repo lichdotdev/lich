@@ -156,7 +156,7 @@ func (u *window) channelsIsland(gtx C) error {
 			}
 			d := list.Layout(gtx, len(items), func(gtx C, i int) D { return chatColumn(gtx, u.chatWidth, 0, 0, 0, items[i]) })
 			p.jumpToLatest(gtx, th, d.Size.Y, u.channelWorking(c))
-			u.layoutCommentBox(gtx, th, p, p.slashRoom-head)
+			u.layoutCommentBox(gtx, th, p, p.slashRoom-head, gtx.Dp(list.Width()))
 			return d
 		}),
 		layout.Rigid(func(gtx C) D {
