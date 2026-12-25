@@ -62,11 +62,10 @@ var (
 	// chatStripPadBottom is the room between the cards and the text under
 	// them.
 	chatStripPadBottom = ui.Space(3)
-	// chatGhostOpacity is a ghost card's ink, and chatDragRingWidth the
-	// dashes of the ghost and of the box while a file is dragged.
-	chatGhostOpacity  = float32(0.55)
+	// chatDragRingWidth is the dashes of the ghost and of the box while a
+	// file is dragged.
 	chatDragRingWidth = unit.Dp(1.5)
-	// chatDragRingInk is the Foreground in the box's dashes.
+	// chatDragRingInk is the Foreground in those dashes.
 	chatDragRingInk float32 = 0.75
 )
 
@@ -353,24 +352,28 @@ func (u *window) composerCard(gtx C, th *ui.Theme, c *chatFileCard, path string)
 	return d
 }
 
-// ghostCard is where a dragged file will stand: a dashed card at
-// chatGhostOpacity with a file's glyph. Gio hands the drag's files over only
+// ghostCard is where a dragged file will stand: a dashed card with a file's
+// glyph. Gio hands the drag's files over only
 // on the drop, so the ghost names none and stands for them all.
 func ghostCard(gtx C, th *ui.Theme) D {
 	size := image.Pt(gtx.Dp(chatGhostWidth), gtx.Dp(chatFileRow))
 	gtx.Constraints = layout.Exact(size)
-	defer paint.PushOpacity(gtx.Ops, chatGhostOpacity).Pop()
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	semantic.DescriptionOp(i18n.T("chat.attach.drop")).Add(gtx.Ops)
-	ui.DashedRing(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), ui.RadiusLG, chatDragRingWidth, th.Foreground, color.NRGBA{})
+	ui.DashedRing(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), ui.RadiusLG, chatDragRingWidth, dragInk(th), color.NRGBA{})
 	layout.Center.Layout(gtx, func(gtx C) D { return icArtifactFile.Layout(gtx, chatFileRowIcon, th.MutedForeground) })
 	return D{Size: size}
+}
+
+// dragInk is the dashes of a drag, the box's and the ghost's.
+func dragInk(th *ui.Theme) color.NRGBA {
+	return th.Over(ui.Alpha(th.Foreground, chatDragRingInk))
 }
 
 // dragRing is the composer's box edge while a file is dragged over the
 // session: dashed, in the foreground a step back.
 func dragRing(gtx C, th *ui.Theme, size image.Point) {
-	ui.DashedRing(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), ui.RadiusXL, chatDragRingWidth, th.Over(ui.Alpha(th.Foreground, chatDragRingInk)), color.NRGBA{})
+	ui.DashedRing(gtx, image.Rectangle{Max: size}.Inset(gtx.Dp(1)), ui.RadiusXL, chatDragRingWidth, dragInk(th), color.NRGBA{})
 }
 
 // sentCards is the cards a person's message attached, at the column's right

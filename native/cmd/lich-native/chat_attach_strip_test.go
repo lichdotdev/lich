@@ -301,3 +301,36 @@ func TestAnAttachmentsCrossCoversNoName(t *testing.T) {
 		t.Errorf("the neighbour moved from %v to %v", next, got)
 	}
 }
+
+// The ghost card reads on a light theme: its dashes in the dragged box's tone
+// and its glyph in the secondary text's gray, neither faded.
+func TestTheDragGhostWearsTheBoxesTone(t *testing.T) {
+	u, r, _, _, _ := dragFrames(t)
+	r.theme.Palette, r.theme.Surface = ui.Light, ui.Light.Background
+	u.onDrag(enter(300, 300, uriListMIME), r.invalidate)
+	r.settle(t)
+	held, ok := ghost(r)
+	if !ok {
+		t.Fatalf("no ghost:\n%s", r.drawn())
+	}
+	img := renderRig(t, r)
+	darkest := func(box image.Rectangle) int {
+		low := 255
+		for y := box.Min.Y; y < box.Max.Y; y++ {
+			for x := box.Min.X; x < box.Max.X; x++ {
+				low = min(low, int(img.RGBAAt(x, y).R))
+			}
+		}
+		return low
+	}
+	const slack = 16
+	th := r.theme
+	dash := int(th.Over(ui.Alpha(th.Foreground, chatDragRingInk)).R)
+	if got := darkest(held); got > dash+slack {
+		t.Errorf("the ghost's darkest ink is %d, want the box's dashes, %d", got, dash)
+	}
+	middle := image.Rectangle{Min: held.Min.Add(held.Size().Div(3)), Max: held.Max.Sub(held.Size().Div(3))}
+	if got, want := darkest(middle), int(th.MutedForeground.R); got > want+slack {
+		t.Errorf("the ghost's glyph is %d, want the secondary gray, %d", got, want)
+	}
+}

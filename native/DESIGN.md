@@ -1272,8 +1272,8 @@ never makes the Latest pill show.
   footer included, veiled in its own color, so what stands on it fades and the ground does not change, and, at its
   centre, a floating panel (`Popover`, `FloatEdge`, `RadiusXL`, `ElevationMid`) with the
   headline and what the drop does, a line per part and wrapped where a narrow pane does not hold them. The box's edge turns to dashes in `Foreground` at 0.75 (`ui.DashedRing`, 1.5dp), a ghost card stands at the end of the strip, and "Drop to
-  attach" in `TextXS` `Foreground` medium takes the context ring's place before Send. With no file yet the strip opens for the drag. The ghost is `Space(21)` by `Space(14)` at 55%
-  opacity, dashed in `Foreground`, with Lucide's `file` muted at its center: Gio hands a drag's files over only
+  attach" in `TextXS` `Foreground` medium takes the context ring's place before Send. With no file yet the strip opens for the drag. The ghost is `Space(21)` by `Space(14)`,
+  dashed in the box's own tone, with Lucide's `file` in `MutedForeground` at its center: Gio hands a drag's files over only
   on the drop (`app.DropEvent` carries `Types` on enter and the `text/uri-list` only on `DropDrop`), so one ghost
   stands for every file dragged, with no name, type or thumbnail. Dropped, the ghost holds its place while the
   drop resolves (a confined session's upload) and the files' cards take it in the same frame, the first where the
