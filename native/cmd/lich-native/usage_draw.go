@@ -418,7 +418,7 @@ func (s *usageScreen) figure(th *ui.Theme, row usageRow, col string, has bool, v
 	if has {
 		return ui.AlignEnd(th.Text(ui.TextXS, value).Mono().In(th.Soft()).Layout)
 	}
-	dash := th.Text(ui.TextXS, "—").Mono().In(th.Faint()).Layout
+	dash := th.Text(ui.TextXS, "—").Mono().In(th.Dim()).Layout
 	if row.missing == "" {
 		return ui.AlignEnd(dash)
 	}

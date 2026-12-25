@@ -134,7 +134,7 @@ func (s *settingsScreen) subagentListRow(gtx C, th *ui.Theme, p providerInfo, c 
 					ui.Gap(2),
 					layout.Rigid(th.Switch(sw).Layout),
 					layout.Rigid(layout.Spacer{Width: providerGap}.Layout),
-					layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.MutedForeground) }),
+					layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Dim()) }),
 				)
 			})
 		}),
@@ -277,7 +277,7 @@ func subagentGroupHeading(th *ui.Theme, kind string, items []api.SubagentCardIte
 		return inset.Layout(gtx, func(gtx C) D {
 			line := []layout.FlexChild{layout.Rigid(th.SectionHeading(label).Layout)}
 			if count != "" {
-				line = append(line, ui.Gap(1.5), layout.Rigid(th.Text(ui.Text2XS, count).In(th.Faint()).Mono().Layout))
+				line = append(line, ui.Gap(1.5), layout.Rigid(th.Text(ui.Text2XS, count).In(th.Dim()).Mono().Layout))
 			}
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, line...)
 		})

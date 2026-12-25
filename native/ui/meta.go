@@ -43,7 +43,7 @@ const (
 // cap it wears: its face, and its letters where they stand back.
 const (
 	keyCapInkFill = 0.12
-	keyCapInkText = 0.65
+	keyCapInkText = 0.75
 )
 
 // KeyCapStyle is Keys on one cap ("Ctrl+1", Enter reading ↵): mono on the

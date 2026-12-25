@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"gioui.org/layout"
-	"gioui.org/op"
 	"gioui.org/unit"
 )
 
@@ -18,7 +17,6 @@ const (
 	chipCountOpacity         = 0.7
 	chipEmptyOpacity         = 0.4 // !on && count === 0 && "opacity-40"
 	chipHoverFill            = 0.5 // hover:bg-accent/50
-	chipRingWidth    unit.Dp = 2   // focus-visible:ring-2 ring-ring
 )
 
 var (
@@ -44,14 +42,8 @@ func (th *Theme) Chip(click *Clickable, label string, count int, on bool) ChipSt
 }
 
 func (c ChipStyle) Layout(gtx C) D {
-	m := op.Record(gtx.Ops)
-	d := c.Click.Layout(gtx, func(gtx C) D { return c.draw(gtx, c.Click.Hovered()) })
-	call := m.Stop()
-	if c.Click.Focused(gtx) {
-		toggleStroke(gtx, d.Size, gtx.Dp(chipRingWidth), gtx.Dp(RadiusMD), c.theme.Ring)
-	}
-	call.Add(gtx.Ops)
-	return d
+	c.Click.ring.radius, c.Click.ring.ground = RadiusMD, c.theme.Surface
+	return c.Click.Layout(gtx, func(gtx C) D { return c.draw(gtx, c.Click.Hovered()) })
 }
 
 // colors are the chip's classes; the dimming of an empty chip fades the

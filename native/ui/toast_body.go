@@ -35,6 +35,8 @@ var (
 const (
 	toastButtonRadius         = RadiusLG
 	toastIconSize     unit.Dp = 14
+	toastCloseGlyph   unit.Dp = 12
+	toastCloseBleed   unit.Dp = 5
 	toastTitleLeading unit.Sp = 20 // text-sm's line
 )
 
@@ -51,6 +53,8 @@ type toastSlot struct {
 	own, front float32 // its natural height and the front toast's
 	gap        float32
 	expanded   bool
+	// hidden is one an open pile has no room for.
+	hidden bool
 }
 
 // toastTarget is the state a toast's CSS transitions head for.
@@ -73,7 +77,7 @@ func targetOf(e *toastEntry, s toastSlot) toastTarget {
 		t.scale = 1 - toastScaleStep*float32(s.index)
 		t.height, t.inside = s.front, 0
 	}
-	if !visible(s.index) {
+	if s.hidden || !s.expanded && !visible(s.index) {
 		t.alpha = 0
 	}
 	if !e.removed() || e.view.swipedOut {
@@ -104,11 +108,18 @@ func (s ToasterStyle) place(gtx C) {
 			front = e.view.bodySize.Y + 2*inset
 		}
 	}
-	slot := toastSlot{front: float32(max(front, 0)), gap: float32(gtx.Dp(toastGap)), expanded: t.hovered || s.Expand}
+	expanded := t.hovered || s.Expand || t.stack.focused(gtx)
+	slot := toastSlot{front: float32(max(front, 0)), gap: float32(gtx.Dp(toastGap)), expanded: expanded}
+	room := float32(s.room(gtx))
 	var before float32
 	live := 0
 	for i, e := range t.stack.entries {
 		slot.index, slot.own = i, float32(e.view.bodySize.Y+2*inset)
+		slot.hidden = false
+		if expanded {
+			// one that shows at rest shows open, however little room there is
+			slot.hidden = !visible(i) && before+float32(live)*slot.gap+slot.own > room
+		}
 		if !e.removed() {
 			e.view.offset = float32(live)*slot.gap + before
 			before += slot.own
@@ -116,8 +127,21 @@ func (s ToasterStyle) place(gtx C) {
 		}
 		center, scale, y, h := e.view.animate(gtx, targetOf(e, slot), width, inset, e.Description != "" || e.Progress != nil)
 		e.view.place = s.Position.placeOf(center, scale, y, h)
-		e.view.canHit = visible(i) && !e.removed()
+		e.view.canHit = !slot.hidden && (expanded || visible(i)) && !e.removed()
 	}
+}
+
+// room is how tall an open pile may be: from where it stands to Top, or to the
+// window's top, never past it onto what it stands over.
+func (s ToasterStyle) room(gtx C) int {
+	if !s.Position.bottom() {
+		return gtx.Constraints.Max.Y - gtx.Dp(toastOffsetTop)
+	}
+	floor := s.Bottom
+	if floor == 0 {
+		floor = gtx.Dp(toastOffsetBottom)
+	}
+	return gtx.Constraints.Max.Y - floor - s.Top
 }
 
 // animate runs the toast's transitions toward tg and works out its box, and
@@ -213,7 +237,14 @@ func (s ToasterStyle) body(gtx C, e *toastEntry) D {
 	inner := gtx.Constraints.Max.X
 	cgtx := gtx
 	cgtx.Constraints.Max.X = max(inner-lead, 0)
-	content := record(cgtx, func(gtx C) D { return s.content(gtx, th, e) })
+	tgtx := cgtx
+	e.view.closeAt = image.Rectangle{}
+	if closable(e.Toast) {
+		e.view.closeAt = toastCloseAt(gtx, inner)
+		tgtx.Constraints.Max.X = max(e.view.closeAt.Min.X-lead-gtx.Dp(toastItemGap), 0)
+		toastClose(gtx, th, &e.view.close, e.view.closeAt)
+	}
+	content := record(tgtx, func(gtx C) D { return s.content(gtx, th, e) })
 	buttons, rects := s.buttons(cgtx, th, e)
 	content.at(gtx, image.Pt(lead, 0))
 	height = max(height, content.size.Y)
@@ -232,6 +263,28 @@ func (s ToasterStyle) body(gtx C, e *toastEntry) D {
 	}
 	e.view.cancelAt, e.view.secondaryAt, e.view.actionAt = rects(e.Cancel), rects(e.Secondary), rects(e.Action)
 	return D{Size: image.Pt(inner, height)}
+}
+
+// toastCloseAt is the ×'s box in a body inner wide: level with the title, out
+// into the padding, so it takes no height.
+func toastCloseAt(gtx C, inner int) image.Rectangle {
+	side := gtx.Dp(SizeIconXS.Height())
+	at := image.Pt(inner+gtx.Dp(toastCloseBleed)-side, (gtx.Sp(toastTitleLeading)-side)/2)
+	return image.Rectangle{Min: at, Max: at.Add(image.Pt(side, side))}
+}
+
+// toastClose draws the ×, a ghost SizeIconXS button; areas lays its click.
+func toastClose(gtx C, th *Theme, click *Clickable, at image.Rectangle) {
+	defer op.Offset(at.Min).Push(gtx.Ops).Pop()
+	click.ring.radius, click.ring.ground = RadiusMD, th.Popover
+	ink := th.MutedForeground
+	if click.Hovered() {
+		ink = th.Foreground
+		paint.FillShape(gtx.Ops, th.Raised(), clip.UniformRRect(image.Rectangle{Max: at.Size()}, gtx.Dp(RadiusMD)).Op(gtx.Ops))
+	}
+	side := gtx.Dp(toastCloseGlyph)
+	defer op.Offset(at.Size().Sub(image.Pt(side, side)).Div(2)).Push(gtx.Ops).Pop()
+	icons.Lucide("x").Layout(gtx, toastCloseGlyph, ink)
 }
 
 // placedButton is a recorded button and where the body put it.

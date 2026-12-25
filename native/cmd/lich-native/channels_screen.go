@@ -96,7 +96,7 @@ func (u *window) openChannel(id string) {
 func (u *window) editChannel(o api.EditChannelOptions) {
 	go func() {
 		if err := u.client.For(o.ID).EditChannel(u.ctx, o); err != nil {
-			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+			u.showToast(ui.Toast{ID: "bots.failed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 		}
 	}()
 }
@@ -201,7 +201,7 @@ func (u *window) channelHead(gtx C, th *ui.Theme, c api.Channel) D {
 		}
 		label := th.Text(ui.TextXS, c.Topic).Muted().Truncated()
 		if c.Topic == "" {
-			label = th.Text(ui.TextXS, i18n.T("bots.channels.addTopic")).In(th.Faint())
+			label = th.Text(ui.TextXS, i18n.T("bots.channels.addTopic")).In(th.Dim())
 		}
 		return s.topicClick.Layout(gtx, label.Layout)
 	}
@@ -262,6 +262,10 @@ func (u *window) waitRow(gtx C, th *ui.Theme, sv sessionView, text string) D {
 	open := clickable(u.channels.opens, "wait:"+sv.ID)
 	if open.Clicked(gtx) {
 		u.openSession(sv.projectID, sv.ID)
+	}
+	// the row on screen says what that session's toast would
+	if u.model.windowFocused() && !th.Overlays.Open() {
+		u.toaster.DismissPrefix(needsInputPrefix(sv.ID))
 	}
 	return open.Layout(gtx, func(gtx C) D {
 		gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(channelWaitHeight)))
@@ -432,7 +436,7 @@ func (u *window) threadEvent(gtx C, th *ui.Theme, key, session string, glyph lay
 			layout.Flexed(1, th.Text(ui.TextXS, firstLine(detail)).In(th.Soft()).Weight(font.Medium).Truncated().Layout),
 		}
 		if alive {
-			fg := th.Faint()
+			fg := th.Dim()
 			if open.Hovered() {
 				fg = th.Foreground
 			}
@@ -488,5 +492,5 @@ func seatOf(c api.Channel, id string) string {
 
 // channelStamp is a message's time, as the chat draws it.
 func channelStamp(th *ui.Theme, stamp string) layout.Widget {
-	return th.Text(ui.Text2XS, stamp).Mono().In(th.Faint()).Leading(text2XSLeading).Layout
+	return th.Text(ui.Text2XS, stamp).Mono().In(th.Dim()).Leading(text2XSLeading).Layout
 }

@@ -2,6 +2,8 @@ package main
 
 import (
 	"image/color"
+	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/lichdotdev/lich/native/i18n"
@@ -24,8 +26,16 @@ func (a attentionToast) report(r statusReport) {
 	if r.status != statusWaiting || r.onScreen {
 		return
 	}
-	a.show(needsInputToast(r, a.open))
+	t := needsInputToast(r, a.open)
+	t.ID = needsInputPrefix(r.id) + strconv.FormatUint(needsInputSeq.Add(1), 10)
+	a.show(t)
 }
+
+// needsInputSeq tells one question's toast from the next one's.
+var needsInputSeq atomic.Uint64
+
+// needsInputPrefix begins the ID of every toast saying session id waits.
+func needsInputPrefix(id string) string { return "needs-input:" + id + ":" }
 
 // needsInputToast is the toast's body: the title, what the session is
 // blocked on when the provider said, the project it lives in and, on a

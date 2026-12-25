@@ -162,7 +162,7 @@ func (d *scheduleDialog) layout(ctx context.Context, gtx C, th *ui.Theme, client
 		d.open = false
 		go func() {
 			if err := client.For(o.SessionID).SetSchedule(ctx, o); err != nil {
-				notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("sidebar.scheduleDialog.failed"), Description: err.Error()})
+				notify(ui.Toast{ID: "sidebar.scheduleDialog.failed:" + err.Error(), Variant: ui.ToastError, Title: i18n.T("sidebar.scheduleDialog.failed"), Description: err.Error()})
 			}
 		}()
 	}

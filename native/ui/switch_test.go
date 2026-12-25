@@ -119,3 +119,21 @@ func TestSwitchOffTrackIsInputOverThePage(t *testing.T) {
 		t.Errorf("off track pixel %v, want input/80 over the page %v", img.RGBAAt(28, 9), want)
 	}
 }
+
+// Off, the knob takes the muted text's gray; on, it stays as it was.
+func TestSwitchKnobIsMutedWhenOff(t *testing.T) {
+	for name, p := range map[string]Palette{"dark": Dark, "light": Light} {
+		th := testTheme()
+		th.Palette, th.Surface = p, p.Sidebar
+		off := toggleRender(t, image.Pt(32, 18), time.Unix(1000, 0), th.Switch(new(SwitchState)).Layout)
+		if !toggleIs(off, image.Pt(8, 9), th.MutedForeground) {
+			t.Errorf("%s off: knob %v, want the muted text %v", name, off.RGBAAt(8, 9), th.MutedForeground)
+		}
+		on := new(SwitchState)
+		on.Value = true
+		img := toggleRender(t, image.Pt(32, 18), time.Unix(1000, 0), th.Switch(on).Layout)
+		if !toggleIs(img, image.Pt(23, 9), th.PrimaryForeground) {
+			t.Errorf("%s on: knob %v, want %v", name, img.RGBAAt(23, 9), th.PrimaryForeground)
+		}
+	}
+}

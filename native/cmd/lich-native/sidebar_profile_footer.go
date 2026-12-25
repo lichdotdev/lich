@@ -233,7 +233,7 @@ func accountUsage(gtx C, th *ui.Theme, w backend.QuotaWindow) D {
 		ink, bar = c, c
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(shortWindow(w.Seconds))).In(th.Faint()).Weight(font.SemiBold).Layout),
+		layout.Rigid(th.Text(ui.Text2XS, strings.ToUpper(shortWindow(w.Seconds))).In(th.Dim()).Weight(font.SemiBold).Layout),
 		ui.Gap(2),
 		layout.Flexed(1, func(gtx C) D { return th.GaugeBar(gtx, w.Percent, bar) }),
 		ui.Gap(2),
