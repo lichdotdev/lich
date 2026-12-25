@@ -153,10 +153,6 @@ func chatBalloon(gtx C, th *ui.Theme, w layout.Widget) D {
 	return layout.E.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = maxW
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusXL) },
-			func(gtx C) D {
-				return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(2), Left: ui.Space(3), Right: ui.Space(3)}.Layout(gtx, w)
-			})
+		return bubbleBalloon(gtx, th, w)
 	})
 }

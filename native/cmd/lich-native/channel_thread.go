@@ -3,15 +3,15 @@ package main
 import (
 	"cmp"
 	"context"
-	"image"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"gioui.org/io/key"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -181,13 +181,7 @@ func (u *window) channelMentions(c api.Channel) *markdown.Mentions {
 		if i < 0 {
 			return
 		}
-		sv := u.model.authorView(c.Members[i].SessionID)
-		if sv.look != "" {
-			drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, side)
-			return
-		}
-		gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(side), gtx.Dp(side)))
-		layout.Center.Layout(gtx, func(gtx C) D { return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel) })
+		stillFace(gtx, th, u.model.authorView(c.Members[i].SessionID), side)
 	}}
 }
 
@@ -248,32 +242,6 @@ func (u *window) channelFiles(p *chatPane, c api.Channel, items int) {
 	p.files.want(key, checkout, func(ctx context.Context) (*chatFiles, error) { return readChatFiles(ctx, u.client, checkout) })
 }
 
-// channelPersonLine is the person's message: its cards over its balloon at
-// the right, the time under it, the copy button on hover.
-func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.ChannelMessage, upTo func() string) D {
-	key := channelKey(m)
-	cp := p.copyOf(key)
-	stamp := channelStamp(th, time.Unix(m.At, 0).Format("15:04"))
-	return u.messageMenu(gtx, th, p, cp, upTo, "user:"+key, m.Text, nil, func(gtx C) D {
-		return cp.hover(gtx, func(gtx C, over bool) D {
-			p.source = pictureSource{md: "user:" + key, files: m.Files, filesFirst: true}
-			return layout.Flex{Axis: layout.Vertical, Alignment: layout.End}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return u.sentCards(gtx, th, p, key, m.Files) }),
-				layout.Rigid(func(gtx C) D {
-					if m.Text == "" {
-						return D{}
-					}
-					return u.chatUser(gtx, th, p, key, m.Text)
-				}),
-				ui.VGap(1),
-				layout.Rigid(func(gtx C) D {
-					return layout.E.Layout(gtx, func(gtx C) D { return u.chatStampRow(gtx, th, cp, m.Text, stamp, over, true) })
-				}),
-			)
-		})
-	})
-}
-
 // channelAnswer is a member's text as the chat draws an answer: its paths
 // open on a click and show the images they name, its #numbers are the
 // issues they name, and a selection offers Comment. n is how long the thread is,
@@ -283,6 +251,9 @@ func (u *window) channelAnswer(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 		sv.path = u.model.projectPath(c.ProjectID)
 	}
 	notify := func(t ui.Toast) { u.toaster.Show(t) }
+	// a balloon's text is the person's size, as userMarkdown sets it
+	comment, on := u.commentButton(p, th, gtx.Metric), th.On(th.Accent)
+	gtx.Metric.PxPerSp *= float32(ui.TextSM) / float32(markdown.BodySize)
 	linked := u.channels.linksOf(c.ID, sv.ID)
 	open := func(url string) { u.openChatLink(sv.ID, notify, url) }
 	links := markdown.Links{
@@ -290,15 +261,19 @@ func (u *window) channelAnswer(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 		Menu:     u.urlMenu(open),
 		Root:     &u.root,
 		Paths:    u.chatPaths(linked, sv, n),
-		Refs:     u.chatRefs(th, sv.path),
+		Refs:     u.chatRefs(on, sv.path),
 		Mentions: p.mentions,
-		Comment:  u.commentButton(p, th, gtx.Metric),
+		Comment:  comment,
 		Marks:    p.marks(),
 	}
 	// The paths' pictures are drawn with linked, the message's markdown is p's.
 	p.source.links, p.source.cache, p.source.md = linked, p.md, key
 	linked.source = p.source
-	return p.md.LayoutLinksWindow(gtx, th, key, text, links, p.window)
+	dims := p.md.LayoutLinksWindow(gtx, on, key, text, links, p.window)
+	// the message as written, for whoever reads the window without seeing it
+	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()
+	semantic.LabelOp(text).Add(gtx.Ops)
+	return dims
 }
 
 func channelKey(m api.ChannelMessage) string { return strconv.FormatInt(m.ID, 10) }

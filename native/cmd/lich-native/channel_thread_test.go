@@ -226,8 +226,8 @@ func TestChannelAtListShot(t *testing.T) {
 	writeShot(t, r, "channel-at-list.png")
 }
 
-// A handoff reads as its sender's message, whole, under its face and name,
-// with nothing more: the @ in it says who the task went to. Drawn for a look
+// A handoff reads as its sender's message, whole, in its balloon under its
+// name, and the line under it says who took the task. Drawn for a look
 // (LICH_SHOT_DIR).
 func TestAHandoffIsTheSendersMessage(t *testing.T) {
 	u, r, _ := channelFrames(t,
@@ -242,11 +242,8 @@ func TestAHandoffIsTheSendersMessage(t *testing.T) {
 		{SessionID: "atlas", Label: "Atlas"}, {SessionID: "forge", Label: "Forge"},
 	}}})
 	r.settle(t)
-	if !r.shows("Team lead") {
-		t.Errorf("the handoff is not drawn as Atlas's message:\n%s", r.drawn())
-	}
-	if strings.Contains(r.drawn(), "handed") {
-		t.Errorf("the handoff still draws a line of its own:\n%s", r.drawn())
+	if !r.showsAll("Atlas", "Handed to") {
+		t.Errorf("the handoff is not Atlas's message with the line under it:\n%s", r.drawn())
 	}
 	writeShot(t, r, "channel-handoff.png")
 }

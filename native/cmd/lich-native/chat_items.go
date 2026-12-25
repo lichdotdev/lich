@@ -275,12 +275,17 @@ func chatRunLine(gtx C, th *ui.Theme, f *chatFold, label func(gtx C, fg color.NR
 // chatLiveLabel is a live step's label: its words shimmering, and the time it
 // has run beside them, counting each second.
 func chatLiveLabel(gtx C, th *ui.Theme, words string, fg color.NRGBA, since time.Time) D {
-	row := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, words).In(fg).Shimmer().Layout)}
+	return liveLabel(gtx, th, ui.TextXS, words, fg, since)
+}
+
+// liveLabel is chatLiveLabel with its words at size.
+func liveLabel(gtx C, th *ui.Theme, size unit.Sp, words string, fg color.NRGBA, since time.Time) D {
+	row := []layout.FlexChild{layout.Rigid(th.Text(size, words).In(fg).Shimmer().Layout)}
 	if !since.IsZero() {
 		chatTick(gtx, since)
 		row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextXS, chatElapsed(gtx.Now.Sub(since))).Muted().Layout))
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
 }
 
 func chatThought(gtx C, th *ui.Theme, f *chatFold, it backend.ChatItem, live bool) D {
