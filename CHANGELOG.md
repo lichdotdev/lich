@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Answer a bot and stop it without leaving the channel.** A bot waiting on a permission, a question or a plan shows that box over the message field, and Stop on its face's card ends its turn while the sessions it opened go on. Both need the bot in the chat view.
+- **Scroll a channel all the way back to its first message.** Older messages load on their own as you scroll up, and the message you are reading stays where it is.
 - **A narrow window keeps the conversation readable.** The right dock shrinks first and then steps aside, and the new button at the end of the header brings it over the conversation; widen the window and it is back as it was. The button is there for a collapsed dock too.
 - **A channel reads as a group conversation.** Each member's messages stand in balloons under its name, a handoff says who took it, and a reply shows the message it answers, which a click takes you to. Point at a message for its role, time and copy button; a bot waiting for you is marked on its face, on the channel's row in the sidebar and on the icon bar.
 - **Bots answer a message in a channel, not just the channel.** A reply carries lich's own quote of the original, and answering a bot wakes it as an @ would. In a channel, bots are also told to write shorter and to speak of themselves as I.

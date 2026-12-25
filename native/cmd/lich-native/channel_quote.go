@@ -116,49 +116,45 @@ func threadHolds(msgs []api.ChannelMessage, id int64) bool {
 	return slices.ContainsFunc(msgs, func(m api.ChannelMessage) bool { return m.ID == id })
 }
 
-// quotedClick takes channel id's thread to message msg, reading the pages
-// older than what is loaded until one holds it.
+// quotedClick takes channel id's thread to message msg; goToQuoted reads back
+// to it.
 func (u *window) quotedClick(id string, msg int64) {
+	u.model.channels.retry(id)
 	u.channels.quoted[id] = msg
-	thread, _ := u.model.channels.thread(id)
-	if len(thread) == 0 || threadHolds(thread, msg) {
-		return
+	if thread, _ := u.model.channels.thread(id); len(thread) > 0 && msg < thread[0].ID {
+		u.readOlder(id, thread[0].ID)
 	}
-	client := u.client.For(id)
-	go func() {
-		var older []api.ChannelMessage
-		for before := thread[0].ID; !threadHolds(older, msg); before = older[0].ID {
-			page, err := client.ChannelMessages(u.ctx, id, before)
-			if err != nil {
-				u.logErr("read a channel's older messages", err)
-				return
-			}
-			if len(page) == 0 || page[len(page)-1].ID >= before {
-				u.model.channels.lose(msg)
-				break
-			}
-			older = append(page, older...)
-		}
-		if threadHolds(older, msg) {
-			u.model.channels.prepend(id, older)
-		}
-		u.model.invalidate()
-	}()
 }
 
 // goToQuoted puts the row of a clicked quote's original at the thread's top,
-// once it is read.
+// reading the pages older than what is loaded until one holds it.
 func (u *window) goToQuoted(c api.Channel, p *chatPane, msgs []api.ChannelMessage, rows []bubbleTurn) {
 	id, ok := u.channels.quoted[c.ID]
 	if !ok {
 		return
 	}
-	if u.model.channels.isLost(id) {
-		delete(u.channels.quoted, c.ID)
+	if len(msgs) > 0 && id < msgs[0].ID {
+		switch older := u.model.channels.olderState(c.ID); {
+		case older.failed:
+			delete(u.channels.quoted, c.ID)
+		case older.first:
+			// a page can land after this frame took msgs: the next one holds it
+			if t, _ := u.model.channels.thread(c.ID); len(t) > 0 && t[0].ID == msgs[0].ID {
+				u.model.channels.lose(id)
+				delete(u.channels.quoted, c.ID)
+			}
+		default:
+			u.readOlder(c.ID, msgs[0].ID)
+		}
 		return
 	}
 	n := slices.IndexFunc(rows, func(r bubbleTurn) bool { return msgs[r.i].ID == id })
 	if n < 0 {
+		// a message the thread should hold and does not is gone
+		if len(msgs) > 0 && !threadHolds(msgs, id) {
+			u.model.channels.lose(id)
+			delete(u.channels.quoted, c.ID)
+		}
 		return
 	}
 	delete(u.channels.quoted, c.ID)
