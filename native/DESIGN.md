@@ -697,7 +697,8 @@ the margin right of the cards, never on them.
 
 A comment for the session is written in the box the Pulls screen writes in, under its lines, where it is going
 said under the text. Until the batch is sent it stays under its last line with "Not sent yet". The batch is one bar
-at the panel's foot (`commentBatch`), on `Accent` at `RadiusLG`, `Space(2)` off the edges: a chevron and the count,
+at the panel's foot (`commentBatch`), on the commit card's `Card` at `RadiusLG`, `Space(2)` off the edges and off
+the diff over it: a chevron and the count,
 then Clear and Send, the panel's `Primary`. A click on the count unfolds the comments and the note about the whole
 change over the bar (`ui.Collapse`), so Send never moves. A comment is one line, its pencil and × only under the
 pointer. While they outgrow their room the scrollbar stands in the bar's own padding, never on a comment.

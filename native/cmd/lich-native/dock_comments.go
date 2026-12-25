@@ -352,7 +352,8 @@ const batchNoteMax = unit.Dp(128)
 // batchHoverInk is how much of the foreground stands in for Muted on the bar.
 const batchHoverInk = 0.2
 
-// The bar's inset from the panel's edges and its own padding.
+// The bar's inset from the panel's edges and from what stands over it, and its
+// own padding.
 var (
 	batchInset = ui.Space(2)
 	batchPadX  = ui.Space(2)
@@ -371,11 +372,11 @@ func (b *commentBatch) layout(gtx C, th *ui.Theme, store *commentStore, target s
 		return D{}
 	}
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	ground := th.Over(th.Accent)
+	ground := th.Card
 	on := th.On(ground)
-	// The theme's Muted, a ghost button's hover, can be Accent itself.
+	// The theme's Muted, a ghost button's hover, can be Card itself.
 	on.Muted = th.Over(ui.Alpha(th.Foreground, batchHoverInk))
-	return layout.Inset{Left: batchInset, Right: batchInset, Bottom: batchInset}.Layout(gtx, func(gtx C) D {
+	return layout.UniformInset(batchInset).Layout(gtx, func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return ui.Fill(gtx, ground, ui.RadiusLG) },
 			func(gtx C) D {
@@ -540,7 +541,8 @@ func (b *commentBatch) row(gtx C, th *ui.Theme, c reviewComment) D {
 // noteField is the note box, a line tall until it is written in; Enter adds
 // the note to the batch, Shift+Enter is a new line.
 func (b *commentBatch) noteField(th *ui.Theme) layout.Widget {
-	on := th.On(th.Card)
+	// A well, the bar itself being the card.
+	on := th.On(th.Background)
 	return func(gtx C) D {
 		return layout.Background{}.Layout(gtx,
 			func(gtx C) D { return ui.Fill(gtx, on.Surface, ui.RadiusLG) },
