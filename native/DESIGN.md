@@ -1255,7 +1255,7 @@ never makes the Latest pill show.
   `Space(10)`), its name and, muted under it, its type and size (no size for a file on a server), `RadiusLG`, the
   raised fill and a `Border` hairline. The ×, a `SizeIconXS` secondary button `Space(1.5)` in from the top right
   corner, shows while the pointer is on the card and removes without opening. A low card in the box is filled as the
-  island is and keeps `Space(7.5)` free past its name (`chatCardRemoveRoom`), where the × stands. A click on the card opens the picture
+  island is and keeps `Space(9.5)` free past its name (`chatCardRemoveRoom`): the × and `Space(2)` between it and the name. A click on the card opens the picture
   screen, on the attached pictures where it is one, with the box as it was on leaving. In the conversation an
   attached image is the picture itself, as an answer's (below), `Space(28)` high, and any other file the same low
   card; the person's at the column's right over the text.

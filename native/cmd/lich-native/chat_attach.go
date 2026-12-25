@@ -42,8 +42,8 @@ var (
 	chatCardPad         = ui.Space(3)
 	chatCardRemoveInset = ui.Space(1.5)
 	// chatCardRemoveRoom is the free end of a card in the box, where its ×
-	// stands: the SizeIconXS button and its inset.
-	chatCardRemoveRoom = ui.Space(6) + ui.Space(1.5)
+	// stands: the gap from the name, the SizeIconXS button and its inset.
+	chatCardRemoveRoom = ui.Space(2) + ui.Space(6) + ui.Space(1.5)
 	// chatCardBadgePadX and chatCardBadgePadY are the room a type keeps in its
 	// pill over a file's picture.
 	chatCardBadgePadX = ui.Space(1.5)
