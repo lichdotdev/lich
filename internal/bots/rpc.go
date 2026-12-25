@@ -653,7 +653,7 @@ func (s *Service) DeleteChannel(_ context.Context, o api.ChannelIDOptions) (api.
 func (s *Service) Messages(_ context.Context, o api.ChannelMessagesOptions) ([]api.ChannelMessage, error) {
 	limit := o.Limit
 	if limit <= 0 {
-		limit = 100
+		limit = api.ChannelPage
 	}
 	return s.store.Messages(o.ID, o.Before, limit)
 }

@@ -603,9 +603,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   images alone read back from Claude Code or replayed by an ACP agent shows no message at all. So going back to a
   message of a Claude Code chat opened again hands its text back without its images, with nothing said, and one of
   images alone, a turn all the same (`skipTurn`), can be gone back past but not to. Crush has no chat.
-- **A channel's thread shows its newest 100 messages** (`native/cmd/lich-native/channels_screen.go`): scrolling up
-  reads nothing older. Only a click on a reply's quote does, page by page back to the original, and what it loaded
-  goes when the window reconnects.
+- **A channel reads back a page at a time** (`native/cmd/lich-native/channel_older.go`): the window holds the
+  newest 100 messages and reads older pages as the thread is scrolled up, so ↑ and Ctrl+R in the composer and a
+  message's "copy up to here" reach only what has been read. A first read that fails is asked again when the
+  channel is opened or a message arrives in it, an older page once the thread is scrolled away and back.
 - **A file attached in a channel is a copy, and reaches a member as a chat prompt's attachment only where its seat
   is drawn as a chat** (`internal/bots/channels.go`, `internal/drop`, `internal/relay/deliver.go`): the window uploads
   every file, pasted, dropped or picked, to the channel's own folder in the dropped files' directory (`channel-<id>`), so a file over 32 MB

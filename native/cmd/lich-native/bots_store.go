@@ -302,6 +302,12 @@ type channelsStore struct {
 	threads map[string][]api.ChannelMessage
 	// lost are the quoted messages no page of their thread holds any more.
 	lost map[int64]bool
+	// heard is what arrived in a thread while its first read ran, failed the
+	// threads whose first read failed, true once asked again, and paging each
+	// thread's reading back.
+	heard  map[string][]api.ChannelMessage
+	failed map[string]bool
+	paging map[string]*channelPaging
 }
 
 func (s *channelsStore) set(server string, list []api.Channel) {
@@ -409,16 +415,13 @@ func (s *channelsStore) setThread(id string, msgs []api.ChannelMessage) {
 	if s.threads == nil {
 		s.threads = map[string][]api.ChannelMessage{}
 	}
-	s.threads[id] = msgs
-}
-
-// prepend puts older, the pages before the thread read so far, over it.
-func (s *channelsStore) prepend(id string, older []api.ChannelMessage) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if t, ok := s.threads[id]; ok && len(older) > 0 && len(t) > 0 && older[len(older)-1].ID < t[0].ID {
-		s.threads[id] = append(older, t...)
+	for _, m := range s.heard[id] {
+		if len(msgs) == 0 || m.ID > msgs[len(msgs)-1].ID {
+			msgs = append(msgs, m)
+		}
 	}
+	delete(s.heard, id)
+	s.threads[id] = msgs
 }
 
 func (s *channelsStore) lose(msg int64) {
@@ -459,6 +462,10 @@ func (s *channelsStore) add(m api.ChannelMessage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	t, ok := s.threads[m.ChannelID]
+	if h, reading := s.heard[m.ChannelID]; reading && !ok {
+		s.heard[m.ChannelID] = append(h, m)
+	}
+	s.retryLocked(m.ChannelID)
 	if !ok || slices.ContainsFunc(t, func(old api.ChannelMessage) bool { return old.ID == m.ID }) {
 		return
 	}
