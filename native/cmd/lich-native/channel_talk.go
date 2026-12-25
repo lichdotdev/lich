@@ -214,7 +214,7 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 			if m.Kind != api.MessageHandoff {
 				return D{}
 			}
-			return layout.Inset{Top: bubbleGroupGap}.Layout(gtx, func(gtx C) D { return u.handedLine(gtx, th, c, m) })
+			return u.handedLine(gtx, th, c, m)
 		}),
 	)
 }
@@ -430,14 +430,20 @@ func (d messageDetails) layout(gtx C, th *ui.Theme, cp *chatCopy, text string, b
 }
 
 // handedLine says who took the task in the balloon over it: the member's face,
-// its name and when.
+// its name and when. Nothing for a bot with no name left to say.
 func (u *window) handedLine(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMessage) D {
 	sv := u.model.authorView(m.To)
 	name := sv.Label
+	if bot, ok := u.model.bots.of(m.To); ok && name == "" {
+		name = bot.Label
+	}
 	for _, member := range c.Members {
 		if member.SessionID == m.To {
 			name = member.Label
 		}
+	}
+	if name == "" {
+		return D{}
 	}
 	// The sentence is cut where the name goes, so the face stands before it in
 	// every language's word order.
@@ -452,12 +458,14 @@ func (u *window) handedLine(gtx C, th *ui.Theme, c api.Channel, m api.ChannelMes
 	row = append(row,
 		layout.Rigid(func(gtx C) D { return stillFace(gtx, th, sv, mentionFaceSize) }),
 		ui.Gap(1.5),
-		layout.Rigid(th.Text(ui.TextXS, cmp.Or(name, m.To)).Weight(font.Medium).Layout),
+		layout.Rigid(th.Text(ui.TextXS, name).Weight(font.Medium).Layout),
 		ui.Gap(1.5),
 	)
 	words(after)
 	row = append(row, layout.Rigid(th.Text(ui.TextXS, time.Unix(m.At, 0).Format(chatClock)).In(th.Dim()).Layout))
-	return layout.Flex{Alignment: layout.Middle, Spacing: layout.SpaceSides}.Layout(gtx, row...)
+	return layout.Inset{Top: bubbleGroupGap}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle, Spacing: layout.SpaceSides}.Layout(gtx, row...)
+	})
 }
 
 // stillFace is a member's look standing still in a box side wide, or its

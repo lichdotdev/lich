@@ -2670,7 +2670,8 @@ shows whole.
 
 **Time** is one centred `TextXS` `Dim` line when the thread starts and after a quiet of 15 minutes or more
 (`channelPause`): "Today, 11:02", then the time alone while the day is the same. A handoff is its sender's balloon,
-with a centred line under it, "Handed to", the member's face at 18, its name and the time; the line ends the group.
+with a centred line under it, "Handed to", the member's face at 18, its name and the time; the line ends the group. A task handed to a bot since deleted has no
+name left and draws no line.
 
 **A balloon's details** are its author's role, its time, "worked *3m* ›" when it ends a turn (`workedOn`; a click
 opens the seat) and the copy button, in a popover-toned strip with the float edge beside the balloon (at its left

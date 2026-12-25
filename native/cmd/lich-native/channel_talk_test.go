@@ -210,3 +210,21 @@ func TestAWorkingMemberGoesOnItsGroup(t *testing.T) {
 	}
 	writeShot(t, r, "channel-talk-live.png")
 }
+
+// A task handed to a bot since deleted has no name to say: no line, never its
+// session id. A bot that is only closed and out of the channel keeps its own.
+func TestAHandoffToAGoneBotDrawsNoLine(t *testing.T) {
+	const gone = "c3478e2fb7c3cbda94bd8b9a70754ef9"
+	task := bubblePost(1, "atlas", "Atlas", "Make the banner.", bubbleAt(11, 3))
+	task.Kind, task.To = api.MessageHandoff, gone
+	u, r := bubbleFrames(t, task)
+	r.settle(t)
+	if r.shows(gone) || r.shows("Handed to") {
+		t.Errorf("a line names a bot that is gone:\n%s", r.drawn())
+	}
+	u.model.bots.set("", []api.Bot{{SessionID: gone, ProjectID: "p", Label: "Nova", Look: "king"}})
+	r.settle(t)
+	if !r.showsAll("Handed to", "Nova") {
+		t.Errorf("a closed bot's task lacks its name:\n%s", r.drawn())
+	}
+}
