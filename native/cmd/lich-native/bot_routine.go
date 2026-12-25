@@ -548,7 +548,7 @@ func (t *botTab) routineRow(gtx C, th *ui.Theme, id string, bot api.Bot, r api.R
 	next := routineStands(bot, r, now)
 	glyph, name, when := th.MutedForeground, th.Foreground, th.MutedForeground
 	if r.Off {
-		glyph, name, when = th.Faint(), th.Dim(), th.Faint()
+		glyph, name, when = th.Faint(), th.Dim(), th.Dim()
 	}
 	return th.NavRow(gtx, t.row(r.ID), false, routineRowHeight, botRowPad, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

@@ -32,6 +32,9 @@ type Root struct {
 	// menus is how many menus and dropdown panels this frame has laid out open,
 	// lastMenus how many the frame before did.
 	menus, lastMenus int
+	// Theme draws the keyboard's focus ring; with none, nothing is ringed.
+	Theme *Theme
+	focus focusState
 }
 
 // Popups are where this frame's menus, dropdown panels and tooltips landed,
@@ -56,8 +59,12 @@ func (r *Root) Layout(gtx C, w layout.Widget) D {
 		}
 		if e, ok := ev.(pointer.Event); ok {
 			r.pointer = e.Position
+			if e.Kind == pointer.Press {
+				r.focus.keyboard = false
+			}
 		}
 	}
+	gtx = r.focus.provide(gtx, r.Theme)
 	defer clip.Rect{Max: r.window}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, r)
 	dims := w(gtx)

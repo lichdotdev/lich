@@ -39,3 +39,69 @@ func TestToggleGroupKeepsTheSizeItWasAskedFor(t *testing.T) {
 		}
 	}
 }
+
+// native/DESIGN.md: text reads at 4.5:1 on the surface it stands on, and Dim
+// is the quietest tone text takes.
+func TestDimReadsOnEverySurfaceOfOurThemes(t *testing.T) {
+	for name, p := range map[string]Palette{"dark": Dark, "light": Light} {
+		th := &Theme{Palette: p}
+		for surface, c := range map[string]color.NRGBA{
+			"island": p.Sidebar, "canvas": p.Canvas, "card": p.Card, "dialog": p.Popover, "active row": p.Accent, "well": p.Background,
+		} {
+			dim := th.On(c).Dim()
+			if got := Contrast(dim, c); got < wantTextContrast {
+				t.Errorf("%s: Dim on the %s reads at %.2f:1", name, surface, got)
+			}
+		}
+	}
+}
+
+// The tones the approved drawings use, on the island.
+func TestDimIsTheDrawnGrayOnTheIsland(t *testing.T) {
+	for _, tc := range []struct {
+		p    Palette
+		want uint8
+	}{{Dark, 0x8a}, {Light, 0x6b}} {
+		th := &Theme{Palette: tc.p, Surface: tc.p.Sidebar}
+		if got := th.Dim(); got.R < tc.want-1 || got.R > tc.want+1 {
+			t.Errorf("Dim = %v, want %#x", got, tc.want)
+		}
+	}
+}
+
+// A published theme keeps its own tokens: Dim stops at a MutedForeground that
+// itself reads under 4.5:1.
+func TestDimStopsAtAPublishedThemesMutedText(t *testing.T) {
+	th := &Theme{Palette: Light}
+	th.MutedForeground = color.NRGBA{R: 0x9c, G: 0xa0, B: 0xb0, A: 255}
+	th.Surface = th.Sidebar
+	if got := th.Dim(); got != th.MutedForeground {
+		t.Errorf("Dim = %v, want the theme's muted %v", got, th.MutedForeground)
+	}
+}
+
+func TestKeyCapsRead(t *testing.T) {
+	for name, p := range map[string]Palette{"dark": Dark, "light": Light} {
+		th := &Theme{Palette: p, Surface: p.Popover}
+		if got := Contrast(th.MutedForeground, th.Lifted()); got < wantTextContrast {
+			t.Errorf("%s: a key cap reads at %.2f:1", name, got)
+		}
+		for _, v := range []Variant{VariantOutline, VariantSecondary, VariantGhost, VariantPrimary, VariantRaised} {
+			b := th.Button(new(Clickable), "Save")
+			b.Variant = v
+			col := b.colors(false)
+			bg := col.bg
+			if bg.A == 0 {
+				bg = th.Surface
+			}
+			k := b.keyCap("Ctrl+S", col.fg)
+			face := Over(bg, Alpha(k.Wash, keyCapInkFill))
+			if k.Wash.A == 0 {
+				continue
+			}
+			if got := Contrast(Over(face, k.Ink), face); got < wantTextContrast {
+				t.Errorf("%s variant %d: the keys read at %.2f:1", name, v, got)
+			}
+		}
+	}
+}

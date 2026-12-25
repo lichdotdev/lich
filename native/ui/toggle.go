@@ -93,20 +93,13 @@ func (t ToggleStyle) Layout(gtx C) D {
 	if t.Disabled {
 		return t.theme.toggleItem(gtx, spec)
 	}
-	// The ring is drawn outside the clickable: its pointer area clips what
-	// it draws to the toggle's own box.
-	macro := op.Record(gtx.Ops)
 	dims := t.Pressed.Layout(gtx, func(gtx C) D {
 		spec.pressed = t.Pressed.Value
 		spec.hovered = t.Pressed.Hovered()
-		spec.focused = t.Pressed.Focused(gtx)
 		return t.theme.toggleItem(gtx, spec)
 	})
-	toggle := macro.Stop()
-	if t.Pressed.Focused(gtx) {
-		toggleStroke(gtx, dims.Size, gtx.Dp(toggleRingWidth), gtx.Dp(RadiusMD), t.theme.Over(Alpha(t.theme.Ring, toggleRingOpacity)))
-	}
-	toggle.Add(gtx.Ops)
+	t.Pressed.ring.radius, t.Pressed.ring.ground = RadiusMD, t.theme.Surface
+	t.Pressed.ring.draw(gtx, t.Pressed.Focused(gtx), false, dims.Size)
 	return dims
 }
 
@@ -124,7 +117,7 @@ type toggleSpec struct {
 	textSize unit.Sp
 	iconSize unit.Dp
 
-	pressed, hovered, focused, disabled bool
+	pressed, hovered, disabled bool
 }
 
 type toggleColorSet struct{ bg, fg, border color.NRGBA }
@@ -146,9 +139,6 @@ func (th *Theme) toggleColorsOf(s toggleSpec) toggleColorSet {
 			under = c.bg
 		}
 		c.border = th.On(under).Over(p.Input)
-		if s.focused {
-			c.border = p.Ring
-		}
 	}
 	if s.disabled {
 		c = toggleColorSet{th.fade(c.bg), th.fade(c.fg), th.fade(c.border)}

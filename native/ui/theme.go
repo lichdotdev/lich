@@ -259,17 +259,18 @@ const (
 	// textContrast is the WCAG 2.1 AA ratio for body text (SC 1.4.3).
 	textContrast = 4.5
 
-	softMix    = 0.43 // Foreground toward MutedForeground
-	dimMix     = 0.35 // MutedForeground toward Sidebar
-	faintMix   = 0.52 // MutedForeground toward Sidebar
-	raisedFill = 0.03 // Foreground over the surface
-	liftedFill = 0.08 // Foreground over the surface
-	strongFill = 0.2  // Foreground over the surface
+	softMix    = 0.43  // Foreground toward MutedForeground
+	dimMix     = 0.155 // MutedForeground toward Sidebar
+	faintMix   = 0.52  // MutedForeground toward Sidebar
+	raisedFill = 0.03  // Foreground over the surface
+	liftedFill = 0.08  // Foreground over the surface
+	strongFill = 0.2   // Foreground over the surface
 
 	strongFloor = 0.12 // still apart from liftedFill
 	strongStep  = 0.01
 
 	inkStep = 0.05
+	dimStep = 0.01
 )
 
 // Soft is the text of a row at rest, between Foreground and MutedForeground,
@@ -282,10 +283,20 @@ func (th *Theme) Soft() color.NRGBA {
 	return soft
 }
 
-// Dim is a group label, a meta fact, a placeholder.
-func (th *Theme) Dim() color.NRGBA { return MixOKLab(th.MutedForeground, th.Sidebar, dimMix) }
+// Dim is the quietest text: a group label, a meta fact, a count, a time. It
+// reads at textContrast on th.Surface, or is MutedForeground where a theme's
+// own tone does not.
+func (th *Theme) Dim() color.NRGBA {
+	for mix := dimMix; mix > 0; mix -= dimStep {
+		dim := MixOKLab(th.MutedForeground, th.Sidebar, mix)
+		if Contrast(dim, th.Surface) >= textContrast {
+			return dim
+		}
+	}
+	return th.MutedForeground
+}
 
-// Faint is the quietest text: a count beside a label, a time.
+// Faint is for what is not read: decoration, a disabled control.
 func (th *Theme) Faint() color.NRGBA { return MixOKLab(th.MutedForeground, th.Sidebar, faintMix) }
 
 // Raised is the fill one step above th.Surface: a composer, a tray, a card.
@@ -377,9 +388,14 @@ func (th *Theme) Link() color.NRGBA { return th.readable(th.ToneNote, Over(th.Si
 
 // readable is c deepened toward Foreground until it reads on ground.
 func (th *Theme) readable(c, ground color.NRGBA) color.NRGBA {
+	return th.reaching(c, ground, textContrast)
+}
+
+// reaching is c deepened toward Foreground until it stands ratio:1 from ground.
+func (th *Theme) reaching(c, ground color.NRGBA, ratio float64) color.NRGBA {
 	ink := c
 	// half a step past 1, which the additions fall short of or overshoot
-	for mix := inkStep; Contrast(ink, ground) < textContrast && mix <= 1+inkStep/2; mix += inkStep {
+	for mix := inkStep; Contrast(ink, ground) < ratio && mix <= 1+inkStep/2; mix += inkStep {
 		ink = MixOKLab(c, th.Foreground, mix)
 	}
 	return ink

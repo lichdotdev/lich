@@ -286,7 +286,7 @@ func (s *settingsScreen) providerListRow(gtx C, th *ui.Theme, values scopedValue
 				ui.Gap(2),
 				layout.Rigid(th.Switch(&st.toggle).Layout),
 				layout.Rigid(layout.Spacer{Width: providerChevronGap}.Layout),
-				layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Faint()) }),
+				layout.Rigid(func(gtx C) D { return icProviderOpen.Layout(gtx, providerChevron, th.Dim()) }),
 			)
 			return layout.Inset{Left: providerRowPadX, Right: providerRowPadX, Top: providerRowFit, Bottom: providerRowFit}.Layout(gtx,
 				func(gtx C) D {

@@ -101,7 +101,7 @@ func pullsHeading(gtx C, th *ui.Theme, label string, count int, top unit.Dp) D {
 		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 			layout.Rigid(heading.Layout),
 			ui.Gap(1.5),
-			layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(count)).Mono().In(th.Faint()).Layout),
+			layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(count)).Mono().In(th.Dim()).Layout),
 		)
 	})
 }

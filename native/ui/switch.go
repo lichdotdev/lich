@@ -141,7 +141,7 @@ func (s SwitchStyle) draw(gtx C) D {
 	// interpolates in oklab with premultiplied alpha, then the browser
 	// composites the result onto the page.
 	track := th.Over(MixOKLab(Alpha(p.Input, toggleSwitchOffFill), p.Primary, float64(pos)))
-	knob := p.Foreground
+	knob := p.MutedForeground
 	if checked {
 		knob = p.PrimaryForeground
 	}

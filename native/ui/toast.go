@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -99,16 +100,36 @@ type toastEntry struct {
 	// removedAt is when it was dismissed; it stays on the stack for its
 	// exit until toastUnmountDelay later.
 	removedAt time.Time
-	view      toastView
+	// unnamed is one shown with no ID of its own.
+	unnamed bool
+	view    toastView
 }
 
 func (e *toastEntry) removed() bool { return !e.removedAt.IsZero() }
 
+// duration is the caller's; with none, an error stays until it is closed and
+// the rest keep sonner's lifetime.
 func (e *toastEntry) duration() time.Duration {
-	if e.Duration == 0 {
-		return toastLifetime
+	switch {
+	case e.Duration != 0:
+		return e.Duration
+	case e.Variant == ToastError:
+		return ToastForever
 	}
-	return e.Duration
+	return toastLifetime
+}
+
+// closable is an error with a ×: one none of whose buttons only dismisses it.
+func closable(t Toast) bool {
+	if t.Variant != ToastError {
+		return false
+	}
+	for _, b := range []*ToastButton{t.Action, t.Cancel, t.Secondary} {
+		if b != nil && b.OnClick == nil {
+			return false
+		}
+	}
+	return true
 }
 
 // startTimer runs the full duration from now, or holds it while paused.
@@ -138,6 +159,11 @@ type toastStack struct {
 // show puts t at the front, or over the live toast with its ID, where it
 // keeps its place and restarts its timer. It returns the toast's ID.
 func (s *toastStack) show(t Toast, now time.Time) string {
+	unnamed := t.ID == ""
+	// the same failure again updates the toast that is up
+	if unnamed && t.Variant == ToastError {
+		t.ID = s.failure(t.Title)
+	}
 	if t.ID == "" {
 		s.seq++
 		t.ID = "toast-" + strconv.Itoa(s.seq)
@@ -147,10 +173,20 @@ func (s *toastStack) show(t Toast, now time.Time) string {
 		e.startTimer(now, s.paused)
 		return t.ID
 	}
-	e := &toastEntry{Toast: t}
+	e := &toastEntry{Toast: t, unnamed: unnamed}
 	e.startTimer(now, s.paused)
 	s.entries = append([]*toastEntry{e}, s.entries...)
 	return t.ID
+}
+
+// failure is the ID of the live unnamed error titled title, "" for none.
+func (s *toastStack) failure(title string) string {
+	for _, e := range s.entries {
+		if e.unnamed && e.Variant == ToastError && e.Title == title && !e.removed() {
+			return e.ID
+		}
+	}
+	return ""
 }
 
 // live is the toast with id that is not on its way out, or nil.
@@ -220,8 +256,8 @@ func (s *toastStack) advance(now time.Time) time.Time {
 	return wake
 }
 
-// visible is sonner's isVisible: only the front visibleToasts are drawn,
-// counting the ones on their way out.
+// visible is sonner's isVisible: a pile at rest draws only the front
+// visibleToasts, counting the ones on their way out.
 func visible(index int) bool { return index < toastVisibleAmount }
 
 // Toaster is sonner's Toaster: the stack of toasts the window shows. Show
@@ -281,6 +317,21 @@ func (t *Toaster) Dismiss(id string) {
 	t.stack.dismiss(id, time.Now())
 	t.mu.Unlock()
 	t.invalidate()
+}
+
+// DismissPrefix sends out every toast whose ID begins with prefix.
+func (t *Toaster) DismissPrefix(prefix string) {
+	t.mu.Lock()
+	gone := false
+	for _, e := range t.stack.entries {
+		if !e.removed() && strings.HasPrefix(e.ID, prefix) {
+			e.removedAt, gone = time.Now(), true
+		}
+	}
+	t.mu.Unlock()
+	if gone {
+		t.invalidate()
+	}
 }
 
 // Live reports whether the toast with id is up and not yet dismissed.

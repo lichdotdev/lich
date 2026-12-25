@@ -92,7 +92,7 @@ func (u *window) layoutChannelDialog(gtx C, th *ui.Theme) {
 		go func() {
 			c, err := u.client.For(d.projectID).SaveChannel(u.ctx, opts)
 			if err != nil {
-				u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+				u.showToast(ui.Toast{ID: "bots.failed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 				return
 			}
 			u.openChannel(c.ID)

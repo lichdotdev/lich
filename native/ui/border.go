@@ -45,8 +45,12 @@ func (th *Theme) IslandEdge(gtx C, size image.Point, ground color.NRGBA) {
 func IslandBorder(gtx C, size image.Point, r int, c color.NRGBA) {
 	w := float32(gtx.Dp(1))
 	h := w / 2
-	x0, y0, x1, y1 := h, h, float32(size.X)-h, float32(size.Y)-h
-	fr := float32(r)
+	strokeRound(gtx, h, h, float32(size.X)-h, float32(size.Y)-h, float32(r), w, c)
+}
+
+// strokeRound strokes a line w wide along the rectangle from x0,y0 to x1,y1,
+// its corners of radius fr, off the pixel grid where it has to be.
+func strokeRound(gtx C, x0, y0, x1, y1, fr, w float32, c color.NRGBA) {
 	q := float32(bezierQuarter)
 	var p clip.Path
 	p.Begin(gtx.Ops)

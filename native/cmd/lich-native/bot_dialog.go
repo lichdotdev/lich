@@ -195,7 +195,7 @@ func (u *window) createBot(name, role, kind, look string) {
 				return
 			}
 		} else if err := makeBot(id); err != nil {
-			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+			u.showToast(ui.Toast{ID: "bots.failed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 			return
 		} else {
 			u.model.setActive(u.ctx, id)

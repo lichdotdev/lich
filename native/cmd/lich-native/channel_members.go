@@ -77,7 +77,7 @@ func (u *window) reorderMembers(c api.Channel, ids []string) {
 				delete(s.reordered, c.ID)
 			}
 			s.reorderMu.Unlock()
-			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+			u.showToast(ui.Toast{ID: "bots.failed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 		}
 	}()
 }
@@ -208,7 +208,7 @@ func (u *window) toggleMember(c api.Channel, id string, b *ui.Bool) {
 	}
 	go func() {
 		if _, err := u.client.For(c.ID).EditChannelMembers(u.ctx, opts); err != nil {
-			u.showToast(ui.Toast{Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
+			u.showToast(ui.Toast{ID: "bots.failed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("bots.failed"), Description: backend.ErrorText(err)})
 		}
 	}()
 }

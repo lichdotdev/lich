@@ -175,12 +175,12 @@ func (p *reviewPanel) endMerge(commit bool) {
 		defer p.written(path)
 		if !commit {
 			if err := p.client.For(path).GitMergeAbort(context.Background(), path); err != nil {
-				p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("git.merge.abortFailed"), Description: backend.ErrorText(err)})
+				p.notify(ui.Toast{ID: "git.merge.abortFailed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("git.merge.abortFailed"), Description: backend.ErrorText(err)})
 			}
 			return
 		}
 		if err := p.client.For(path).GitMergeCommit(context.Background(), path); err != nil {
-			p.notify(ui.Toast{Variant: ui.ToastError, Title: i18n.T("git.merge.commitFailed"), Description: backend.ErrorText(err)})
+			p.notify(ui.Toast{ID: "git.merge.commitFailed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("git.merge.commitFailed"), Description: backend.ErrorText(err)})
 			return
 		}
 		branch := git.Branch

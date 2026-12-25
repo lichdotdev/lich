@@ -79,7 +79,7 @@ func (ts *terminals) submitter(id string) func(api.RequestOptions, func(error)) 
 		go func() {
 			err := ts.client.For(req.SessionID).Request(context.Background(), req)
 			if err != nil {
-				ts.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("diff.commentBatch.sendFailed"), Description: backend.ErrorText(err)})
+				ts.toaster.Show(ui.Toast{ID: "diff.commentBatch.sendFailed:" + backend.ErrorText(err), Variant: ui.ToastError, Title: i18n.T("diff.commentBatch.sendFailed"), Description: backend.ErrorText(err)})
 			}
 			done(err)
 			ts.invalidate()
