@@ -40,7 +40,9 @@ var (
 	// heights of its rows.
 	settingsNameW    = ui.Space(30)
 	settingsListRowH = ui.Space(9)
-	settingsCardRowH = ui.Space(12)
+	// A skill's, server's or plugin's switches.
+	settingsSwitchRowH = ui.Space(8)
+	settingsCardRowH   = ui.Space(12)
 
 	groupAboveFirst = ui.Space(2) // under the header
 	groupAbove      = ui.Space(6)
@@ -102,6 +104,41 @@ type settingRow struct {
 // control is drawn with the theme it is given, faded for the dimmed states.
 func (r settingRow) layout(gtx C, th *ui.Theme, first bool, control func(gtx C, th *ui.Theme) D) D {
 	return r.frame(gtx, th, first, func(gtx C, th *ui.Theme) D { return r.content(gtx, th, control) })
+}
+
+// layoutList is a list's row: the lead and title in the list's column, the
+// scope note after it and the control at the end, under them when the row is
+// too narrow for both.
+func (r settingRow) layoutList(gtx C, th *ui.Theme, first bool, control func(gtx C, th *ui.Theme) D) D {
+	return r.frame(gtx, th, first, func(gtx C, th *ui.Theme) D {
+		return layout.Inset{Left: rowPadX, Right: rowPadX, Top: rowPadY, Bottom: rowPadY}.Layout(gtx, func(gtx C) D {
+			loose := gtx
+			loose.Constraints.Min = image.Point{}
+			drawn := record(loose, func(gtx C) D { return control(gtx, th) })
+			name := func(gtx C) D {
+				gtx.Constraints.Min.Y = gtx.Dp(settingsControlH)
+				children := []layout.FlexChild{
+					layout.Rigid(r.lead), ui.Gap(2), layout.Rigid(listName(th, r.title)), ui.Gap(2),
+				}
+				if note := r.note(th); note != nil {
+					children = append(children, layout.Rigid(note))
+				}
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+			}
+			natural := loose.Disabled()
+			natural.Constraints.Max.X = unbounded
+			room := gtx.Constraints.Max.X - drawn.size.X - gtx.Dp(rowGap)
+			if room < gtx.Dp(rowTextMinW+settingsNameW) || record(natural, name).size.X > room {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(name),
+					layout.Rigid(layout.Spacer{Height: rowUnderGap}.Layout), layout.Rigid(drawn.layout))
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, name),
+				layout.Rigid(layout.Spacer{Width: rowGap}.Layout),
+				layout.Rigid(drawn.layout),
+			)
+		})
+	})
 }
 
 // layoutBlock is SettingBlock: the title and description over the control

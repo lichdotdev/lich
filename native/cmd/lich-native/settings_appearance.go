@@ -352,7 +352,7 @@ func (s *settingsScreen) chatVerbsControl(gtx C, th *ui.Theme) D {
 		return field(gtx)
 	}
 	reset := th.Button(&s.look.verbsReset, i18n.T("settings.chatVerbsSetting.reset"))
-	reset.Variant, reset.Size = ui.VariantOutline, ui.SizeSM
+	reset.Variant, reset.Size = ui.VariantSecondary, ui.SizeSM
 	return layout.Flex{Axis: layout.Vertical, Alignment: layout.Start}.Layout(gtx,
 		layout.Rigid(field),
 		ui.VGap(2),

@@ -8,6 +8,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/input"
+	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -156,5 +157,76 @@ func TestAPlansLinesAre24AndItsNameIsOnTheTitlesLine(t *testing.T) {
 	withPlan := drawn(func(gtx C) D { return settingRow{title: "Plan usage", aside: "Max"}.text(gtx, th) }, 700).Y
 	if withPlan != title {
 		t.Errorf("the plan's name makes the title %d tall, alone it is %d", withPlan, title)
+	}
+}
+
+const (
+	drawnSwitchRowH = 32
+	drawnToolRowH   = 52
+)
+
+// A sandbox row is a list's: what a project overrides stands beside the name,
+// from the list's column, on the name's line.
+func TestASandboxRowsNoteStandsAfterTheNameColumn(t *testing.T) {
+	s, r := sandboxFrames(t)
+	s.values = scopedValues{sandboxKey(claudeKind): {"pg": rungEverywhere}}
+	r.settle(t)
+	name, note := r.glyph(t, "Claude Code"), r.glyph(t, i18n.T("settings.settingsRow.overriddenIn"))
+	// The note's own glyph and gap stand before its words.
+	if lead := note.X - name.X; lead < drawnNameW || note.Y > name.Y+4 || note.Y < name.Y-4 {
+		t.Errorf("note at %v, name at %v: not after the %d column on its line", note, name, drawnNameW)
+	}
+}
+
+func TestASkillsSwitchRowsAre32(t *testing.T) {
+	th := shapingTheme()
+	th.Surface = ui.Dark.Canvas
+	for name, row := range map[string]func(C) D{
+		"cannot": func(gtx C) D {
+			return libraryCannotRow(gtx, th, backend.LibraryProvider{ID: claudeKind, Name: "Claude Code"}, "why")
+		},
+		"heading": func(gtx C) D {
+			return libraryProviderHeading(gtx, th, backend.LibraryProvider{ID: claudeKind, Name: "Claude Code"})
+		},
+	} {
+		if got := drawn(row, 700).Y; got != drawnSwitchRowH {
+			t.Errorf("%s row %d tall, want %d", name, got, drawnSwitchRowH)
+		}
+	}
+}
+
+func TestAWorktreeRowIsAListsRow(t *testing.T) {
+	empty := func(C) D { return D{} }
+	got := drawn(func(gtx C) D { return worktreeColumns(gtx, empty, empty, empty, empty) }, 700).Y
+	if got != drawnListRowH {
+		t.Errorf("worktree row %d tall, want %d", got, drawnListRowH)
+	}
+}
+
+// The detail line is left out: the tile is then what sets the height, whatever
+// the font.
+func TestAToolRowIs52(t *testing.T) {
+	th := shapingTheme()
+	th.Surface = ui.Dark.Canvas
+	s := &settingsScreen{root: new(ui.Root)}
+	st := vcsToolState{known: true, ready: true, version: "2.52.0"}
+	got := drawn(func(gtx C) D { return s.vcsToolLine(gtx, th, vcsGit, st) }, 700).Y
+	if got != drawnToolRowH {
+		t.Errorf("tool row %d tall, want %d", got, drawnToolRowH)
+	}
+}
+
+func TestAListRowPutsItsControlUnderANoteThatWouldBeCut(t *testing.T) {
+	th := shapingTheme()
+	th.Surface = ui.Dark.Canvas
+	control := func(C, *ui.Theme) D { return D{Size: image.Pt(300, 28)} }
+	row := func(project string) layout.Widget {
+		return func(gtx C) D {
+			r := settingRow{title: "Claude Code", lead: func(C) D { return D{} }, kind: rowOverridden, overriddenIn: []string{project}}
+			return r.layoutList(gtx, th, true, control)
+		}
+	}
+	if short, long := drawn(row("pg"), 700).Y, drawn(row("a-long-project-name-that-needs-room"), 700).Y; long <= short {
+		t.Errorf("rows are %d and %d tall: the control stayed beside a note with no room", short, long)
 	}
 }

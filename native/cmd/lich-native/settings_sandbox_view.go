@@ -15,8 +15,6 @@ import (
 var (
 	icSandboxOn  = icons.Lucide("shield-check")
 	icSandboxOff = icons.Lucide("shield-off")
-	// proseCh is max-w-prose, a ch taken as 0.6em as settingsDescCh is.
-	proseCh = 65
 )
 
 // sandboxLadder is SandboxSettings above the grants: the machine's answer,
@@ -70,7 +68,7 @@ func (s *settingsScreen) rungRow(gtx C, th *ui.Theme, m sandboxMachine, p launch
 	for i, rung := range sandboxRungs {
 		items[i] = ui.ToggleItem{Value: rung, Text: rungLabel(rung)}
 	}
-	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D {
+	return r.layoutList(gtx, th, first, func(gtx C, th *ui.Theme) D {
 		g := th.ToggleGroup(enum, items...)
 		return g.Layout(gtx)
 	})
@@ -144,11 +142,11 @@ func sandboxStatus(gtx C, th *ui.Theme, backend string) D {
 	)
 }
 
-// proseLine is the pane's text-xs muted max-w-prose paragraph.
+// proseLine is the pane's muted paragraph, as wide as a block's description.
 func proseLine(th *ui.Theme, text string) layout.Widget {
 	return func(gtx C) D {
 		return layout.Inset{Left: rowPadX, Right: rowPadX}.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Sp(ui.TextXS)*proseCh*6/10)
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(blockDescMaxW))
 			return th.Text(ui.TextXS, text).Muted().Leading(16).Wrapped().Layout(gtx)
 		})
 	}

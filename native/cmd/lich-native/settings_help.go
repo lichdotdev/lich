@@ -80,7 +80,7 @@ func (s *settingsScreen) helpRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 		r.detail = logPath(d)
 		return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D {
 			b := th.Button(&h.reveal, i18n.T("settings.helpSettings.openLogFolder"))
-			b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantOutline, d == nil || d.LogPath == ""
+			b.Size, b.Variant, b.Disabled = ui.SizeSM, ui.VariantSecondary, d == nil || d.LogPath == ""
 			return b.Layout(gtx)
 		}), true
 	case helpAboutKey:

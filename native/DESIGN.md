@@ -2106,7 +2106,7 @@ pointer again, every frame, and the cursor flickers with no click landing.
 - **Interface** then holds Zoom, the interface font and Chat width, a segmented control of Comfortable (the chat's
   960px column), Wide (1280px) and Full (the pane less its edges), which the chat's messages, its composer and
   its start screen follow (`chatColumnWidth`).
-- **Version Control.** A tool is a row (`settings_vcs_setup.go`): its brand mark on a `Muted` square of 36px
+- **Version Control.** A tool is a row of 52 (`settings_vcs_setup.go`): its brand mark on a `Muted` square of 36px
   at `RadiusMD`, the name in semibold with its version in muted mono, and one detail line: who commits land as,
   or the account the CLI is signed in as, muted; what is left to set up (no account, no name or email) in
   `ToneWait`; a missing tool in `Destructive`. A ready tool ends on a `TonePass` check and a `⋯` (Edit identity,
@@ -2122,7 +2122,11 @@ pointer again, every frame, and the cursor flickers with no click landing.
   ring. Reset is a ghost icon button only while the chord is not the default, and the row's `⋯` holds Record a
   new shortcut and Unassign.
 - **Sandbox.** The machine's answer is a line, not a box: a shield in `TonePass` (a crossed one muted when it
-  cannot confine), the sentence in medium and the backend in muted mono.
+  cannot confine), the sentence in medium and the backend in muted mono. A provider is a list row of 44
+  (`layoutList`): mark, name in its column, the scope line beside it, the segmented control at the end. The
+  control drops under when that line would be cut.
+- **Skills, MCP servers and Plugins.** A row is 36 (`libraryLine`); a provider's switch inside one, its heading
+  and the line saying why it cannot are 32 (`settingsSwitchRowH`). Move in and Move in all are secondary.
 - **Help.** Open log folder stands at its row's right, the log's path as the row's detail; Repository is a link
   with the external glyph, as a provider's Documentation.
 - **Servers** (Workspace group, this computer's Global only) is a list of rows, not cards
@@ -2130,7 +2134,7 @@ pointer again, every frame, and the cursor flickers with no click landing.
   `TextXS` mono, and at the end where the connection stands as the glyph says it: a `TonePass` dot once connected,
   a spinner on its way, "Failed" in `Destructive` with ssh's error in its tooltip, "Outdated" in `ToneWait` with
   what Update would end in its tooltip, nothing while disconnected. The name's tooltip reads the lich version
-  there and when it was last reached, for a server reached once. Add server is an outline `SizeSM` button with a
+  there and when it was last reached, for a server reached once. Add server is a secondary `SizeSM` button with a
   plus at the title's right, disabled with its reason in the tooltip where ssh cannot do it (`serversOff`). The
   row's `⋯` shows under the pointer and while its menu is open, its room kept at rest: Connect (opens Open
   folder on, see Remote servers) while the connection is down or Disconnect while it is held, Edit…, space, then
