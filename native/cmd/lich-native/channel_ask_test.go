@@ -4,7 +4,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/api"
@@ -61,10 +63,12 @@ func (b *chatBackend) called(method string) []string {
 
 func allow() string { return i18n.T("chat.permit.allowOnce") }
 
-// cardClick clicks the box where no control of it is: its head.
+// cardClick clicks the box where no control of it is: the first letter of its
+// head, whose bounds reach down over the controls.
 func cardClick(t *testing.T, r *frameRig, head string) {
 	t.Helper()
-	r.click(t, r.at(t, head))
+	p := r.glyph(t, head)
+	r.click(t, f32.Pt(float32(p.X), float32(p.Y)))
 }
 
 // A chat seat's permission is answered in the channel, in place of the row
@@ -298,6 +302,91 @@ func TestALongPlanKeepsItsAnswersInView(t *testing.T) {
 	for _, label := range []string{i18n.T("chat.proposal.ask"), i18n.T("chat.proposal.change")} {
 		if y := r.at(t, label).Y; y < 0 || int(y) > r.size.Y {
 			t.Errorf("%q is out of the window, at %v", label, y)
+		}
+	}
+}
+
+// The box draws a plan's modes in the window's words and answers, as the chat
+// does, with their ids: the backend denies a plan answered with the words.
+func TestAPlanAnsweredInAChannelSendsItsModesID(t *testing.T) {
+	// head puts the keyboard on the box, as a click on its title does.
+	head := func(t *testing.T, r *frameRig) {
+		cardClick(t, r, i18n.T("chat.proposal.ask"))
+		r.frames(2)
+	}
+	for _, tc := range []struct {
+		name string
+		give func(t *testing.T, r *frameRig)
+		want string
+	}{
+		{"click accept edits", func(t *testing.T, r *frameRig) { r.clickLabel(t, proposalModeLabel("acceptEdits")) }, `"picked":["acceptEdits"]`},
+		{"digit accept edits", func(t *testing.T, r *frameRig) { head(t, r); r.press("1") }, `"picked":["acceptEdits"]`},
+		{"click approve each edit", func(t *testing.T, r *frameRig) { r.clickLabel(t, proposalModeLabel("default")) }, `"picked":["default"]`},
+		{"digit approve each edit", func(t *testing.T, r *frameRig) { head(t, r); r.press("2") }, `"picked":["default"]`},
+		{"keep planning with words", func(t *testing.T, r *frameRig) {
+			head(t, r)
+			r.press("3")
+			r.typed("add a test")
+			r.press(key.NameReturn)
+		}, `"other":"add a test"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u, r, f := seatAskFrames(t, "claude", api.ViewChat)
+			seatAsks(t, u, r, "atlas-seat", backend.ChatItem{ID: "q1", Kind: api.ItemQuestion, Question: &api.ChatQuestion{
+				Proposal:  &api.ChatProposal{Plan: "Ship the banner first"},
+				Questions: []api.ChatAsk{{Options: []api.ChatOffer{{Label: "acceptEdits"}, {Label: "default"}}}},
+			}})
+			tc.give(t, r)
+			wantReply(t, f, `"id":"atlas-seat"`, tc.want)
+		})
+	}
+}
+
+// An option drawn without its recommendation mark is answered with the label
+// the agent gave it.
+func TestARecommendedOptionAnswersWithItsWholeLabel(t *testing.T) {
+	u, r, f := seatAskFrames(t, "claude", api.ViewChat)
+	seatAsks(t, u, r, "atlas-seat", backend.ChatItem{ID: "q1", Kind: api.ItemQuestion, Question: &api.ChatQuestion{Questions: []api.ChatAsk{
+		{Text: "Which fruit?", Options: []api.ChatOffer{{Label: "Pear (Recommended)"}, {Label: "Apple"}}},
+	}}})
+	r.clickLabel(t, "Pear")
+	wantReply(t, f, `"picked":["Pear (Recommended)"]`)
+}
+
+// A digit pressed as one request gives way to the next answers neither,
+// whether the box or one of its buttons had the keys.
+func TestADigitAsTheRequestChangesAnswersNeither(t *testing.T) {
+	for _, next := range []string{"atlas-seat", "forge-seat"} {
+		for _, on := range []string{"the box", "a button"} {
+			t.Run(next+"/"+on, func(t *testing.T) {
+				u, r, f := seatAskFrames(t, "claude", api.ViewChat)
+				first := command("perm-1", "go vet")
+				seatAsks(t, u, r, "atlas-seat", first)
+				cardClick(t, r, runs("Atlas"))
+				r.frames(2)
+				if on == "a button" {
+					r.tab()
+					r.frames(2)
+				}
+				if u.channels.linksOf("c1", "atlas-seat").permit.away {
+					t.Fatal("the box has no keys")
+				}
+				done := *first.Permission
+				done.Chosen = "allow"
+				first.Permission = &done
+				u.model.chat.apply(api.ChatItemUpdate{SessionID: "atlas-seat", Item: first})
+				u.model.chat.apply(api.ChatItemUpdate{SessionID: next, Item: command("perm-2", "rm -rf build")})
+				r.router.Queue(key.Event{Name: "1", State: key.Press})
+				r.frames(3)
+				for range 3 {
+					r.press("1")
+				}
+				// The answer would go on its own goroutine.
+				time.Sleep(100 * time.Millisecond)
+				if got := f.called(api.ChatAnswer.Name); len(got) != 0 {
+					t.Fatalf("answered %v", got)
+				}
+			})
 		}
 	}
 }

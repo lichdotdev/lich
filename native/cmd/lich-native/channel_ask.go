@@ -207,7 +207,8 @@ func (u *window) channelPermit(gtx C, th *ui.Theme, p *chatPane, a channelAsk, h
 // channelQuestion is a question's box in a channel; a plan stands in it,
 // which the chat draws in its conversation.
 func (u *window) channelQuestion(gtx C, th *ui.Theme, p *chatPane, a channelAsk, head chatAskHead, item string) D {
-	it := *a.question
+	// it is drawn; raw answers, a plan's options being its modes' ids.
+	it, raw := *a.question, *a.question
 	if it.Question.Proposal != nil {
 		plan := it
 		head.plan = func(gtx C, th *ui.Theme) D { return u.channelPlan(gtx, th, p, plan) }
@@ -219,7 +220,7 @@ func (u *window) channelQuestion(gtx C, th *ui.Theme, p *chatPane, a channelAsk,
 	held := q.held(gtx)
 	q.away = !held
 	head.keys = func(gtx C) {
-		u.questionActs(gtx, p, a.seat, &it)
+		u.questionActs(gtx, p, a.seat, &raw)
 		// the keys follow the card from one ask to the next
 		if q.moved && held {
 			gtx.Execute(key.FocusCmd{Tag: q.target(it.Question.Questions)})
