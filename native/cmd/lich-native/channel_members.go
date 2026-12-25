@@ -112,12 +112,11 @@ func memberFace(gtx C, th *ui.Theme, look string, sv sessionView, now time.Time,
 }
 
 // mentionMembers is c's members as the @ list offers them, each with its
-// look standing still, as the thread draws it, or a provider's mark while its
-// chat is closed and tells none.
+// look standing still, as the thread draws it, or a provider's mark.
 func (u *window) mentionMembers(c api.Channel) []mentionMember {
 	out := make([]mentionMember, 0, len(c.Members))
 	for _, m := range c.Members {
-		member, _ := u.model.sessionViewOf(m.SessionID)
+		member := u.model.authorView(m.SessionID)
 		member.status, member.paused, member.quietAt, member.idled = "", false, time.Time{}, false
 		face := func(gtx C, th *ui.Theme) D {
 			if member.look == "" {
