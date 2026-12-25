@@ -76,6 +76,9 @@ type ChannelMember struct {
 	// Seat is the session the member talks in this channel from, its own
 	// conversation apart from the member's session; "" until it is first woken.
 	Seat string `json:"seat"`
+	// WaitingOnPerson is whether its last post here left it waiting on the
+	// person (waiting_on) and nothing has ended that wait yet.
+	WaitingOnPerson bool `json:"waitingOnPerson"`
 }
 
 // ChannelMessage is one line of a channel. Author is "" for the person. A
@@ -93,6 +96,18 @@ type ChannelMessage struct {
 	To          string   `json:"to"`
 	Seconds     int64    `json:"seconds,omitempty"`
 	Files       []string `json:"files,omitempty"`
+	// ReplyTo is the message this one answers, nil for a message of its own.
+	ReplyTo *ChannelQuote `json:"replyTo,omitempty"`
+}
+
+// ChannelQuote is the message of the same channel a reply answers, read from
+// the stored original: its Author ("" the person), the name it had then and its
+// Text cut to one short line, its first file's name when it has no text.
+type ChannelQuote struct {
+	ID          int64  `json:"id"`
+	Author      string `json:"author"`
+	AuthorLabel string `json:"authorLabel"`
+	Text        string `json:"text"`
 }
 
 // ChannelIDOptions names a channel.
@@ -158,13 +173,16 @@ type ChannelPostOptions struct {
 // absolute paths of the agent's own files, copied into the channel's folder
 // and kept on the message as the person's attachments are. WaitingOn names
 // whom the post leaves the agent waiting on: a member's label, or "person";
-// empty ends any wait its earlier post declared.
+// empty ends any wait its earlier post declared. ReplyTo is the id of the post
+// or handoff of the channel it answers, 0 for none; a member answered that way
+// is addressed as if named with @.
 type ChannelSendOptions struct {
 	From      string   `json:"from"`
 	Channel   string   `json:"channel"`
 	Text      string   `json:"text"`
 	Files     []string `json:"files,omitempty"`
 	WaitingOn string   `json:"waitingOn,omitempty"`
+	ReplyTo   int64    `json:"replyTo,omitempty"`
 }
 
 // ChannelReadOptions reads what the calling agent has not read yet, or with
