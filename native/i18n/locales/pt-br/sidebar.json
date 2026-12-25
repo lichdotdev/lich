@@ -68,10 +68,8 @@
     "filterStatus": "Filtrar por status",
     "closeSearch": "Fechar pesquisa",
     "noResults": "Sem resultados",
+    "expand": "Expandir barra lateral",
     "collapse": "Recolher barra lateral"
-  },
-  "sidebarRail": {
-    "expand": "Expandir barra lateral"
   },
   "sessionPhaseChips": {
     "all": "Qualquer estado",

@@ -70,10 +70,8 @@
     "filterStatus": "Фильтр по статусу",
     "closeSearch": "Закрыть поиск",
     "noResults": "Нет результатов",
+    "expand": "Развернуть боковую панель",
     "collapse": "Свернуть боковую панель"
-  },
-  "sidebarRail": {
-    "expand": "Развернуть боковую панель"
   },
   "sessionPhaseChips": {
     "all": "Любой статус",

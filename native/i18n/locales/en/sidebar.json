@@ -68,10 +68,8 @@
     "filterStatus": "Filter by status",
     "closeSearch": "Close search",
     "noResults": "No results",
+    "expand": "Expand sidebar",
     "collapse": "Collapse sidebar"
-  },
-  "sidebarRail": {
-    "expand": "Expand sidebar"
   },
   "sessionPhaseChips": {
     "all": "Any status",

@@ -61,13 +61,14 @@ func (h *sidebarHeader) statusKeys(gtx C) {
 
 func (s *sidebar) searchField(gtx C, th *ui.Theme, m *model, view sidebarView) D {
 	h := &s.header
-	if h.focusQuery && gtx.Enabled() {
+	asked := h.focusQuery && gtx.Enabled()
+	if asked {
 		gtx.Execute(key.FocusCmd{Tag: &h.query})
 		h.focusQuery = false
 	}
 	menu := th.DropdownPanel(s.root, &h.status, ui.Space(40), func(gtx C, on *ui.Theme) D {
 		if !h.filter().narrows() {
-			other := m.otherList(sidebarFilter{})
+			other := m.sidebarBlocksOf(sidebarFilter{}, !view.bots)
 			if other.bots {
 				view.named = other.named
 			}
@@ -93,7 +94,9 @@ func (s *sidebar) searchField(gtx C, th *ui.Theme, m *model, view sidebarView) D
 		)
 	})
 	watchPresses(gtx, &h.fieldPress, d.Size)
-	h.searchFocused = gtx.Focused(&h.query)
+	// The focus asked for lands next frame, and the stage is laid out before a
+	// list out over it: it must already leave the keyboard alone.
+	h.searchFocused = asked || gtx.Focused(&h.query)
 	return d
 }
 

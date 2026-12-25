@@ -15,8 +15,7 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// A group header is a row tall, so the rail's nodes keep their height across
-// the morph and its hover matches a row's.
+// A group header is a row tall, so its hover matches a row's.
 func TestAFolderHeaderIsARowTall(t *testing.T) {
 	s := newSidebar(&ui.Root{})
 	th := &ui.Theme{Palette: ui.Dark, Shaper: text.NewShaper(text.WithCollection(gofont.Collection())), Surface: ui.Dark.Sidebar}

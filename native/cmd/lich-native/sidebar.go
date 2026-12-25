@@ -6,6 +6,7 @@ import (
 
 	"gioui.org/gesture"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	driver "github.com/lichdotdev/gio-driver"
@@ -65,10 +66,8 @@ type sidebar struct {
 	naming   folderNaming
 	schedule scheduleDialog
 	linkPR   linkPRPanel
-	rail     sidebarRail
-	morph    sidebarMorph
 	peek     sidebarPeek
-	// away is how far a full screen has slid the sidebar out.
+	// away is how far a collapse or a full screen has slid the sidebar out.
 	away    dockSlide
 	profile profileFooter
 	// listHover is the pointer over the Bots list, held its order as last
@@ -110,7 +109,6 @@ func newSidebar(root *ui.Root) *sidebar {
 	}
 	s.header.phases = map[sessionPhase]bool{}
 	s.list.Axis = layout.Vertical
-	s.rail.list.Axis = layout.Vertical
 	return s
 }
 
@@ -131,7 +129,7 @@ func (s *sidebar) holdsKeys() bool {
 			return true
 		}
 	}
-	if s.header.status.Opened() || s.header.newMenu.Opened() || s.profile.panel.Opened() || s.rail.holdsKeys() {
+	if s.header.status.Opened() || s.header.newMenu.Opened() || s.profile.panel.Opened() {
 		return true
 	}
 	for _, b := range s.blocks {
@@ -168,6 +166,9 @@ type sidebarAction struct {
 	profilePick                            profilePick
 	useReset                               resetRequest
 	worktree                               bool // the + menu asked for a worktree session
+	// keepList asks for the screen of the list kept open from the rail, Bots
+	// with keepBots, so it is the stage that moves and not the list.
+	keepList, keepBots bool
 	// The session to fork, in its own checkout or into a new worktree.
 	forkHere, forkWorktree string
 	resume                 string                 // the session whose Continue was picked
@@ -282,50 +283,26 @@ func (a *sidebarAction) takeCard(c sidebarAction) {
 	}
 }
 
-// layout draws the open sidebar, or its rail, or the morph between them, in
-// the sidebar's column. Floating over the stage, it is drawn later
-// (peekLayout), and the column keeps the rail's room and its hover area.
-func (s *sidebar) layout(gtx C, th *ui.Theme, m *model, active string) (D, sidebarAction) {
-	s.peekDecide(gtx)
-	if s.floats() {
-		size := image.Pt(s.boxWidth(gtx, false), gtx.Constraints.Max.Y)
-		s.watchRail(gtx, size)
-		return D{Size: size}, sidebarAction{}
-	}
-	return s.draw(gtx, th, m, active)
-}
-
-func (s *sidebar) draw(gtx C, th *ui.Theme, m *model, active string) (D, sidebarAction) {
-	if s.morph.active() {
-		return s.morphing(gtx, th, m, active)
-	}
-	return s.shape(gtx, th, m, active, s.wide())
-}
-
-func (s *sidebar) shape(gtx C, th *ui.Theme, m *model, active string, open bool) (D, sidebarAction) {
-	if !open {
-		// The rail holds nothing still: its order is the one the list has now.
-		s.holding, s.held = false, nil
-		return s.rail.layout(gtx, th, s, m, active)
-	}
-	s.rail.forget()
-	return s.panel(gtx, th, m, active)
-}
-
-// setOpen switches the sidebar, stores the choice and morphs to it. Out
-// from the rail, it is already where it opens, and stays there.
+// setOpen switches the sidebar and stores the choice. Out from the rail, it
+// is already where it opens, so only the stage moves.
 func (s *sidebar) setOpen(gtx C, open bool, act *sidebarAction) {
-	if open && s.peek.out {
-		s.pinPeek(gtx, act)
-		return
+	if open && s.peek.shown {
+		s.away.snap(false)
+		act.keepList, act.keepBots = true, s.peek.bots
 	}
-	s.open, act.saveOpen, s.peek.morph = open, true, false
-	s.morph.begin(gtx)
+	if !open {
+		s.leave()
+		// A collapse lands under the pointer, which has to leave the rail
+		// before the list can come back out.
+		s.peek.panelPeek = panelPeek{muted: true, since: gtx.Now}
+	}
+	s.open, act.saveOpen = open, true
+	gtx.Execute(op.InvalidateCmd{})
 }
 
-// panel is the open sidebar: the header row, the filter when open, the blocks,
+// layout is the sidebar: the header row, the filter when open, the blocks,
 // and the resize strip (resizeHandle).
-func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sidebarAction) {
+func (s *sidebar) layout(gtx C, th *ui.Theme, m *model, active string) (D, sidebarAction) {
 	var act sidebarAction
 	width, released := s.resize.Update(gtx, unit.Dp(s.widthRem*remDp), sidebarMinRem*remDp, sidebarMaxRem*remDp)
 	s.widthRem, act.saveWidth = float64(width)/remDp, released
@@ -337,7 +314,7 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 	s.header.searchFocused = false
 	s.header.leaveField(gtx)
 	s.header.clicks(gtx)
-	view := m.sidebarBlocks(s.header.filter())
+	view := m.sidebarBlocksOf(s.header.filter(), s.shownBots(m))
 	live, _ := m.storedSessions()
 	s.selection.keep(live)
 	s.launchProviders, s.defaultKind = m.launchProviders(), m.newSessionKind()
@@ -374,6 +351,9 @@ func (s *sidebar) panel(gtx C, th *ui.Theme, m *model, active string) (D, sideba
 	watchPresses(gtx, &s.header.panelPress, size)
 	return D{Size: size}, act
 }
+
+// boxWidth is the panel's stored width.
+func (s *sidebar) boxWidth(gtx C) int { return gtx.Dp(unit.Dp(s.widthRem * remDp)) }
 
 // foot is the panel's last line, the account's row, with its panel as wide
 // as the line; nothing while there is no account to show.

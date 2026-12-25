@@ -146,8 +146,8 @@ func (d *dock) toggle() {
 
 // letGo reads what sends a pinned dock back, before the stage can take it: a
 // press on what it leaves in sight, or Escape unless a field or a menu of the
-// dock's has it.
-func (d *dock) letGo(gtx C, th *ui.Theme, root *ui.Root) {
+// dock's has it, or taken says one over it does.
+func (d *dock) letGo(gtx C, th *ui.Theme, root *ui.Root, taken bool) {
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: &d.peek.press, Kinds: pointer.Press})
 		if !ok {
@@ -157,7 +157,7 @@ func (d *dock) letGo(gtx C, th *ui.Theme, root *ui.Root) {
 			d.peek.close()
 		}
 	}
-	for d.peek.pinned && !root.MenuOpen() && !d.holdsKeys(gtx) {
+	for d.peek.pinned && !taken && !root.MenuOpen() && !d.holdsKeys(gtx) {
 		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
 		if !ok {
 			return

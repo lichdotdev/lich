@@ -3371,7 +3371,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   sessions under their projects' names in the project sidebar's tree. That list is not the project's: it has
   no New or filter, a card there offers no folder and is not dragged, a mother's children
   cannot be folded, a checkout row has no menu, a folder is not drawn, and no card is lit, the panes showing
-  which session has the focus. The collapsed sidebar still lists the focused pane's project. A split
+  which session has the focus. A split
   is refused, with a toast, when a pane would drop under 480dp (51 columns at the default 13sp, measured with
   Claude Code and Codex): a larger terminal font fits fewer columns in the same floor. A pinned card cannot be dragged onto a pane: the
   pinned block shares no carry with the panes, so its card never leaves the sidebar. The panes' drop zones are

@@ -206,7 +206,7 @@ func (t *topbar) railScreens(on *ui.Theme, f topbarFrame) (map[string]railScreen
 	}
 	list := func(id, name string, icon *icons.Icon, open, waits, news bool, asked func(*topbarAction)) {
 		s := screen(id, name, icon, open, asked)
-		s.news = news
+		s.news, s.bare = news, f.peeks
 		if waits {
 			s.dot = on.ToneWait
 		}

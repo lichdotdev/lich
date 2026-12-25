@@ -324,3 +324,19 @@ func (u *window) showList(bots bool) {
 	}
 	u.model.invalidate()
 }
+
+// keepList follows a list kept open from the rail to its screen. A layout's
+// sidebar is the same under either button, so it stays.
+func (u *window) keepList(bots bool) {
+	if _, _, _, layout := u.model.splitSidebar(time.Now()); !layout && u.model.botsListShown() != bots {
+		u.showList(bots)
+	}
+}
+
+// listOnScreen is whether the stage shows the screen of the list bots picks:
+// no layout, and nothing covering the sessions.
+func (u *window) listOnScreen(bots bool) bool {
+	_, _, _, layout := u.model.splitSidebar(time.Now())
+	services := u.model.servicesShown() && !u.model.channelsShown()
+	return !layout && !u.stageCovered() && !services && u.model.botsListShown() == bots
+}

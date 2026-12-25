@@ -101,7 +101,7 @@ func (s *sidebar) splitHeader(gtx C, th *ui.Theme, name string, act *sidebarActi
 		layout.Rigid(func(gtx C) D {
 			tip := th.Tooltip(s.root, s.hint("collapse"), toggleLabel)
 			tip.Side = ui.SideBottom
-			return tip.Layout(gtx, sideButton{click: &h.collapse, icon: toggle, morph: &s.morph, glyph: glyphToggle}.layout(th))
+			return tip.Layout(gtx, sideButton{click: &h.collapse, icon: toggle}.layout(th))
 		}),
 	)
 }

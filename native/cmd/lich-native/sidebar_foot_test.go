@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"gioui.org/f32"
-
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/ui"
@@ -50,14 +48,12 @@ func fullSidebar(t *testing.T) (*sidebar, *model, *frameRig, *sidebarAction) {
 	s.open, s.widthRem = true, 15
 	act := new(sidebarAction)
 	r := newFrameRig(image.Pt(600, 640), func(gtx C, th *ui.Theme) {
-		s.morph.advance(gtx)
 		root.Layout(gtx, func(gtx C) D {
 			if _, a := s.layout(gtx, th, m, "lsp"); a.service.op != serviceNone {
 				*act = a
 			}
 			return D{Size: gtx.Constraints.Max}
 		})
-		s.morph.capture(gtx.Ops)
 	})
 	r.now = now
 	drawFrames(r)
@@ -71,21 +67,6 @@ func drawFrames(r *frameRig) {
 		r.now = r.now.Add(200 * time.Millisecond)
 		r.frame()
 	}
-}
-
-// The rail's filter opens the sidebar with the keyboard in the field.
-func TestTheRailsFilterOpensTheSidebarOnIt(t *testing.T) {
-	s, _, r, _ := fullSidebar(t)
-	s.open = false
-	drawFrames(r)
-	writeShot(t, r, "sidebar-rail.png")
-	r.click(t, f32.Pt(25, 590))
-	r.now = r.now.Add(time.Second)
-	drawFrames(r)
-	if !s.open || !s.header.open || !r.router.Source().Focused(&s.header.query) {
-		t.Errorf("open %v, filter %v, focused %v: want all", s.open, s.header.open, r.router.Source().Focused(&s.header.query))
-	}
-	writeShot(t, r, "sidebar-filter.png")
 }
 
 // A card's tooltip says where the session works once the pointer rests on it.

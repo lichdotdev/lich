@@ -210,13 +210,9 @@ func (s *sidebar) titleContent(gtx C, th *ui.Theme, b blockView, hovered, refuse
 	lead := layout.Rigid(func(gtx C) D {
 		side := gtx.Dp(sessionTreeRingR) * 2
 		gtx.Constraints = layout.Exact(image.Pt(side, gtx.Dp(ui.Space(3))))
-		// The morph names the icon's own box, as the rail's is, so it flies
-		// from where it is drawn.
 		return layout.Center.Layout(gtx, func(gtx C) D {
-			return s.morph.glyph(gtx, glyphNode+b.key, func(gtx C) D {
-				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(ui.Space(3)), gtx.Dp(ui.Space(3))))
-				return ui.CenteredIcon(gtx, glyph, ui.Space(3), glyphColor)
-			})
+			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(ui.Space(3)), gtx.Dp(ui.Space(3))))
+			return ui.CenteredIcon(gtx, glyph, ui.Space(3), glyphColor)
 		})
 	})
 	kids := []layout.FlexChild{lead, ui.Gap(2)}
@@ -302,8 +298,7 @@ func headGlyphTone(th *ui.Theme, tint string) (color.NRGBA, float32) {
 	return th.MutedForeground, headerTitleOpacity
 }
 
-// headGlyphColor is headGlyphTone over the theme's surface, as the rail and
-// the morph draw the glyph.
+// headGlyphColor is headGlyphTone over the theme's surface.
 func headGlyphColor(th *ui.Theme, tint string) color.NRGBA {
 	return th.Over(ui.Alpha(headGlyphTone(th, tint)))
 }

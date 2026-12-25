@@ -84,7 +84,20 @@ func foldKey(projectID, blockKey string) string { return projectID + ":" + block
 func (m *model) sidebarBlocks(f sidebarFilter) sidebarView {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	bots := m.listBotsLocked()
+	return m.searchLocked(f, m.listBotsLocked())
+}
+
+// sidebarBlocksOf is sidebarBlocks for the list bots picks, whatever is on
+// the stage: the one out from the rail.
+func (m *model) sidebarBlocksOf(f sidebarFilter, bots bool) sidebarView {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.searchLocked(f, bots)
+}
+
+// searchLocked is the list bots picks under f, or both lists' hits once f
+// narrows. Callers hold m.mu.
+func (m *model) searchLocked(f sidebarFilter, bots bool) sidebarView {
 	if !f.narrows() {
 		return m.listLocked(f, bots)
 	}

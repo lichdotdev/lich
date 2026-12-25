@@ -141,7 +141,7 @@ func TestABotRowCarriesNoProviderMark(t *testing.T) {
 }
 
 // The open sidebar reads the default agent itself: it was only read by the
-// collapsed rail's header, so New session here opened no default.
+// collapsed column's header, so New session here opened no default.
 func TestTheOpenSidebarReadsTheDefaultAgent(t *testing.T) {
 	m := newModel(nil, func() {})
 	m.providers = &providerBook{machine: providersMachine{list: []providerInfo{{id: "claude", name: "Claude Code", installed: true, enabled: true}}}}

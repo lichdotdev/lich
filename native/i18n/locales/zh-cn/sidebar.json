@@ -68,10 +68,8 @@
     "filterStatus": "按状态筛选",
     "closeSearch": "关闭搜索",
     "noResults": "无结果",
+    "expand": "展开侧边栏",
     "collapse": "折叠侧边栏"
-  },
-  "sidebarRail": {
-    "expand": "展开侧边栏"
   },
   "sessionPhaseChips": {
     "all": "所有状态",

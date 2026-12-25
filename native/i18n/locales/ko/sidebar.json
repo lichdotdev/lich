@@ -67,10 +67,8 @@
     "filterStatus": "상태별 필터링",
     "closeSearch": "검색 닫기",
     "noResults": "결과 없음",
+    "expand": "사이드바 펼치기",
     "collapse": "사이드바 접기"
-  },
-  "sidebarRail": {
-    "expand": "사이드바 펼치기"
   },
   "sessionPhaseChips": {
     "all": "모든 상태",
