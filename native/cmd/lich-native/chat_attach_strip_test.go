@@ -6,10 +6,14 @@ import (
 	"image/color"
 	"image/png"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 
 	"gioui.org/app"
+	"gioui.org/io/key"
+	"gioui.org/io/semantic"
+	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -175,5 +179,76 @@ func TestThePlusOpensThePickerEveryTime(t *testing.T) {
 			land()
 			waitCards(t, r, p, notes, other)
 		})
+	}
+}
+
+// attachedPictures is a chat with a draft and two pictures and a file attached.
+func attachedPictures(t *testing.T) (*window, *frameRig, *chatBackend, *chatPane, string) {
+	t.Helper()
+	u, r, f, _ := bodyRigIn(t, api.ViewChat)
+	r.reading = readsPending(u)
+	dir := t.TempDir()
+	first := writePNG(t, filepath.Join(dir, "first.png"))
+	u.chats.attachIn("s1", []backend.Attachment{
+		{Path: first},
+		{Path: writeFile(t, filepath.Join(dir, "notes.md"), "# notes")},
+		{Path: writePNG(t, filepath.Join(dir, "second.png"))},
+	})
+	p := u.chats.pane("s1")
+	p.editor.SetText("half a thought")
+	r.settle(t)
+	return u, r, f, p, first
+}
+
+// A click on an attached picture opens the picture screen on the attached
+// pictures, and leaving it hands the box back as it was, the turn untouched.
+func TestAnAttachedPictureOpensAmongTheAttachedOnes(t *testing.T) {
+	u, r, f, p, _ := attachedPictures(t)
+	open(t, u, r, "first.png")
+	if got := shownNames(u); !slices.Equal(got, []string{"first.png", "second.png"}) {
+		t.Errorf("it walks %q", got)
+	}
+	r.press(key.NameRightArrow)
+	r.settle(t)
+	if got := u.viewer.current().name(); got != "second.png" {
+		t.Errorf("Right shows %s", got)
+	}
+	// a running turn animates, so it starts only once the screen is still
+	u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true})
+	r.press(key.NameEscape)
+	r.frames(10)
+	if u.viewer.open {
+		t.Error("Escape left the screen up")
+	}
+	if got := p.editor.Text(); got != "half a thought" || len(p.attached) != 3 {
+		t.Errorf("the box came back with %q and %d files", got, len(p.attached))
+	}
+	if f.callsOf(api.ChatCancel.Name) > 0 {
+		t.Error("Escape on the picture screen stopped the agent")
+	}
+}
+
+// The × removes its file and opens nothing.
+func TestAnAttachmentsCrossRemovesAndNeverOpens(t *testing.T) {
+	u, r, _, p, first := attachedPictures(t)
+	card := boundsOf(t, r, "first.png")
+	var cross image.Rectangle
+	for _, n := range r.nodes() {
+		if n.Desc.Class == semantic.Button && n.Desc.Bounds.In(card) {
+			cross = n.Desc.Bounds
+		}
+	}
+	if cross.Empty() {
+		t.Fatalf("no × on the card %v:\n%s", card, r.drawn())
+	}
+	at := cross.Min.Add(cross.Size().Div(2))
+	r.hover(layout.FPt(at))
+	r.click(t, layout.FPt(at))
+	r.settle(t)
+	if u.viewer.open || len(p.attached) != 2 {
+		t.Fatalf("the × left %d files, screen open %v", len(p.attached), u.viewer.open)
+	}
+	if p.attached[0].Path == first {
+		t.Error("the × removed another file")
 	}
 }

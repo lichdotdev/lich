@@ -319,8 +319,8 @@ func (u *window) composerStrip(gtx C, th *ui.Theme, p *chatPane) D {
 	})
 }
 
-// composerCard is one attached file, with its × while the pointer or the
-// keyboard is on it.
+// composerCard is one attached file, with its × while the pointer is on
+// it.
 func (u *window) composerCard(gtx C, th *ui.Theme, c *chatFileCard, path string) D {
 	gtx.Constraints.Min = image.Point{}
 	m := op.Record(gtx.Ops)
@@ -337,7 +337,7 @@ func (u *window) composerCard(gtx C, th *ui.Theme, c *chatFileCard, path string)
 	}
 	call := m.Stop()
 	call.Add(gtx.Ops)
-	shown := c.open.Hovered() || c.remove.Hovered() || gtx.Focused(&c.remove)
+	shown := c.open.Hovered() || c.remove.Hovered()
 	over := gtx
 	over.Constraints = layout.Exact(d.Size)
 	layout.NE.Layout(over, func(gtx C) D {
