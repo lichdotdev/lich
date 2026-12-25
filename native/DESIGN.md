@@ -2049,7 +2049,7 @@ title, and one whose title does not name what failed takes an `ID` with the reas
 failures both stay. An error lich retries by itself still runs out, and the other kinds of toast keep the time their
 caller gives them.
 
-**A toast saying a channel's member needs you** is not raised over that member's wait row: while the row is on
+**A toast saying a channel's member needs you** is not raised over that member's wait row or box: while either is on
 screen, nothing covers it and the window has the focus, the toast goes.
 
 **Errors that pile up** stand behind the newest, two edges showing over it. Under the pointer the pile opens every
@@ -2809,7 +2809,17 @@ the channel it was opened on.
   does and for how long, a Work row per session it opened from this channel, scrolling in the room left, and always
   under them the order line ("Answers first.
   Drag to change the order." on the first alone) and Open conversation (`VariantSecondary`), its seat or, before
-  it has one, the bot's own session.
+  it has one, the bot's own session. While the seat's turn runs in a chat, stopped on a request included, Stop
+  (`square`, `VariantSecondary`) stands beside it, `Space(2)` off, and goes under it where the two do not fit;
+  under them a muted line says the sessions it opened that still run keep running. Stop asks nothing first and
+  closes the card.
+- **A seat that waits on the person** is answered over the channel's composer, `Space(2)` above it, in the chat's
+  own permission or question box (`channel_ask.go`): the bot's face (`mentionFaceSize`) where the chat has its
+  dot, its name where the chat names the provider, and a plan inside the box, scrolling, since the channel has no
+  conversation to hold it. Several waiting get a pill per bot over the head, in the order they asked, the face in
+  each and none on the head; the one on show stays until answered. The box never takes the keyboard: a click on
+  it or Tab puts it there, and only then do the answers wear their key caps and a row light. A seat in a terminal
+  keeps the wait row, which opens its session.
 - **Add member**, 280dp and no taller than 360, its top level with `+`'s: the search and a row per bot of the
   project, scrolling under the search, each check saved at once.
 

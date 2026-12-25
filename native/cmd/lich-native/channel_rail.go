@@ -23,6 +23,7 @@ import (
 var (
 	icChannelWork = icons.Lucide("list-checks")
 	icChannelOpen = icons.Lucide("arrow-up-right")
+	icChannelStop = icons.Lucide("square")
 	// A spinning ring reads as work and a clock as waiting on the person.
 	icChecksRunning = icons.Lucide("circle-dot")
 )
@@ -56,6 +57,7 @@ type channelRail struct {
 	card      ui.DropdownPanelState
 	cardOf    string
 	talk      ui.Clickable
+	stop      ui.Clickable
 	faces     layout.List
 	body      widget.List
 	cardRows  widget.List
@@ -431,6 +433,14 @@ func (u *window) memberCard(gtx C, th *ui.Theme, m api.ChannelMember, first bool
 		r.card.Close()
 		u.openSession(sv.projectID, sv.ID)
 	}
+	// A turn waiting on a request still runs, so its Stop shows then too. Only
+	// a chat's turn can be stopped from here.
+	stoppable := m.Seat == sv.ID && sv.View == api.ViewChat && u.model.chat.isRunning(sv.ID)
+	if r.stop.Clicked(gtx) && stoppable {
+		r.card.Close()
+		id := sv.ID
+		go func() { u.chatFailed(u.client.For(id).ChatCancel(u.ctx, id)) }()
+	}
 	step, since, timed := doing(sv, running(kids))
 	if timed {
 		step += " · " + formatAge(since)
@@ -441,7 +451,7 @@ func (u *window) memberCard(gtx C, th *ui.Theme, m api.ChannelMember, first bool
 	return layout.UniformInset(ui.Space(1)).Layout(gtx, func(gtx C) D {
 		// The foot is measured first: the sessions scroll in what it leaves.
 		macro := op.Record(gtx.Ops)
-		end := u.memberCardFoot(gtx, th, first)
+		end := u.memberCardFoot(gtx, th, first, stoppable, running(kids))
 		foot := macro.Stop()
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			ui.VGap(1),
@@ -495,21 +505,38 @@ func (u *window) memberCardSessions(gtx C, th *ui.Theme, m api.ChannelMember, ki
 	})
 }
 
-// memberCardFoot is a card's place in the answer order and the way to the
-// member's conversation, always in reach.
-func (u *window) memberCardFoot(gtx C, th *ui.Theme, first bool) D {
+// memberCardFoot is a card's place in the answer order, the way to the
+// member's conversation and, while its turn can be stopped, Stop with the
+// count of its sessions that keep running: always in reach.
+func (u *window) memberCardFoot(gtx C, th *ui.Theme, first, stoppable bool, running int) D {
 	order := th.Text(ui.TextXS, orderLine(first)).Muted()
 	order.MaxLines = 0
 	b := th.Button(&u.channels.rail.talk, i18n.T("bots.channels.openConversation"))
 	b.Icon, b.Variant, b.Size = icChannelOpen, ui.VariantSecondary, ui.SizeSM
+	stop := th.Button(&u.channels.rail.stop, i18n.T("chat.composer.stop"))
+	stop.Icon, stop.Variant, stop.Size = icChannelStop, ui.VariantSecondary, ui.SizeSM
 	hug := func(gtx C) D {
 		gtx.Constraints.Min.X = 0
-		return b.Layout(gtx)
+		row := []ui.WrapChild{ui.WrapItem(b.Layout)}
+		if stoppable {
+			row = append(row, ui.WrapItem(stop.Layout))
+		}
+		// a language with long words puts Stop on a line of its own
+		return ui.Wrap{GapX: ui.Space(2), GapY: ui.Space(1)}.Layout(gtx, row...)
+	}
+	goOn := func(gtx C) D {
+		if !stoppable || running == 0 {
+			return D{}
+		}
+		line := th.Text(ui.TextXS, i18n.T("bots.channels.sessionsGoOn", i18n.Args{"count": running})).Muted()
+		line.MaxLines = 0
+		return layout.Inset{Top: ui.Space(2)}.Layout(gtx, func(gtx C) D { return rowInsetOf(gtx, line.Layout) })
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return rowInsetOf(gtx, order.Layout) }),
 		ui.VGap(2),
 		layout.Rigid(func(gtx C) D { return rowInsetOf(gtx, hug) }),
+		layout.Rigid(goOn),
 		ui.VGap(1),
 	)
 }

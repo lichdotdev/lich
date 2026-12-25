@@ -1831,6 +1831,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   terminal, Antigravity, oh-my-pi, Kiro CLI and Cursor CLI raise no permission event, so one blocked on a
   confirmation reads as working there. In a chat lich reports the wait itself (`internal/chat/session.go`). A
   provider whose subagents stay inside it (Cursor CLI drawn as a chat) lists none of them.
+- **Only a seat drawn as a chat is answered or stopped from its channel** (`native/cmd/lich-native/channel_ask.go`,
+  `memberCard`). Its permission, question or plan shows over the composer, and Stop on the member's card cancels
+  its turn (`chat.Cancel`). A seat in its terminal keeps the row that opens it, where its provider reports the
+  wait (Claude Code, Codex, opencode and Crush from 0.99.0), and has no Stop; Antigravity, oh-my-pi, Kiro CLI and
+  Cursor CLI report none there, so their channel shows nothing. Crush has no chat, so neither reaches it.
 - **A member's turn enters a channel's thread only from its first step that is not reading**
   (`native/cmd/lich-native/channel_live.go`, `reads`). Reading is a tool the chat counts as a read or a search
   (`kindOf`), a step that only plans (Claude Code's `ToolSearch` and `TodoWrite`, ACP's `think`), and lich's
