@@ -766,7 +766,7 @@ The context ring's tooltip is one component for the balloon and the chat's compo
 card with "Context" at the left and the share used at the right in medium, the continuous bar every gauge is
 (`GaugeBar`; `SweepBar` is its form for work with no share to tell) filled in `Foreground` up to 70%, `ToneWait` up to 90% and `Destructive` past it, then
 lines of a muted label at the left and its value at the right: Tokens (compact, "585.7K", the window muted after
-it), Model window, Cache with its hit rate and Session cost, each only when the report has it. Numbers are
+it), Model window only when the limit named beside Tokens is not it, Cache with its hit rate and Session cost, each only when the report has it. Numbers are
 compact with the locale's decimal mark. When the share is over the limit the provider compacts at rather than the
 window, Tokens names that limit in the window's place, in the same muted ink ("59.6K · compacts at 512K"), and
 Model window stays the real one; only Antigravity in a terminal reports it. The limit never goes on Model window's
