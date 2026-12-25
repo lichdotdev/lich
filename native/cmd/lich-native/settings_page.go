@@ -20,6 +20,8 @@ var settingsColumn = unit.Dp(760)
 
 var (
 	scopePillRadius = ui.Space(2.5)
+	// scopePillNameMaxW leaves the header its switch beside any project name.
+	scopePillNameMaxW = unit.Dp(240)
 	// A detail page's chevron, its click area a step wider on each side.
 	backGlyph = ui.Space(3.5)
 	backPad   = ui.Space(1)

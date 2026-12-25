@@ -106,39 +106,62 @@ func (r settingRow) layout(gtx C, th *ui.Theme, first bool, control func(gtx C, 
 	return r.frame(gtx, th, first, func(gtx C, th *ui.Theme) D { return r.content(gtx, th, control) })
 }
 
-// layoutList is a list's row: the lead and title in the list's column, the
-// scope note after it and the control at the end, under them when the row is
-// too narrow for both.
+// layoutList is a list's row: the lead, the name in its column and the scope
+// line beside it, the control at the right. A scope line that does not fit
+// beside the name goes under it, and the control drops under only when the
+// name itself leaves it no room.
 func (r settingRow) layoutList(gtx C, th *ui.Theme, first bool, control func(gtx C, th *ui.Theme) D) D {
 	return r.frame(gtx, th, first, func(gtx C, th *ui.Theme) D {
 		return layout.Inset{Left: rowPadX, Right: rowPadX, Top: rowPadY, Bottom: rowPadY}.Layout(gtx, func(gtx C) D {
 			loose := gtx
 			loose.Constraints.Min = image.Point{}
 			drawn := record(loose, func(gtx C) D { return control(gtx, th) })
-			name := func(gtx C) D {
-				gtx.Constraints.Min.Y = gtx.Dp(settingsControlH)
-				children := []layout.FlexChild{
-					layout.Rigid(r.lead), ui.Gap(2), layout.Rigid(listName(th, r.title)), ui.Gap(2),
-				}
-				if note := r.note(th); note != nil {
-					children = append(children, layout.Rigid(note))
-				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
-			}
 			natural := loose.Disabled()
 			natural.Constraints.Max.X = unbounded
+			lead := record(natural, r.lead).size.X + gtx.Dp(ui.Space(2))
+			named := lead + record(natural, listName(th, r.title)).size.X
 			room := gtx.Constraints.Max.X - drawn.size.X - gtx.Dp(rowGap)
-			if room < gtx.Dp(rowTextMinW+settingsNameW) || record(natural, name).size.X > room {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(name),
+			note := r.note(th)
+			noteW, beside := 0, named
+			if note != nil {
+				noteW = record(natural, note).size.X
+				beside += gtx.Dp(ui.Space(2)) + noteW
+			}
+			name := func(under bool) layout.Widget { return r.listLead(th, note, under, lead) }
+			if max(named, lead+noteW) > room {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(name(false)),
 					layout.Rigid(layout.Spacer{Height: rowUnderGap}.Layout), layout.Rigid(drawn.layout))
 			}
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, name),
+				layout.Flexed(1, name(beside > room)),
 				layout.Rigid(layout.Spacer{Width: rowGap}.Layout),
 				layout.Rigid(drawn.layout),
 			)
 		})
 	})
+}
+
+// listLead is a list row's lead and name, with the note beside them or, under,
+// on a line of its own starting where the name does, lead pixels in.
+func (r settingRow) listLead(th *ui.Theme, note layout.Widget, under bool, lead int) layout.Widget {
+	return func(gtx C) D {
+		children := []layout.FlexChild{layout.Rigid(r.lead), ui.Gap(2), layout.Rigid(listName(th, r.title))}
+		if note != nil && !under {
+			children = append(children, ui.Gap(2), layout.Rigid(note))
+		}
+		line := func(gtx C) D {
+			gtx.Constraints.Min.Y = gtx.Dp(settingsControlH)
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
+		}
+		if note == nil || !under {
+			return line(gtx)
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(line),
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Left: gtx.Metric.PxToDp(lead)}.Layout(gtx, note)
+			}),
+		)
+	}
 }
 
 // layoutBlock is SettingBlock: the title and description over the control

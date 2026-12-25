@@ -190,10 +190,7 @@ func (s *settingsScreen) vcsToolsBlock(gtx C, th *ui.Theme, r settingRow, first 
 	under := func(gtx C, th *ui.Theme) D {
 		var children []layout.FlexChild
 		failed := false
-		for i, t := range vcsTools {
-			if i > 0 {
-				children = append(children, ui.VGap(2))
-			}
+		for _, t := range vcsTools {
 			children = append(children, layout.Rigid(func(gtx C) D { return s.vcsToolRow(gtx, th, t) }))
 			failed = failed || v.failed(t.bin)
 		}

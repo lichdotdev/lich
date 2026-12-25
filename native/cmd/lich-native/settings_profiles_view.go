@@ -229,7 +229,11 @@ func (s *settingsScreen) profileListRow(gtx C, th *ui.Theme, c *profileSettings,
 		children := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D { return profileAvatar(gtx, th, c.book.look(p.Slug), profileAvatarRow) }),
 			ui.Gap(2),
-			layout.Flexed(1, func(gtx C) D { return profileText(gtx, th, c.provider, p, profilePrefSummary(c, m, cols, p.Slug)) }),
+			layout.Flexed(1, func(gtx C) D {
+				// Its own height, so the row centres it.
+				gtx.Constraints.Min.Y = 0
+				return profileText(gtx, th, c.provider, p, profilePrefSummary(c, m, cols, p.Slug))
+			}),
 			ui.Gap(2),
 		}
 		if !p.LoggedIn {

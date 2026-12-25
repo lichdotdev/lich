@@ -288,7 +288,7 @@ func vcsToolText(gtx C, th *ui.Theme, t vcsTool, st vcsToolState) D {
 		case vcsToneMissing:
 			text = text.In(th.Destructive)
 		}
-		children = append(children, ui.VGap(0.5), layout.Rigid(text.Layout))
+		children = append(children, layout.Rigid(text.Layout))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }

@@ -95,6 +95,7 @@ type settingsScreen struct {
 	// detailHead is the header of the detail page the frame's rows are of,
 	// nil on a section's own page.
 	detailHead layout.Widget
+	scopeTip   ui.Tooltip
 	// lit is the row the search sent the user to, lit until litUntil.
 	lit      string
 	litUntil time.Time
@@ -537,11 +538,24 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 // scopePill is the header's pill naming the project or server whose scope is
 // open.
 func (s *settingsScreen) scopePill(gtx C, th *ui.Theme) D {
-	label := th.Text(ui.TextXS, scopeTitle(s.scopeOf())).Muted().Weight(font.Medium).Layout
-	return layout.Background{}.Layout(gtx,
-		func(gtx C) D { return ui.Fill(gtx, th.Accent, scopePillRadius) },
-		th.Pill(label, ui.Space(2), ui.Space(2)).Layout,
-	)
+	name := scopeTitle(s.scopeOf())
+	label := th.Text(ui.TextXS, name).Muted().Weight(font.Medium)
+	natural := gtx.Disabled()
+	natural.Constraints = layout.Constraints{Max: image.Pt(unbounded, gtx.Constraints.Max.Y)}
+	whole := ""
+	if record(natural, label.Layout).size.X > gtx.Dp(scopePillNameMaxW) {
+		whole = name
+		label = label.Truncated()
+	}
+	return th.Tooltip(s.root, &s.scopeTip, whole).Layout(gtx, func(gtx C) D {
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D { return ui.Fill(gtx, th.Accent, scopePillRadius) },
+			th.Pill(func(gtx C) D {
+				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(scopePillNameMaxW))
+				return label.Layout(gtx)
+			}, ui.Space(2), ui.Space(2)).Layout,
+		)
+	})
 }
 
 func settingsProjectsOf(tabs []projectTab) []settingsProject {

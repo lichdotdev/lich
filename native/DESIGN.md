@@ -2001,7 +2001,7 @@ Every page has one header line of 28, 8 over and under it, kept to the same colu
 (Restore default, Add server, a switch) ends where the rows' controls do. A detail page keeps its way back on
 that line: the chevron alone, the list's name in its tooltip ("All providers", "Subagents", "Skills"), then the
 mark, the name and the rest (`detailHeader`). In a project's or a server's scope the scope pill stands right
-after the title or name. The documentation link of a provider goes under the line only when it does not fit.
+after the title or name, its name cut past 240 and said whole in its tooltip. The documentation link of a provider goes under the line only when it does not fit.
 
 A page
 may carry a subtitle: one muted `TextXS` line under the header saying what the page decides, for a page whose rows
@@ -2112,7 +2112,8 @@ starts and ends together (`planLine`). The name's column and the reset's grow to
 gives up the room. Extra usage is one more such line, with no share and its money in the reset's column. The plan's
 name is muted on the title's line, and Reset credits puts its value in the reset's column. A lock takes the reset's
 place in `Destructive`, a pace that empties the
-window first in `ToneWait`. The resets are one line, "Resets" then the grants joined by " · " (`resetsLine`).
+window first in `ToneWait`. The resets are one line, "Resets" then,
+from the bars' column, the grants joined by " · " (`resetsLine`).
 The account is on the profile's row, never repeated under the bars.
 
 In a project's scope, Profile has no list of profiles to log in from: when the profile its new sessions are born
@@ -2151,7 +2152,7 @@ pointer again, every frame, and the cursor flickers with no click landing.
   or Sign in with another account, then Open website); one with something left ends on its one Primary action:
   Install, which runs the package manager's command in a shell card with Website beside it as a ghost, or Sign
   in, which runs its auth login there. The path is the name's tooltip. Git's identity form opens under its row,
-  inset to the text. The rows stand apart by space.
+  inset to the text. The rows follow one another with no gap.
 - **Footer.** The preview is a stage on `Background` with the two sides at its foot, each one's items read
   with example values and left out past the room, as on a session (`previewBalloon`). The editor's zones and
   chips stay as they are, a chip resting on its fill with no edge (the ring marks the keyboard's): dragging is
@@ -2162,7 +2163,8 @@ pointer again, every frame, and the cursor flickers with no click landing.
 - **Sandbox.** The machine's answer is a line, not a box: a shield in `TonePass` (a crossed one muted when it
   cannot confine), the sentence in medium and the backend in muted mono. A provider is a list row of 44
   (`layoutList`): mark, name in its column, the scope line beside it, the segmented control at the end. The
-  control drops under when that line would be cut.
+  scope line goes under the name when it does not fit beside it; the control drops under only when the name
+  itself leaves it no room.
 - **Skills, MCP servers and Plugins.** A row is 36 (`libraryLine`); a provider's switch inside one, its heading
   and the line saying why it cannot are 32 (`settingsSwitchRowH`). Move in and Move in all are secondary.
 - **Help.** Open log folder stands at its row's right, the log's path as the row's detail; Repository is a link
