@@ -72,7 +72,7 @@ func (u *window) chatRowBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r
 			return u.chatEnvelopes(gtx, th, p, it, envs)
 		}
 		if notes, ok := parseTaskNotes(it.Text); ok {
-			return u.chatTaskNotes(gtx, th, p, sv.Kind, it, notes)
+			return u.chatTaskNotes(gtx, th, p, it, notes)
 		}
 		c := p.copyOf(it.ID)
 		text, draw := it.Text, func(gtx C) D { return u.chatUserRow(gtx, th, p, c, it) }
@@ -437,7 +437,7 @@ func chatNothing(C) D { return D{} }
 // time stands still, and a call whose end nobody reported shows none. It is
 // drawn as the card it was opened as when opened is not nil, and its verb at
 // least verbW wide, so a group's targets line up.
-func chatTool(gtx C, th *ui.Theme, kind string, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
+func chatTool(gtx C, th *ui.Theme, _ string, it backend.ChatItem, live bool, opened *chatOpened, verbW int) D {
 	t := it.Tool
 	if t == nil {
 		return D{}
@@ -458,10 +458,7 @@ func chatTool(gtx C, th *ui.Theme, kind string, it backend.ChatItem, live bool, 
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				if opened != nil && opened.mark != nil {
-					return opened.mark(gtx)
-				}
-				return toolGlyph(kind, t.Name).Layout(gtx, ui.Space(3.5), ink)
+				return toolIcon(t.Name).Layout(gtx, ui.Space(3.5), ink)
 			}),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {
@@ -715,7 +712,8 @@ func (u *window) chatAnswer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r 
 	return c.hover(gtx, func(gtx C, over bool) D {
 		body := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D {
-				links := markdown.Links{Open: func(url string) { u.openChatLink(sv.ID, notify, url) }, Paths: p.paths, Refs: p.refs, Quote: u.quoteButton(p, th, gtx.Metric)}
+				open := func(url string) { u.openChatLink(sv.ID, notify, url) }
+				links := markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs, Quote: u.quoteButton(p, th, gtx.Metric)}
 				p.source = pictureSource{links: p, cache: p.md, md: it.ID}
 				return p.md.LayoutLinksWindow(gtx, th, it.ID, src, links, p.window)
 			}),

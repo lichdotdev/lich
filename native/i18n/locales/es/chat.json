@@ -715,5 +715,12 @@
     "open": "Abierta",
     "done": "Completada",
     "notPlanned": "No planificada"
+  },
+  "links": {
+    "open": "Abrir",
+    "showInCode": "Mostrar en Código",
+    "copyPath": "Copiar ruta",
+    "openInBrowser": "Abrir en el navegador",
+    "copyLink": "Copiar enlace"
   }
 }

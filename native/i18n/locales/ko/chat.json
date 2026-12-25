@@ -666,5 +666,12 @@
     "open": "열림",
     "done": "완료됨",
     "notPlanned": "계획 없음"
+  },
+  "links": {
+    "open": "열기",
+    "showInCode": "코드에서 보기",
+    "copyPath": "경로 복사",
+    "openInBrowser": "브라우저에서 열기",
+    "copyLink": "링크 복사"
   }
 }

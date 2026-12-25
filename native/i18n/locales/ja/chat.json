@@ -666,5 +666,12 @@
     "open": "オープン",
     "done": "完了",
     "notPlanned": "予定なし"
+  },
+  "links": {
+    "open": "開く",
+    "showInCode": "コードで表示",
+    "copyPath": "パスをコピー",
+    "openInBrowser": "ブラウザーで開く",
+    "copyLink": "リンクをコピー"
   }
 }

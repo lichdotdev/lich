@@ -165,6 +165,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   titles it as its server does, so on Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI a lich call is a
   plain MCP call; Crush has no chat. The pill shows only when the session is still open and its label is unique
   in the project, and a failed call keeps its row so its reason shows.
+- **A chat makes a file's name a link only when the checkout's listing holds it**
+  (`native/cmd/lich-native/chat_paths.go`): the listing is git's, so a file git ignores or one outside the
+  checkout stays code, with no Show in Code to reach it, and so does one the listing has not been read again for.
+  A chat opened before its first listing arrives draws its paths as code, then as names. A name several files end
+  in opens the list of them, with no Show in Code or Copy path. A sent file with no picture shows no size on a
+  server (`chat_attach.go` `fileFacts`).
 - **A chat draws a compaction only where its provider reports one, or where the person typed the provider's own
   command for it** (`internal/chat/compaction.go`, `claude_compact.go`, `codex_compact.go`, `acp_compact.go`):
   Claude Code (2.1.330) and Codex (0.170.0) report a compaction's start and end, typed or automatic, with the

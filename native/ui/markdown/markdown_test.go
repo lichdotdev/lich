@@ -68,9 +68,9 @@ func TestAReferenceLinkResolvesAcrossBlocks(t *testing.T) {
 	if len(blocks) != 2 {
 		t.Fatalf("got %d blocks, want the heading and the paragraph", len(blocks))
 	}
-	for _, span := range blocks[0].prose.spans {
-		if span.Content == "0.76.0" {
-			if !span.Interactive {
+	for i, span := range blocks[0].prose.spans {
+		if strings.HasSuffix(span.Content, "0.76.0") {
+			if blocks[0].prose.decor[i].url == "" {
 				t.Error("the heading's 0.76.0 is not a link")
 			}
 			return
@@ -106,10 +106,12 @@ func TestMarkdownReadingColorsAndHierarchy(t *testing.T) {
 		if heading.Color != th.Foreground || heading.Font.Weight != font.Bold || heading.Size <= BodySize {
 			t.Errorf("heading style = %+v, want prominent foreground heading", heading)
 		}
-		for _, span := range blocks[1].prose.spans {
+		for i, span := range blocks[1].prose.spans {
 			want := markdownProseColor(th)
-			if span.Interactive {
-				want = th.Ink(th.TonePass)
+			// contract changed: a link has a blue of its own, it wore the pass
+			// tone added lines and open pull requests share
+			if blocks[1].prose.decor[i].url != "" {
+				want = th.Link()
 			}
 			if span.Color != want {
 				t.Errorf("span %q color = %v, want %v", span.Content, span.Color, want)

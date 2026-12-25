@@ -56,7 +56,7 @@ func (u *window) chatEnvelopes(gtx C, th *ui.Theme, p *chatPane, it backend.Chat
 					return u.chatStampRow(gtx, th, c, readable.Text, func(gtx C) D { return u.chatDatedStamp(gtx, th, p, readable) }, over, true)
 				}
 				if envs[0].kind == "task" {
-					return layout.Inset{Left: chatTaskIndent}.Layout(gtx, stamp)
+					return stamp(gtx)
 				}
 				return layout.E.Layout(gtx, stamp)
 			}),
@@ -118,17 +118,10 @@ func (u *window) chatEnvelope(gtx C, th *ui.Theme, p *chatPane, key string, env 
 		layout.Rigid(func(gtx C) D { return u.chatUser(gtx, th, p, key, env.text["prompt"]) }))
 }
 
-// chatTaskIndent is how far a task's balloon stands from the column's left
-// edge: past its sender's mark and the gap after it.
-var chatTaskIndent = ui.Space(chatTaskMark + chatTaskGap)
-
-const chatTaskMark, chatTaskGap = 3.5, 2.5
-
 // chatTask is a task another session handed this one, at the column's left
-// as the other side of a conversation: the sender's provider mark, its name
-// and an arrow that opens it while it is open, then the prompt in a Card
-// balloon whose corner by the mark is the tight one. The right side stays the
-// person's own.
+// as the other side of a conversation: the sender's name, its provider in the
+// tooltip, and an arrow that opens it while it is open, then the prompt in a
+// Card balloon. The right side stays the person's own.
 func (u *window) chatTask(gtx C, th *ui.Theme, p *chatPane, key string, env envelope) D {
 	open := p.note(key)
 	if open.Clicked(gtx) {
@@ -154,7 +147,9 @@ func (u *window) chatTask(gtx C, th *ui.Theme, p *chatPane, key string, env enve
 				})
 			})
 	}
-	head := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, env.from).Weight(font.Medium).Layout)}
+	head := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+		return u.providerTip(gtx, th, p.tip(key), sv, th.Text(ui.TextXS, env.from).Weight(font.Medium).Layout)
+	})}
 	if alive {
 		head = append(head, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
 			return open.Layout(gtx, func(gtx C) D {
@@ -171,15 +166,11 @@ func (u *window) chatTask(gtx C, th *ui.Theme, p *chatPane, key string, env enve
 		column = append(column, layout.Rigid(func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, head...) }), ui.VGap(1))
 	}
 	column = append(column, layout.Rigid(balloon))
-	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sv.Kind, ui.Space(chatTaskMark), markPixel) }),
-		ui.Gap(chatTaskGap),
-		layout.Rigid(func(gtx C) D { return layout.Flex{Axis: layout.Vertical}.Layout(gtx, column...) }),
-	)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, column...)
 }
 
-// chatWorkerNote is a worker's outcome as one line, shut: the worker's
-// provider mark, a glyph of how it ended, what happened, muted how, the first
+// chatWorkerNote is a worker's outcome as one line, shut: a glyph of how it
+// ended, what happened, its provider in the tooltip, muted how, the first
 // line of its text, a chevron that unfolds the text, and an arrow that opens
 // the worker's card while it is still open. The text, a result as Markdown,
 // is the agent's to read; the person seldom needs it.
@@ -210,11 +201,11 @@ func (u *window) chatWorkerNote(gtx C, th *ui.Theme, p *chatPane, key string, en
 
 	line := func(gtx C) D {
 		row := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, sv.Kind, ui.Space(3.5), markPixel) }),
-			ui.Gap(2),
 			layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, ui.Space(3.5), ink) }),
-			ui.Gap(1.5),
-			layout.Rigid(th.Text(ui.TextSM, title).Weight(font.Medium).In(tone).Layout),
+			ui.Gap(2),
+			layout.Rigid(func(gtx C) D {
+				return u.providerTip(gtx, th, p.tip(key), sv, th.Text(ui.TextSM, title).Weight(font.Medium).In(tone).Layout)
+			}),
 		}
 		if meta != "" {
 			row = append(row, ui.Gap(2), layout.Rigid(th.Text(ui.TextSM, meta).Muted().Layout))
@@ -270,7 +261,8 @@ func (u *window) chatWorkerNote(gtx C, th *ui.Theme, p *chatPane, key string, en
 					}
 					notify := func(t ui.Toast) { u.toaster.Show(t) }
 					p.source = pictureSource{links: p, cache: p.md, md: key}
-					return p.md.LayoutLinks(gtx, th, key, result, markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs})
+					open := func(url string) { openLink(u.client, notify, url) }
+					return p.md.LayoutLinks(gtx, th, key, result, markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs})
 				})
 			})
 		}),
@@ -317,6 +309,29 @@ func workerNoteText(env envelope) (title, meta, body string) {
 	return i18n.T("chat.notification.expired", who), "", ""
 }
 
+// providerTip says on hover which provider sv, another session, runs; nothing
+// once it is closed.
+func (u *window) providerTip(gtx C, th *ui.Theme, tip *ui.Tooltip, sv sessionView, w layout.Widget) D {
+	name := childKind(sv)
+	if info, ok := u.model.providers.find(name); ok && info.name != "" {
+		name = info.name
+	}
+	return th.Tooltip(&u.root, tip, name).Layout(gtx, w)
+}
+
+// tip is the tooltip of one notification row, made on first use.
+func (v *chatView) tip(key string) *ui.Tooltip {
+	t, ok := v.tips[key]
+	if !ok {
+		if v.tips == nil {
+			v.tips = map[string]*ui.Tooltip{}
+		}
+		t = new(ui.Tooltip)
+		v.tips[key] = t
+	}
+	return t
+}
+
 // note is the click on one notification row, made on first use.
 func (v *chatView) note(key string) *ui.Clickable {
 	c, ok := v.notes[key]
@@ -343,7 +358,6 @@ func chatRoutineLine(gtx C, th *ui.Theme, env envelope, atMillis int64) D {
 		text += " " + time.UnixMilli(atMillis).Format("15:04")
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(layout.Spacer{Width: chatTaskIndent}.Layout),
 		layout.Rigid(func(gtx C) D { return icRoutine.Layout(gtx, ui.Space(3.5), th.MutedForeground) }),
 		ui.Gap(2),
 		layout.Flexed(1, th.Text(ui.TextXS, text).Muted().Truncated().Layout),

@@ -666,5 +666,12 @@
     "open": "打开",
     "done": "已完成",
     "notPlanned": "不计划"
+  },
+  "links": {
+    "open": "打开",
+    "showInCode": "在代码中显示",
+    "copyPath": "复制路径",
+    "openInBrowser": "在浏览器中打开",
+    "copyLink": "复制链接"
   }
 }

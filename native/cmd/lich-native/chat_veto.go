@@ -19,11 +19,11 @@ import (
 var icOpenCard = icons.Lucide("arrow-up-right")
 
 // chatOpened is how a call that reached a card draws in its row: the card's
-// provider mark in place of the tool's glyph, the card's pill in place of the
-// tool's target, or a pill per card that opens it in place of the call's time.
+// pill in place of the tool's target, or a pill per card that opens it in
+// place of the call's time.
 // A nil one keeps the row's own.
 type chatOpened struct {
-	mark, target, links layout.Widget
+	target, links layout.Widget
 }
 
 // vetoOutcome draws a provider's subagent call lich opened as a card as
@@ -41,8 +41,7 @@ func (u *window) vetoOutcome(p *chatPane, sv sessionView) func(backend.ChatItem)
 			return nil
 		}
 		th := u.theme
-		first, known := u.model.sessionViewOf(opened[0].ID)
-		out := &chatOpened{links: func(gtx C) D {
+		return &chatOpened{links: func(gtx C) D {
 			row := make([]layout.FlexChild, 0, 2*len(opened))
 			for i, o := range opened {
 				row = append(row, ui.Gap(1.5), layout.Rigid(func(gtx C) D {
@@ -53,10 +52,6 @@ func (u *window) vetoOutcome(p *chatPane, sv sessionView) func(backend.ChatItem)
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 			})
 		}}
-		if known {
-			out.mark = func(gtx C) D { return providerGlyph(gtx, th, childKind(first), ui.Space(3.5), markPixel) }
-		}
-		return out
 	}
 }
 

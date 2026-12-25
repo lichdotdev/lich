@@ -361,6 +361,10 @@ func (th *Theme) Ink(c color.NRGBA) color.NRGBA {
 	return th.readable(c, Over(th.Sidebar, th.Accent))
 }
 
+// Link is a link's text: the blue the note tone has, deepened as far as it
+// must to read on the darkest surface a link stands on.
+func (th *Theme) Link() color.NRGBA { return th.readable(th.ToneNote, Over(th.Sidebar, th.Accent)) }
+
 // readable is c deepened toward Foreground until it reads on ground.
 func (th *Theme) readable(c, ground color.NRGBA) color.NRGBA {
 	ink := c

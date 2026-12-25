@@ -25,7 +25,6 @@ const (
 )
 
 var (
-	chatChildMark = ui.Space(4.5)
 	// chatChildCorner is a child's status corner, the rail badge's size, in a
 	// slot of chatChildSlot so rows line up when one has none.
 	chatChildCorner = railBadgeSize
@@ -206,8 +205,8 @@ func (u *window) childrenView(gtx C, th *ui.Theme, p *chatPane, sv sessionView) 
 	return t.scrolled(gtx, th, nil, lines, nil)
 }
 
-// childRow is a child on one line: its corner, its provider's mark, its
-// name, what it waits on in ToneWait, and how long it has been in its state.
+// childRow is a child on one line: its corner, its name, what it waits on in
+// ToneWait, and how long it has been in its state.
 // One no longer working reads muted.
 func (u *window) childRow(gtx C, th *ui.Theme, k sessionView) D {
 	name := th.Text(ui.TextSM, k.Label).Weight(font.Medium)
@@ -221,8 +220,6 @@ func (u *window) childRow(gtx C, th *ui.Theme, k sessionView) D {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return u.childSlot(gtx, th, &k) }),
 		ui.Gap(1),
-		layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, childKind(k), chatChildMark, markPixel) }),
-		ui.Gap(1.5),
 		layout.Rigid(toolsName(name.Truncated().Layout)),
 		ui.Gap(2),
 		layout.Flexed(1, why),

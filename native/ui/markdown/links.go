@@ -1,0 +1,361 @@
+package markdown
+
+// What a body opens, links, paths and #numbers: how each is named, and the
+// pointer over it. A copy always gives the text as written.
+
+import (
+	"image"
+	"net/url"
+	"path"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"gioui.org/font"
+	"gioui.org/io/event"
+	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"gioui.org/x/richtext"
+
+	"github.com/lichdotdev/lich/native/ui"
+)
+
+// addressMax is the longest a bare address is drawn, in runes.
+const addressMax = 48
+
+var lineSuffix = regexp.MustCompile(`^(.+?)(:(\d+)(?::\d+)?)$`)
+
+// splitLine cuts written, "name.go:42" or "name.go:42:7", into its path and the
+// suffix that names the line, "" without one.
+func splitLine(written string) (file, suffix string) {
+	if m := lineSuffix.FindStringSubmatch(written); m != nil {
+		return m[1], m[2]
+	}
+	return written, ""
+}
+
+// SplitLine is the path written spells and the line it names, 0 for none.
+func SplitLine(written string) (file string, line int) {
+	m := lineSuffix.FindStringSubmatch(written)
+	if m == nil {
+		return written, 0
+	}
+	line, _ = strconv.Atoi(m[3])
+	return m[1], line
+}
+
+// bareAddress is text that reads as a site's address.
+var bareAddress = regexp.MustCompile(`(?i)^((https?://|www\.)\S+|([\p{L}\p{N}-]+\.)+(com|org|net|io|dev|ai|app|co|br|gov|edu)([/:?#]\S*)?|([\p{L}\p{N}-]+\.)+\p{L}{2,}/\S*)$`)
+
+// sameAddress is whether a and b name one page, the scheme, "www." and a
+// last slash aside.
+func sameAddress(a, b string) bool {
+	canon := func(s string) string {
+		if _, rest, ok := strings.Cut(s, "://"); ok {
+			s = rest
+		}
+		host, rest, _ := strings.Cut(s, "/")
+		return strings.TrimPrefix(strings.ToLower(host), "www.") + "/" + strings.TrimSuffix(rest, "/")
+	}
+	return canon(a) == canon(b)
+}
+
+// addressText is raw as a bare address is drawn: no https:// nor "www.", and
+// no user name, which would read as the site. cut drops the middle of what
+// follows the host, never the host.
+func addressText(raw string, cut bool) string {
+	scheme := ""
+	if before, rest, ok := strings.Cut(raw, "://"); ok {
+		raw = rest
+		if !strings.EqualFold(before, "https") {
+			scheme = strings.ToLower(before) + "://"
+		}
+	}
+	end := strings.IndexAny(raw, `/?#\`)
+	if end < 0 {
+		end = len(raw)
+	}
+	host, rest := raw[:end], strings.TrimSuffix(raw[end:], "/")
+	host = host[strings.LastIndex(host, "@")+1:]
+	if bare, ok := strings.CutPrefix(host, "www."); ok && strings.Contains(bare, ".") {
+		host = bare
+	}
+	if strings.ContainsFunc(host, func(r rune) bool { return r > unicode.MaxASCII }) {
+		// a letter of another alphabet can pass for a Latin one
+		host = url.PathEscape(host)
+	}
+	out := []rune(rest)
+	if room := addressMax - len(scheme) - utf8.RuneCountInString(host); cut && len(out) > max(room, 2) {
+		head := max(room/2, 1)
+		tail := max(room-1-head, 0)
+		out = slices.Concat(out[:head], []rune("…"), out[len(out)-tail:])
+	}
+	var b strings.Builder
+	b.WriteString(scheme + host)
+	for _, r := range out {
+		if unicode.Is(unicode.Cf, r) {
+			// an override would draw the address backwards
+			b.WriteString(url.PathEscape(string(r)))
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// nameLinks rewrites the spans that open something as they are drawn: a path
+// l.Paths finds by its file's name, and a link whose text is an address short,
+// showing where it goes.
+func nameLinks(th *ui.Theme, blocks []markdownBlock, l Links) {
+	if l.Paths != nil {
+		namePaths(th, blocks, l.Paths)
+	}
+	eachCell(blocks, func(c *markdownCell) { c.nameAddresses(l.Root != nil) })
+}
+
+// namedPath is a linked path as it is drawn.
+type namedPath struct {
+	full string
+	dir  bool
+}
+
+// namePaths takes the mark off code that Link does not find and gives its room
+// back, so only what names a file or a folder reads as one. A file reads as
+// its name, with its folder where the body names two of one name.
+func namePaths(th *ui.Theme, blocks []markdownBlock, paths *Paths) {
+	found, sharing := map[string]namedPath{}, map[string]map[string]bool{}
+	eachCell(blocks, func(c *markdownCell) {
+		for i := range c.decor {
+			d := &c.decor[i]
+			if d.path == "" {
+				continue
+			}
+			if !paths.Link(d.path) {
+				c.spans[i].Content = "\u00a0" + strings.TrimPrefix(c.spans[i].Content, codeIconRoom)
+				d.icon, d.path, d.line, d.target = nil, "", "", 0
+				d.lead--
+				continue
+			}
+			p := namedPath{full: strings.TrimSuffix(d.path, "/"), dir: strings.HasSuffix(d.path, "/")}
+			if paths.Resolve != nil {
+				p.full, p.dir = paths.Resolve(d.path)
+			}
+			found[d.path] = p
+			if base := path.Base(p.full); !p.dir {
+				if sharing[base] == nil {
+					sharing[base] = map[string]bool{}
+				}
+				sharing[base][p.full] = true
+			}
+		}
+	})
+	eachCell(blocks, func(c *markdownCell) {
+		for i, v := range slices.Backward(c.decor) {
+			p, ok := found[v.path]
+			if !ok {
+				continue
+			}
+			label := p.full
+			if base := path.Base(p.full); !p.dir {
+				label = base
+				if len(sharing[base]) > 1 {
+					label = path.Join(path.Base(path.Dir(p.full)), base)
+				}
+			}
+			c.namePath(th, i, label, p.dir)
+		}
+	})
+}
+
+// namePath draws span i, a linked path, as label in the text's own font with
+// no ground, its ":42" muted after it.
+func (c *markdownCell) namePath(th *ui.Theme, i int, label string, dir bool) {
+	d := &c.decor[i]
+	s := &c.spans[i]
+	s.Content = linkIconRoom + label
+	s.Font = font.Font{Typeface: th.Sans, Style: s.Font.Style, Weight: font.Medium}
+	s.Color = th.Foreground
+	c.code[i] = false
+	d.icon = icFile
+	if dir {
+		d.icon = icFolder
+	}
+	d.written, d.lead, d.trail = d.path, utf8.RuneCountInString(linkIconRoom), 0
+	if d.line == "" {
+		return
+	}
+	suffix := s.DeepCopy()
+	suffix.Content, suffix.Color, suffix.Font.Weight = d.line, th.MutedForeground, font.Normal
+	rest := decoration{path: d.path, line: d.line, target: d.target}
+	c.spans = slices.Insert(c.spans, i+1, suffix)
+	c.code = slices.Insert(c.code, i+1, false)
+	c.decor = slices.Insert(c.decor, i+1, rest)
+}
+
+// nameAddresses draws each link whose text is itself an address as
+// addressText: of the text where it names the link's own page, of the link
+// where it names another, so what is read is where a click goes.
+func (c *markdownCell) nameAddresses(cut bool) {
+	for i := 0; i < len(c.decor); i++ {
+		d := c.decor[i]
+		if d.url == "" {
+			continue
+		}
+		var written strings.Builder
+		end := i
+		for ; end < len(c.decor) && c.decor[end].target == d.target; end++ {
+			written.WriteString(drawnText(c.spans[end], c.decor[end]))
+		}
+		text := strings.TrimSpace(written.String())
+		if !bareAddress.MatchString(text) {
+			continue
+		}
+		shown := d.url
+		switch {
+		case sameAddress(text, d.url):
+			shown = addressText(text, cut)
+		case strings.HasPrefix(d.url, "http"):
+			shown = addressText(d.url, cut)
+		}
+		if shown == text {
+			continue
+		}
+		c.spans[i].Content = string([]rune(c.spans[i].Content)[:d.lead]) + shown
+		c.decor[i].written, c.decor[i].trail = written.String(), 0
+		c.spans = slices.Delete(c.spans, i+1, end)
+		c.code = slices.Delete(c.code, i+1, end)
+		c.decor = slices.Delete(c.decor, i+1, end)
+	}
+}
+
+// drawnText is span's text without the room the renderer added.
+func drawnText(span richtext.SpanStyle, d decoration) string {
+	runes := []rune(span.Content)
+	return string(runes[d.lead : len(runes)-d.trail])
+}
+
+// spanPointer is whether the pointer is over a span that opens something, and
+// a press on it not yet let go: it opens on the release, unless the press
+// became a selection.
+type spanPointer struct{ over, pressed bool }
+
+// opener is what a click on span i runs, nil for a span that opens nothing.
+func (c *markdownCell) opener(i int, l Links) func() {
+	if i >= len(c.decor) {
+		return nil
+	}
+	switch d := c.decor[i]; {
+	case d.url != "" && l.Open != nil:
+		return func() { l.Open(d.url) }
+	case d.path != "" && l.Paths != nil && l.Paths.Open != nil:
+		return func() { l.Paths.Open(d.path + d.line) }
+	case d.ref > 0 && d.icon != nil && l.Refs != nil:
+		return func() { l.Refs.Open(d.ref) }
+	}
+	return nil
+}
+
+// menu hands a right press on span i to its menu.
+func (c *markdownCell) menu(i int, l Links) {
+	switch d := c.decor[i]; {
+	case d.url != "" && l.Menu != nil:
+		l.Menu(d.url)
+	case d.path != "" && l.Paths != nil && l.Paths.Menu != nil:
+		l.Paths.Menu(d.path + d.line)
+	}
+}
+
+// targetEvents reads the pointer on every span that opens something before any
+// is drawn, so the spans of one link light together, and answers the lit
+// targets.
+func (c *markdownCell) targetEvents(gtx C, l Links) map[int]bool {
+	if len(c.pointers) != len(c.decor) {
+		c.pointers = make([]spanPointer, len(c.decor))
+		c.tips = make([]ui.Tooltip, len(c.decor))
+	}
+	lit := map[int]bool{}
+	for i := range c.decor {
+		open := c.opener(i, l)
+		if open == nil {
+			continue
+		}
+		p := &c.pointers[i]
+		for {
+			ev, ok := gtx.Event(pointer.Filter{Target: p, Kinds: pointer.Enter | pointer.Leave | pointer.Cancel | pointer.Press | pointer.Release})
+			if !ok {
+				break
+			}
+			e, ok := ev.(pointer.Event)
+			if !ok {
+				continue
+			}
+			switch e.Kind {
+			case pointer.Enter:
+				p.over = true
+			case pointer.Leave:
+				p.over = false
+			case pointer.Cancel:
+				p.over, p.pressed = false, false
+			case pointer.Press:
+				p.pressed = e.Buttons == pointer.ButtonPrimary
+				if e.Buttons.Contain(pointer.ButtonSecondary) {
+					c.menu(i, l)
+				}
+			case pointer.Release:
+				if p.pressed && !c.dragged() {
+					open()
+				}
+				p.pressed = false
+			}
+		}
+		if p.over {
+			lit[c.decor[i].target] = true
+		}
+	}
+	return lit
+}
+
+// target gives span i, size big, the hand and its tooltip, and draws it lit:
+// a ground under a link or a path, an underline under a #number.
+func (c *markdownCell) target(gtx C, th *ui.Theme, i int, size image.Point, l Links, lit bool) {
+	d := c.decor[i]
+	switch {
+	case lit && d.ref > 0:
+		y := size.Y - gtx.Dp(3)
+		paint.FillShape(gtx.Ops, c.spans[i].Color, clip.Rect{Min: image.Pt(0, y), Max: image.Pt(size.X, y+gtx.Dp(1))}.Op())
+	case lit:
+		paint.FillShape(gtx.Ops, codeFill(th), clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusSM)).Op(gtx.Ops))
+	}
+	func() {
+		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+		event.Op(gtx.Ops, &c.pointers[i])
+		pointer.CursorPointer.Add(gtx.Ops)
+	}()
+	bounds := func(layout.Context) layout.Dimensions { return layout.Dimensions{Size: size} }
+	switch {
+	case d.ref > 0:
+		if refs := l.Refs; refs.Tip != nil && refs.Root != nil {
+			th.TooltipCard(refs.Root, &c.tips[i], func(gtx C) D { return refs.Tip(gtx, th, d.ref) }).Layout(gtx, bounds)
+		}
+	case l.Root != nil:
+		th.Tooltip(l.Root, &c.tips[i], c.wholeAddress(d, l)).Layout(gtx, bounds)
+	}
+}
+
+// wholeAddress is what d's tooltip says: a link's address, a path with its
+// folders.
+func (c *markdownCell) wholeAddress(d decoration, l Links) string {
+	if d.url != "" {
+		return d.url
+	}
+	full := d.path
+	if l.Paths.Resolve != nil {
+		full, _ = l.Paths.Resolve(d.path)
+	}
+	return full + d.line
+}

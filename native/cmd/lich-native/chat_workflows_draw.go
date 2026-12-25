@@ -128,7 +128,7 @@ func (u *window) workflowsView(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 
 func workflowAgentRow(gtx C, th *ui.Theme, kind string, a api.ChatWorkflowAgent) D {
 	words := agentWords(th, workflowAgentWords(gtx, a), a.State == api.WorkflowRunning, a.State == api.WorkflowFailed)
-	return agentLine(gtx, th, kind, a.State == api.WorkflowFailed, th.Text(ui.TextSM, a.Label).Weight(font.Medium), th.Text(ui.TextXS, ""), words)
+	return agentLine(gtx, th, th.Text(ui.TextSM, a.Label).Weight(font.Medium), th.Text(ui.TextXS, ""), words)
 }
 
 // agentDetail is one agent: Back and its label, then its phase, model, time

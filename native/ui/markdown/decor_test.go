@@ -14,8 +14,8 @@ import (
 )
 
 // iconsOf is, for the first block of src, the mark each span wears: "file",
-// "folder", "github" or "" for none.
-func iconsOf(t *testing.T, src string) (marks []string, underlined []bool) {
+// "folder", "github", "globe" or "" for none.
+func iconsOf(t *testing.T, src string) (marks []string) {
 	t.Helper()
 	blocks := renderBlocks(markdownTheme(), src)
 	if len(blocks) == 0 || blocks[0].prose == nil {
@@ -31,10 +31,12 @@ func iconsOf(t *testing.T, src string) (marks []string, underlined []bool) {
 			mark = "folder"
 		case icGitHub:
 			mark = "github"
+		case icGlobe:
+			mark = "globe"
 		}
-		marks, underlined = append(marks, mark), append(underlined, d.underline)
+		marks = append(marks, mark)
 	}
-	return marks, underlined
+	return marks
 }
 
 func has(marks []string, want string) bool {
@@ -57,7 +59,7 @@ func TestCodeThatSpellsAPathWearsAFileOrFolderMark(t *testing.T) {
 		"See `/usr/bin/lich`":           "file",
 		"Read `/README.md`":             "file",
 	} {
-		marks, _ := iconsOf(t, src)
+		marks := iconsOf(t, src)
 		got := ""
 		for _, m := range marks {
 			if m == "file" || m == "folder" {
@@ -70,25 +72,16 @@ func TestCodeThatSpellsAPathWearsAFileOrFolderMark(t *testing.T) {
 	}
 }
 
-func TestLinksAreUnderlinedAndGitHubOnesWearItsMark(t *testing.T) {
-	marks, under := iconsOf(t, "Plain [docs](https://example.com/x) and [repo](https://github.com/lichdotdev/lich) and https://www.github.com/a/b")
-	if has(marks, "github") != true {
-		t.Fatalf("no GitHub mark: %v", marks)
+// Every web link wears a mark, GitHub's for its own and a globe for any
+// other (contract changed: links were underlined, and only GitHub's marked).
+func TestEveryWebLinkWearsAMark(t *testing.T) {
+	marks := iconsOf(t, "Plain [docs](https://example.com/x) and [repo](https://github.com/lichdotdev/lich) and https://www.github.com/a/b")
+	counts := map[string]int{}
+	for _, m := range marks {
+		counts[m]++
 	}
-	githubs, underlined := 0, 0
-	for i := range marks {
-		if marks[i] == "github" {
-			githubs++
-		}
-		if under[i] {
-			underlined++
-		}
-	}
-	if githubs != 2 {
-		t.Errorf("%d GitHub marks, want two (the link and the bare address) and none on example.com: %v", githubs, marks)
-	}
-	if underlined < 3 {
-		t.Errorf("%d underlined spans, want every link's", underlined)
+	if counts["github"] != 2 || counts["globe"] != 1 {
+		t.Errorf("marks %v, want two GitHub and one globe", marks)
 	}
 }
 
