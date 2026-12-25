@@ -108,7 +108,7 @@ func openBox(t *testing.T, r *frameRig, p *chatPane, from image.Point) *chatComm
 	// not settled first: a turn running keeps its mark moving
 	r.queueClick(r.at(t, i18n.T("chat.comment.add")))
 	r.frames(4)
-	if p.commentBox == nil || !p.commentBox.place.placed {
+	if p.commentBox == nil || !p.commentBox.placed {
 		t.Fatalf("Comment opened no box:\n%s", r.drawn())
 	}
 	return p.commentBox

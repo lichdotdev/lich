@@ -1,15 +1,13 @@
 package main
 
 import (
+	"image"
 	"regexp"
 	"slices"
 	"strings"
 
-	"gioui.org/io/event"
 	"gioui.org/io/key"
-	"gioui.org/io/pointer"
 	"gioui.org/op"
-	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/markdown"
@@ -109,21 +107,18 @@ func asComments(remarks []chatRemark) []*chatComment {
 	return out
 }
 
-// chatCommentBox is the box a comment is written in, over its passage.
+// chatCommentBox is the box over the passage its comment is about.
 type chatCommentBox struct {
-	comment           *chatComment
-	editor            widget.Editor
-	undo              ui.EditHistory
-	bar               widget.Scrollbar
-	add, send         ui.Clickable
-	addTip, sendTip   ui.Tooltip
-	from, to          struct{ _ byte }
-	ground, elsewhere struct{ _ byte }
-	place             commentPlace
+	commentBox
+	comment *chatComment
+	// from and to are laid at the passage's ends, anchor where they were last
+	// seen, waited the frames gone by before they were, and seen how the
+	// messages stood then.
+	from, to struct{ _ byte }
+	anchor   image.Rectangle
+	waited   int
+	seen     commentSeen
 }
-
-// words is what the box holds to say, without the blank ends.
-func (b *chatCommentBox) words() string { return strings.TrimSpace(b.editor.Text()) }
 
 // commentOn opens the box on passage at, with what was written of it before.
 func (p *chatPane) commentOn(at markdown.Passage) {
@@ -147,9 +142,7 @@ func (p *chatPane) openComment(c *chatComment) {
 		text = *c.unsaved
 	}
 	b := &chatCommentBox{comment: c}
-	b.editor.Submit = true
-	b.editor.SetText(text)
-	b.editor.SetCaret(b.editor.Len(), b.editor.Len())
+	b.start(text)
 	p.commentBox = b
 }
 
@@ -197,11 +190,11 @@ func (p *chatPane) addComment() {
 	}
 }
 
-// commentActs runs the comments' clicks and the box's keys before they are
-// drawn, and answers the comment to send at once, alone.
-func (p *chatPane) commentActs(gtx C, overlays *ui.OverlayCount) (chatMessage, bool) {
-	if p.commentBox != nil && p.commentBox.pressedOutside(gtx) {
-		p.shutComment()
+// commentActs runs what was done in the box and the comments' clicks before
+// they are drawn, and answers the comment to send at once, alone.
+func (p *chatPane) commentActs(gtx C, overlays *ui.OverlayCount) (m chatMessage, send bool) {
+	if p.commentBox != nil {
+		m, send = p.boxAct(gtx, p.commentBox.acts(gtx, overlays))
 	}
 	for _, c := range slices.Clone(p.comments) {
 		switch {
@@ -212,24 +205,25 @@ func (p *chatPane) commentActs(gtx C, overlays *ui.OverlayCount) (chatMessage, b
 			p.openComment(c)
 		}
 	}
-	b := p.commentBox
-	if b == nil {
-		return chatMessage{}, false
-	}
-	add, send, shut := b.keys(gtx, overlays)
-	switch {
-	case send && b.words() != "":
+	return m, send
+}
+
+func (p *chatPane) boxAct(gtx C, act commentAct) (chatMessage, bool) {
+	switch act {
+	case commentLeft:
+		p.shutComment()
+	case commentShut:
+		p.shutComment()
+		p.leaveComment(gtx)
+	case commentAdd:
+		p.addComment()
+		p.leaveComment(gtx)
+	case commentSend:
 		c := p.settleComment()
 		p.dropComment(c)
 		p.leaveComment(gtx)
 		sent := []chatRemark{c.chatRemark}
 		return chatMessage{text: commentedText(sent, ""), comments: sent}, true
-	case add:
-		p.addComment()
-		p.leaveComment(gtx)
-	case shut:
-		p.shutComment()
-		p.leaveComment(gtx)
 	}
 	return chatMessage{}, false
 }
@@ -249,51 +243,6 @@ func (p *chatPane) focusComment(gtx C) bool {
 		gtx.Execute(key.FocusCmd{Tag: &p.commentBox.editor})
 	}
 	return true
-}
-
-// pressedOutside is whether a press landed anywhere but on the box.
-func (b *chatCommentBox) pressedOutside(gtx C) bool {
-	outside := false
-	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: &b.elsewhere, Kinds: pointer.Press | pointer.Release})
-		if !ok {
-			return outside
-		}
-		e, ok := ev.(pointer.Event)
-		outside = outside || ok && e.Kind == pointer.Press
-	}
-}
-
-// keys reads the box's buttons and keys: Enter adds, Ctrl+Enter (Cmd+Enter on
-// macOS) sends, Escape shuts it. Ctrl+Enter is taken with no words too, or the
-// field would break the line.
-func (b *chatCommentBox) keys(gtx C, overlays *ui.OverlayCount) (add, send, shut bool) {
-	filters := []event.Filter{
-		key.Filter{Focus: &b.editor, Name: key.NameReturn, Required: key.ModShortcut},
-		key.Filter{Focus: &b.editor, Name: key.NameEnter, Required: key.ModShortcut},
-		key.Filter{Focus: &b.editor, Name: key.NameEscape},
-	}
-	for {
-		ev, ok := gtx.Event(filters...)
-		if !ok {
-			break
-		}
-		overlays.Took(gtx, ev)
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			shut = shut || e.Name == key.NameEscape
-			send = send || e.Name != key.NameEscape
-		}
-	}
-	b.undo.Handle(gtx, &b.editor)
-	for {
-		ev, ok := b.editor.Update(gtx)
-		if !ok {
-			break
-		}
-		_, enter := ev.(widget.SubmitEvent)
-		add = add || enter
-	}
-	return b.add.Clicked(gtx) || add, b.send.Clicked(gtx) || send, shut
 }
 
 // marks are p's commented passages, drawn marked in the messages: a click on

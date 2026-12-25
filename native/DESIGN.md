@@ -1312,10 +1312,11 @@ never makes the Latest pill show.
   drop resolves (a confined session's upload) and the files' cards take it in the same frame, the first where the
   ghost stood, so nothing in the strip moves; a drag that leaves the session takes the ghost along and closes a
   strip it opened.
-  **A comment on a passage** (`chat_comment.go`, drawn in `chat_comment_draw.go`): Markdown selected in an answer
-  or in the person's message shows, once the press is let go, a floating Comment over the selection's first word, a
-  ghost `SizeXS` button with Lucide's `message-square` on `ui.PopoverPanel`, out of the layout so nothing moves. Until
-  it is clicked the keyboard stays where it was and Ctrl+C copies.
+  **A comment on a passage** (`chat_comment.go`, drawn in `chat_comment_draw.go`; the box alone, given what it
+  stands over, in `comment_box.go`): Markdown selected in an answer or in the person's message shows, once the press
+  is let go, a floating Comment over the selection's first word, a ghost `SizeXS` button with Lucide's
+  `message-square` on `ui.PopoverPanel`, out of the layout so nothing moves. Until it is clicked the keyboard stays
+  where it was and Ctrl+C copies.
   - **The box** takes the button's place and the keyboard: `Space(120)` wide on `ui.PopoverPanel`, 3 above its
     passage and never on it, under it where it does not fit above. Its text is a bare `Textarea` from 3 lines to 10,
     then it scrolls; it grows upward. At its foot, on the right, a ghost + and the arrow, `SizeIconSM`, off with no
