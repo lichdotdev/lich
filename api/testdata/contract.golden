@@ -1108,6 +1108,7 @@ ChannelMessage {
 	to string
 	seconds,omitempty int64
 	files,omitempty []string
+	replyTo,omitempty *ChannelQuote
 }
 
 ChannelPostOptions {
@@ -1142,6 +1143,7 @@ ChannelSendOptions {
 	text string
 	files,omitempty []string
 	waitingOn,omitempty string
+	replyTo,omitempty int64
 }
 
 ChatAgentList {
@@ -3523,6 +3525,14 @@ ChannelMember {
 	label string
 	unread int
 	seat string
+	waitingOnPerson bool
+}
+
+ChannelQuote {
+	id int64
+	author string
+	authorLabel string
+	text string
 }
 
 ChatAgent {
