@@ -121,17 +121,28 @@ func claudeTerminals(t *testing.T, b *gateBackend) *terminals {
 // submits, never left pasted for the user to send.
 func TestBatchOfCommentsIsSubmitted(t *testing.T) {
 	b := newGateBackend(t)
-	ts := claudeTerminals(t, b)
+	requestedBy(t, b, claudeTerminals(t, b).submitter("s"), "relay.Request")
+}
+
+// The arrow's one comment goes the same way, into the turn running.
+func TestACommentSentAloneAsksForTheTurnRunning(t *testing.T) {
+	b := newGateBackend(t)
+	requestedBy(t, b, claudeTerminals(t, b).steerer("s"), "relay.RequestNow")
+}
+
+// requestedBy sends a batch by submit and checks method took it, for session s.
+func requestedBy(t *testing.T, b *gateBackend, submit func(api.RequestOptions, func(error)) bool, method string) {
+	t.Helper()
 	batch := reviewCommentsRequest([]reviewComment{{path: "a.go", lines: "1", txt: "one"}}, "")
-	if !ts.submitter("s")(batch, func(error) {}) {
+	if !submit(batch, func(error) {}) {
 		t.Fatal("submit refused")
 	}
 	select {
 	case call := <-b.calls:
 		var args []api.RequestOptions
-		body, found := strings.CutPrefix(call, "relay.Request ")
+		body, found := strings.CutPrefix(call, method+" ")
 		if !found {
-			t.Fatalf("called %s, want relay.Request", call)
+			t.Fatalf("called %s, want %s", call, method)
 		}
 		if err := json.Unmarshal([]byte(body), &args); err != nil {
 			t.Fatal(err)
@@ -139,10 +150,10 @@ func TestBatchOfCommentsIsSubmitted(t *testing.T) {
 		want := batch
 		want.SessionID = "s"
 		if len(args) != 1 || !reflect.DeepEqual(args[0], want) {
-			t.Errorf("relay.Request %+v, want [%+v]", args, want)
+			t.Errorf("%s %+v, want [%+v]", method, args, want)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("no relay.Request")
+		t.Fatal("no " + method)
 	}
 }
 

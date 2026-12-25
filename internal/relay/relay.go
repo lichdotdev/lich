@@ -231,6 +231,9 @@ type Terminal interface {
 	// ChatPrompt hands text and files to the session's chat as its next
 	// message; ErrNoChat when that session is not drawn as one.
 	ChatPrompt(id, text string, files []api.DropAttachment) (HandedPrompt, error)
+	// ChatSteer sends text into the turn that session's chat is running, and
+	// reports whether one was: false for no turn, and for no chat.
+	ChatSteer(id, text string) (bool, error)
 	// ChatOpened is whether that session's chat has opened its conversation,
 	// which takes a prompt without touching anything its user is typing.
 	ChatOpened(id string) bool

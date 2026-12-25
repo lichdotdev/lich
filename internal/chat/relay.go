@@ -88,6 +88,17 @@ func (s *Service) Take(id, text string, files []api.DropAttachment) (relay.Hande
 	}, nil
 }
 
+// SteerRunning sends text into the turn session id's chat is running, as Steer
+// does, and reports whether one was (terminal.ChatSink).
+func (s *Service) SteerRunning(id, text string) (bool, error) {
+	c := s.running(id)
+	if c == nil || !c.turnRunning() {
+		return false, nil
+	}
+	_, err := s.Steer(context.Background(), api.ChatPromptOptions{ID: id, Text: text})
+	return true, err
+}
+
 // takeHold is session id's running chat, started when it does not run, with
 // no switch under way until release: a switch started meanwhile may have
 // replaced it, or stopped it.

@@ -14,8 +14,8 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// markAlpha is how much of the selection's color a mark keeps.
-const markAlpha = 0.5
+// MarkAlpha is how much of the selection's color a mark keeps.
+const MarkAlpha = 0.5
 
 // Passage is a stretch of a body, taken from a selection and kept on its text
 // after the selection is gone. Text is what it reads, "" for no passage.
@@ -199,7 +199,7 @@ func (g *cellGeometry) lines(from, to int) []image.Rectangle {
 func (c *markdownCell) paintMarks(gtx C, th *ui.Theme, l Links) {
 	for _, m := range c.marks {
 		active := m.i == l.Marks.Active
-		fill := th.Over(ui.Alpha(th.Code.Selection, markAlpha))
+		fill := th.Over(ui.Alpha(th.Code.Selection, MarkAlpha))
 		if active {
 			fill = th.Over(th.Code.Selection)
 		}

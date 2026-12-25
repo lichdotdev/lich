@@ -85,12 +85,13 @@ func (*wiredTerminal) ChatPrompt(string, string, []api.DropAttachment) (relay.Ha
 	return relay.HandedPrompt{}, relay.ErrNoChat
 }
 
-func (*wiredTerminal) ChatOpened(string) bool             { return false }
-func (*wiredTerminal) Chat(string) bool                   { return false }
-func (*wiredTerminal) FinalMessage(string) (string, bool) { return "", false }
-func (*wiredTerminal) Took(string, string) (bool, bool)   { return false, false }
-func (*wiredTerminal) BackgroundWork(string) bool         { return false }
-func (*wiredTerminal) ContextTokens(string) (int, bool)   { return 0, false }
+func (*wiredTerminal) ChatSteer(string, string) (bool, error) { return false, nil }
+func (*wiredTerminal) ChatOpened(string) bool                 { return false }
+func (*wiredTerminal) Chat(string) bool                       { return false }
+func (*wiredTerminal) FinalMessage(string) (string, bool)     { return "", false }
+func (*wiredTerminal) Took(string, string) (bool, bool)       { return false, false }
+func (*wiredTerminal) BackgroundWork(string) bool             { return false }
+func (*wiredTerminal) ContextTokens(string) (int, bool)       { return 0, false }
 
 func (w *wiredTerminal) Write(_ context.Context, opts api.WriteOptions) (api.None, error) {
 	w.mu.Lock()
@@ -507,6 +508,8 @@ func (s *spawnTerminal) Take(id, text string, _ []api.DropAttachment) (relay.Han
 		return relay.PromptReceipt{State: relay.PromptAcked}
 	}}, nil
 }
+
+func (*spawnTerminal) SteerRunning(string, string) (bool, error) { return false, nil }
 
 func (*spawnTerminal) Cancel(context.Context, api.SessionIDOptions) (api.None, error) {
 	return api.None{}, nil

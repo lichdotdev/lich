@@ -69,7 +69,9 @@ threads, send a batch of review comments or browser notes, start on an issue,
 continue a turn lich ended under (`resume`, sent once however often it is asked).
 It starts the person's turn, and no ticket or answer is owed. The window sends
 what was asked (`relay.Request`); the backend words it in the prompt language,
-so one composer writes every envelope. Each `<item>` carries its row in
+so one composer writes every envelope. One the person sends at once
+(`relay.RequestNow`: the arrow on a comment in the file editor) goes into the turn
+the session's chat is running (see Delivery). Each `<item>` carries its row in
 attributes and its excerpt as text, and is self-closing when it has none:
 
 | Topic | Item attributes | Item text |
@@ -135,7 +137,7 @@ worker's permission from the asker is not part of version 1.
 
 | Where the session runs | How the envelope arrives |
 |---|---|
-| Chat (GUI), the seven providers with one | the chat's next user message, queued while a turn runs and sent when it ends; never written into the running turn |
+| Chat (GUI), the seven providers with one | the chat's next user message, queued while a turn runs and sent when it ends; never written into the running turn, but for a request sent with `relay.RequestNow`, which goes in as the queue's Send now does |
 | Terminal (TUI), every provider, Crush always | typed at the prompt by the relay, with every trap the typed-delivery ceilings describe |
 
 In a terminal, a `worker-finished` leaves `<result>` out and the envelope's

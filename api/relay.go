@@ -17,6 +17,9 @@ var (
 	RelayAnnounceMerge = define[AnnounceMergeOptions, None]("relay.AnnounceMerge")
 	RelaySubmit        = define[SubmitOptions, None]("relay.Submit")
 	RelayRequest       = define[RequestOptions, None]("relay.Request")
+	// RelayRequestNow is RelayRequest into the turn running, as ChatSteer sends
+	// it; with none running, and in a terminal, it is RelayRequest.
+	RelayRequestNow = define[RequestOptions, None]("relay.RequestNow")
 )
 
 // The topics of a request (RequestOptions.Topic).

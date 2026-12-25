@@ -17,7 +17,11 @@
     },
     "clear": "Limpiar",
     "send": "Enviar",
-    "sendFailed": "No se pudieron enviar los comentarios"
+    "sendFailed": "No se pudieron enviar los comentarios",
+    "sent": {
+      "one": "{count} comentario enviado a {name}",
+      "other": "{count} comentarios enviados a {name}"
+    }
   },
   "commentEdit": {
     "title": "Editar comentario",

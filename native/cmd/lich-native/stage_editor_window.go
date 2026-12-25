@@ -17,6 +17,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -149,6 +150,18 @@ func (s *stageEditors) follow(shown editorRef) {
 	s.shown = shown
 }
 
+// leaveComments shuts the comment boxes pressed outside of, and those off the
+// screen, which hear no press: another file, a session or a screen took the
+// editor's place. It runs before anything drawn can send the batch.
+func (s *stageEditors) leaveComments(gtx C) {
+	s.all(func(f *fileEditor) {
+		if f.comment != nil && (!f.laid || f.comment.pressedOutside(gtx)) {
+			f.leaveComment()
+		}
+		f.laid = false
+	})
+}
+
 // flushAll saves every editor: the window lost the focus.
 func (s *stageEditors) flushAll() { s.all(func(f *fileEditor) { f.flush(nil) }) }
 
@@ -265,6 +278,7 @@ func (u *window) closeEditorThen(ref editorRef, discard bool, then func()) {
 	f, ok := u.editors.byCheckout[ref.checkout][ref.path]
 	closeIt := func() {
 		if ok {
+			f.leaveComment()
 			f.vimOff()
 			f.lspOff()
 		}
@@ -302,12 +316,27 @@ func (u *window) editorIsland(gtx C, v stageView) error {
 	ground := u.theme.Over(u.theme.Background)
 	ground.A = 0
 	code.Background, code.GutterBackground = ground, ground
+	id := u.model.referenceTarget(v.editor)
 	inject := func(string) bool { return false }
-	if id := u.model.referenceTarget(v.editor); id != "" {
+	if id != "" {
 		inject = u.injector(id)
 	}
-	return f.layout(gtx, th, editorEnv{backdrop: u.editorBackdrop, root: &u.root, code: code, inject: inject, comments: &u.comments, notify: func(t ui.Toast) { u.toaster.Show(t) }, vim: u.vimHost(), lsp: u.lspHost(),
+	return f.layout(gtx, th, editorEnv{backdrop: u.editorBackdrop, root: &u.root, code: code, inject: inject, comments: &u.comments, batch: &u.dock.code.batch, submit: u.tellSent(id, u.terms.submitter(id)), steer: u.tellSent(id, u.terms.steerer(id)), notify: func(t ui.Toast) { u.toaster.Show(t) }, vim: u.vimHost(), lsp: u.lspHost(),
 		relative: u.settings.editor.prefs.relative})
+}
+
+// tellSent is submit with a toast once session id took the comments: the file
+// covers the session they went to.
+func (u *window) tellSent(id string, submit func(api.RequestOptions, func(error)) bool) func(api.RequestOptions, func(error)) bool {
+	return func(req api.RequestOptions, done func(error)) bool {
+		return submit(req, func(err error) {
+			if sv, ok := u.model.sessionViewOf(id); ok && err == nil {
+				u.toaster.Show(ui.Toast{Variant: ui.ToastSuccess, Title: i18n.T("diff.commentBatch.sent", i18n.Args{"count": len(req.Items), "name": sv.Label}),
+					Action: &ui.ToastButton{Label: i18n.T("dock.showCode.show"), OnClick: func() { u.focusSession(sv.projectID, id) }}})
+			}
+			done(err)
+		})
+	}
 }
 
 // vimHost is the Neovim behind the editors, nil while Vim is off.

@@ -25,6 +25,11 @@ import (
 // A confined caller reaches its own project only, and any other session gets the
 // answer of one that does not exist.
 func (s *Service) Submit(ctx context.Context, opts api.SubmitOptions) (api.None, error) {
+	return s.submitBy(ctx, opts, s.deliver)
+}
+
+// submitBy is Submit handing the message over with deliver.
+func (s *Service) submitBy(ctx context.Context, opts api.SubmitOptions, deliver func(sessionID, message string) error) (api.None, error) {
 	sess, ok := s.sessionOf(opts.SessionID)
 	if caller := scope.Session(ctx); caller != "" && s.projectOf(caller) != s.projectOf(opts.SessionID) {
 		ok = false
@@ -46,5 +51,5 @@ func (s *Service) Submit(ctx context.Context, opts api.SubmitOptions) (api.None,
 		return api.None{}, fmt.Errorf("%q is not running", sess.Label)
 	}
 	message := sanitize(opts.Message)
-	return api.None{}, s.deliver(opts.SessionID, message)
+	return api.None{}, deliver(opts.SessionID, message)
 }

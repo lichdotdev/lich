@@ -322,6 +322,7 @@ relay.Insert(InsertTextOptions) InsertedText
 relay.Peers(PeersOptions) []Peer
 relay.Reply(ReplyOptions) None
 relay.Request(RequestOptions) None
+relay.RequestNow(RequestOptions) None
 relay.ScheduleSelf(ScheduleSelfOptions) None
 relay.Self(SelfOptions) Peer
 relay.Send(SendOptions) SendResult

@@ -17,7 +17,11 @@
     },
     "clear": "クリア",
     "send": "送信",
-    "sendFailed": "コメントを送信できませんでした"
+    "sendFailed": "コメントを送信できませんでした",
+    "sent": {
+      "one": "コメント {count} 件を {name} に送りました",
+      "other": "コメント {count} 件を {name} に送りました"
+    }
   },
   "commentEdit": {
     "title": "コメントを編集",

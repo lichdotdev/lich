@@ -4,7 +4,8 @@ package main
 // untracked in a repository, whatever is on disk in a plain folder, with a
 // search the header's magnifier opens: one field whose answer is the files whose
 // names match and the lines of the files' text that do. A file picked opens in
-// the stage editor; the checkout's review batch sits under the tree.
+// the stage editor; the checkout's review batch sits under the tree
+// while no file is open.
 
 import (
 	"context"
@@ -121,15 +122,20 @@ func (c *codeTab) layout(gtx C, th *ui.Theme, in dockInput) {
 				gtx.Constraints.Min = gtx.Constraints.Max
 				return c.browse(gtx, th)
 			}),
-			layout.Rigid(func(gtx C) D { return c.batch.layout(gtx, th, c.comments, in.checkout, in.submit, c.notify) }),
+			layout.Rigid(func(gtx C) D {
+				if in.fileOpen {
+					return D{}
+				}
+				return c.batch.layout(gtx, th, c.comments, in.checkout, in.submit, c.notify)
+			}),
 		)
 	})
 }
 
 // codeLook is what the tab draws from besides its own reads: the tree it
 // asks for, the dirty files that color its rows (a new map from the git
-// store on every change), and the search bar, which a shortcut opens and
-// fills from outside the tab.
+// store on every change), the search bar, which a shortcut opens and fills from
+// outside the tab, and the comments, written and sent outside it.
 type codeLook struct {
 	version           uint64
 	checkout, treeKey string
@@ -137,6 +143,8 @@ type codeLook struct {
 	changed           int
 	searching         bool
 	query             string
+	fileOpen          bool
+	comments          int
 }
 
 var codeLookSeed = maphash.MakeSeed()
@@ -145,7 +153,7 @@ func (c *codeTab) memoVersion(in dockInput) uint64 {
 	return maphash.Comparable(codeLookSeed, codeLook{
 		version: c.version.Load(), checkout: in.checkout, treeKey: c.treeKey,
 		changes: uintptr(reflect.ValueOf(in.git.Changes).UnsafePointer()), changed: len(in.git.Changes),
-		searching: c.searching, query: c.query.Text(),
+		searching: c.searching, query: c.query.Text(), fileOpen: in.fileOpen, comments: c.comments.rev,
 	})
 }
 

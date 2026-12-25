@@ -121,6 +121,12 @@ func (c *Client) Request(ctx context.Context, opts api.RequestOptions) error {
 	return err
 }
 
+// RequestNow is Request into the turn session id is running, where it runs one.
+func (c *Client) RequestNow(ctx context.Context, opts api.RequestOptions) error {
+	_, err := callMethod(ctx, c, api.RelayRequestNow, opts)
+	return err
+}
+
 type ReviewComment = api.ReviewComment
 
 // SubmitReview sends a review: event is approve|comment|request_changes,

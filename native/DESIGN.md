@@ -716,7 +716,7 @@ hover of its chunk (`changesCode`); the words that changed are tinted only when 
 file git reports in conflict draws its markers' block in the conflict's amber. The bar of the diff's list stands in
 the margin right of the cards, never on them.
 
-A comment for the session is written in the box the Pulls screen writes in, under its lines, where it is going
+A comment for the session on a diff is written in the box the Pulls screen writes in, under its lines, where it is going
 said under the text. Until the batch is sent it stays under its last line with "Not sent yet". The batch is one bar
 at the panel's foot (`commentBatch`), on the commit card's `Card` at `RadiusLG`, `Space(2)` off the edges and off
 the diff over it: a chevron and the count,
@@ -1819,9 +1819,23 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
   or "You · Uncommitted changes" for a line not committed or not saved, `TextXS` in `MutedForeground`, leaning
   as italic (Onest has none, so it is sheared, `oblique`), cut with "…" where the code area ends and left out
   under `blameMinRoom` (80). Its tooltip is the short hash and full date, the author, then the whole message.
-- An agent's note and the session comment box are raised strips under the header, over the code, the note naming
-  its lines: the editor hangs no widget under a line. The note is the provider's glyph, who wrote on which lines in
-  `th.Dim`, then what it says. The comment box is the Review's field and buttons under where the comment goes.
+- An agent's note is a raised strip under the header, over the code, naming its lines: the editor hangs no widget
+  under a line. It is the provider's glyph, who wrote on which lines in `th.Dim`, then what it says.
+- **A comment for the session** (`stage_editor_comment.go`), from the menu over selected lines, is written in the
+  chat's comment box (`comment_box.go`, see The chat view) by those lines, which stay lit; no code moves for it.
+  - **The box** stands 3 under the last line, its left edge on the code's first column, and 3 over the first line
+    where it does not fit under. It is as wide as the code where that is under `Space(120)`. It scrolls with its
+    lines and stops at the code's edge once they leave. + (Add to batch, Enter) is off with no words, as the arrow is.
+  - **Added**, the lines keep the chat's mark, `Theme.Code.Selection` at half strength (`markdown.MarkAlpha`), until
+    the comment is sent or removed. A click on it opens the box again. The mark, and the lines sent, follow edits.
+  - **The bar** of the comments waiting (`commentBatch`) stands at the editor's foot, on the strips' edges, under
+    Vim's line. There is one bar at a time: the dock's Code tab draws it only while no file is open.
+  - **Sent**, by the bar or alone by the arrow, only the marks of what went leave, and a toast names the session,
+    with Show. Refused, the comments stay in the batch. One reworded before the session answered stays either way,
+    with its new words.
+  - Esc or a press elsewhere closes the box and keeps a new comment's words for the next Comment on the same lines.
+    On a comment already in the batch a press elsewhere saves the edit, as does the editor leaving the screen or its
+    file closing; Esc does not, and keeps it for when the mark is clicked. An edit with no words left changes nothing.
 - A disk change under unsaved edits is a strip under the header tinted `ToneWait` at `editorBannerTint` (0.14): one
   sentence, then Keep mine and Reload, both Secondary, the two ways out of the warning weighing the same
   (`stage_editor_disk.go`). Under them, in the same box, the diff of what the disk changed since the read on the

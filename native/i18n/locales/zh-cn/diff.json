@@ -17,7 +17,11 @@
     },
     "clear": "清空",
     "send": "发送",
-    "sendFailed": "无法发送评论"
+    "sendFailed": "无法发送评论",
+    "sent": {
+      "one": "已将 {count} 条评论发送给 {name}",
+      "other": "已将 {count} 条评论发送给 {name}"
+    }
   },
   "commentEdit": {
     "title": "编辑评论",
