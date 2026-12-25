@@ -8,15 +8,6 @@ import (
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
-// homeView is the empty screen of Home: the folder glyph, the title, one line
-// of copy, and the button to the directory picker. th is on the island it
-// fills.
-func homeView(gtx C, th *ui.Theme, open *ui.Clickable) D {
-	button := th.Button(open, i18n.T("shell.home.openProject"))
-	button.Icon, button.Variant = icFolderOpen, ui.VariantSecondary
-	return th.EmptyState(icFolderOpen, i18n.T("shell.home.title"), i18n.T("shell.home.description"), button.Layout).Layout(gtx)
-}
-
 var icSquareTerminal = icons.Lucide("square-terminal")
 
 // allInLayoutView serves either list when all its rows are panes.

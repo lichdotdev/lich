@@ -1,9 +1,12 @@
 package main
 
 import (
+	"cmp"
 	"log"
 	"slices"
+	"time"
 
+	"gioui.org/op"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -50,9 +53,16 @@ type welcome struct {
 	// signing is a login it ran that is still going, which Escape leaves.
 	tag     bool
 	signing bool
-	cont    ui.Clickable
-	books   widget.List
-	tomes   map[string]*tome
+	// cont and skip are two buttons in one place, so no click is shared by
+	// them. ready is which of the two stands: an agent is ready.
+	cont, skip ui.Clickable
+	ready      bool
+	// order is the agents as they are drawn, fixed once per opening, and since
+	// when the Welcome first waited to fix it.
+	order []string
+	since time.Time
+	books widget.List
+	tomes map[string]*tome
 	// main is the default provider the screen last showed, the book with the
 	// flame; mainSeen that it showed one at all.
 	main     string
@@ -137,7 +147,7 @@ func (u *window) reopenWelcome() {
 // one chosen alone.
 func (u *window) closeWelcome() {
 	w := &u.welcome
-	w.open = false
+	w.open, w.order, w.since = false, nil, time.Time{}
 	m := u.model.providers.snapshot()
 	if !w.firstRun || m.globals[providerDefaultKey] != "" {
 		return
@@ -147,6 +157,54 @@ func (u *window) closeWelcome() {
 		id = resolveProjectDefaultProvider(m.launchList(), "", "")
 	}
 	u.writeHere(providerDefaultKey, id)
+}
+
+// welcomeOrderWait is how long the books wait for the logins of the agents
+// found before they are drawn in an order without them.
+const welcomeOrderWait = 2 * time.Second
+
+// arrange is cells as they are drawn: the agents found on this computer
+// first, the ready ones of those first. nil while that is not decided: the
+// order is fixed once every found agent's login was read, or
+// welcomeOrderWait passed, and then holds, so nothing jumps under the pointer.
+func (w *welcome) arrange(gtx C, cells []welcomeCell) []welcomeCell {
+	if len(cells) == 0 {
+		return nil
+	}
+	if w.order == nil {
+		if w.since.IsZero() {
+			w.since = gtx.Now
+		}
+		deadline := w.since.Add(welcomeOrderWait)
+		if gtx.Now.Before(deadline) && slices.ContainsFunc(cells, loginUnread) {
+			gtx.Execute(op.InvalidateCmd{At: deadline})
+			return nil
+		}
+		found := slices.Clone(cells)
+		slices.SortStableFunc(found, func(a, b welcomeCell) int { return cmp.Compare(a.rank(), b.rank()) })
+		for _, c := range found {
+			w.order = append(w.order, c.p.id)
+		}
+	}
+	drawn := slices.Clone(cells)
+	slices.SortStableFunc(drawn, func(a, b welcomeCell) int {
+		return cmp.Compare(slices.Index(w.order, a.p.id), slices.Index(w.order, b.p.id))
+	})
+	return drawn
+}
+
+func loginUnread(c welcomeCell) bool {
+	return c.facts.installed && c.facts.needsLogin && !c.facts.known
+}
+
+func (c welcomeCell) rank() int {
+	switch {
+	case c.state == tomeReady:
+		return 0
+	case c.state.installed():
+		return 1
+	}
+	return 2
 }
 
 // welcomeMain is the book that shows as the default: the stored default

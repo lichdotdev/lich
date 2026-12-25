@@ -65,9 +65,8 @@
     "installGit": "安装 git"
   },
   "home": {
-    "title": "没有打开的项目",
-    "description": "打开一个文件夹，开始终端会话。",
-    "openProject": "打开项目"
+    "title": "打开一个项目开始使用",
+    "recent": "最近"
   },
   "notificationsOptIn": {
     "title": "会话需要你处理时发送通知？",
@@ -245,6 +244,7 @@
     "title": "欢迎使用\n{name}",
     "tagline": "安装你的智能体，并选择新会话默认使用哪一个。",
     "continue": "继续",
+    "skip": "暂时跳过",
     "notInstalled": "未安装",
     "installing": "正在安装…",
     "signedOut": "未登录",
@@ -254,7 +254,7 @@
     "installPage": "安装说明",
     "retry": "重试",
     "signIn": "登录",
-    "signInNeedsProject": "请先打开一个项目：登录要在它的终端里进行。",
+    "signInWithFirstProject": "打开第一个项目时登录",
     "default": "默认",
     "chooseHint": "点击一个就绪的智能体，将其设为新会话的默认选项。"
   }

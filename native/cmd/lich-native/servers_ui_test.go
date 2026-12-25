@@ -250,7 +250,7 @@ func TestClosedProjectsIncludeTheServers(t *testing.T) {
 	u, local, box := twoBackends(t)
 	box.answer[api.StoreRecentProjects.Name] = []backend.RecentProject{{ID: "q", Name: "api", Path: "/srv/api"}}
 	box.answer[api.ProjectMissing.Name] = []string{"/srv/api"}
-	got, err := fetchClosed(t.Context(), u.client, "")
+	got, err := fetchClosed(t.Context(), u.client, "", func(closedAnswer) {})
 	if err != nil {
 		t.Fatal(err)
 	}

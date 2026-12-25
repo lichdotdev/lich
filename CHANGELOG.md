@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The message box keeps what is running above it in one place, and its menus say more.** The usage limit, tasks, subagents, commands, sessions it opened and queued messages share one panel over the box. The mode menu says what each mode does on your agent, where lich knows or the agent says.
+- **The Welcome puts the agents you already have first.** An agent that signs in through a terminal says when it will, and the button reads Skip for now until one is ready.
+- **With no project open, pick up a recent one from the screen itself.** Open folder, Add server and your recent projects, servers included, are there. A new workspace starts on it instead of a shell in Home, and Home shows it whenever it has no session.
 - **Files and links in a chat read as names, and a plain click opens them.** Right-click one to copy its path or address. The chat no longer wears provider marks: another session's agent is in the tooltip of its name.
 - **Bots now lead their channels and their own chat.** Faces are larger, a member called with @ shows as its face and name, how long a turn worked sits beside its message, and a member waiting on you shows what it asks. A bot's own chat carries its face at the head and at each answer.
 - **Pictures in a chat open on a screen of their own.** Click one to see it large, go through the message's other pictures with the arrows, click again for 100%, or copy it. Copying on Linux needs wl-clipboard or xclip.

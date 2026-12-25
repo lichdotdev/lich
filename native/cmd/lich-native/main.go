@@ -217,8 +217,9 @@ type window struct {
 	closeWorktree closeWorktreeConfirm
 	// closeAllConfirm is Close all sessions' question when a turn is in flight.
 	closeAllConfirm closeAllConfirm
-	// homeOpen is Home's Open project button.
-	homeOpen ui.Clickable
+	// homeOpen is Open folder on the screen with no project open.
+	homeOpen  ui.Clickable
+	noProject noProjectScreen
 	// uncover is a request, from any goroutine, to uncover the stage at the
 	// next frame: the screens that cover it are the frame's alone to touch.
 	uncover atomic.Bool
@@ -915,11 +916,13 @@ func (u *window) layout(gtx C) error {
 type stageView struct {
 	active    sessionView
 	hasActive bool
-	// home is no project on screen at all: the stage offers to open one.
-	home    bool
-	in      footerInput
-	tabs    []projectTab
-	project string // the active tab's project
+	// home is no project on screen at all, and noProject that or Home with
+	// no session in it: the stage then offers to open a project.
+	home      bool
+	noProject bool
+	in        footerInput
+	tabs      []projectTab
+	project   string // the active tab's project
 	// strip is the topbar's tabs, the projects then the layouts, and
 	// stripActive the one on screen.
 	strip       []projectTab
@@ -961,6 +964,7 @@ func (u *window) stageView(now time.Time) stageView {
 		v.editor, v.hasEditor = c, true
 		v.hasLayout = false
 	}
+	v.noProject = v.home || !v.hasActive && !v.hasConsole && !v.hasEditor && u.model.homeEmpty()
 	if v.hasLayout {
 		v.panes = u.model.viewsOf(v.layout.sessions(), now)
 		if mixedProjects(v.panes) {
@@ -1069,10 +1073,16 @@ func sidebarActive(v stageView) string {
 // file it shows.
 const editorBackdropID = "editor"
 
+// homeBackdropID names the canvas of the screen with no project open.
+const homeBackdropID = "home"
+
 // stageBackdropID names the stage island's backdrop: the session alone on
 // it, or the stage itself while it holds none.
 func stageBackdropID(v stageView) string {
-	if v.home || !v.hasActive {
+	if v.noProject {
+		return homeBackdropID
+	}
+	if !v.hasActive {
 		return "stage"
 	}
 	return v.active.ID
@@ -1121,8 +1131,8 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 		u.newBotHere()
 	}
 	switch {
-	case v.home:
-		homeView(gtx, on, &u.homeOpen)
+	case v.noProject && !u.model.botsEmptyShown():
+		u.homeView(gtx, on)
 		return nil
 	case v.hasConsole && u.model.channelsShown():
 		return u.channelsIsland(gtx)
@@ -1296,10 +1306,10 @@ func (u *window) stageRow(gtx C, v stageView) error {
 		}
 		return u.dockPeek(gtx, v)
 	}
-	if d.tab != dockClosed && !v.home {
+	if d.tab != dockClosed && !v.noProject {
 		d.shown = d.tab
 	}
-	open := d.docked(v.home)
+	open := d.docked(v.noProject)
 	u.composerAside = open && d.fullscreen
 	if d.fullscreen {
 		d.slide.snap(open)

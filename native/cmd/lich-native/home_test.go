@@ -47,14 +47,26 @@ func TestHomeCannotBeClosed(t *testing.T) {
 	}
 }
 
-func TestAFreshWorkspaceOpensOnHomeWithAShell(t *testing.T) {
+// The contract changed: a new workspace's Home was born with a "Shell 1" and
+// is born with no session. One that holds sessions keeps them.
+func TestAFreshWorkspaceOpensOnHomeWithNoSession(t *testing.T) {
 	var ps []backend.Project
 	m := newModel(fakeState(t, &ps, ""), func() {})
 	if err := m.reload(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	p, ok := m.project()
-	if !ok || p.ID != fakeHome.ID || len(p.Sessions) != 1 || p.Sessions[0].Kind != "shell" {
-		t.Fatalf("fresh workspace shows %+v, %v; want Home with one shell", p, ok)
+	if p, ok := m.project(); !ok || p.ID != fakeHome.ID || len(p.Sessions) != 0 || !m.homeEmpty() {
+		t.Fatalf("fresh workspace shows %+v, %v; want Home with no session", p, ok)
+	}
+	held := fakeHome
+	held.ActiveSessionID = "s1"
+	held.Sessions = []backend.Session{{ID: "s1", Label: "Shell 1", Kind: "shell"}}
+	ps = []backend.Project{held}
+	m = newModel(fakeState(t, &ps, ""), func() {})
+	if err := m.reload(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if p, s := onScreen(m); p != fakeHome.ID || s != "s1" || m.homeEmpty() {
+		t.Errorf("an existing Home opened on %s/%s", p, s)
 	}
 }
