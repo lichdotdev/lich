@@ -145,7 +145,7 @@ func (u *window) paneTree(gtx C, v stageView, n *paneNode, path string, r image.
 	if n.leaf() {
 		return u.paneLeaf(gtx, n.Session, r, func() error {
 			if owner, page := browserOwner(n.Session); page {
-				u.browserPaneAt(gtx, v, owner, r)
+				u.browserPaneAt(gtx, v, owner, r, u.atCorner(r))
 				return nil
 			}
 			return u.paneAt(gtx, v, n.Session, r, several)
@@ -193,6 +193,12 @@ func pathSteps(path string) []bool {
 	return steps
 }
 
+// atCorner is whether the pane in r is the stage's top right one, which holds
+// the stage's own button.
+func (u *window) atCorner(r image.Rectangle) bool {
+	return r.Min.Y == 0 && r.Max.X == u.layoutStage.pointer.stage.X
+}
+
 // paneAt draws session id's pane in r: its header, its terminal, and with
 // more than one pane the fade of the unfocused ones.
 func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, several bool) error {
@@ -218,7 +224,8 @@ func (u *window) paneAt(gtx C, v stageView, id string, r image.Rectangle, severa
 	header := gtx
 	header.Constraints = layout.Exact(image.Pt(size.X, head))
 	u.layoutStage.sort.Item(header, id, func(gtx C) D {
-		u.paneHeader(gtx, on, v, sv, focused)
+		// the top right pane holds the stage's own button
+		u.paneHeader(gtx, on, v, sv, focused, u.atCorner(r))
 		return D{Size: gtx.Constraints.Max}
 	}, nil)
 	body := gtx
@@ -290,7 +297,7 @@ func (u *window) paneFocusTarget(gtx C, id string) {
 // of focus, then the delegates chip and the
 // zoom and unsplit buttons, or while zoomed, the chip that tells what the
 // zoom hides.
-func (u *window) paneHeader(gtx C, th *ui.Theme, v stageView, sv sessionView, focused bool) {
+func (u *window) paneHeader(gtx C, th *ui.Theme, v stageView, sv sessionView, focused, corner bool) {
 	p := u.layoutStage.pane(sv.ID)
 	if p.zoom.Click.Clicked(gtx) || p.chip.Clicked(gtx) {
 		u.layoutStage.focus, u.layoutStage.zoom = sv.ID, true
@@ -305,11 +312,17 @@ func (u *window) paneHeader(gtx C, th *ui.Theme, v stageView, sv sessionView, fo
 	if focused {
 		ink = th.Foreground
 	}
-	u.sessionHeader(gtx, th, sv, v.projectNames[sv.projectID], sv.role, ink, func(gtx C) D {
+	delegates := func(gtx C) D { return u.delegatesChip(gtx, th, v, sv, p) }
+	u.sessionHeader(gtx, th, sv, v.projectNames[sv.projectID], sv.role, ink, delegates, func(gtx C) D {
 		return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return u.delegatesChip(gtx, th, v, sv, p) }),
 				layout.Rigid(func(gtx C) D { return u.paneButtons(gtx, th, v, sv, p) }),
+				layout.Rigid(func(gtx C) D {
+					if !corner {
+						return D{}
+					}
+					return u.dockOffer(gtx, th, ui.Space(1))
+				}),
 			)
 		})
 	})

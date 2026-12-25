@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A narrow window keeps the conversation readable.** The right dock shrinks first and then steps aside, and the new button at the end of the header brings it over the conversation; widen the window and it is back as it was. The button is there for a collapsed dock too.
 - **A channel reads as a group conversation.** Each member's messages stand in balloons under its name, a handoff says who took it, and a reply shows the message it answers, which a click takes you to. Point at a message for its role, time and copy button; a bot waiting for you is marked on its face, on the channel's row in the sidebar and on the icon bar.
 - **Bots answer a message in a channel, not just the channel.** A reply carries lich's own quote of the original, and answering a bot wakes it as an @ would. In a channel, bots are also told to write shorter and to speak of themselves as I.
 - **Give a bot the secrets it needs.** Behind the Bot tab's gear, Secrets holds the API keys and tokens the bot reads as environment variables from its next start. A saved value is never shown again, and you can change its description without typing it.
@@ -146,6 +147,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Narrow screens no longer draw things over each other or cut them.** A pane's header always keeps the session's name, the message box leaves out a chip that does not fit, and the file editor shortens the folder before the file's name. The empty Bots screen wraps its text.
 - **Deleting a project's saved logins no longer leaves pages of its sites on disk.** A page loaded just before could be written back after the deletion was done, its cookies included. If you deleted logins on a beta, turn Keep logins on and off in the project's Settings › Browser to clear what stayed.
 - **Notices are back in the bottom-right corner of the window on every screen.** In a chat or a channel they no longer climb above the message box or hide while one of its lists is open. A notice in that corner can cover Send until it goes.
 - **The `@` list in a channel shows a bot's own face, not its agent's icon, while its chat is closed.**

@@ -322,7 +322,8 @@ func (u *window) editorIsland(gtx C, v stageView) error {
 		inject = u.injector(id)
 	}
 	return f.layout(gtx, th, editorEnv{backdrop: u.editorBackdrop, root: &u.root, code: code, inject: inject, comments: &u.comments, batch: &u.dock.code.batch, submit: u.tellSent(id, u.terms.submitter(id)), steer: u.tellSent(id, u.terms.steerer(id)), notify: func(t ui.Toast) { u.toaster.Show(t) }, vim: u.vimHost(), lsp: u.lspHost(),
-		relative: u.settings.editor.prefs.relative})
+		relative: u.settings.editor.prefs.relative,
+		end:      func(gtx C) D { return u.dockOffer(gtx, th, ui.Space(2)) }})
 }
 
 // tellSent is submit with a toast once session id took the comments: the file

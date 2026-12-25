@@ -135,6 +135,8 @@ type editorEnv struct {
 	// backdrop paints the window's backdrop over the code's well, nil where
 	// the editor stands on none.
 	backdrop func(gtx C, size image.Point, ground color.NRGBA)
+	// end stands at the header's right end, nil for nothing.
+	end layout.Widget
 }
 
 func newFileEditor(client *backend.Client, invalidate func(), family string, size unit.Sp, checkout string) *fileEditor {

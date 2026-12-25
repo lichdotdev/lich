@@ -64,7 +64,8 @@ func (u *window) botStrip(gtx C, th *ui.Theme, sv sessionView) D {
 	} else {
 		row = append(row, ui.FlexSpace())
 	}
-	row = append(row, layout.Rigid(func(gtx C) D { return u.chatSwitch(gtx, th, sv) }))
+	row = append(row, layout.Rigid(func(gtx C) D { return u.chatSwitch(gtx, th, sv) }),
+		layout.Rigid(func(gtx C) D { return u.dockOffer(gtx, th, ui.Space(2)) }))
 	return botHead(gtx, row...)
 }
 

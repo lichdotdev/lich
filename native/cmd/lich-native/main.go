@@ -1265,7 +1265,9 @@ func (u *window) layoutRows() map[string]bool {
 // to show.
 func (u *window) stageRow(gtx C, v stageView) error {
 	d := u.dock
+	d.letGo(gtx, u.theme, &u.root)
 	d.act(gtx)
+	d.offer = false
 	if d.saveCollapsed {
 		d.saveCollapsed = false
 		collapsed := d.collapsed
@@ -1287,17 +1289,23 @@ func (u *window) stageRow(gtx C, v stageView) error {
 	if d.tab != dockClosed && !v.noProject {
 		d.shown = d.tab
 	}
+	size := gtx.Constraints.Max
+	// the width the sidebar's morph ends at, which the session takes already
+	overhang := u.sidebar.stageOverhang(gtx)
+	was := d.narrow
+	d.fit(gtx, size.X-overhang-gtx.Dp(gutter))
+	d.offer = d.tab != dockClosed && !v.noProject && d.off() && !d.fullscreen
 	open := d.docked(v.noProject)
-	if d.fullscreen {
+	// a window resized under it moves the dock at once
+	if d.fullscreen || d.narrow != was {
 		d.slide.snap(open)
 	}
 	share := d.slide.at(gtx, open)
 	u.terms.refitNow = d.slide.landed || u.sidebar.morph.holdsStage() || u.extPanel.moved()
 	defer func() { u.terms.refitNow = false }()
-	size := gtx.Constraints.Max
 	slot := 0
 	if !d.fullscreen {
-		slot = int(share * float32(d.width(gtx)+gtx.Dp(gutter)))
+		slot = int(share * float32(d.column(gtx)+gtx.Dp(gutter)))
 	}
 	// The session takes the width the sidebar's morph ends at from its
 	// first frame. While the dock's slide moves the stage's edge, the chat
@@ -1305,9 +1313,9 @@ func (u *window) stageRow(gtx C, v stageView) error {
 	// clipped by the island or short of its edge, until the slide lands: a
 	// resize reaches the agent, which redraws everything it printed, too slow
 	// for the slide's frames.
-	termWidth := size.X - u.sidebar.stageOverhang(gtx)
+	termWidth := size.X - overhang
 	if open && !d.fullscreen {
-		termWidth -= d.width(gtx) + gtx.Dp(gutter)
+		termWidth -= d.column(gtx) + gtx.Dp(gutter)
 	}
 	termWidth = max(termWidth, 0)
 	switch {
@@ -1329,7 +1337,7 @@ func (u *window) stageRow(gtx C, v stageView) error {
 	if d.fullscreen {
 		u.coverPages(image.Rectangle{Max: size}.Add(u.islandAt))
 	} else {
-		w = d.width(gtx)
+		w = d.column(gtx)
 		at = size.X - slot + gtx.Dp(gutter)
 	}
 	island := gtx

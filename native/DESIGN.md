@@ -1177,8 +1177,9 @@ never makes the Latest pill show.
   less: the search and the effort stay put and the models scroll under the search. A category the provider does not offer has no chip. A
   dangerous choice (`Danger`, Claude Code's bypass mode) wears a bolt in `ToneWait` while it is active. At the
   right end, Send, a `Primary` icon button (arrow up), or Stop, an outline one (square), each named by a
-  tooltip and no word; while the agent works the chips take no click and a tooltip says why. A chip short
-  of room is cut with "…" (`fitCut`), so the mode never leaves a narrow pane, unlike a footer item. The rest of the footer stays out of a chat. Under
+  tooltip and no word; while the agent works the chips take no click and a tooltip says why. A chip that
+  does not fit whole is not drawn, never cut nor under Send or Stop (`fitWhole`): the model's goes first, so the mode
+  outlasts it, then the attach (a file still pastes or drops in), then the context ring, and the mode's last. The rest of the footer stays out of a chat. Under
   the box, outside it with no fill (on the start screen on a patch of the island's own fill, `RadiusLG`, so the line never
   stands on the dots), one line, `Space(1.5)` (`chatCrumbsPad`) under the box and `Space(3)` clear
   of the island's bottom edge, its left on the composer's text, in a lone session and in each pane of a split, its items `chatCrumbGap` (`Space(3)`) apart, one rhythm
@@ -1476,6 +1477,11 @@ are added at its right, 8 after the selector: the delegates chip, then zoom and 
 while zoomed the chip that names what the zoom hides, "2 more" muted and "· 1 waiting" in `ToneWait`. Out of focus the label turns `MutedForeground`. In a layout whose panes come
 from more than one project, the project leads the muted run, "lich · Claude Code · Claude 3", and the label is
 the part cut first; a layout of one project names none.
+
+The name stays, cut with an ellipsis, 8 clear of what follows, while the controls leave it room: a pane under
+about 220 wide has none, and its last control is cut off. In a narrow header the delegates chip goes
+first, before the name is cut at all, as a bot's role in a pane does, shown only after a whole name; then a bot's look, once it would leave the name under 64 (`minNameRoom`),
+and the project is cut to keep that much.
 
 A terminal that does not have the keyboard (a split's other panes, any pane while a field or dialog is typing, every
 terminal while the window is out of focus) draws its cursor as a 1px outline in the cursor's color; the one that has it
@@ -1804,7 +1810,8 @@ agent's `show_code` takes the whole stage, in place of the session, as a service
 - The header is a screen's: a `RowHeight` line inset `Space(2)`, `Space(4)` at the left. The file's glyph, the
   folder in `th.Dim` and the file's name in `Foreground`, both mono `TextXS`, and the unsaved dot (`ToneWait`, 6px)
   after the name while the text is not the disk's: between an edit and its save, or while a failed save or a disk
-  change waits. At the right the language server's counts and name, `TextXS` mono in `th.Dim`, then, for a
+  change waits. In a short room the folder is cut from its start, "…native/", and the file's name is always whole.
+  At the right, `Space(3)` clear of the name, the language server's counts and name, `TextXS` mono in `th.Dim`, then, for a
   Markdown file, Split and Preview in a raised track as a segmented control. There are no Undo or Save buttons: the
   editor saves itself (`autoSaveDelay`, 1 s after the last edit, and at once when it is left), and Ctrl+Z and
   Ctrl+S stay on the keyboard.
@@ -2844,7 +2851,7 @@ button opens the sidebar with the keyboard in its field.
 ### The peek
 
 A collapsed panel comes out when the pointer rests on it (`panel_peek.go`): the sidebar from its rail's tree,
-the dock from the window's right gutter once its collapse button took it off the stage. The hover only decides
+the dock from the window's right gutter once it is off the stage (see The narrow window). The hover only decides
 when it opens and closes: it runs the same expansion its button runs, with the same timing and curve, the
 sidebar's morph from the rail and the dock's slide from the edge, and the same collapse back. It is drawn over
 the stage, which keeps its width, so the terminal is not resized and nothing the agent printed rewraps; only
@@ -2863,6 +2870,26 @@ to a click. The button that collapses a panel keeps it open from the peek, in pl
 dock never closes: it is docked or collapsed, and opens on the tab of lich's it was last on (`lich.dock.tab`,
 Code until one is stored; an extension's tab is not stored, as its surface is placed only after the first
 frames). A tab opened from a balloon brings a collapsed dock out until the pointer has been in it.
+
+### The narrow window
+
+The conversation, a terminal, a bot's chat or the editor, never goes under `paneMinWidth` (480) for the dock; in a
+layout the 480 is the whole stage, not each pane. The dock gives first, down to its narrowest (320, more where its
+tabs need it), and past that it leaves the stage as a collapsed one does. Neither touches the person's width or
+collapse: a wider window puts it back as it was, without a slide. The sidebar does not give.
+
+While the dock is off the stage, collapsed or for room, the header of the session, bot, editor or top right pane
+(a browser pane in an island of its own at the bar's end) ends on a `panel-right-open` button that brings it over
+the stage on the tab it was on, raised (`Popover`). Opened by that button or the hotkey it stays until the dock's
+own button, Esc or a press on the stage; by the window's edge it goes as the pointer leaves. A file opened from it
+takes the stage and the dock goes.
+
+Over the stage the dock keeps the person's width, but leaves at least 64 (`dockOverStrip`) of the stage in sight, even
+under the dock's own narrowest; the width cut to is never stored. Brought by the button or the hotkey, a press on what
+stays in sight sends the dock back and reaches nothing under it, and the pointer does not scroll or hover there;
+brought by the window's edge, the stage takes the pointer as it always does. A plain terminal and a screen with no
+session have no header, so only the edge and the hotkey bring it there. In a narrow window the dock's own button only
+closes it.
 
 ## Motion
 

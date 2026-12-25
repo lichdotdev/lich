@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"slices"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -164,38 +165,63 @@ type fitted struct {
 // room wide: an item that does not fit is left out with the ones after it.
 // It answers them and their width, 0 when not one fits.
 func (f *footer) fit(gtx C, slots []footerSlot, room, gap, itemH int, draw func(gtx C, s footerSlot) D) ([]fitted, int) {
-	// unbounded: an item measured in the room left squeezes into it
-	whole := func(int) int { return 1 << 20 }
-	return fitLine(gtx, slots, room, gap, itemH, whole, draw)
-}
-
-// fitCut is fit for items that cut their own text: each is given the room
-// left, so a chat's mode, what the agent may do unasked, stays in sight.
-func (f *footer) fitCut(gtx C, slots []footerSlot, room, gap, itemH int, draw func(gtx C, s footerSlot) D) ([]fitted, int) {
-	left := func(x int) int { return max(room-x, 0) }
-	return fitLine(gtx, slots, room, gap, itemH, left, draw)
-}
-
-// fitLine is fit and fitCut with the width the item starting at x is offered.
-func fitLine(gtx C, slots []footerSlot, room, gap, itemH int, offer func(x int) int, draw func(gtx C, s footerSlot) D) ([]fitted, int) {
 	var items []fitted
 	x := 0
 	for _, s := range slots {
-		m := op.Record(gtx.Ops)
-		cg := gtx
-		cg.Constraints = layout.Constraints{Max: image.Pt(offer(x), itemH)}
-		d := draw(cg, s)
-		call := m.Stop()
-		if x+d.Size.X > room {
+		call, w, h := recordWhole(gtx, s, itemH, draw)
+		if x+w > room {
 			break
 		}
-		items = append(items, fitted{call, image.Pt(x, (itemH-d.Size.Y)/2)})
-		x += d.Size.X + gap
+		items = append(items, fitted{call, image.Pt(x, (itemH-h)/2)})
+		x += w + gap
 	}
 	if len(items) == 0 {
 		return nil, 0
 	}
 	return items, x - gap
+}
+
+// fitWhole is fit for the composer's chips, which are never cut: while they do
+// not all fit on the line, one is left out, in the order of yield. aside is the
+// width of the reading at the line's right, which goes before the last of yield
+// does; it answers whether that still fits.
+func (f *footer) fitWhole(gtx C, slots []footerSlot, yield []string, room, aside, gap, itemH int, draw func(gtx C, s footerSlot) D) ([]fitted, bool) {
+	calls, sizes := make([]op.CallOp, len(slots)), make([]image.Point, len(slots))
+	total := -gap
+	for i, s := range slots {
+		var w, h int
+		calls[i], w, h = recordWhole(gtx, s, itemH, draw)
+		sizes[i] = image.Pt(w, h)
+		total += w + gap
+	}
+	out := make([]bool, len(slots))
+	budget := room - aside
+	for n, id := range yield {
+		if n == len(yield)-1 && total > budget {
+			budget = room
+		}
+		if i := slices.IndexFunc(slots, func(s footerSlot) bool { return s.ID == id }); i >= 0 && total > budget {
+			out[i], total = true, total-sizes[i].X-gap
+		}
+	}
+	var items []fitted
+	x := 0
+	for i := range slots {
+		if !out[i] {
+			items = append(items, fitted{calls[i], image.Pt(x, (itemH-sizes[i].Y)/2)})
+			x += sizes[i].X + gap
+		}
+	}
+	return items, total <= room-aside
+}
+
+// recordWhole draws s unbounded: an item measured in the room left squeezes
+// into it.
+func recordWhole(gtx C, s footerSlot, itemH int, draw func(gtx C, s footerSlot) D) (op.CallOp, int, int) {
+	m := op.Record(gtx.Ops)
+	gtx.Constraints = layout.Constraints{Max: image.Pt(1<<20, itemH)}
+	d := draw(gtx, s)
+	return m.Stop(), d.Size.X, d.Size.Y
 }
 
 // placeSide draws a recorded side w wide at at, under its menu when the

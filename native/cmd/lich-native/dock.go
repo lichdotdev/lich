@@ -2,8 +2,8 @@ package main
 
 // The right dock: the panel at the terminal's right, on its Code, its
 // Artifacts or its Bot tab, and the tab it was last on when the window opens.
-// It never closes: it stands beside the terminal or, collapsed, comes out from
-// the window's edge. It owns the chrome around the bodies: the drag-resizable
+// It never closes: it stands beside the terminal or, collapsed or with no room
+// there, comes out over it. It owns the chrome around the bodies: the drag-resizable
 // width (one, persisted, for every tab) and the header: the tabs at its left,
 // collapse and full screen at its right. iconAction is what both halves draw
 // them with, and notice is the panels' quiet line.
@@ -35,6 +35,7 @@ var (
 	icDockClose    = icons.Lucide("x")
 	icDockCollapse = icons.Lucide("panel-right-close")
 	icDockExpand   = icons.Lucide("panel-right")
+	icDockOver     = icons.Lucide("panel-right-open")
 )
 
 // The dock's width key, a backend setting, and its bounds in rem: wide enough for a line of code at
@@ -110,8 +111,19 @@ type dock struct {
 	collapsed     bool
 	saveCollapsed bool
 	// saved is the tab last stored, which a change of tab is told from.
-	saved     dockTab
-	peek      dockPeek
+	saved dockTab
+	peek  dockPeek
+	// narrow is a window with no room for the dock beside a conversation kept
+	// paneMinWidth wide: the dock is off the stage as a collapsed one is, the
+	// person's choice untouched. limit is the most it takes beside the stage,
+	// in px. floating is the dock being drawn out over the stage.
+	narrow   bool
+	limit    int
+	floating bool
+	// offer is whether the stage's header draws over, the button that brings
+	// the dock off the stage out over it.
+	offer     bool
+	over      ui.IconActionState
 	code      *codeTab
 	artifacts *artifactsTab
 	// bot is the Bot tab, set by the window after newDock.
@@ -188,14 +200,11 @@ func (d *dock) layout(gtx C, th *ui.Theme, root *ui.Root, in dockInput) (saveWid
 			d.tab = dockCode
 		}
 	}
-	// The peek, cut by a narrow stage, has no edge to drag: a drag would start
-	// from the dock's width, not the one on screen.
-	resizes := !d.fullscreen && gtx.Constraints.Max.X == d.width(gtx)
-	if resizes {
-		w, released := d.resize.Update(gtx, unit.Dp(max(d.widthRem, d.minRem)*remDp), unit.Dp(d.minRem*remDp), dockMaxRem*remDp)
-		d.widthRem, saveWidth = float64(w)/remDp, released
-	}
 	size := gtx.Constraints.Max
+	resizes := d.resizes(gtx)
+	if resizes {
+		saveWidth = d.drag(gtx)
+	}
 	gtx.Constraints = layout.Exact(size)
 	if resizes {
 		// In the gap between the stage and the dock, outside the dock's own
@@ -203,9 +212,13 @@ func (d *dock) layout(gtx C, th *ui.Theme, root *ui.Root, in dockInput) (saveWid
 		d.resize.LayoutGap(gtx, gtx.Dp(gutter))
 	}
 	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
-	ui.Fill(gtx, th.Sidebar, 0)
-	on := th.On(th.Sidebar)
-	defer on.IslandEdge(gtx, size, th.Sidebar)
+	fill := th.Sidebar
+	if d.floating {
+		fill = th.Popover
+	}
+	ui.Fill(gtx, fill, 0)
+	on := th.On(fill)
+	defer on.IslandEdge(gtx, size, fill)
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return d.header(gtx, on, root, in) }),
 		layout.Flexed(1, func(gtx C) D {
@@ -218,6 +231,30 @@ func (d *dock) layout(gtx C, th *ui.Theme, root *ui.Root, in dockInput) (saveWid
 		d.fitTabs(gtx, tabsNeed(gtx, len(d.tabButtons)))
 	}
 	return saveWidth, err
+}
+
+// resizes is whether the box the dock is laid in has an edge to drag: its own
+// width, or what the conversation leaves beside the stage. A peek cut by a
+// narrow stage has none: a drag would start from a width not on screen.
+func (d *dock) resizes(gtx C) bool {
+	w := gtx.Constraints.Max.X
+	return !d.fullscreen && (w == d.width(gtx) || !d.off() && w == d.column(gtx))
+}
+
+// drag reads the edge's drag from the width on screen, and reports whether it
+// ended. Only a drag that moves changes the person's width, so one on a dock
+// shrunk for the conversation does not store the shrunk width by itself.
+func (d *dock) drag(gtx C) (released bool) {
+	shown := gtx.Metric.PxToDp(gtx.Constraints.Max.X)
+	most := unit.Dp(dockMaxRem * remDp)
+	if !d.off() && d.limit > 0 {
+		most = min(most, gtx.Metric.PxToDp(d.limit))
+	}
+	w, released := d.resize.Update(gtx, shown, unit.Dp(d.minRem*remDp), most)
+	if w != shown {
+		d.widthRem = float64(w) / remDp
+	}
+	return released
 }
 
 func (d *dock) body(gtx C, th *ui.Theme, root *ui.Root, in dockInput) error {
@@ -274,7 +311,7 @@ func (d *dock) header(gtx C, th *ui.Theme, root *ui.Root, in dockInput) D {
 					return D{}
 				}
 				icon, label := icDockCollapse, i18n.T("dock.rightDock.collapsePanel")
-				if d.collapsed {
+				if d.collapsed && !d.narrow {
 					icon, label = icDockExpand, i18n.T("dock.rightDock.expandPanel")
 				}
 				return th.IconAction(root, &d.collapse, icon, label, false).Layout(gtx)
@@ -370,7 +407,10 @@ func (d *dock) act(gtx C) {
 		d.fullscreen = !d.fullscreen
 	}
 	for d.collapse.Click.Clicked(gtx) {
-		d.setCollapsed(!d.collapsed)
+		d.toggle()
+	}
+	for d.over.Click.Clicked(gtx) {
+		d.pin()
 	}
 }
 

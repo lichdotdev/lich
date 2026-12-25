@@ -398,7 +398,7 @@ func (u *window) hotkeySidebar(gtx C) {
 // hotkeyDock collapses the dock off the stage, or puts it back beside the
 // terminal: it never closes.
 func (u *window) hotkeyDock(C) {
-	u.dock.setCollapsed(!u.dock.collapsed)
+	u.dock.toggle()
 }
 
 // hotkeySearch opens the Code tab with its search bar open and the field focused.
