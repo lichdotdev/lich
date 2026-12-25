@@ -33,7 +33,7 @@ func TestCopyPutsThePictureOnTheClipboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.click(t, r.at(t, i18n.T("chat.picture.copy")))
-	r.until(t, "the copy", func() bool { return u.viewer.copied.Load() || !u.viewer.copiedAt.IsZero() })
+	r.until(t, "the copy", func() bool { return u.viewer.copied.Load() != nil || !u.viewer.copiedAt.IsZero() })
 	got, err := os.ReadFile(out)
 	if err != nil || !bytes.Equal(got, png) {
 		t.Errorf("the tool got %d bytes, %v; want the file's %d", len(got), err, len(png))

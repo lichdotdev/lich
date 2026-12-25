@@ -359,7 +359,7 @@ func TestALinkOpensOnAClickAndADragOverItSelects(t *testing.T) {
 func TestACtrlDragFromAPathOpensNothing(t *testing.T) {
 	r := &selectRig{t: t, cache: Cache{}, src: "Read `app.go` now please"}
 	var opened []string
-	r.paths = &Paths{Link: func(string) bool { return true }, Open: func(p string) { opened = append(opened, p) }, Held: true}
+	r.paths = &Paths{Link: func(string) bool { return true }, Open: func(p string) { opened = append(opened, p) }}
 	r.frame()
 	r.click(r.runeAt(0), 0)
 	on := r.runeAt(runeIndex(r.cell(0).cellText(), "app") + 1)

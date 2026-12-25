@@ -64,7 +64,7 @@ func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, c *chatCopy, upTo
 	// a trigger would clip the message to its bounds, and Quote over a
 	// selection stands above them.
 	d := w(gtx)
-	if c.rightPressed && !wasOpen {
+	if c.rightPressed && !wasOpen && !u.linkMenu.asked {
 		c.menu.OpenFrom(&u.root, c.rightAt)
 	}
 	c.rightPressed = false

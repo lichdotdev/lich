@@ -48,8 +48,9 @@ type pictureScreen struct {
 	prevTip, nextTip        ui.Tooltip
 	nameTip                 ui.Tooltip
 	exits                   fileExits
-	// copied is set off the frame when a copy lands, and shown from copiedAt.
-	copied   atomic.Bool
+	// copied is the key of the picture a copy landed of, set off the frame, and
+	// shown from copiedAt while that picture is still the one on screen.
+	copied   atomic.Pointer[string]
 	copiedAt time.Time
 	strip    pictureStrip
 }
@@ -78,7 +79,7 @@ func (s *pictureScreen) moveTo(i int) {
 	s.view.reset()
 	s.dropFull()
 	s.copiedAt = time.Time{}
-	s.copied.Store(false)
+	s.copied.Store(nil)
 	s.sizeOK = false
 	if p := s.current(); p.server() == "" {
 		if info, err := os.Stat(p.key); err == nil {
@@ -212,7 +213,7 @@ func (u *window) actPictureButtons(gtx C) {
 	if s.copy.Clicked(gtx) {
 		u.copyPicture(p)
 	}
-	if s.copied.Swap(false) {
+	if key := s.copied.Swap(nil); key != nil && *key == p.key {
 		s.copiedAt = gtx.Now
 	}
 }
@@ -233,7 +234,7 @@ func (u *window) copyPicture(p picture) {
 		if err != nil {
 			u.toaster.Show(ui.Toast{ID: pictureCopyToast, Variant: ui.ToastError, Title: i18n.T("chat.picture.copyFailed", i18n.Args{"name": p.name()}), Description: copyError(err)})
 		} else {
-			s.copied.Store(true)
+			s.copied.Store(&p.key)
 		}
 		u.model.invalidate()
 	}()

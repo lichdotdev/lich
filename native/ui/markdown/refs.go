@@ -1,7 +1,6 @@
 package markdown
 
 import (
-	"image"
 	"image/color"
 	"regexp"
 	"strconv"
@@ -9,22 +8,20 @@ import (
 	"unicode/utf8"
 
 	"gioui.org/font"
-	"gioui.org/layout"
 
 	"github.com/lichdotdev/lich/native/ui"
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // Refs makes the #numbers a body writes in prose marks of the issues and pull
-// requests they name: Look answers the mark of one, Open takes it on a click
-// with the shortcut modifier (Ctrl, Cmd on macOS), and Tip is what the pointer
-// resting on it shows. A number Look does not answer stays plain text.
+// requests they name: Look answers the mark of one, Open takes it on a click,
+// and Tip is what the pointer resting on it shows. A number Look does not
+// answer stays plain text.
 type Refs struct {
 	Look func(number int) (RefMark, bool)
 	Open func(number int)
 	Tip  func(gtx C, th *ui.Theme, number int) D
 	Root *ui.Root
-	Held bool
 	// Version is what Look answers from: a body marks its numbers again when
 	// it changes.
 	Version any
@@ -124,31 +121,19 @@ func (c *markdownCell) refNumber(i int) int {
 	return c.decor[i].ref
 }
 
-// followRef gives span i, a marked #number size big, the pointer and the
-// tooltip refs.Tip draws, and reports whether it shows as a link this frame.
-func (c *markdownCell) followRef(gtx C, th *ui.Theme, i int, size image.Point, refs *Refs) bool {
-	n := c.decor[i].ref
-	link := c.follow(gtx, i, size, refs.Held, func() { refs.Open(n) })
-	if refs.Tip == nil || refs.Root == nil {
-		return link
-	}
-	if len(c.tips) != len(c.decor) {
-		c.tips = make([]ui.Tooltip, len(c.decor))
-	}
-	th.TooltipCard(refs.Root, &c.tips[i], func(gtx C) D { return refs.Tip(gtx, th, n) }).
-		Layout(gtx, func(gtx C) D { return layout.Dimensions{Size: size} })
-	return link
-}
-
 // refText is s as a span writes it: a #number in prose becomes a span of
 // its own, which markRefs marks if it names an issue or a pull request.
 func (w *spanWriter) refText(s string) {
-	if w.inlineCode || w.cur.Interactive || !strings.Contains(s, "#") {
+	if w.inlineCode || w.url != "" || !strings.Contains(s, "#") {
 		w.emit(s)
 		return
 	}
 	for _, p := range splitRefs(s) {
 		w.emit(p.text)
-		w.decor[len(w.decor)-1].ref = p.number
+		if p.number > 0 {
+			w.targets++
+			d := &w.decor[len(w.decor)-1]
+			d.ref, d.target = p.number, w.targets
+		}
 	}
 }

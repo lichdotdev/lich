@@ -68,7 +68,8 @@ func TestAMessageOfCardsAloneGoesWithThem(t *testing.T) {
 	}
 	r.now = r.now.Add(time.Second)
 	r.frames(3)
-	if !r.shows("notes") {
+	// contract changed: a sent file's card names it whole
+	if !r.shows("notes.md") {
 		t.Errorf("the message sent does not show its card:\n%s", r.drawn())
 	}
 	path, _ := json.Marshal(notes) // a Windows path's \ is escaped in the body

@@ -90,22 +90,36 @@ func taskNoteLongTag(chunk, tag string) string {
 	return strings.TrimSpace(rest[:stop])
 }
 
-// chatTaskNotes draws each note as a row under the next: the provider's mark,
-// the summary and, when it carries text, a chevron that unfolds it.
+// taskNoteEnd is a note's status as a worker's outcome names it, for its
+// glyph; an event of a task that goes on has none.
+func taskNoteEnd(status string) string {
+	switch status {
+	case "completed":
+		return "finished"
+	case taskNoteFailed:
+		return taskNoteFailed
+	case "killed", "stopped":
+		return "stopped"
+	}
+	return ""
+}
+
+// chatTaskNotes draws each note as a row under the next: the glyph of how it
+// ended, the summary and, when it carries text, a chevron that unfolds it.
 // They open shut: the agent reads them, the person seldom needs to.
-func (u *window) chatTaskNotes(gtx C, th *ui.Theme, p *chatPane, kind string, it backend.ChatItem, notes []taskNote) D {
+func (u *window) chatTaskNotes(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem, notes []taskNote) D {
 	children := make([]layout.FlexChild, 0, 2*len(notes))
 	for i, n := range notes {
 		if i > 0 {
 			children = append(children, ui.VGap(2))
 		}
 		key := it.ID + "#" + strconv.Itoa(i)
-		children = append(children, layout.Rigid(func(gtx C) D { return u.chatTaskNote(gtx, th, p, kind, key, n) }))
+		children = append(children, layout.Rigid(func(gtx C) D { return u.chatTaskNote(gtx, th, p, key, n) }))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-func (u *window) chatTaskNote(gtx C, th *ui.Theme, p *chatPane, kind, key string, n taskNote) D {
+func (u *window) chatTaskNote(gtx C, th *ui.Theme, p *chatPane, key string, n taskNote) D {
 	f := p.fold(key)
 	f.update(gtx)
 	tone := th.Foreground
@@ -113,9 +127,10 @@ func (u *window) chatTaskNote(gtx C, th *ui.Theme, p *chatPane, kind, key string
 		tone = th.Destructive
 	}
 	folds := n.result != "" || n.event != ""
+	glyph, ink := workerNoteGlyph(th, "worker-"+taskNoteEnd(n.status))
 	line := func(gtx C) D {
 		row := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, kind, ui.Space(3.5), markPixel) }),
+			layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, ui.Space(3.5), ink) }),
 			ui.Gap(2),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -153,7 +168,8 @@ func (u *window) chatTaskNote(gtx C, th *ui.Theme, p *chatPane, kind, key string
 					}
 					notify := func(t ui.Toast) { u.toaster.Show(t) }
 					p.source = pictureSource{links: p, cache: p.md, md: key}
-					return p.md.LayoutLinks(gtx, th, key, n.result, markdown.Links{Open: func(url string) { openLink(u.client, notify, url) }, Paths: p.paths, Refs: p.refs})
+					open := func(url string) { openLink(u.client, notify, url) }
+					return p.md.LayoutLinks(gtx, th, key, n.result, markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs})
 				})
 			})
 		}),

@@ -174,7 +174,7 @@ func (u *window) chatPermitFile(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			return layout.Inset{Top: chatEditPadY, Bottom: chatEditPadY}.Layout(gtx, func(gtx C) D {
-				return chatEditLine(gtx, th, f, t, editPath(t, sv.path), false, added, deleted, false)
+				return chatEditLine(gtx, th, f, t, editPath(t, sv.path), false, added, deleted, false, nil)
 			})
 		}),
 		layout.Rigid(func(gtx C) D {
