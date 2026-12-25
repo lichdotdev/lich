@@ -2897,6 +2897,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   resolution. And the reader goroutine outlives the call for whatever still holds the pty: the fd,
   the goroutine and the zombie child persist until that holder exits on its own or lich itself does, one leak
   per resolution that hits this edge, not a recurring one.
+  lich holds the slave side open until the shell is reaped (`startHoldingTTY`), where `pty.Start` closes it before
+  anything reads: at the last close of a slave, XNU gives the master at most 600ms to read what is queued and then
+  discards it, so a shell that finished before that close lost its whole dump and still exited 0. With the slave
+  held, the shell's exit waits for the read instead. A session's own terminal still starts through `pty.Start`
+  (`pty_unix.go`), so on macOS the last output of a command that exits while its reader is stalled can be lost.
   The `-0` is what keeps a value spanning newlines whole, and it holds the dump to an `env` that has it (GNU
   coreutils does): an `env` without it prints its usage, no entry parses, and the session gets
   the launch env with a logged warning, as on any other failed dump.
