@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Files and links in a chat read as names, and a plain click opens them.** Right-click one to copy its path or address. The chat no longer wears provider marks: another session's agent is in the tooltip of its name.
+- **Bots now lead their channels and their own chat.** Faces are larger, a member called with @ shows as its face and name, how long a turn worked sits beside its message, and a member waiting on you shows what it asks. A bot's own chat carries its face at the head and at each answer.
 - **Pictures in a chat open on a screen of their own.** Click one to see it large, go through the message's other pictures with the arrows, click again for 100%, or copy it. Copying on Linux needs wl-clipboard or xclip.
 - **Files under a kilobyte show their size in bytes.** It applies to the picture screen and to Review's previews.
 - **The Services screen puts the service you pick in the foreground: its command, its address and its buttons stand over the output.** The list is one short line a service, with its port or exit code, and the screen opens on a failed one when there is one. Edit is now there while it runs, and the Ctrl+C hint is Stop's tooltip.
@@ -158,6 +159,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A task sent to a busy session no longer comes back as failed while it still waits its turn.** With several tasks queued at one session, a report no longer lands on the task after it, except in a Cursor CLI terminal. When lich cannot tell which task a turn answered, it asks that session.
 - **Changing only a bot's model or effort keeps its conversation.** Pick another in Runs on, behind the Bot tab's gear, and the same chat and its channel conversations carry on with it. A bot in its terminal is changed there, or after you switch it to GUI.
 - **A bot moved to another agent keeps its face on its old channel messages.** A channel already open drew them with the agent's mark and no role until lich restarted.
+- **A bot whose chat is closed keeps its face in its channels.** Its messages and mentions showed an
+  agent's mark instead.
 - **Bots in a channel no longer go quiet waiting on someone who does not know it.** A bot that ends its turn waiting on you or on another bot says so: that bot is woken, and after 15 silent minutes the waiting bot is woken to chase it, twice at most. A bot waiting on a session it opened keeps its channel conversation running until the result comes back.
 - **Background tools on Windows no longer flash console windows on the desktop.** Plan usage checks, bot routine checks, shell setup, Neovim, language servers and editor plugin installs used to pop brief command windows because lich runs without a console of its own.
 - **Antigravity's Shared Server no longer ties your cards together.** If you turned it on in Antigravity's `/config`, each card still runs its own Antigravity, so a server started by one card cannot be left running after the cards close.

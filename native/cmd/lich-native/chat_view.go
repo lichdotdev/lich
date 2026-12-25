@@ -127,6 +127,8 @@ type chatView struct {
 	paths *markdown.Paths
 	// refs is what marks the #numbers in it this frame.
 	refs *markdown.Refs
+	// mentions marks a channel's @names, nil in a chat.
+	mentions *markdown.Mentions
 	// artifacts is the session's artifact folder, which an image path in an
 	// answer is read from too, and shots the images drawn under the answers.
 	artifacts remote[string]
@@ -467,6 +469,9 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 				if i > 0 {
 					top = chatRowTop(gtx, p.seen[shown[i]], p.seen[shown[i-1]])
 				}
+				if sv.look != "" && underFoldHead(p, shown, i) {
+					top = ui.Space(1)
+				}
 				key := shown[i]
 				// The row's Markdown draws only the blocks this row's
 				// stretch of the viewport can show, one viewport either side
@@ -476,7 +481,12 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 					defer paint.PushOpacity(gtx.Ops, chatLeavingOpacity).Pop()
 				}
 				dims := p.rows.LayoutFlat(gtx, key, func(gtx C) D {
-					return chatColumn(gtx, u.chatWidth, top, 0, 0, func(gtx C) D { return u.chatRow(gtx, th, p, sv, p.seen[key]) })
+					return chatColumn(gtx, u.chatWidth, top, 0, 0, func(gtx C) D {
+						if sv.look == "" {
+							return u.chatRow(gtx, th, p, sv, p.seen[key])
+						}
+						return u.botRow(gtx, th, p, sv, shown, i, working)
+					})
 				})
 				moved := dims.Size.Y - p.heights[key]
 				resized = resized || max(moved, -moved) > viewport
@@ -555,8 +565,17 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	// A turn of the chat's own, not a hook's report, keeps the start screen
 	// away: a session reports itself busy while its chat opens.
 	if p.start.shows(gtx.Now, p.start.emptyNow(u.model.chat.holds(sv.ID), sv, items) && !u.model.chat.isRunning(sv.ID)) {
-		u.chatStartScreen(gtx, th, p, sv, list, composer)
-		return
+		switch {
+		case sv.look == "":
+			u.chatStartScreen(gtx, th, p, sv, list, composer)
+			return
+		case p.start.empty:
+			u.botStartScreen(gtx, th, p, sv, composer)
+			return
+		}
+		// A bot's has no run that takes it away: the list is drawn at once,
+		// and the head and backdrop, drawn before this, once more.
+		gtx.Execute(op.InvalidateCmd{})
 	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Flexed(1, list), layout.Rigid(func(gtx C) D {
 		d := composer(gtx)
@@ -851,6 +870,9 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			hint := u.shownSuggestion(p, sv.ID)
 			if hint == "" {
 				hint = i18n.T("chat.composer.placeholder", i18n.Args{"provider": name})
+				if bot := sv.botName(); bot != "" {
+					hint = i18n.T("chat.composer.botPlaceholder", i18n.Args{"name": bot})
+				}
 				if c, m, ok := u.model.channels.seatOf(sv.ID); ok {
 					hint = i18n.T("bots.channels.seatComposer", i18n.Args{"name": m.Label, "channel": c.Name})
 				}
@@ -893,7 +915,12 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			if p.start.empty {
 				bright := *th
 				bright.Palette.MutedForeground = th.Foreground
-				crumbs, size = &bright, chatStartCrumbSize
+				crumbs = &bright
+				// a bot's composer already stands at the foot: its line keeps
+				// its size, so nothing moves as the first message goes
+				if sv.look == "" {
+					size = chatStartCrumbSize
+				}
 			}
 			d := u.chatCrumbs(gtx, crumbs, sv, in, ft, size)
 			p.start.lineH = d.Size.Y
@@ -953,7 +980,7 @@ func (u *window) userMarkdown(gtx C, th *ui.Theme, p *chatPane, key, text string
 	gtx.Metric.PxPerSp *= float32(ui.TextSM) / float32(markdown.BodySize)
 	notify := func(t ui.Toast) { u.toaster.Show(t) }
 	open := func(url string) { openLink(u.client, notify, url) }
-	links := markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs, Quote: quote}
+	links := markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs, Mentions: p.mentions, Quote: quote}
 	dims := p.md.LayoutLinksWindow(gtx, th, "user:"+key, hardBreaks(text), links, p.window)
 	// the message as typed, for whoever reads the window without seeing it
 	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()

@@ -687,6 +687,13 @@ func chatLive(gtx C, th *ui.Theme, verbs, session string, r chatRow) D {
 			t.Pop()
 			return D{Size: image.Pt(gtx.Dp(chatSpinnerColumn), d.Size.Y)}
 		}),
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(row, chatLiveParts(th, verbs, session, r)...)...)
+}
+
+// chatLiveParts is a live row after its spinner.
+func chatLiveParts(th *ui.Theme, verbs, session string, r chatRow) []layout.FlexChild {
+	row := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D {
 			// A turn with no start to count from has no clock.
 			var since time.Time
@@ -700,7 +707,7 @@ func chatLive(gtx C, th *ui.Theme, verbs, session string, r chatRow) D {
 		row = append(row, ui.Gap(2), layout.Rigid(th.KeyCap("Ctrl+B").Layout), ui.Gap(1.5),
 			layout.Rigid(th.Text(ui.TextXS, i18n.T("chat.shells.move")).Muted().Layout))
 	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
+	return row
 }
 
 // chatAgent is an answer's text with its model, effort and time under it.

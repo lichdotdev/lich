@@ -137,6 +137,7 @@
   },
   "composer": {
     "placeholder": "このプロジェクトについて{provider}に質問",
+    "botPlaceholder": "{name} にメッセージ",
     "send": "送信",
     "stop": "停止",
     "shell": "シェルモード",

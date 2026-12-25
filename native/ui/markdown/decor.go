@@ -33,13 +33,16 @@ const (
 // span's own, "" for its own. lead and trail are the runes of room the
 // renderer added at the span's ends, which are no text to copy.
 type decoration struct {
-	icon        *icons.Icon
-	tone        iconTone
-	path, line  string
-	url         string
-	ref         int
-	target      int
-	written     string
+	icon       *icons.Icon
+	tone       iconTone
+	path, line string
+	url        string
+	ref        int
+	target     int
+	written    string
+	// mention is the name of the @name the span writes, "" for any other: its
+	// face stands where the @ was.
+	mention     string
 	lead, trail int
 }
 
@@ -110,7 +113,7 @@ func pathIcon(t string) *icons.Icon {
 func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 	drawn := false
 	for i, code := range c.code {
-		drawn = drawn || code || (i < len(c.decor) && (c.decor[i].icon != nil || c.opener(i, l) != nil))
+		drawn = drawn || code || (i < len(c.decor) && (c.decor[i].icon != nil || c.opener(i, l) != nil || c.decor[i].mention != ""))
 	}
 	if !drawn {
 		return
@@ -142,6 +145,13 @@ func (c *markdownCell) decorate(gtx C, th *ui.Theme, l Links) {
 		}
 		if c.opener(i, l) != nil {
 			c.target(gtx, th, i, line, dims.Size, l, lit[d.target])
+		}
+		if d.mention != "" && l.Mentions != nil && marked != i {
+			marked = i
+			side := gtx.Sp(mentionSide)
+			at := op.Offset(image.Pt(0, (dims.Size.Y-side)/2)).Push(gtx.Ops)
+			l.Mentions.Face(gtx, th, d.mention, gtx.Metric.PxToDp(side))
+			at.Pop()
 		}
 		// a span that wraps is called once per line; its mark belongs to the first
 		if d.icon != nil && marked != i {

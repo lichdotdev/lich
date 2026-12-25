@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"image"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -157,6 +159,28 @@ func (u *window) postChannel(gtx C, p *chatPane, id string) {
 	}()
 }
 
+// channelMentions draws a member of c called with @ as its face and name: a
+// bot's look, or a plain session's provider mark in the same box.
+func (u *window) channelMentions(c api.Channel) *markdown.Mentions {
+	names := make([]string, len(c.Members))
+	for i, m := range c.Members {
+		names[i] = m.Label
+	}
+	return &markdown.Mentions{Names: names, Face: func(gtx C, th *ui.Theme, name string, side unit.Dp) {
+		i := slices.IndexFunc(c.Members, func(m api.ChannelMember) bool { return strings.EqualFold(m.Label, name) })
+		if i < 0 {
+			return
+		}
+		sv := u.model.authorView(c.Members[i].SessionID)
+		if sv.look != "" {
+			drawLook(gtx, sv.look, botPose{name: poseIdle, still: true}, side)
+			return
+		}
+		gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(side), gtx.Dp(side)))
+		layout.Center.Layout(gtx, func(gtx C) D { return providerGlyph(gtx, th, sessionKind(&sv), ui.Space(3.5), markPixel) })
+	}}
+}
+
 // attachToChannel picks a file and uploads it to channel id's folder: the
 // channel's members read the copy, whatever their sandbox.
 func (u *window) attachToChannel(id string) {
@@ -252,12 +276,13 @@ func (u *window) channelAnswer(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 	linked := u.channels.linksOf(c.ID, sv.ID)
 	open := func(url string) { u.openChatLink(sv.ID, notify, url) }
 	links := markdown.Links{
-		Open:  open,
-		Menu:  u.urlMenu(open),
-		Root:  &u.root,
-		Paths: u.chatPaths(linked, sv, n),
-		Refs:  u.chatRefs(th, sv.path),
-		Quote: u.quoteButton(p, th, gtx.Metric),
+		Open:     open,
+		Menu:     u.urlMenu(open),
+		Root:     &u.root,
+		Paths:    u.chatPaths(linked, sv, n),
+		Refs:     u.chatRefs(th, sv.path),
+		Mentions: p.mentions,
+		Quote:    u.quoteButton(p, th, gtx.Metric),
 	}
 	// The paths' pictures are drawn with linked, the message's markdown is p's.
 	p.source.links, p.source.cache, p.source.md = linked, p.md, key

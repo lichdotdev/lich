@@ -29,8 +29,10 @@ var (
 
 // The rail and the Work panel, from the mockup's "Channel" screens.
 var (
-	channelRailWidth   = ui.Space(12)
-	channelRailButton  = ui.Space(8)
+	channelRailWidth  = ui.Space(12)
+	channelRailButton = ui.Space(8)
+	// channelRailFace is a face's look and its box, over the other controls'.
+	channelRailFace    = ui.Space(9)
 	channelRailGap     = ui.Space(1.5)
 	channelRailDot     = ui.Space(1.5)
 	channelRailDotRing = ui.Space(0.5)
@@ -256,7 +258,7 @@ func (u *window) channelRailBody(gtx C, th *ui.Theme, c api.Channel) (top, heigh
 	row.Constraints = layout.Constraints{Min: image.Pt(gtx.Constraints.Max.X, 0), Max: gtx.Constraints.Max}
 	gtx = row
 	at(pad, func(gtx C) D {
-		return u.railButton(gtx, th, &r.workClick, r.tip("work"), i18n.T("bots.channels.work"), r.work.Opened(), iconWidget(icChannelWork, th))
+		return u.railButton(gtx, th, &r.workClick, r.tip("work"), i18n.T("bots.channels.work"), r.work.Opened(), channelRailButton, iconWidget(icChannelWork, th))
 	})
 	top = pad + button + gtx.Dp(ui.Space(4))
 	room := max(gtx.Constraints.Max.Y-top-pad-button-gtx.Dp(channelRailGap), 0)
@@ -270,7 +272,7 @@ func (u *window) channelRailBody(gtx C, th *ui.Theme, c api.Channel) (top, heigh
 	})
 	height = faces.Size.Y
 	at(top+height+gtx.Dp(channelRailGap), func(gtx C) D {
-		return u.railButton(gtx, th, &s.addButton, r.tip("add"), i18n.T("bots.channels.addMember"), s.addMember.Opened(), iconWidget(icPlus, th))
+		return u.railButton(gtx, th, &s.addButton, r.tip("add"), i18n.T("bots.channels.addMember"), s.addMember.Opened(), channelRailButton, iconWidget(icPlus, th))
 	})
 	return top, height
 }
@@ -285,18 +287,18 @@ func iconWidget(ic *icons.Icon, th *ui.Theme) func(gtx C, fg bool) D {
 	}
 }
 
-// railButton is a 32dp button of the channel's rail, lit while what it opens
-// is open, its hint on its left. The row is as wide as the island, so the
-// hint stands off the island.
-func (u *window) railButton(gtx C, th *ui.Theme, click *ui.Clickable, tip *ui.Tooltip, hint string, on bool, face func(gtx C, on bool) D) D {
+// railButton is a button of the channel's rail, box square, lit while what it
+// opens is open, its hint on its left. The row is as wide as the island, so
+// the hint stands off the island.
+func (u *window) railButton(gtx C, th *ui.Theme, click *ui.Clickable, tip *ui.Tooltip, hint string, on bool, box unit.Dp, face func(gtx C, on bool) D) D {
 	t := th.Tooltip(&u.root, tip, hint)
 	t.Side = ui.SideLeft
 	return t.Layout(gtx, func(gtx C) D {
 		width := gtx.Constraints.Max.X
-		side := gtx.Dp(channelRailButton)
+		side := gtx.Dp(box)
 		defer op.Offset(image.Pt((width-side)/2, 0)).Push(gtx.Ops).Pop()
 		gtx.Constraints = layout.Exact(image.Pt(side, side))
-		th.NavRow(gtx, click, on, channelRailButton, 0, func(gtx C, _ *ui.Theme) D {
+		th.NavRow(gtx, click, on, box, 0, func(gtx C, _ *ui.Theme) D {
 			gtx.Constraints = layout.Exact(image.Pt(side, side))
 			return layout.Center.Layout(gtx, func(gtx C) D { return face(gtx, on || click.Hovered()) })
 		})
@@ -315,8 +317,8 @@ func (u *window) railFaceOf(gtx C, th *ui.Theme, m api.ChannelMember) D {
 	}
 	on := s.rail.card.Opened() && s.rail.cardOf == m.SessionID
 	face := func(th *ui.Theme) D {
-		return u.railButton(gtx, th, clickable(s.members, m.SessionID), s.rail.tip(m.SessionID), hint, on, func(gtx C, _ bool) D {
-			d := memberFace(gtx, th, member.look, sv, gtx.Now)
+		return u.railButton(gtx, th, clickable(s.members, m.SessionID), s.rail.tip(m.SessionID), hint, on, channelRailFace, func(gtx C, _ bool) D {
+			d := memberFace(gtx, th, member.look, sv, gtx.Now, channelRailFace)
 			if sv.status == statusWaiting {
 				waitingDot(gtx, th, d.Size)
 			}
@@ -345,7 +347,7 @@ func waitingDot(gtx C, th *ui.Theme, size image.Point) {
 
 // liftedFace draws face off the rail, on the popover, while it is dragged.
 func liftedFace(gtx C, th *ui.Theme, face func(th *ui.Theme) D) D {
-	side, r := gtx.Dp(channelRailButton), gtx.Dp(ui.RadiusLG)
+	side, r := gtx.Dp(channelRailFace), gtx.Dp(ui.RadiusLG)
 	size, left := image.Pt(side, side), image.Pt((gtx.Constraints.Max.X-side)/2, 0)
 	off := op.Offset(left).Push(gtx.Ops)
 	ui.ElevationMid.Paint(gtx, th, size, r)
@@ -393,7 +395,7 @@ func (u *window) memberCardPanel(gtx C, c api.Channel, right, facesTop int) {
 		r.card.Close()
 		return
 	}
-	step := gtx.Dp(channelRailButton) + gtx.Dp(channelRailGap)
+	step := gtx.Dp(channelRailFace) + gtx.Dp(channelRailGap)
 	top := facesTop + i*step - r.faces.Position.Offset - gtx.Dp(ui.Space(2))
 	u.hang(gtx, &r.card, &r.cardFor, image.Pt(right, max(top, 0)), channelCardWidth, func(gtx C, th *ui.Theme) D {
 		return u.memberCard(gtx, th, members[i], i == 0)

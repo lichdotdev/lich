@@ -155,6 +155,7 @@
   },
   "composer": {
     "placeholder": "Pregúntale a {provider} sobre este proyecto",
+    "botPlaceholder": "Escribe a {name}",
     "send": "Enviar",
     "stop": "Detener",
     "shell": "Modo shell",

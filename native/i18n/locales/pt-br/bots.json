@@ -173,6 +173,7 @@
     "members": "Membros",
     "first": "Primeiro",
     "worked": "{name} trabalhou {duration} na sessão dele",
+    "workedShort": "trabalhou {duration}",
     "joined": "{name} entrou",
     "left": "{name} saiu",
     "waitingOn": {
