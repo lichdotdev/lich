@@ -167,6 +167,8 @@ type backdropField struct {
 	fx, fy, diag float64
 	coarseW      int
 	coarse       []float32
+	// block is the cells the field hushes behind (hush).
+	block image.Rectangle
 }
 
 func newBackdropField(cols, rows int) *backdropField {
@@ -240,7 +242,7 @@ func (f *backdropField) paint(img *image.RGBA, rows int, cover float64, centre i
 		keep := 1 - cover*(1-backdropFade((float64(y)+0.5)/float64(f.rows)))
 		row := img.Pix[y*img.Stride:]
 		for x := range f.cols {
-			v := f.at(x, y) * keep * (1 - (1-cover)*(1-f.calm(x, y, centre)*lull(x, y, line)))
+			v := f.at(x, y) * keep * (1 - (1-cover)*(1-f.calm(x, y, centre)*lull(x, y, line)*hush(x, y, f.block)))
 			p := row[4*x : 4*x+4 : 4*x+4]
 			if v > bayer8[y&7][x&7] {
 				c := inks[min(64, int(math.Round(v*64)))]
@@ -279,6 +281,25 @@ func lull(x, y int, line image.Rectangle) float64 {
 	rx := float64(line.Dx())/2 + lineReachX
 	dx, dy := (float64(x)-cx)/rx, (float64(y)-cy)/lineReachY
 	return 1 - (1-lineFloor)*math.Exp(-2*(dx*dx+dy*dy))
+}
+
+// Behind a block of text rows the field goes out over all of it, coming back
+// over hushReach cells past its edges: lull's ellipse would leave a tall
+// block's far rows lit, and any floor over zero still lights a dot among the
+// words (the Bayer pattern's lowest cell).
+const (
+	hushFloor = 0.0
+	hushReach = 28
+)
+
+// hush is how much of the field shows at cell x, y behind block.
+func hush(x, y int, block image.Rectangle) float64 {
+	if block.Empty() {
+		return 1
+	}
+	out := math.Hypot(float64(max(block.Min.X-x, 0, x-block.Max.X)), float64(max(block.Min.Y-y, 0, y-block.Max.Y)))
+	k := min(1, out/hushReach)
+	return hushFloor + (1-hushFloor)*k*k*(3-2*k)
 }
 
 func ceilDiv(a, b int) int { return (a + b - 1) / b }
@@ -418,22 +439,30 @@ func (u *window) backdropMoves(gtx C, id string) bool {
 // backdropMark is where session id's start screen put its mark, in cells of
 // a pane whose content starts top down, or a mark faded out.
 func (u *window) backdropMark(gtx C, id string, top int) backdropMark {
-	sv, ok := u.model.sessionViewOf(id)
-	if !ok || sv.View != api.ViewChat {
-		return backdropMark{}
+	s := u.noProject.start
+	if id != homeBackdropID {
+		sv, ok := u.model.sessionViewOf(id)
+		if !ok || sv.View != api.ViewChat {
+			return backdropMark{}
+		}
+		s = u.chats.pane(id).start
 	}
-	s := u.chats.pane(id).start
 	cell := max(1, gtx.Dp(backdropCell))
 	at, centre, line := s.mark.Add(image.Pt(0, top)), s.centre.Add(image.Pt(0, top)), s.line.Add(image.Pt(0, top))
+	block := s.block.Add(image.Pt(0, top))
 	return backdropMark{
-		at: image.Pt((at.X+cell/2)/cell, (at.Y+cell/2)/cell), centre: centre.Div(cell),
+		block: image.Rectangle{Min: block.Min.Div(cell), Max: block.Max.Div(cell)},
+		at:    image.Pt((at.X+cell/2)/cell, (at.Y+cell/2)/cell), centre: centre.Div(cell),
 		line: image.Rectangle{Min: line.Min.Div(cell), Max: line.Max.Div(cell)}, fade: s.markFade,
 	}
 }
 
-// backdropCover is 0 while session id is a chat with nothing in it, 1 once
+// backdropCover is 0 with no project open and while session id is a chat with nothing in it, 1 once
 // its start screen is gone, and between while it fades.
 func (u *window) backdropCover(gtx C, id string) float32 {
+	if id == homeBackdropID {
+		return 0
+	}
 	sv, ok := u.model.sessionViewOf(id)
 	if !ok || sv.View != api.ViewChat {
 		return 1
@@ -484,6 +513,7 @@ func (b *backdrops) layout(gtx C, th *ui.Theme, id string, size image.Point, gro
 		rows = min(rows, int(math.Ceil(float64(rows)*backdropBand)))
 	}
 	if tick != e.tick || cover != e.cover || mark != e.mark {
+		e.field.block = mark.block
 		e.field.step(float64(time.Duration(tick)*backdropStep)/float64(time.Millisecond), rows)
 		e.field.paint(e.img, rows, float64(cover), mark.centre, mark.line, &e.inks)
 		if mark.fade > 0 {

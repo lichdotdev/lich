@@ -21,7 +21,6 @@ func TestEmptyScreensButtonStandsOnTheLiftedFill(t *testing.T) {
 		button string
 		draw   func(C, *ui.Theme)
 	}{
-		"home": {"shell.home.openProject", func(gtx C, th *ui.Theme) { homeView(gtx, th, &click) }},
 		"no session": {"shell.emptySessions.newSession", func(gtx C, th *ui.Theme) {
 			emptySessionsView(gtx, th, &click, false, spot)
 		}},

@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,6 +36,9 @@ var (
 	// the default, as tall as Continue and as far from the island's foot, so
 	// the two stand on one line.
 	welcomeHintHeight = ui.RowHeight
+	// welcomeClipGap is the room between books cut by a short window and the
+	// line under them.
+	welcomeClipGap = ui.Space(3)
 	// welcomeCellMinWidth is the narrowest a book's cell reads in: the book,
 	// its gap and the longest action in any language; welcomeIntroMinWidth the narrowest the logo and the
 	// title fit, under which the intro gives its room to the books.
@@ -58,8 +62,8 @@ const (
 
 // layoutWelcome is the Welcome, over the window's whole content under the top
 // strip, which keeps the window's controls: an island on the canvas, as the
-// screens under it are. Continue, Enter and Escape close it, the first launch
-// included; a login running in its own dialog over it keeps it open. It is
+// screens under it are. Continue or Skip for now, Enter and Escape close it,
+// the first launch included; a login running in its own dialog over it keeps it open. It is
 // laid out before the dialogs a sign-in opens, so they draw over it.
 func (u *window) layoutWelcome(gtx C, th *ui.Theme) {
 	u.decideWelcome()
@@ -67,7 +71,7 @@ func (u *window) layoutWelcome(gtx C, th *ui.Theme) {
 	if !w.open {
 		return
 	}
-	if w.cont.Clicked(gtx) || welcomeKey(gtx, key.NameReturn) || welcomeKey(gtx, key.NameEscape) && !w.signing {
+	if w.cont.Clicked(gtx) || w.skip.Clicked(gtx) || welcomeKey(gtx, key.NameReturn) || welcomeKey(gtx, key.NameEscape) && !w.signing {
 		u.closeWelcome()
 		gtx.Execute(op.InvalidateCmd{})
 		return
@@ -118,8 +122,8 @@ func (u *window) welcomeScreen(gtx C, th *ui.Theme, area image.Rectangle) bool {
 	island := image.Rect(g, 0, size.X-g, size.Y-g)
 	defer op.Offset(island.Min).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(island.Size())
-	list := welcomeProviders(u.model.providers.snapshot())
-	rows := (len(list) + welcomeColumns - 1) / welcomeColumns
+	cells, main := u.welcomeCells(welcomeProviders(u.model.providers.snapshot()))
+	w.ready = slices.ContainsFunc(cells, func(c welcomeCell) bool { return c.state == tomeReady })
 	books := min(island.Dx(), max(island.Dx()/2, welcomeColumns*gtx.Dp(welcomeCellMinWidth)))
 	if island.Dx()-books < gtx.Dp(welcomeIntroMinWidth) {
 		books = island.Dx()
@@ -140,7 +144,7 @@ func (u *window) welcomeScreen(gtx C, th *ui.Theme, area image.Rectangle) bool {
 			if books == island.Dx() {
 				foot = func(gtx C) D { return u.welcomeFoot(gtx, on) }
 			}
-			d, signing = u.welcomeGrid(gtx, on, list, rows, foot)
+			d, signing = u.welcomeGrid(gtx, on, cells, main, foot)
 			return d
 		}))
 		return layout.Flex{}.Layout(gtx, children...)
@@ -165,18 +169,31 @@ func (u *window) welcomeIntro(gtx C, th *ui.Theme) D {
 				return layout.Inset{Top: welcomeTagTop}.Layout(gtx, th.Text(ui.TextSM, i18n.T("shell.welcome.tagline")).Muted().Layout)
 			}),
 			layout.Rigid(func(gtx C) D {
-				return layout.Inset{Top: welcomeFootTop}.Layout(gtx, func(gtx C) D { return u.welcomeFoot(gtx, th) })
+				return layout.Inset{Top: welcomeFootTop}.Layout(gtx, func(gtx C) D {
+					if !u.welcome.ready {
+						// Its words start on the title's column; only the
+						// hover's fill reaches past it.
+						defer op.Offset(image.Pt(-gtx.Dp(ui.SizeSM.PadX()), 0)).Push(gtx.Ops).Pop()
+					}
+					return u.welcomeFoot(gtx, th)
+				})
 			}),
 		)
 	})
 }
 
-// welcomeFoot is the way out: Continue, wearing Enter's cap; Esc closes it
-// too, as it closes every dialog.
+// welcomeFoot is the way out: Continue, wearing Enter's cap, once an agent
+// is ready, Skip for now before that; Esc closes it too, as it closes every
+// dialog.
 func (u *window) welcomeFoot(gtx C, th *ui.Theme) D {
+	gtx.Constraints.Min = image.Point{}
+	if !u.welcome.ready {
+		skip := th.Button(&u.welcome.skip, i18n.T("shell.welcome.skip"))
+		skip.Size, skip.Variant = ui.SizeSM, ui.VariantGhost
+		return skip.Layout(gtx)
+	}
 	cont := th.Button(&u.welcome.cont, i18n.T("shell.welcome.continue"))
 	cont.Size, cont.Keys, cont.Variant = ui.SizeSM, "↵", ui.VariantPrimary
-	gtx.Constraints.Min = image.Point{}
 	return cont.Layout(gtx)
 }
 
@@ -187,7 +204,7 @@ func welcomeTitle(gtx C, th *ui.Theme) D {
 	for line := range strings.SplitSeq(i18n.T("shell.welcome.title", i18n.Args{"name": brandName}), "\n") {
 		l := th.Text(welcomeTitleSize, line).Weight(font.SemiBold).Leading(welcomeTitleLeading)
 		if strings.Contains(line, brandName) {
-			l = l.In(th.Dim())
+			l = l.Muted()
 		}
 		lines = append(lines, layout.Rigid(l.Layout))
 	}
@@ -210,14 +227,20 @@ func welcomeLogo(gtx C, th *ui.Theme) D {
 	return D{Size: room}
 }
 
-// welcomeStatus is where the provider is, in one line; a failure is the
-// install's own line, whole in its tooltip.
-func welcomeStatus(gtx C, th *ui.Theme, root *ui.Root, t *tome, s tomeState, f tomeFacts) D {
+// welcomeStatus is where the provider is, in one line, a ready one's saying
+// whether it is the default; a failure is the install's own line, whole in
+// its tooltip.
+func welcomeStatus(gtx C, th *ui.Theme, root *ui.Root, t *tome, s tomeState, f tomeFacts, main bool) D {
 	l := th.Text(ui.TextXS, welcomeStatusText(s)).Muted().Truncated()
 	switch s {
 	case tomeReady:
-		// the check says it is ready; its word is for screen readers
-		return labeledGlyph(gtx, welcomeStatusText(s), func(gtx C) D { return icCheck.Layout(gtx, welcomeCheck, th.TonePass) })
+		if main {
+			l = th.Text(ui.TextXS, i18n.T("shell.welcome.default")).Weight(font.Medium).Truncated()
+		}
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return icCheck.Layout(gtx, welcomeCheck, th.TonePass) }),
+			ui.Gap(1.5),
+			layout.Rigid(l.Layout))
 	case tomeFailed:
 		l = th.Text(ui.TextXS, f.install.failure).In(th.Destructive).Truncated()
 		return th.Tooltip(root, &t.tip, f.install.failure).Layout(gtx, l.Layout)

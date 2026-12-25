@@ -48,8 +48,9 @@ func (u *window) welcomeCells(list []providerInfo) (cells []welcomeCell, main st
 // seam between them, and under them how to choose the default once there is
 // a choice, and foot at the line's end when it is given. signing is a login
 // running for one of them.
-func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int, foot layout.Widget) (D, bool) {
-	cells, main := u.welcomeCells(list)
+func (u *window) welcomeGrid(gtx C, th *ui.Theme, cells []welcomeCell, main string, foot layout.Widget) (D, bool) {
+	rows := (len(cells) + welcomeColumns - 1) / welcomeColumns
+	drawn := u.welcome.arrange(gtx, cells)
 	for _, c := range cells {
 		u.welcome.tome(c.p.id).observe(c.p.id, c.state, c.facts.known || !c.facts.needsLogin, gtx.Now)
 	}
@@ -60,8 +61,10 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 	hint := row + min(gtx.Dp(welcomePad), max(gtx.Dp(ui.Space(2)), gtx.Constraints.Max.Y-rows*least-row-line))
 	view := gtx.Constraints.Max.Y - hint
 	cell := image.Pt((gtx.Constraints.Max.X-line)/welcomeColumns, max(view/max(rows, 1), least))
+	// What scrolls under stops welcomeClipGap over the line, which stays put.
+	shown := min(view, rows*cell.Y)
 	if rows*cell.Y > view {
-		view -= gtx.Dp(ui.Space(2)) // what scrolls under stops short of Continue
+		shown = view + line - gtx.Dp(welcomeClipGap)
 	}
 	signing, ready := false, 0
 	for _, c := range cells {
@@ -71,16 +74,16 @@ func (u *window) welcomeGrid(gtx C, th *ui.Theme, list []providerInfo, rows int,
 		}
 	}
 	bgtx := gtx
-	bgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, min(view, rows*cell.Y)))
+	bgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, shown))
 	u.welcome.books.Axis = layout.Vertical
 	th.ThinScrollArea(&u.welcome.books).Layout(bgtx, 1, func(gtx C, _ int) D {
-		u.welcomeBooks(gtx, th, cells, main, cell)
+		u.welcomeBooks(gtx, th, drawn, main, cell)
 		return D{Size: image.Pt(gtx.Constraints.Max.X, rows*cell.Y)}
 	})
 	st := op.Offset(image.Pt(0, min(view, rows*cell.Y)+line)).Push(gtx.Ops)
 	hgtx := gtx
 	hgtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, row))
-	welcomeHintLine(hgtx, th, ready > 1, foot)
+	welcomeHintLine(hgtx, th, ready > 1 && drawn != nil, foot)
 	st.Pop()
 	return D{Size: gtx.Constraints.Max}, signing
 }
@@ -221,29 +224,26 @@ func welcomeBook(gtx C, th *ui.Theme, g grimoire.Grid) D {
 }
 
 // welcomeLabels are the name, the state, and under them the state's one
-// action, or Default on the default's book.
+// action.
 func (u *window) welcomeLabels(gtx C, th *ui.Theme, c welcomeCell, t *tome, main, playing bool) D {
+	// A sign-in that runs in a terminal has none to run in before the first
+	// project: the line says when, in place of a button that could not.
+	blocked := c.state == tomeSignedOut && u.signInBlocked(c.p)
 	children := []layout.FlexChild{
 		layout.Rigid(th.Text(ui.TextBase, c.p.name).Weight(font.SemiBold).Truncated().Layout),
 		ui.VGap(welcomeLabelGap),
 		layout.Rigid(func(gtx C) D {
-			status := func(gtx C) D { return welcomeStatus(gtx, th, &u.root, t, c.state, c.facts) }
-			if c.state != tomeReady || !main {
-				return status(gtx)
+			if blocked {
+				when := i18n.T("shell.welcome.signInWithFirstProject")
+				return th.Tooltip(&u.root, &t.tip, when).Layout(gtx, th.Text(ui.TextXS, when).Muted().Truncated().Layout)
 			}
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(status), ui.Gap(1.5),
-				layout.Rigid(th.Text(ui.TextXS, i18n.T("shell.welcome.default")).Weight(font.Medium).Layout))
+			return welcomeStatus(gtx, th, &u.root, t, c.state, c.facts, main)
 		}),
 	}
-	if verb := welcomeVerb(c.p, c.state); verb != "" && !playing && !(c.state == tomeReady && main) {
+	if verb := welcomeVerb(c.p, c.state); verb != "" && !playing && !blocked {
 		children = append(children, ui.VGap(welcomeLabelGap), layout.Rigid(func(gtx C) D {
 			b := th.Button(&t.action, verb)
-			b.Variant, b.Size = ui.VariantRaised, ui.SizeXS
-			if c.state == tomeSignedOut && u.signInBlocked(c.p) {
-				b.Disabled = true
-				return th.Tooltip(&u.root, &t.tip, i18n.T("shell.welcome.signInNeedsProject")).Layout(gtx, b.Layout)
-			}
+			b.Variant, b.Size = ui.VariantSecondary, ui.SizeXS
 			return b.Layout(gtx)
 		}))
 	}

@@ -65,9 +65,8 @@
     "installGit": "git 설치"
   },
   "home": {
-    "title": "열린 프로젝트가 없습니다",
-    "description": "터미널 세션을 시작하려면 폴더를 여세요.",
-    "openProject": "프로젝트 열기"
+    "title": "프로젝트를 열어 시작하세요",
+    "recent": "최근"
   },
   "notificationsOptIn": {
     "title": "세션이 응답을 기다릴 때 알려 드릴까요?",
@@ -242,6 +241,7 @@
     "title": "{name}에 오신 것을\n환영합니다",
     "tagline": "에이전트를 설치하고 새 세션이 시작할 에이전트를 고르세요.",
     "continue": "계속",
+    "skip": "지금은 건너뛰기",
     "notInstalled": "설치 안 됨",
     "installing": "설치 중…",
     "signedOut": "로그인 안 됨",
@@ -251,7 +251,7 @@
     "installPage": "설치 안내",
     "retry": "다시 시도",
     "signIn": "로그인",
-    "signInNeedsProject": "먼저 프로젝트를 여세요. 로그인은 그 터미널에서 진행됩니다.",
+    "signInWithFirstProject": "첫 프로젝트에서 로그인합니다",
     "default": "기본값",
     "chooseHint": "준비된 에이전트를 클릭하면 새 세션의 기본값이 됩니다."
   }
