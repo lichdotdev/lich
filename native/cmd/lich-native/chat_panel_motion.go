@@ -9,6 +9,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -113,15 +114,32 @@ func (m *panelMotion) fade(gtx C) func() {
 	return o.Pop
 }
 
-// surfaceOverBox draws content on the popover surface over the composer's
-// box, Space(2) above it and no taller than maxH, over the conversation the
-// pane drew before it, in m's motion out of the box's left corner, where a /
-// or an @ is typed.
-func surfaceOverBox(gtx C, th *ui.Theme, m *panelMotion, maxH int, content func(gtx C, th *ui.Theme) D) {
+// overBoxBar is the popover panel's own margin, where a list's scrollbar
+// stands so it covers no row and narrows none.
+var overBoxBar = ui.Space(1)
+
+// surfaceOverBox draws the n rows of list on the popover surface over the
+// composer's box, Space(2) above it and no taller than maxH, over the
+// conversation the pane drew before it, in m's motion out of the box's left
+// corner, where a / or an @ is typed.
+func surfaceOverBox(gtx C, th *ui.Theme, m *panelMotion, maxH int, list *widget.List, n int, row layout.ListElement) {
 	g := gtx
 	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Constraints.Max.X, maxH)}
 	macro := op.Record(gtx.Ops)
-	d := th.PopoverPanel(g, content)
+	d := th.PopoverPanel(g, func(gtx C, th *ui.Theme) D {
+		margin := gtx.Dp(overBoxBar)
+		gtx.Constraints.Min.X += margin
+		gtx.Constraints.Max.X += margin
+		area := th.ThinScrollArea(list)
+		area.Indicator.MinorWidth, area.Indicator.CornerRadius = overBoxBar, overBoxBar/2
+		// the thumb stops short of the panel's rounded corners
+		area.Track.MajorPadding = ui.RadiusXL - overBoxBar
+		d := area.Layout(gtx, n, func(gtx C, i int) D {
+			return layout.Inset{Right: overBoxBar}.Layout(gtx, func(gtx C) D { return row(gtx, i) })
+		})
+		d.Size.X -= margin
+		return d
+	})
 	call := macro.Stop()
 	defer op.Offset(image.Pt(0, -d.Size.Y-gtx.Dp(ui.Space(2)))).Push(gtx.Ops).Pop()
 	pop := m.push(gtx, d.Size, 0)

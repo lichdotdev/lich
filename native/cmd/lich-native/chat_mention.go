@@ -334,9 +334,7 @@ func (m *chatMention) layout(gtx C, th *ui.Theme, room int) {
 		m.list.ScrollTo(max(at-2, 0))
 		m.moved = false
 	}
-	surfaceOverBox(gtx, th, &m.motion, max(min(gtx.Dp(slashMaxH), room), 0), func(gtx C, th *ui.Theme) D {
-		return th.ThinScrollArea(&m.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
-	})
+	surfaceOverBox(gtx, th, &m.motion, max(min(gtx.Dp(slashMaxH), room), 0), &m.list, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 }
 
 // mentionRow is one path: a folder's glyph or the file's icon, its name in

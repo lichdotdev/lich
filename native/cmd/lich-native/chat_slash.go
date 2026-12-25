@@ -278,9 +278,7 @@ func (s *chatSlash) layout(gtx C, th *ui.Theme, room int) {
 		s.list.ScrollTo(max(at-2, 0))
 		s.moved = false
 	}
-	surfaceOverBox(gtx, th, &s.motion, max(min(gtx.Dp(slashMaxH), room), 0), func(gtx C, th *ui.Theme) D {
-		return th.ThinScrollArea(&s.list).Layout(gtx, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
-	})
+	surfaceOverBox(gtx, th, &s.motion, max(min(gtx.Dp(slashMaxH), room), 0), &s.list, len(rows), func(gtx C, i int) D { return rows[i](gtx) })
 }
 
 // listHead is the head of a part of a list over the composer.

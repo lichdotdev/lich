@@ -14,6 +14,7 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 func TestAChatCarriesNoBalloonsAndNoBand(t *testing.T) {
@@ -553,5 +554,46 @@ func TestAModesLineIsWhatItDoesOnThatProvider(t *testing.T) {
 	}
 	if got := modeDetail("crush", backend.ChatChoice{ID: "yolo"}); got != "" {
 		t.Errorf("a mode nobody describes reads %q", got)
+	}
+}
+
+// A mode's glyph goes by the provider and the mode's id, never by the words it
+// is named in, the shield for a mode lich does not know.
+func TestAModesIconGoesByItsID(t *testing.T) {
+	t.Cleanup(func() { i18n.SetCurrent(i18n.EN) })
+	for _, locale := range []i18n.Locale{i18n.EN, i18n.PtBR} {
+		i18n.SetCurrent(locale)
+		for _, c := range []struct {
+			kind, id string
+			want     *icons.Icon
+		}{
+			{claudeKind, "default", icManual},
+			{claudeKind, "acceptEdits", icEdits},
+			{claudeKind, "plan", icPlan},
+			{claudeKind, "auto", icMode},
+			{claudeKind, "dontAsk", icMode},
+			{codexKind, ":read-only", icMode},
+			{codexKind, ":workspace", icMode},
+			{"antigravity", "default", icManual},
+			{"antigravity", "accept-edits", icEdits},
+			{"antigravity", "plan", icPlan},
+			{opencodeKind, "build", icMode},
+			{opencodeKind, "plan", icPlan},
+			{"omp", "default", icMode},
+			{"omp", "plan", icPlan},
+			{"crush", "default", icMode},
+			{cursorKind, "agent", icMode},
+			{cursorKind, "plan", icPlan},
+			{cursorKind, "ask", icManual},
+			{kiroKind, "kiro_default", icMode},
+			{kiroKind, "kiro_planner", icPlan},
+			{kiroKind, "my-agent", icMode},
+		} {
+			// a provider's own name for it, as Claude Code's "Plan mode"
+			choice := backend.ChatChoice{ID: c.id, Label: "Plan mode"}
+			if got := modeIcon(c.kind, choice); got != c.want {
+				t.Errorf("%s %s %s: the wrong glyph", locale, c.kind, c.id)
+			}
+		}
 	}
 }

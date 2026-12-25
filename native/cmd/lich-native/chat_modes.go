@@ -50,9 +50,9 @@ var modeDetails = map[string]map[string]string{
 		":read-only": "chat.modeDetail.readOnly", ":workspace": "chat.modeDetail.workspace",
 		":danger-full-access": "chat.modeDetail.fullAccess",
 	},
-	"antigravity": {"default": "chat.modeDetail.askActions"},
-	"omp":         {"default": "chat.modeDetail.never"},
-	opencodeKind:  {"plan": "chat.modeDetail.planNoEdit"},
+	antigravityKind: {"default": "chat.modeDetail.askActions"},
+	ompKind:         {"default": "chat.modeDetail.never"},
+	opencodeKind:    {"plan": "chat.modeDetail.planNoEdit"},
 }
 
 // modeDetail is what mode c of a session of kind does, in lich's words where
@@ -64,16 +64,22 @@ func modeDetail(kind string, c backend.ChatChoice) string {
 	return cleanLine(c.Description)
 }
 
-// modeIcon is the glyph of mode c, a dangerous one's aside: by what lich
-// calls it, the shield for any other.
+// modeIcons is the glyph of each mode lich knows, by provider and id.
+// oh-my-pi's default is out: it never asks.
+var modeIcons = map[string]map[string]*icons.Icon{
+	claudeKind:      {"default": icManual, "acceptEdits": icEdits, "plan": icPlan},
+	antigravityKind: {"default": icManual, "accept-edits": icEdits, "plan": icPlan},
+	ompKind:         {"plan": icPlan},
+	cursorKind:      {"plan": icPlan, "ask": icManual},
+	opencodeKind:    {"plan": icPlan},
+	kiroKind:        {"kiro_planner": icPlan},
+}
+
+// modeIcon is the glyph of mode c of a session of kind, a dangerous one's
+// aside: the shield for any lich does not know.
 func modeIcon(kind string, c backend.ChatChoice) *icons.Icon {
-	switch modeLabel(kind, c) {
-	case i18n.T("chat.choice.manual"), i18n.T("chat.choice.ask"):
-		return icManual
-	case i18n.T("chat.choice.acceptEdits"):
-		return icEdits
-	case i18n.T("chat.choice.plan"), i18n.T("chat.choice.planner"):
-		return icPlan
+	if icon, ok := modeIcons[kind][c.ID]; ok {
+		return icon
 	}
 	return icMode
 }
