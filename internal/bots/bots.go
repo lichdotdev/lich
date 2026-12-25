@@ -82,6 +82,8 @@ type Store interface {
 	LeaveChannels(member string) (store.MemberChange, error)
 	DeleteChannel(id string) error
 	AddMessage(api.ChannelMessage) (int64, error)
+	AddWorked(api.ChannelMessage, []store.ChannelChange) (int64, error)
+	ChannelDiff(api.ChannelDiffOptions) (api.ChannelDiff, error)
 	Messages(channelID string, before int64, limit int) ([]api.ChannelMessage, error)
 	TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
 	Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
@@ -111,6 +113,9 @@ type Relay interface {
 type Terminal interface {
 	Reachable(context.Context, api.SessionIDOptions) (bool, error)
 	FinalMessage(id string) (string, bool)
+	// TurnEdits are the calls of a session's last turn that changed a file and
+	// the checkout they ran in, none for a session in its terminal.
+	TurnEdits(id string) (dir string, edits []api.ChatToolCall)
 	// TurnFault is how a session's last turn failed, settled false while its
 	// provider has not recorded that turn's end yet.
 	TurnFault(id string) (fault terminal.TurnFault, settled bool)

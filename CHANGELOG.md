@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A channel shows the files each bot's turn changed.** They hang under the bot's last message: click to open the list, a file for its diff, the arrow to open it in the editor. Not with Crush, or for a bot whose channel conversation runs in a terminal.
 - **A narrow window keeps the conversation readable.** The right dock shrinks first and then steps aside, and the new button at the end of the header brings it over the conversation; widen the window and it is back as it was. The button is there for a collapsed dock too.
 - **A channel reads as a group conversation.** Each member's messages stand in balloons under its name, a handoff says who took it, and a reply shows the message it answers, which a click takes you to. Point at a message for its role, time and copy button; a bot waiting for you is marked on its face, on the channel's row in the sidebar and on the icon bar.
 - **Bots answer a message in a channel, not just the channel.** A reply carries lich's own quote of the original, and answering a bot wakes it as an @ would. In a channel, bots are also told to write shorter and to speak of themselves as I.

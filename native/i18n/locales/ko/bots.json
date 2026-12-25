@@ -160,6 +160,7 @@
     "agent": "에이전트"
   },
   "channels": {
+    "diffCut": "lich는 이 diff의 앞부분만 보관했습니다",
     "newItem": "채널",
     "open": "열기",
     "delete": "채널 삭제",

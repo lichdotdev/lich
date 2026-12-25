@@ -32,6 +32,8 @@ type fakes struct {
 	busy      map[string]bool
 	down      map[string]bool
 	final     map[string]string
+	dirs      map[string]string
+	edits     map[string][]api.ChatToolCall
 	// faults is how each session's last turn failed; unsettled is how many
 	// more reads find a session's turn end not on record yet, and early what
 	// those reads know of it.
@@ -119,6 +121,12 @@ func (f *fakes) FinalMessage(id string) (string, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.final[id], true
+}
+
+func (f *fakes) TurnEdits(id string) (string, []api.ChatToolCall) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.dirs[id], f.edits[id]
 }
 
 func (f *fakes) TurnFault(id string) (terminal.TurnFault, bool) {
@@ -379,7 +387,7 @@ func newRigOf(t *testing.T, kind string, sessions ...string) *rig {
 			t.Fatal(err)
 		}
 	}
-	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, early: map[string]terminal.TurnFault{}, faults: map[string]terminal.TurnFault{}, unsettled: map[string]int{}, tokens: map[string]int{}, owes: map[string]bool{}, awaits: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, given: map[string]terminal.EnvSum{}, attached: true, db: db}
+	f := &fakes{delivered: map[string][]string{}, files: map[string][]api.DropAttachment{}, busy: map[string]bool{}, down: map[string]bool{}, final: map[string]string{}, dirs: map[string]string{}, edits: map[string][]api.ChatToolCall{}, early: map[string]terminal.TurnFault{}, faults: map[string]terminal.TurnFault{}, unsettled: map[string]int{}, tokens: map[string]int{}, owes: map[string]bool{}, awaits: map[string]bool{}, failMove: map[string]error{}, working: map[string]bool{}, releases: map[string]string{}, given: map[string]terminal.EnvSum{}, attached: true, db: db}
 	r := &rig{f: f, db: db, now: time.Date(2026, 12, 7, 10, 0, 0, 0, time.Local)}
 	r.Service = New(db, f, f, f, func(summary, detail string) {
 		f.mu.Lock()

@@ -28,6 +28,9 @@ type ChatSink interface {
 	// LastAnswer is the final message of session id's last turn, "" when that
 	// turn wrote none.
 	LastAnswer(id string) string
+	// TurnEdits are the calls of session id's last turn that changed a file,
+	// and the checkout they ran in.
+	TurnEdits(id string) (dir string, edits []api.ChatToolCall)
 	// TurnFault is how session id's last turn failed, the zero one for a turn
 	// that did not.
 	TurnFault(id string) TurnFault
@@ -121,6 +124,17 @@ func (s *Service) FinalMessage(id string) (string, bool) {
 		return "", true
 	}
 	return s.recap.said(id, src), true
+}
+
+// TurnEdits are the calls of session id's last turn that changed a file and
+// the checkout they ran in. Only a chat has them: a session in its terminal
+// answers none.
+func (s *Service) TurnEdits(id string) (string, []api.ChatToolCall) {
+	sink := s.chatSink(id)
+	if sink == nil {
+		return "", nil
+	}
+	return sink.TurnEdits(id)
 }
 
 // BackgroundWork is whether session id's agent ended its last turn with work

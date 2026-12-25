@@ -2691,6 +2691,13 @@ look, still, beside the last one (a bot no more has its provider's mark, centred
 a row does not move when the face leaves it for a new one. Groups stand 16 apart. Nothing is folded: a long answer
 shows whole.
 
+**The files a turn changed** hang under its message (`channel_changes.go`), on the balloon's own column, 4 under it,
+shut: a conversation of several bots leads with the words. Shut, it is the chat card's head as wide as its words
+("Changed 3 files", the summed `+a -d`, a chevron), and one file is its line instead (type, name, folder, counts,
+chevron). A click opens the chat's card (`chatFilesCard`) the column wide, its head shutting it again; past 6 files the
+first 5 show. A file's diff is read when its row opens, and one lich kept only part of says so in a muted line under it.
+The thread stays put while it opens, so it opens under the pointer.
+
 **Time** is one centred `TextXS` `Dim` line when the thread starts and after a quiet of 15 minutes or more
 (`channelPause`): "Today, 11:02", then the time alone while the day is the same. A handoff is its sender's balloon,
 with a centred line under it, "Handed to", the member's face at 18, its name and the time; the line ends the group. A task handed to a bot since deleted has no

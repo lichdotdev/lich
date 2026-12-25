@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"strconv"
 	"sync"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -66,6 +67,10 @@ type channelsScreen struct {
 	loaded, marked map[string]string
 	// quoted is, by channel, the message a clicked quote is taking the thread to.
 	quoted map[string]int64
+	// diffs are the diffs read for the files opened under worked turns.
+	diffs *channelDiffs
+	// holdUntil ends the holding of a thread while something opens in it.
+	holdUntil time.Time
 	// topic is the head's topic field, of channel topicFor.
 	topic      ui.InlineEdit
 	topicFor   string
@@ -74,7 +79,8 @@ type channelsScreen struct {
 
 func newChannelsScreen() channelsScreen {
 	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
-		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}, quoted: map[string]int64{}}
+		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}, quoted: map[string]int64{},
+		diffs: &channelDiffs{read: map[channelFileKey]api.ChannelDiff{}, asked: map[channelFileKey]bool{}}}
 	s.search.SingleLine = true
 	s.rail.faces.Axis, s.rail.body.Axis = layout.Vertical, layout.Vertical
 	return s
@@ -143,6 +149,7 @@ func (u *window) channelsIsland(gtx C) error {
 		}),
 		layout.Flexed(1, func(gtx C) D {
 			p.runToEnd(gtx, len(items))
+			s.holdOpening(gtx, p)
 			list := th.ScrollArea(&p.list)
 			list.AnchorStrategy = material.Overlay
 			if overflows(p.list.Position, len(items)) {

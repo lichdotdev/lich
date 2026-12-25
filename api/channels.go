@@ -6,11 +6,13 @@ import (
 )
 
 var (
-	ChannelsList        = define[None, []Channel]("channels.List")
-	ChannelsSave        = define[SaveChannelOptions, Channel]("channels.Save")
-	ChannelsDelete      = define[ChannelIDOptions, None]("channels.Delete")
-	ChannelsMessages    = define[ChannelMessagesOptions, []ChannelMessage]("channels.Messages")
-	ChannelsPost        = define[ChannelPostOptions, None]("channels.Post")
+	ChannelsList     = define[None, []Channel]("channels.List")
+	ChannelsSave     = define[SaveChannelOptions, Channel]("channels.Save")
+	ChannelsDelete   = define[ChannelIDOptions, None]("channels.Delete")
+	ChannelsMessages = define[ChannelMessagesOptions, []ChannelMessage]("channels.Messages")
+	ChannelsPost     = define[ChannelPostOptions, None]("channels.Post")
+	// ChannelsDiff reads one file's diff of a worked line's changes.
+	ChannelsDiff        = define[ChannelDiffOptions, ChannelDiff]("channels.Diff")
 	ChannelsMarkRead    = define[ChannelIDOptions, None]("channels.MarkRead")
 	ChannelsReorder     = define[ReorderChannelOptions, Channel]("channels.Reorder")
 	ChannelsEditMembers = define[EditChannelMembersOptions, Channel]("channels.EditMembers")
@@ -98,6 +100,32 @@ type ChannelMessage struct {
 	Files       []string `json:"files,omitempty"`
 	// ReplyTo is the message this one answers, nil for a message of its own.
 	ReplyTo *ChannelQuote `json:"replyTo,omitempty"`
+	// Changes are the files the turn of a worked line changed, nil for none.
+	Changes []ChannelChange `json:"changes,omitempty"`
+}
+
+// ChannelChange is one file a turn changed, its path relative to the seat's
+// checkout when it lies inside it, and the lines it gained and lost.
+type ChannelChange struct {
+	Path    string `json:"path"`
+	Added   int    `json:"added"`
+	Removed int    `json:"removed"`
+}
+
+// ChannelDiffOptions names a file of a worked line's changes: the channel, the
+// line's id and the file's path as the line names it.
+type ChannelDiffOptions struct {
+	ID        string `json:"id"`
+	MessageID int64  `json:"messageId"`
+	Path      string `json:"path"`
+}
+
+// ChannelDiff is one file's diffs, one per edit of the turn. Unplaced says
+// their line numbers are not the file's, Cut that lich kept only part of them.
+type ChannelDiff struct {
+	Diffs    []string `json:"diffs"`
+	Unplaced bool     `json:"unplaced,omitempty"`
+	Cut      bool     `json:"cut,omitempty"`
 }
 
 // ChannelQuote is the message of the same channel a reply answers, read from

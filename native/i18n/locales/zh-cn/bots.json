@@ -160,6 +160,7 @@
     "agent": "代理"
   },
   "channels": {
+    "diffCut": "lich 只保留了这个 diff 的开头部分",
     "newItem": "频道",
     "open": "打开",
     "delete": "删除频道",

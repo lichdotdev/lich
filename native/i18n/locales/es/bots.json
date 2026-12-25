@@ -164,6 +164,7 @@
     "agent": "Agente"
   },
   "channels": {
+    "diffCut": "lich solo guardó el principio de este diff",
     "newItem": "Canal",
     "open": "Abrir",
     "delete": "Eliminar canal",

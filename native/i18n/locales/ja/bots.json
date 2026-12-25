@@ -160,6 +160,7 @@
     "agent": "エージェント"
   },
   "channels": {
+    "diffCut": "この diff は先頭の部分だけが保存されています",
     "newItem": "チャンネル",
     "open": "開く",
     "delete": "チャンネルを削除",
