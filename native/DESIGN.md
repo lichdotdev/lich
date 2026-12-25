@@ -2511,7 +2511,8 @@ A bot's own chat leads with it (`bot_chat.go`), on every provider's chat: the ag
 A finished turn's "Worked for" line is that head's "worked *48s* ›", a stopped or failed one its own words. Only the
 answer under way plays a state, and its face takes the place of the working spinner. Empty, the chat is the face at
 128, the name at 22 semibold and the role muted, in the middle over the composer at the foot, with no question and no
-mark.
+mark. The composer is already where it stays, so the line under it keeps its size and the first message draws with no
+run.
 
 A look is a 32px sprite sheet per character (`bot_look.go`, `botlooks/`), drawn only at a
 whole multiple of its frame and nearest-neighbour; the faces of a sidebar row (32dp), a channel's picture and

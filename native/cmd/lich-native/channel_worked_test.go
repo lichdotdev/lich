@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"image"
+	"image/color"
 	"reflect"
 	"strings"
 	"testing"
@@ -97,5 +99,64 @@ func TestAChannelWaitSaysWhatIsAsked(t *testing.T) {
 	r.frames(3)
 	if !r.showsAll(i18n.T("bots.channels.waiting", i18n.Args{"name": "Atlas"}), "May I post the brief?") {
 		t.Errorf("the thread lacks what is asked:\n%s", r.drawn())
+	}
+}
+
+// A mention is drawn with the member's face, in a member's message and in the
+// person's own.
+func TestAMentionsFaceIsDrawnInEveryMessage(t *testing.T) {
+	u, r, _ := channelFrames(t,
+		api.ChannelMessage{ID: 1, Kind: api.MessagePost, Text: "@Nova look", At: 100},
+		api.ChannelMessage{ID: 2, Author: "s1", AuthorLabel: "Atlas", Kind: api.MessagePost, Text: "ok @Nova", At: 110},
+	)
+	u.model.projects = []backend.Project{{ID: "p", Sessions: []backend.Session{{ID: "s1", Kind: "claude", Label: "Atlas"}, {ID: "s2", Kind: "claude", Label: "Nova"}}}}
+	u.model.bots.set("", []api.Bot{{SessionID: "s2", Role: "Plans", Look: "king"}})
+	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: []api.ChannelMember{{SessionID: "s1", Label: "Atlas"}, {SessionID: "s2", Label: "Nova"}}}})
+	r.settle(t)
+	img := renderGrounded(t, r)
+	// Nova posted nothing, so under the head its crown is only in a mention.
+	crown := color.RGBA{R: 229, G: 224, B: 101, A: 255}
+	head := int(botHeadHeight)
+	person := image.Rectangle{}
+	for _, n := range r.nodes() {
+		if n.Desc.Label == "@Nova look" {
+			person = n.Desc.Bounds
+		}
+	}
+	mine, theirs := 0, 0
+	for y := head; y < img.Bounds().Max.Y; y++ {
+		for x := range img.Bounds().Max.X {
+			switch {
+			case img.RGBAAt(x, y) != crown:
+			case image.Pt(x, y).In(person):
+				mine++
+			case y >= person.Max.Y:
+				theirs++
+			}
+		}
+	}
+	if mine == 0 || theirs == 0 {
+		t.Errorf("the face's crown: %d pixels in the person's message, %d in the member's", mine, theirs)
+	}
+}
+
+// The wait's row opens the conversation that waits.
+func TestAChannelWaitOpensTheSessionThatWaits(t *testing.T) {
+	u, r, _ := channelFrames(t)
+	u.model.projects = []backend.Project{{ID: "p", Sessions: []backend.Session{{ID: "s1", Kind: "claude", Label: "Atlas"}, {ID: "seat", Kind: "claude", Label: "Atlas #launch"}}}}
+	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: []api.ChannelMember{{SessionID: "s1", Label: "Atlas", Seat: "seat"}}}})
+	for _, state := range []string{statusBusy, statusWaiting} {
+		data, err := json.Marshal(api.SessionStatus{ID: "seat", State: state})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := u.model.applyStatus(t.Context(), backend.Event{Name: api.SessionStatusEvent.Name, Data: data}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.frames(3)
+	r.click(t, r.at(t, i18n.T("bots.channels.waiting", i18n.Args{"name": "Atlas"})))
+	if p, _ := u.model.project(); p.ActiveSessionID != "seat" {
+		t.Errorf("the row opened %q, want the seat that waits", p.ActiveSessionID)
 	}
 }

@@ -523,12 +523,17 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 	// A turn of the chat's own, not a hook's report, keeps the start screen
 	// away: a session reports itself busy while its chat opens.
 	if p.start.shows(gtx.Now, p.start.emptyNow(u.model.chat.holds(sv.ID), sv, items) && !u.model.chat.isRunning(sv.ID)) {
-		if sv.look != "" {
+		switch {
+		case sv.look == "":
+			u.chatStartScreen(gtx, th, p, sv, list, composer)
+			return
+		case p.start.empty:
 			u.botStartScreen(gtx, th, p, sv, composer)
 			return
 		}
-		u.chatStartScreen(gtx, th, p, sv, list, composer)
-		return
+		// A bot's has no run that takes it away: the list is drawn at once,
+		// and the head and backdrop, drawn before this, once more.
+		gtx.Execute(op.InvalidateCmd{})
 	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Flexed(1, list), layout.Rigid(func(gtx C) D {
 		d := composer(gtx)
@@ -865,7 +870,12 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			if p.start.empty {
 				bright := *th
 				bright.Palette.MutedForeground = th.Foreground
-				crumbs, size = &bright, chatStartCrumbSize
+				crumbs = &bright
+				// a bot's composer already stands at the foot: its line keeps
+				// its size, so nothing moves as the first message goes
+				if sv.look == "" {
+					size = chatStartCrumbSize
+				}
 			}
 			d := u.chatCrumbs(gtx, crumbs, sv, in, ft, size)
 			p.start.lineH = d.Size.Y
