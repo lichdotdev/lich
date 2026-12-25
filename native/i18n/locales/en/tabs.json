@@ -13,10 +13,11 @@
   },
   "openProjectMenu": {
     "open": "Open project",
-    "recent": "Recent projects",
+    "search": "Search recent projects",
+    "noMatch": "No recent project matches",
     "relocate": "relocate",
     "openFolder": "Open folder…",
-    "servers": "Servers",
+    "openFolderOn": "Open folder on {name}…",
     "addServer": "Add server…"
   },
   "projectTabs": {

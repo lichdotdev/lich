@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **In a conflict, each Accept stands over the side it takes, with Apply at the top.** The conflict takes the whole screen; its × or Escape goes back to Changes and keeps what you resolved.
 - **The session's browser, its page notes and the editor are redrawn.** The browser's tabs, address and controls stay in place in three bars over the page, and zoom and DevTools moved to the `⋯` menu.
 - **The command palette, dialogs, notices and Welcome are redrawn.** Dialogs share one width and spacing, notices put their buttons under the text, and a keyboard shortcut shows as one key cap.
+- **Find any closed project from the `+` menu.** Type in the search at its top, then use the arrows and Enter; with nothing typed it lists the last five, one line each.
 - **Extensions opens on what you have installed.** With nothing installed it opens on the catalog.
 - **The chat's `/mcp`, `/plugin`, `/permissions` and `/hooks` panels say when a list is empty and why a read failed.** They, the remote server dialogs, the guides and the peeks have the new look too.
 - **Codex signs in with a one-time code, so the browser can be on another machine.** The login dialog in Settings › Providers › Codex shows an address and a code to enter there, on this computer and on a server alike. Your ChatGPT account, or your workspace admin, must allow device code sign-in in its security settings.
