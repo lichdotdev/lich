@@ -62,9 +62,31 @@ func (s *Service) Channels() ([]api.Channel, error) {
 // message, so no row carries the whole of one.
 const lastTextRunes = 160
 
+// quoteAnswered is text without the passages it quotes and the rules between
+// its parts when it opens with a quote, or those passages when it says nothing
+// of them.
+func quoteAnswered(text string) string {
+	if !strings.HasPrefix(strings.TrimSpace(text), ">") {
+		return text
+	}
+	var said, quoted []string
+	for line := range strings.SplitSeq(text, "\n") {
+		switch line = strings.TrimSpace(line); {
+		case strings.HasPrefix(line, ">"):
+			quoted = append(quoted, strings.TrimLeft(line, "> "))
+		case line != "" && line != "---":
+			said = append(said, line)
+		}
+	}
+	if len(said) == 0 {
+		said = quoted
+	}
+	return strings.Join(said, "\n")
+}
+
 // lastLine is a message as one short line: its text, else its first file's name.
 func lastLine(text, files string) string {
-	line := strings.Join(strings.Fields(text), " ")
+	line := strings.Join(strings.Fields(quoteAnswered(text)), " ")
 	var paths []string
 	if line == "" && json.Unmarshal([]byte(files), &paths) == nil && len(paths) > 0 {
 		line = filepath.Base(paths[0])

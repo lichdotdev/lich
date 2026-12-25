@@ -220,7 +220,9 @@ func (u *window) queueActs(gtx C, p *chatPane, id string) {
 			u.model.chat.unqueue(id, i)
 		case r.edit.Clicked(gtx):
 			if m, ok := u.model.chat.unqueue(id, i); ok {
-				p.editor.Insert(m.text)
+				typed, comments := m.box()
+				p.editor.Insert(typed)
+				p.comments = append(p.comments, comments...)
 				p.attached = addFiles(p.attached, m.files)
 			}
 		}
@@ -242,7 +244,7 @@ func (u *window) chatQueue(gtx C, th *ui.Theme, p *chatPane, id string) D {
 	rows := make([]layout.FlexChild, 0, len(q)+1)
 	for i, m := range q {
 		r := &p.queueRows[i]
-		rows = append(rows, layout.Rigid(func(gtx C) D { return u.chatQueueLine(gtx, th, r, m.line()) }))
+		rows = append(rows, layout.Rigid(func(gtx C) D { return u.chatQueueLine(gtx, th, r, m.String()) }))
 	}
 	rows = append(rows, layout.Rigid(func(gtx C) D { return u.chatQueueFoot(gtx, th, p, len(q)) }))
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
@@ -331,7 +333,7 @@ func (u *window) composerKeys(gtx C, p *chatPane, id string, sent []string, keys
 	if u.shownSuggestion(p, id) != "" {
 		filters = append(filters, key.Filter{Focus: &p.editor, Name: key.NameTab})
 	}
-	queue := p.editor.Len() == 0 && len(p.attached) == 0 && len(p.quotes) == 0 && len(u.model.chat.queued(id)) > 0
+	queue := p.boxEmpty() && len(u.model.chat.queued(id)) > 0
 	filters = append(filters, p.history.filters(&p.editor, sent, queue)...)
 	for {
 		ev, ok := gtx.Event(filters...)

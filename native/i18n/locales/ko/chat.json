@@ -398,8 +398,10 @@
     "add": "파일 첨부",
     "drop": "놓아서 첨부"
   },
-  "quote": {
-    "add": "인용",
+  "comment": {
+    "add": "코멘트",
+    "attach": "메시지에 추가",
+    "placeholder": "이 부분에 대한 코멘트",
     "remove": "빼기"
   },
   "copy": {

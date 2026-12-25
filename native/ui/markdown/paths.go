@@ -24,15 +24,19 @@ type Links struct {
 	// Menu, when set, takes a right press on a link: at is the line of it
 	// pressed, in the window. The link stays lit while open answers true.
 	Menu func(url string, at image.Rectangle) (open func() bool)
-	// Quote, when set, draws a control for the body's selection while there
-	// is one and no press is still making it, text being what Ctrl+C copies.
-	// The body stands it over the selection's first line, outside its
-	// layout, and a press on it keeps the selection.
-	Quote func(gtx C, text string) D
-	// quoteAt is the cell Quote stands over, -1 for none, and quoteText the
-	// selection it is handed.
-	quoteAt   int
-	quoteText string
+	// Comment, when set, draws a control for the body's selection while there
+	// is one and no press is still making it. The body stands it over the
+	// selection's first line, outside its layout, and a press on it keeps the
+	// selection.
+	Comment func(gtx C, on Passage) D
+	// commentAt is the cell Comment stands over, -1 for none, and commentOn
+	// the selection it is handed.
+	commentAt int
+	// message is that the body is one the person sent.
+	message   bool
+	commentOn Passage
+	// Marks, when set, are the passages of the body that stay marked.
+	Marks *Marks
 }
 
 // Paths makes the paths written in code that Link takes files and folders: each

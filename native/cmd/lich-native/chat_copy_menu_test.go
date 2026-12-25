@@ -98,8 +98,8 @@ func TestCopyConversationUpToHereStopsAtTheClickedMessage(t *testing.T) {
 			u, r := copyMenuFrames(t, kind)
 			sv, _ := u.model.sessionViewOf("s1")
 			r.rightClick(textStart(t, r, labelBox(t, r, "And after?").Min))
-			if r.shows(i18n.T("chat.quote.add")) {
-				t.Error("Quote in the menu with nothing selected")
+			if r.shows(i18n.T("chat.comment.add")) {
+				t.Error("Comment in the menu with nothing selected")
 			}
 			r.settle(t)
 			writeShot(t, r, "shot-chat-copy-menu-"+kind+".png")
@@ -115,9 +115,9 @@ func TestCopyConversationUpToHereStopsAtTheClickedMessage(t *testing.T) {
 	}
 }
 
-// Copy takes the message as its copy button does, and Quote comes into the
-// menu over a selection and takes it into the composer.
-func TestTheMessageMenuCopiesAndQuotes(t *testing.T) {
+// Copy takes the message as its copy button does, and Comment comes into the
+// menu over a selection and opens the box on it.
+func TestTheMessageMenuCopiesAndComments(t *testing.T) {
 	for _, kind := range []string{claudeKind, codexKind, opencodeKind} {
 		t.Run(kind, func(t *testing.T) {
 			u, r := copyMenuFrames(t, kind)
@@ -133,25 +133,26 @@ func TestTheMessageMenuCopiesAndQuotes(t *testing.T) {
 			r.rightClick(start.Add(f32.Pt(20, 0)))
 			r.settle(t)
 			writeShot(t, r, "shot-chat-copy-menu-quote-"+kind+".png")
-			// the floating Quote over the selection is drawn as Quote too: the
+			// the floating Comment over the selection is drawn as Comment too: the
 			// menu's is the one under its other rows
 			below := r.glyph(t, i18n.T("chat.copy.menu.upToHere")).Y
-			var quotes []image.Point
+			var comments []image.Point
 			for _, n := range r.nodes() {
-				if n.Desc.Label == i18n.T("chat.quote.add") {
-					quotes = append(quotes, n.Desc.Bounds.Min)
+				if n.Desc.Label == i18n.T("chat.comment.add") {
+					comments = append(comments, n.Desc.Bounds.Min)
 				}
 			}
-			i := slices.IndexFunc(quotes, func(at image.Point) bool { return at.Y > below })
-			if len(quotes) != 2 || i < 0 {
-				t.Fatalf("Quote drawn at %v, want the floating one and the menu's under %d", quotes, below)
+			i := slices.IndexFunc(comments, func(at image.Point) bool { return at.Y > below })
+			if len(comments) != 2 || i < 0 {
+				t.Fatalf("Comment drawn at %v, want the floating one and the menu's under %d", comments, below)
 			}
-			r.click(t, f32.Pt(float32(quotes[i].X+4), float32(quotes[i].Y+4)))
-			if len(p.quotes) != 1 || len(p.quotes[0]) < 5 || !strings.HasPrefix("Can you check app.go before lunch?", p.quotes[0]) {
-				t.Fatalf("quotes %q, want the selection's text", p.quotes)
+			r.click(t, f32.Pt(float32(comments[i].X+4), float32(comments[i].Y+4)))
+			r.frames(3)
+			if !boxFocused(r, p) {
+				t.Fatal("no box with the keyboard after Comment")
 			}
-			if !r.router.Source().Focused(&p.editor) {
-				t.Error("the composer does not have the keys after Quote")
+			if on := p.commentBox.comment.at.Text; len(on) < 5 || !strings.HasPrefix("Can you check app.go before lunch?", on) {
+				t.Errorf("the box is on %q, want the selection's text", on)
 			}
 		})
 	}

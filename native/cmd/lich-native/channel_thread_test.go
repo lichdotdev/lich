@@ -121,7 +121,7 @@ func TestChannelMarkdown(t *testing.T) {
 	}
 }
 
-// A channel with files and quotes, in the composer and in the thread, drawn
+// A channel with files and comments, in the composer and in the thread, drawn
 // for a look (LICH_SHOT_DIR); it fails only on a frame that cannot draw.
 func TestChannelWithFilesShot(t *testing.T) {
 	dir := t.TempDir()
@@ -148,7 +148,7 @@ func TestChannelWithFilesShot(t *testing.T) {
 	)
 	p := u.channels.pane("c1")
 	p.attached = []backend.Attachment{{Path: shot}, {Path: brief}}
-	p.addQuote("the login fails on Safari")
+	p.comments = []*chatComment{about("the login fails on Safari", "")}
 	p.editor.SetText("and Firefox?")
 	r.settle(t)
 	writeShot(t, r, "channel-files.png")

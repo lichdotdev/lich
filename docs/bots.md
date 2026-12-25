@@ -394,7 +394,7 @@ at once and answer with the newest 50 of what the channel said since the member 
 with, and how many older ones they left out, and mark all of them read, unless a task held for the member is
 among them. A handed task reads to every member as its author's message to whom it went.
 
-The message box is a chat's: paste, drop or attach files with the "+", quote a selection, `#` for an issue or
+The message box is a chat's: paste, drop or attach files with the "+", comment on a selection, `#` for an issue or
 pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's
 answer opens its paths with Ctrl+click and shows the images they name, as in a chat.
 

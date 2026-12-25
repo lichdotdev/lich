@@ -326,19 +326,19 @@ func TestACommandComesBackApartFromTheDraft(t *testing.T) {
 			_, r, f, p := rewindFrames(t, rewindTwoFiles)
 			f.answers[api.ChatRewind.Name] = api.ChatRewound{Text: "!ls"}
 			typeIn(r, p, "a draft")
-			p.attached, p.quotes, p.quoteRows = []backend.Attachment{{Path: "/tmp/a.txt"}}, []string{"quoted"}, make([]chatQuoteRow, 1)
+			p.attached, p.comments = []backend.Attachment{{Path: "/tmp/a.txt"}}, []*chatComment{about("quoted", "why")}
 			r.playOut()
 			openStrip(t, r, p, rewindSecond)
 			r.confirmRewind(t)
 			r.until(t, "the rewind", func() bool { return p.rewind == nil })
 			r.playOut()
-			if p.editor.Text() != "!ls" || len(p.attached)+len(p.quotes) != 0 || !r.shows(aside) {
-				t.Fatalf("box %q with %v and %v, want the command alone and the draft said to wait:\n%s", p.editor.Text(), p.attached, p.quotes, r.drawn())
+			if p.editor.Text() != "!ls" || len(p.attached)+len(p.comments) != 0 || !r.shows(aside) {
+				t.Fatalf("box %q with %v and %v, want the command alone and the draft said to wait:\n%s", p.editor.Text(), p.attached, p.comments, r.drawn())
 			}
 			empty(r, p)
 			r.playOut()
-			if p.editor.Text() != "a draft" || len(p.attached) != 1 || len(p.quotes) != 1 || r.shows(aside) {
-				t.Errorf("box %q with %v and %v, want the draft back", p.editor.Text(), p.attached, p.quotes)
+			if p.editor.Text() != "a draft" || len(p.attached) != 1 || len(p.comments) != 1 || r.shows(aside) {
+				t.Errorf("box %q with %v and %v, want the draft back", p.editor.Text(), p.attached, p.comments)
 			}
 			if name == "sent" {
 				if body := f.waitCall(t, api.ChatRunShell.Name); !strings.Contains(body, `"command":"ls"`) {

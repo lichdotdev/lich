@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"gioui.org/io/clipboard"
-	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 
@@ -16,10 +15,11 @@ import (
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 // A message's right-click menu copies it, or the conversation up to it as
-// Markdown, and quotes its selection. The Markdown is in the interface
+// Markdown, and comments on its selection. The Markdown is in the interface
 // language, not the prompt language: lich types none of it into a session,
 // the person pastes it where they choose, and its tool lines are the
 // sentences the fold they copied it from shows.
@@ -34,26 +34,27 @@ const (
 )
 
 // messageMenu lays out message w under its right-click menu: Copy takes text,
-// as the copy button does; upTo the conversation up to the message; and Quote
+// as the copy button does; upTo the conversation up to the message; and Comment
 // while the body drawn under mdKey holds a selection. Both copies show the
 // copy button's check. more is the rows of the message's own under them, nil
 // for none.
 func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, c *chatCopy, upTo func() string, mdKey, text string, more func() []ui.MenuEntry, w layout.Widget) D {
-	// The press on Quote lets the selection go before the menu acts: Quote
+	// The press on Comment lets the selection go before the menu acts: Comment
 	// takes what was selected when the menu opened.
 	wasOpen := c.menu.Opened()
-	var copying, quoting string
+	var copying string
+	var on markdown.Passage
 	entries := func() []ui.MenuEntry {
 		if !wasOpen {
-			c.quoted = p.md.Selection(mdKey)
+			c.quoted = p.md.Passage(mdKey)
 		}
 		e := []ui.MenuEntry{
 			{Label: i18n.T("chat.copy.menu.copy"), OnClick: func() { copying = text }},
 			{Label: i18n.T("chat.copy.menu.upToHere"), OnClick: func() { copying = upTo() }},
 		}
-		if c.quoted != "" {
+		if c.quoted.Text != "" {
 			quoted := c.quoted
-			e = append(e, ui.MenuEntry{Kind: ui.MenuSeparator}, ui.MenuEntry{Label: i18n.T("chat.quote.add"), OnClick: func() { quoting = quoted }})
+			e = append(e, ui.MenuEntry{Kind: ui.MenuSeparator}, ui.MenuEntry{Label: i18n.T("chat.comment.add"), OnClick: func() { on = quoted }})
 		}
 		if more != nil {
 			e = append(e, more()...)
@@ -61,7 +62,7 @@ func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, c *chatCopy, upTo
 		return e
 	}
 	// The menu opens from the message's hover area, which passes presses on:
-	// a trigger would clip the message to its bounds, and Quote over a
+	// a trigger would clip the message to its bounds, and Comment over a
 	// selection stands above them.
 	d := w(gtx)
 	if c.rightPressed && !wasOpen && !u.linkMenu.asked {
@@ -76,10 +77,9 @@ func (u *window) messageMenu(gtx C, th *ui.Theme, p *chatPane, c *chatCopy, upTo
 		c.copiedAt = gtx.Now
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	if quoting != "" {
-		p.addQuote(quoting)
+	if on.Text != "" {
+		p.commentOn(on)
 		p.md.DropSelection()
-		gtx.Execute(key.FocusCmd{Tag: &p.editor})
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	return d

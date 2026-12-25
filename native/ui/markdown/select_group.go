@@ -41,7 +41,7 @@ type selectGroup struct {
 	// heard is the last press anywhere in the window, settled the last one the
 	// selection answered.
 	heard, settled time.Duration
-	// kept is a press of this frame that lets no selection go: on Links.Quote,
+	// kept is a press of this frame that lets no selection go: on Links.Comment,
 	// or a right click on the selected text.
 	kept bool
 }

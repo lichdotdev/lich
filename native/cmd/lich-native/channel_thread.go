@@ -23,7 +23,7 @@ import (
 )
 
 // A channel's thread and composer are a chat's: the same pane state, cards,
-// quotes, history, # list, copy, paths and images, drawn by the chat's own
+// comments, history, # list, copy, paths and images, drawn by the chat's own
 // code. What a channel has no use for (the slash list, the model, the queue)
 // is never laid out.
 
@@ -51,7 +51,7 @@ func (s *channelsScreen) linksOf(id, member string) *chatPane {
 }
 
 // channelActs runs the composer of channel c before it is drawn: a message
-// handed back, the cards a drop or a paste brought, the "+", the quotes, the
+// handed back, the cards a drop or a paste brought, the "+", the comments, the
 // Ctrl+R search, the @ and # lists, ↑/↓ through what the person sent, and Send.
 func (u *window) channelActs(gtx C, p *chatPane, c api.Channel, msgs []api.ChannelMessage) {
 	p.mu.Lock()
@@ -69,7 +69,12 @@ func (u *window) channelActs(gtx C, p *chatPane, c api.Channel, msgs []api.Chann
 		go u.attachToChannel(c.ID)
 	}
 	p.cardActs(gtx)
-	p.quoteActs(gtx)
+	if m, ok := p.commentActs(gtx, u.theme.Overlays); ok {
+		u.postMessage(gtx, p, c.ID, m)
+	}
+	if !u.theme.Overlays.Open() {
+		p.focusComment(gtx)
+	}
 	sent := personSent(msgs)
 	submit := p.search.acts(gtx, &p.editor, sent, u.theme.Overlays)
 	p.refPick.blocked = p.search.open
@@ -138,14 +143,19 @@ func personSent(msgs []api.ChannelMessage) []string {
 	return sent
 }
 
-// postChannel sends the composer's message to channel id; one the backend
-// refuses goes back into the composer.
+// postChannel sends the composer's message to channel id.
 func (u *window) postChannel(gtx C, p *chatPane, id string) {
 	m := p.composed()
 	if m.empty() {
 		return
 	}
 	p.clearComposer()
+	u.postMessage(gtx, p, id, m)
+}
+
+// postMessage sends m to channel id; one the backend refuses goes back into
+// the composer.
+func (u *window) postMessage(gtx C, p *chatPane, id string, m chatMessage) {
 	p.toEnd(gtx.Now)
 	client := u.client.For(id)
 	go func() {
@@ -195,7 +205,7 @@ func (u *window) attachToChannel(id string) {
 	}
 }
 
-// channelComposer is the channel's message box, the chat's: cards and quotes
+// channelComposer is the channel's message box, the chat's: cards and comments
 // over the text, "+" and Send under it, the @ and # lists over it.
 func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel) D {
 	on := th.On(composerFill(th, false))
@@ -204,7 +214,7 @@ func (u *window) channelComposer(gtx C, th *ui.Theme, p *chatPane, c api.Channel
 	head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return p.composerDraft(gtx, on) }),
 		layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p) }),
-		layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
+		layout.Rigid(func(gtx C) D { return u.composerComments(gtx, th, p) }),
 	)
 	headCall := m.Stop()
 	ta.MaxHeight += gtx.Metric.PxToDp(head.Size.Y)
@@ -266,7 +276,7 @@ func (u *window) channelPersonLine(gtx C, th *ui.Theme, p *chatPane, m api.Chann
 
 // channelAnswer is a member's text as the chat draws an answer: its paths
 // open on a click and show the images they name, its #numbers are the
-// issues they name, and a selection offers Quote. n is how long the thread is,
+// issues they name, and a selection offers Comment. n is how long the thread is,
 // which reads the checkout's listing again as it grows.
 func (u *window) channelAnswer(gtx C, th *ui.Theme, c api.Channel, p *chatPane, sv sessionView, key, text string, n int) D {
 	if sv.path == "" {
@@ -282,7 +292,8 @@ func (u *window) channelAnswer(gtx C, th *ui.Theme, c api.Channel, p *chatPane, 
 		Paths:    u.chatPaths(linked, sv, n),
 		Refs:     u.chatRefs(th, sv.path),
 		Mentions: p.mentions,
-		Quote:    u.quoteButton(p, th, gtx.Metric),
+		Comment:  u.commentButton(p, th, gtx.Metric),
+		Marks:    p.marks(),
 	}
 	// The paths' pictures are drawn with linked, the message's markdown is p's.
 	p.source.links, p.source.cache, p.source.md = linked, p.md, key

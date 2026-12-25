@@ -730,7 +730,7 @@ func (u *window) chatAnswer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r 
 		body := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D {
 				open := func(url string) { u.openChatLink(sv.ID, notify, url) }
-				links := markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs, Quote: u.quoteButton(p, th, gtx.Metric)}
+				links := markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs, Comment: u.commentButton(p, th, gtx.Metric), Marks: p.marks()}
 				p.source = pictureSource{links: p, cache: p.md, md: it.ID}
 				return p.md.LayoutLinksWindow(gtx, th, it.ID, src, links, p.window)
 			}),

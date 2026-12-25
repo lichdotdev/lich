@@ -73,12 +73,24 @@ var (
 type chatMessage struct {
 	text  string
 	files []backend.Attachment
+	// comments and typed are what text was written from, for the composer to
+	// take them back as they were; no comments, text is all there is.
+	comments []chatRemark
+	typed    string
+}
+
+// box is m as the composer holds it.
+func (m chatMessage) box() (typed string, comments []*chatComment) {
+	if len(m.comments) == 0 {
+		return m.text, nil
+	}
+	return m.typed, asComments(m.comments)
 }
 
 func (m chatMessage) empty() bool { return m.text == "" && len(m.files) == 0 }
 
-// line is m as its queued line: the text on one line, then the files' names.
-func (m chatMessage) line() string {
+// String is m as its queued line: the text on one line, then the files' names.
+func (m chatMessage) String() string {
 	parts := []string{strings.ReplaceAll(m.text, "\n", " ")}
 	if m.text == "" {
 		parts = nil
@@ -92,6 +104,9 @@ func (m chatMessage) line() string {
 // joinMessages is msgs as the one message the turn's end sends: their texts
 // joined, their files in order.
 func joinMessages(msgs []chatMessage) chatMessage {
+	if len(msgs) == 1 {
+		return msgs[0]
+	}
 	var j chatMessage
 	var texts []string
 	for _, m := range msgs {
@@ -136,30 +151,34 @@ type chatFileCard struct {
 	facts *string
 }
 
-// composed is what the composer holds as a message, its quotes written into
-// the text.
+// composed is what the composer holds as a message, its comments written into
+// the text, the one open in its box as it reads there.
 func (p *chatPane) composed() chatMessage {
-	return chatMessage{text: quotedText(p.quotes, strings.TrimSpace(p.editor.Text())), files: p.attached}
+	p.saveEdit()
+	typed := strings.TrimSpace(p.editor.Text())
+	comments := p.remarks()
+	return chatMessage{text: commentedText(comments, typed), files: p.attached, comments: comments, typed: typed}
 }
 
-// clearComposer empties the text, the cards and the quotes of a message that
+// clearComposer empties the text, the cards and the comments of a message that
 // went.
 func (p *chatPane) clearComposer() {
 	p.editor.SetText("")
 	p.undo.Reset()
 	p.attached = nil
-	p.quotes = nil
+	p.keepUnsaved()
+	p.comments = nil
 }
 
 // chatDraft is what the box held when a command came back to it.
 type chatDraft struct {
-	text   string
-	files  []backend.Attachment
-	quotes []string
+	text     string
+	files    []backend.Attachment
+	comments []*chatComment
 }
 
 func (p *chatPane) boxEmpty() bool {
-	return p.editor.Len() == 0 && len(p.attached) == 0 && len(p.quotes) == 0
+	return p.editor.Len() == 0 && len(p.attached) == 0 && len(p.comments) == 0
 }
 
 // restore puts m back in the composer, ahead of what was written since. A "!"
@@ -167,10 +186,12 @@ func (p *chatPane) boxEmpty() bool {
 // the draft waits for the box to be empty (draftBack).
 func (p *chatPane) restore(m chatMessage) {
 	if strings.HasPrefix(m.text, chatShellMark) && len(m.files) == 0 && !p.boxEmpty() {
-		p.drafts = append(p.drafts, chatDraft{text: p.editor.Text(), files: p.attached, quotes: p.quotes})
+		p.saveEdit()
+		p.drafts = append(p.drafts, chatDraft{text: p.editor.Text(), files: p.attached, comments: p.comments})
 		p.clearComposer()
 	}
-	text := m.text
+	text, comments := m.box()
+	p.comments = slices.Concat(comments, p.comments)
 	if typed := strings.TrimSpace(p.editor.Text()); typed != "" {
 		text = joinMessages([]chatMessage{{text: text}, {text: typed}}).text
 	}
@@ -189,7 +210,7 @@ func (p *chatPane) draftBack() {
 	p.editor.SetText(d.text)
 	p.editor.SetCaret(len([]rune(d.text)), len([]rune(d.text)))
 	p.undo.Reset()
-	p.attached, p.quotes = d.files, d.quotes
+	p.attached, p.comments = d.files, d.comments
 }
 
 // composerDraft says a draft waits for the box, nothing when none does.

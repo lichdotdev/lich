@@ -204,12 +204,16 @@ type chatView struct {
 	// whether a drop on it is still resolving: either draws a ghost card at
 	// the end of the cards.
 	dragging, landing bool
-	// quotes are the texts quoted from the conversation the next message
-	// opens with, in the order they were taken, drawn under the cards with
-	// quoteRows' ×; quoteSel is Quote over a selection.
-	quotes    []string
-	quoteRows []chatQuoteRow
-	quoteSel  ui.Clickable
+	// comments are what the next message says of passages of the
+	// conversation, in the order they were added, drawn under the cards in
+	// commentList; unadded are those the box shut on before they were.
+	comments, unadded []*chatComment
+	commentList       widget.List
+	// commentSel is Comment over a selection, commentBox the box it opens, nil
+	// while shut, and view the top left corner of the messages' room.
+	commentSel ui.Clickable
+	commentBox *chatCommentBox
+	view       struct{ _ byte }
 	// still is the last click that opened something, lead the room over a
 	// conversation shorter than the view.
 	still chatStill
@@ -254,6 +258,7 @@ func newChatPane() *chatPane {
 	p := &chatPane{}
 	p.list.Axis = layout.Vertical
 	p.cardList.Axis = layout.Horizontal
+	p.commentList.Axis = layout.Vertical
 	p.editor.Submit = true
 	p.md = markdown.Cache{}
 	p.heights = map[string]int{}
@@ -560,6 +565,7 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 			gtx.Execute(op.InvalidateCmd{})
 		}
 		p.held = p.held && (p.refold || p.rows.Moving())
+		u.layoutCommentBox(gtx, th, p, p.slashRoom, gtx.Dp(th.ThinScrollbar(&p.list.Scrollbar).Width()))
 		return d
 	}
 	composer := func(gtx C) D {
@@ -655,7 +661,9 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	u.rewindActs(gtx, p, sv)
 	u.attachActs(gtx, p, sv)
 	p.cardActs(gtx)
-	p.quoteActs(gtx)
+	if m, ok := p.commentActs(gtx, u.theme.Overlays); ok {
+		u.sendComment(gtx, p, sv.ID, working, m)
+	}
 	p.dropQuizzes(asking)
 	// as submitChat decides it
 	p.queues = asking == nil && u.model.chat.isRunning(sv.ID)
@@ -691,6 +699,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 	// The model panel's search holds the keys while the panel is open.
 	switch {
 	case !keys || p.picker.panel.Opened() || p.tools.opened() || p.search.open:
+	case p.focusComment(gtx):
 	case asking != nil:
 		p.focusQuestion(gtx, asking, p.quiz(asking.ID, asking.Question.Questions))
 	case waiting != nil:
@@ -738,7 +747,7 @@ func (u *window) chatActs(gtx C, p *chatPane, sv sessionView, keys, working bool
 // for a message, landing as the box comes, would allow the tool.
 func (u *window) submitChat(gtx C, p *chatPane, id string, working bool, asking *backend.ChatItem) {
 	switch {
-	case asking == nil && p.openOnEnter != nil && p.editor.Len() == 0 && len(p.attached) == 0:
+	case asking == nil && p.openOnEnter != nil && p.boxEmpty():
 		u.openSession(p.openOnEnter.projectID, p.openOnEnter.ID)
 	case asking == nil && u.model.chat.isRunning(id):
 		u.queueChat(p, id)
@@ -768,7 +777,7 @@ func (u *window) escapeChat(gtx C, p *chatPane, id string, waiting, asking *back
 		}
 		switch {
 		case waiting != nil:
-			if p.editor.Len() == 0 && len(p.attached) == 0 && len(p.quotes) == 0 {
+			if p.boxEmpty() {
 				u.answerChat(id, waiting.ID, permitOption(waiting.Permission, api.PermitRejectOnce))
 			}
 		case asking == nil && u.model.chat.isRunning(id):
@@ -882,13 +891,13 @@ func (u *window) chatComposer(gtx C, th *ui.Theme, p *chatPane, sv sessionView, 
 			}
 			ta := composerField(on, p, hint)
 			ta.Size, ta.Leading = markdown.BodySize, markdown.BodySize*markdown.LineHeightScale
-			// the cards and the quotes stand over the text, adding to the
+			// the cards and the comments stand over the text, adding to the
 			// box's ceiling rather than taking from the text's room
 			m := op.Record(gtx.Ops)
 			head := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return p.composerDraft(gtx, on) }),
 				layout.Rigid(func(gtx C) D { return u.composerStrip(gtx, th, p) }),
-				layout.Rigid(func(gtx C) D { return u.composerQuotes(gtx, th, p) }),
+				layout.Rigid(func(gtx C) D { return u.composerComments(gtx, th, p) }),
 			)
 			headCall := m.Stop()
 			ta.MaxHeight += gtx.Metric.PxToDp(head.Size.Y)
@@ -1003,12 +1012,12 @@ func (u *window) chatUser(gtx C, th *ui.Theme, p *chatPane, key, text string) D 
 // renderer sets prose at markdown.BodySize, so the sp are scaled to match.
 // Every line they broke stays broken, as they typed it.
 func (u *window) userMarkdown(gtx C, th *ui.Theme, p *chatPane, key, text string) D {
-	quote := u.quoteButton(p, u.theme, gtx.Metric)
+	comment := u.commentButton(p, u.theme, gtx.Metric)
 	gtx.Metric.PxPerSp *= float32(ui.TextSM) / float32(markdown.BodySize)
 	notify := func(t ui.Toast) { u.toaster.Show(t) }
 	open := func(url string) { openLink(u.client, notify, url) }
-	links := markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs, Mentions: p.mentions, Quote: quote}
-	dims := p.md.LayoutLinksWindow(gtx, th, "user:"+key, hardBreaks(text), links, p.window)
+	links := markdown.Links{Open: open, Menu: u.urlMenu(open), Root: &u.root, Paths: p.paths, Refs: p.refs, Mentions: p.mentions, Comment: comment, Marks: p.marks()}
+	dims := p.md.LayoutMessageWindow(gtx, th, "user:"+key, hardBreaks(text), links, p.window)
 	// the message as typed, for whoever reads the window without seeing it
 	defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()
 	semantic.LabelOp(text).Add(gtx.Ops)

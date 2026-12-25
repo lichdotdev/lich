@@ -427,8 +427,10 @@
     "add": "Anexar arquivos",
     "drop": "Solte para anexar"
   },
-  "quote": {
-    "add": "Citar",
+  "comment": {
+    "add": "Comentar",
+    "attach": "Adicionar à mensagem",
+    "placeholder": "Comente este trecho",
     "remove": "Remover"
   },
   "copy": {
