@@ -152,12 +152,14 @@ func (s *Service) wakeWaiters(c api.Channel, author string, targets []string, ad
 func (s *Service) chaseWaits(now time.Time) {
 	s.mu.Lock()
 	var due []*wake
+	dropped := false
 	for key, w := range s.waits {
 		if now.Sub(w.since) < followUpAfter || s.inTurnLocked(w.channelID, w.member) {
 			continue
 		}
 		if w.chased >= followUpLimit || s.agentPosts[w.root] > maxAgentPosts {
 			delete(s.waits, key)
+			dropped = true
 			continue
 		}
 		w.chased++
@@ -165,6 +167,9 @@ func (s *Service) chaseWaits(now time.Time) {
 		due = append(due, &wake{channelID: w.channelID, member: w.member, root: w.root, addressed: true, chase: true, waitingOn: w.on, waitedLeft: w.left})
 	}
 	s.mu.Unlock()
+	if dropped {
+		s.emitChannels()
+	}
 	for _, w := range due {
 		s.wakeMember(w)
 	}

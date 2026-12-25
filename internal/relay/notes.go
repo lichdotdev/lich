@@ -28,9 +28,9 @@ func taskEnvelope(lang prompt.Lang, id string, t *ticket, answer string, hasTool
 		if hasTools {
 			how = text.TaskReplyTool
 		}
-		env.Body = append(env.Body, Element{"summary", fmt.Sprintf(how, id)})
+		env.Body = append(env.Body, Element{Tag: "summary", Text: fmt.Sprintf(how, id)})
 	}
-	env.Body = append(env.Body, Element{"prompt", t.prompt})
+	env.Body = append(env.Body, Element{Tag: "prompt", Text: t.prompt})
 	return env
 }
 
@@ -81,7 +81,7 @@ func EnvelopeLine(message string) (string, bool) {
 func loopEnvelope(lang prompt.Lang, t *ticket) Envelope {
 	return Envelope{
 		Kind: KindNotice, Topic: TopicLoop, From: t.sender, Session: t.fromID,
-		Body: []Element{{"summary", prompt.For(lang).PingPongWarning}},
+		Body: []Element{{Tag: "summary", Text: prompt.For(lang).PingPongWarning}},
 	}
 }
 
@@ -94,27 +94,27 @@ func outcomeEnvelope(lang prompt.Lang, e *inboxEntry, whole, hasTools bool) Enve
 	switch e.status {
 	case StatusAnswered:
 		env.Kind = KindWorkerFinished
-		env.Body = []Element{{"status", StatusAnswered}}
+		env.Body = []Element{{Tag: "status", Text: StatusAnswered}}
 		if whole {
 			result, cut := cutResult(e.answer)
 			env.Truncated = cut
-			env.Body = append(env.Body, Element{"result", result})
+			env.Body = append(env.Body, Element{Tag: "result", Text: result})
 			break
 		}
 		collect := text.CollectWithCLI
 		if hasTools {
 			collect = text.CollectWithTool
 		}
-		env.Body = append(env.Body, Element{"summary", collect})
+		env.Body = append(env.Body, Element{Tag: "summary", Text: collect})
 	case StatusStopped:
 		env.Kind = KindWorkerStopped
-		env.Body = []Element{{"status", StatusStopped}, {"by", stoppedBy(e.by)}}
+		env.Body = []Element{{Tag: "status", Text: StatusStopped}, {Tag: "by", Text: stoppedBy(e.by)}}
 	case StatusExpired:
 		env.Kind = KindExpired
-		env.Body = []Element{{"status", StatusExpired}}
+		env.Body = []Element{{Tag: "status", Text: StatusExpired}}
 	default:
 		env.Kind = KindWorkerFailed
-		env.Body = []Element{{"status", "failed"}, {"error", failure(text, e)}}
+		env.Body = []Element{{Tag: "status", Text: "failed"}, {Tag: "error", Text: failure(text, e)}}
 	}
 	return env
 }
@@ -144,7 +144,7 @@ func failure(text *prompt.Catalog, e *inboxEntry) string {
 func waitingEnvelope(t *ticket, id, request string) Envelope {
 	return Envelope{
 		Kind: KindWorkerWaiting, From: t.target, Session: t.targetID, Ticket: id,
-		Body: []Element{{"status", "waiting"}, {"request", request}},
+		Body: []Element{{Tag: "status", Text: "waiting"}, {Tag: "request", Text: request}},
 	}
 }
 
@@ -155,16 +155,16 @@ func mergedEnvelope(lang prompt.Lang, forge string, number int, title, branch, b
 	text := prompt.For(lang)
 	return Envelope{
 		Kind: KindMerged, PR: number, Branch: branch,
-		Body: []Element{{"summary", fmt.Sprintf(forgeText(forge, text.MergeNotice, text.MergeNoticeGitLab), number, sanitize(title), base)}},
+		Body: []Element{{Tag: "summary", Text: fmt.Sprintf(forgeText(forge, text.MergeNotice, text.MergeNoticeGitLab), number, sanitize(title), base)}},
 	}
 }
 
 // noticeEnvelope is a notice about this session, with the task it carries
 // when there is one.
 func noticeEnvelope(topic, summary, task string) Envelope {
-	env := Envelope{Kind: KindNotice, Topic: topic, Body: []Element{{"summary", summary}}}
+	env := Envelope{Kind: KindNotice, Topic: topic, Body: []Element{{Tag: "summary", Text: summary}}}
 	if task != "" {
-		env.Body = append(env.Body, Element{"prompt", task})
+		env.Body = append(env.Body, Element{Tag: "prompt", Text: task})
 	}
 	return env
 }

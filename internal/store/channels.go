@@ -84,11 +84,19 @@ func quoteAnswered(text string) string {
 	return strings.Join(said, "\n")
 }
 
-// lastLine is a message as one short line: its text, else its first file's name.
+// lastLine is Excerpt of a row, files its column.
 func lastLine(text, files string) string {
-	line := strings.Join(strings.Fields(quoteAnswered(text)), " ")
 	var paths []string
-	if line == "" && json.Unmarshal([]byte(files), &paths) == nil && len(paths) > 0 {
+	if err := json.Unmarshal([]byte(files), &paths); err != nil {
+		paths = nil // a row with no files column to read: its text alone
+	}
+	return Excerpt(text, paths)
+}
+
+// Excerpt is a message as one short line: its text, else its first file's name.
+func Excerpt(text string, paths []string) string {
+	line := strings.Join(strings.Fields(quoteAnswered(text)), " ")
+	if line == "" && len(paths) > 0 {
 		line = filepath.Base(paths[0])
 	}
 	if runes := []rune(line); len(runes) > lastTextRunes {
@@ -411,16 +419,23 @@ func (s *Service) AddMessage(m api.ChannelMessage) (int64, error) {
 }
 
 func insertMessage(tx *sql.Tx, m api.ChannelMessage) (int64, error) {
+	var replyTo int64
+	if m.ReplyTo != nil {
+		replyTo = m.ReplyTo.ID
+	}
 	res, err := tx.Exec(
-		`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds, files)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds, jsonList(m.Files))
+		`INSERT INTO channel_messages (channel_id, author, author_label, at, kind, text, recipient, seconds, files, reply_to)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, m.ChannelID, m.Author, m.AuthorLabel, m.At, m.Kind, m.Text, m.To, m.Seconds, jsonList(m.Files), replyTo)
 	if err != nil {
 		return 0, fmt.Errorf("add channel message: %w", err)
 	}
 	return res.LastInsertId()
 }
 
-const messageColumns = `id, channel_id, author, author_label, at, kind, text, recipient, seconds, files`
+// selectMessages reads each line with the one it answers, q.
+const selectMessages = `SELECT m.id, m.channel_id, m.author, m.author_label, m.at, m.kind, m.text, m.recipient, m.seconds, m.files,
+	q.id, q.author, q.author_label, q.text, q.files
+	FROM channel_messages m LEFT JOIN channel_messages q ON q.id = m.reply_to AND q.channel_id = m.channel_id`
 
 func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage, error) {
 	rows, err := s.db.Query(query, args...)
@@ -432,7 +447,10 @@ func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage
 	for rows.Next() {
 		var m api.ChannelMessage
 		var files string
-		if err := rows.Scan(&m.ID, &m.ChannelID, &m.Author, &m.AuthorLabel, &m.At, &m.Kind, &m.Text, &m.To, &m.Seconds, &files); err != nil {
+		var quoted sql.NullInt64
+		var author, label, text, quotedFiles sql.NullString
+		if err := rows.Scan(&m.ID, &m.ChannelID, &m.Author, &m.AuthorLabel, &m.At, &m.Kind, &m.Text, &m.To, &m.Seconds, &files,
+			&quoted, &author, &label, &text, &quotedFiles); err != nil {
 			return nil, fmt.Errorf("scan channel message: %w", err)
 		}
 		if err := json.Unmarshal([]byte(files), &m.Files); err != nil {
@@ -440,6 +458,10 @@ func (s *Service) queryMessages(query string, args ...any) ([]api.ChannelMessage
 		}
 		if len(m.Files) == 0 {
 			m.Files = nil
+		}
+		if quoted.Valid {
+			m.ReplyTo = &api.ChannelQuote{ID: quoted.Int64, Author: author.String, AuthorLabel: label.String,
+				Text: lastLine(text.String, quotedFiles.String)}
 		}
 		out = append(out, m)
 	}
@@ -452,8 +474,8 @@ func (s *Service) Messages(channelID string, before int64, limit int) ([]api.Cha
 	if before == 0 {
 		before = 1<<63 - 1
 	}
-	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
-		WHERE channel_id = ? AND id < ? ORDER BY id DESC LIMIT ?`, channelID, before, limit)
+	out, err := s.queryMessages(selectMessages+`
+		WHERE m.channel_id = ? AND m.id < ? ORDER BY m.id DESC LIMIT ?`, channelID, before, limit)
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
 	}
@@ -464,9 +486,9 @@ func (s *Service) Messages(channelID string, before int64, limit int) ([]api.Cha
 // and marks the thread read up to the last of them: the next take goes on
 // from there.
 func (s *Service) TakeUnread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error) {
-	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
-		WHERE channel_id = ? AND kind != 'worked' AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
-		ORDER BY id LIMIT ?`, channelID, channelID, sessionID, limit)
+	out, err := s.queryMessages(selectMessages+`
+		WHERE m.channel_id = ? AND m.kind != 'worked' AND m.id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
+		ORDER BY m.id LIMIT ?`, channelID, channelID, sessionID, limit)
 	if err != nil || len(out) == 0 {
 		return out, err
 	}
@@ -478,9 +500,9 @@ func (s *Service) TakeUnread(channelID, sessionID string, limit int) ([]api.Chan
 // message for it without marking the thread read, which would skip what
 // others posted before.
 func (s *Service) Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error) {
-	out, err := s.queryMessages(`SELECT `+messageColumns+` FROM channel_messages
-		WHERE channel_id = ? AND kind != 'worked' AND author != ? AND id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
-		ORDER BY id DESC LIMIT ?`, channelID, sessionID, channelID, sessionID, limit)
+	out, err := s.queryMessages(selectMessages+`
+		WHERE m.channel_id = ? AND m.kind != 'worked' AND m.author != ? AND m.id > (SELECT read_id FROM channel_members WHERE channel_id = ? AND session_id = ?)
+		ORDER BY m.id DESC LIMIT ?`, channelID, sessionID, channelID, sessionID, limit)
 	slices.Reverse(out)
 	return out, err
 }

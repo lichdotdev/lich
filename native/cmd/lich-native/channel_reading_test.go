@@ -95,6 +95,7 @@ func TestReadsEveryProvidersTools(t *testing.T) {
 		{"claude", "mcp__lich__list_sessions", "", true},
 		{"claude", "mcp__lich__channel_post", "", false},
 		{"claude", "mcp__lich__channel_handoff", "", false},
+		{"claude", "mcp__lich__channel_reply", "", false},
 		{"claude", "mcp__lich__open_session", "", false},
 		{"claude", "Edit", "/wt/a.go", false},
 		{"claude", "Write", "/wt/a.go", false},

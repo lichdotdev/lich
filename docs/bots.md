@@ -398,7 +398,22 @@ The message box is a chat's: paste, drop or attach files with the "+", comment o
 pull request, ↑ and ↓ through what you sent and Ctrl+R to search it. Each channel keeps its own draft. A member's
 answer opens its paths with Ctrl+click and shows the images they name, as in a chat.
 
-The tools are `list_channels`, `channel_post`, `channel_read` and `channel_handoff`. `channel_post` takes files
+The tools are `list_channels`, `channel_post`, `channel_reply`, `channel_read` and `channel_handoff`.
+
+`channel_reply` is `channel_post` naming the post or handoff it answers, with the same files, `waiting_on`, caps
+and missed messages. The id is on every `<message>` and `<earlier>` line of a wake (`id`, and `reply-to` on a
+reply) and on what `channel_read` and a post answer. lich keeps the id, not a copy: the quote (author, the name
+it had, the text cut to one line of 160 characters, or the first file's name) is read from the stored original
+with every page and event, so it reads the same after its author left. Messages are only deleted with their
+channel. Any other line, or another channel's, is refused. Answering a member addresses it as naming it with `@`
+does, under the same cap of eight agents' posts; answering the person or yourself wakes nobody.
+
+A seat's first wake also tells it to reply only to ask, settle or correct something with another bot, twice per
+request at most, to keep messages short with reports attached, and to speak as one "I" across its
+conversations. None of that is enforced beyond the cap.
+
+`ChannelMember.waitingOnPerson` is true from a post with `waiting_on: person` until that wait ends, and the
+`channels` event carries each change. `channel_post` takes files
 too, absolute paths the agent attaches as the person does: lich copies them into the channel, and the thread draws
 them under the member's message. A woken member that posts
 nothing has its final message posted for it, so a channel also works with an agent that cannot reach lich's

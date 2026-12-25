@@ -86,8 +86,9 @@ type Envelope struct {
 
 // Element is one child of an envelope.
 type Element struct {
-	Tag  string
-	Text string
+	Tag   string
+	Attrs []Attr
+	Text  string
 }
 
 // Item is one <item> of a request: its attributes in order, empty ones left
@@ -155,7 +156,11 @@ func (e Envelope) String() string {
 		if el.Tag == "prompt" && !items {
 			writeItems()
 		}
-		b.WriteString("<" + el.Tag + ">" + el.Text + "</" + el.Tag + ">\n")
+		b.WriteString("<" + el.Tag)
+		for _, a := range el.Attrs {
+			attr(a.Name, a.Value)
+		}
+		b.WriteString(">" + el.Text + "</" + el.Tag + ">\n")
 	}
 	if !items {
 		writeItems()

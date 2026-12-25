@@ -57,6 +57,17 @@ var migrations = []func(*sql.Tx) error{
 	ownNoClockRuns,
 	addSidebarActivity,
 	addBotEnvID,
+	addChannelReplyTo,
+}
+
+// addChannelReplyTo is version 41: the id of the message a channel line
+// answers, 0 for the rows already there and every line that answers none.
+func addChannelReplyTo(tx *sql.Tx) error {
+	_, err := tx.Exec(`ALTER TABLE channel_messages ADD COLUMN reply_to INTEGER NOT NULL DEFAULT 0`)
+	if err != nil && migrationApplied(err) {
+		return nil
+	}
+	return err
 }
 
 // addBotEnvID is version 40: the name a bot's environment variables are kept
