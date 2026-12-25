@@ -86,6 +86,7 @@ func (u *window) homeView(gtx C, th *ui.Theme) D {
 	h.start.mark = image.Pt((size.X-slot.X)/2, top)
 	h.start.centre = image.Pt(size.X/2, top+(mark+head.Size.Y+below)/2)
 	h.start.markFade = fade
+	h.start.block = image.Rect((size.X-width)/2, top, (size.X+width)/2, top+mark+head.Size.Y)
 	at := image.Pt((size.X-width)/2, top+mark)
 	off := op.Offset(at).Push(gtx.Ops)
 	headCall.Add(gtx.Ops)
@@ -141,13 +142,12 @@ func (u *window) homeHead(gtx C, th *ui.Theme) D {
 }
 
 // homeRecentsCard is the recent projects on an opaque card, so no dot of the
-// canvas lies behind their text: a floating panel's fill and shadow, edged.
+// canvas lies behind their text: the floating surface's fill, edged.
 func (u *window) homeRecentsCard(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool) D {
 	on := th.On(th.Popover)
 	return layout.Background{}.Layout(gtx,
 		func(gtx C) D {
 			size := gtx.Constraints.Min
-			ui.ElevationMid.Paint(gtx, th, size, gtx.Dp(ui.RadiusXL))
 			ui.Fill(gtx, on.Surface, ui.RadiusXL)
 			ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusXL), th.Border)
 			return D{Size: size}
@@ -160,7 +160,8 @@ func (u *window) homeRecentsCard(gtx C, th *ui.Theme, recents []backend.RecentPr
 	)
 }
 
-// homeRecents are the recent projects, each one's whole path in its tooltip.
+// homeRecents are the recent projects, a path that was cut whole in its
+// tooltip.
 func (u *window) homeRecents(gtx C, th *ui.Theme, recents []backend.RecentProject, missing map[string]bool) D {
 	h := &u.noProject
 	children := []layout.FlexChild{layout.Rigid(func(gtx C) D {
@@ -177,20 +178,31 @@ func (u *window) homeRecents(gtx C, th *ui.Theme, recents []backend.RecentProjec
 		}
 		children = append(children, layout.Rigid(func(gtx C) D {
 			row := h.row(r)
-			return th.Tooltip(&u.root, &row.path, displayPath(r.Path)).Layout(gtx, func(gtx C) D {
-				return homeRecentRow(gtx, th, &row.click, r, host, missing[r.Path])
+			// Drawn first: only the drawing says whether the path was cut.
+			macro := op.Record(gtx.Ops)
+			dims, cut := homeRecentRow(gtx, th, &row.click, r, host, missing[r.Path])
+			call := macro.Stop()
+			tip := ""
+			if cut {
+				tip = displayPath(r.Path)
+			}
+			return th.Tooltip(&u.root, &row.path, tip).Layout(gtx, func(gtx C) D {
+				call.Add(gtx.Ops)
+				return dims
 			})
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// homeRecentRow is a recent project on one line, its path cut in the middle.
-func homeRecentRow(gtx C, th *ui.Theme, click *ui.Clickable, r backend.RecentProject, host string, gone bool) D {
-	return th.NavRow(gtx, click, false, ui.RowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
+// homeRecentRow is a recent project on one line, its path cut in the middle
+// where it does not fit, which cut reports.
+func homeRecentRow(gtx C, th *ui.Theme, click *ui.Clickable, r backend.RecentProject, host string, gone bool) (dims D, cut bool) {
+	dims = th.NavRow(gtx, click, false, ui.RowHeight, ui.Space(2), func(gtx C, th *ui.Theme) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return homeRecentLine(gtx, th, homeRecentIcon(host, gone), r, host, gone)
+		return homeRecentLine(gtx, th, homeRecentIcon(host, gone), r, host, gone, &cut)
 	})
+	return dims, cut
 }
 
 func homeRecentIcon(host string, gone bool) *icons.Icon {
@@ -203,7 +215,7 @@ func homeRecentIcon(host string, gone bool) *icons.Icon {
 	return icFolderPlain
 }
 
-func homeRecentLine(gtx C, th *ui.Theme, ic *icons.Icon, r backend.RecentProject, host string, gone bool) D {
+func homeRecentLine(gtx C, th *ui.Theme, ic *icons.Icon, r backend.RecentProject, host string, gone bool, cut *bool) D {
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return ic.Layout(gtx, homeRowIcon, th.MutedForeground) }),
 		ui.Gap(2),
@@ -214,7 +226,9 @@ func homeRecentLine(gtx C, th *ui.Theme, ic *icons.Icon, r backend.RecentProject
 		ui.Gap(2),
 		layout.Flexed(1, func(gtx C) D {
 			path := th.Text(ui.TextXS, displayPath(r.Path)).Mono().Muted().Truncated()
-			return middleCut(gtx, path, gtx.Constraints.Max.X).Layout(gtx)
+			shown := middleCut(gtx, path, gtx.Constraints.Max.X)
+			*cut = shown.Text != path.Text
+			return shown.Layout(gtx)
 		}),
 	}
 	tail := func(text string) {

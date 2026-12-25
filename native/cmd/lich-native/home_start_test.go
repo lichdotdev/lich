@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"image"
+	"image/color"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -98,6 +99,24 @@ func TestARecentPathIsCutInTheMiddle(t *testing.T) {
 	}
 }
 
+// A path drawn whole has nothing left to say, and a tooltip would cover the row
+// above.
+func TestAWholeRecentPathHasNoTooltip(t *testing.T) {
+	_, r, _ := homeRig(t)
+	r.settle(t)
+	r.hover(r.at(t, "why"))
+	r.frames(3)
+	said := 0
+	for _, n := range r.nodes() {
+		if n.Desc.Label == "/p/why" {
+			said++
+		}
+	}
+	if said != 1 {
+		t.Errorf("the path reads %d times under the pointer, want once:\n%s", said, r.drawn())
+	}
+}
+
 func TestARecentRowReopensItsProject(t *testing.T) {
 	_, r, rpc := homeRig(t)
 	r.settle(t)
@@ -178,6 +197,12 @@ func TestNoProjectOpenWearsTheStartCanvas(t *testing.T) {
 	if cover != 0 || mark.fade != 1 || mark.at.X == 0 || mark.at.Y == 0 {
 		t.Errorf("cover %v, mark %+v; want the whole island with the mark on it", cover, mark)
 	}
+	cell := max(1, int(backdropCell))
+	for _, label := range []string{i18n.T("shell.home.title"), i18n.T("tabs.openProjectMenu.addServer")} {
+		if at := r.glyph(t, label).Div(cell); !at.In(mark.block) {
+			t.Errorf("%q at cell %v is outside the hushed block %v", label, at, mark.block)
+		}
+	}
 }
 
 // Home always exists as a project: with no session in it, the person has no
@@ -197,6 +222,21 @@ func TestHomeWithNoSessionOffersToOpenAProject(t *testing.T) {
 	}
 	if v := u.stageView(r.now); u.balloonsShown(v) {
 		t.Error("the footer's balloons stand over a screen with no project")
+	}
+}
+
+// Behind the block the field hushes, rows far from its middle included, so a
+// path reads over it; away from the block it is what it was.
+func TestTheFieldHushesBehindTheWholeBlock(t *testing.T) {
+	block := image.Rect(20, 10, 180, 120)
+	if got := hush(170, 115, block); got != hushFloor {
+		t.Errorf("a corner of the block shows %v of the field, want %v", got, hushFloor)
+	}
+	if got := hush(block.Max.X+hushReach, 60, block); got != 1 {
+		t.Errorf("past its reach the field shows %v", got)
+	}
+	if got := hush(5, 5, image.Rectangle{}); got != 1 {
+		t.Errorf("a screen with no block hushes to %v", got)
 	}
 }
 
@@ -224,14 +264,6 @@ func TestTheRecentListStandsOnACard(t *testing.T) {
 			left := image.Pt(header.Min.X-int(ui.Space(4)), header.Min.Y+halfLine)
 			if !pixelIs(t, r, left, r.theme.Border) {
 				t.Errorf("the card's edge is %v, want %v", pixelAt(t, r, left), r.theme.Border)
-			}
-			// It floats as a panel does, its shadow on the canvas under it.
-			under := image.Pt(header.Min.X, labelBox(t, r, "why").Min.Y+halfLine)
-			for under.Y < r.size.Y-4 && !pixelIs(t, r, under, r.theme.Border) {
-				under.Y++
-			}
-			if under.Y += 3; pixelIs(t, r, under, r.theme.Surface) {
-				t.Errorf("no shadow under the card: %v", pixelAt(t, r, under))
 			}
 		})
 	}
@@ -382,5 +414,32 @@ func TestTheToursFirstStepWaitsUnderTheScreenWithNoProject(t *testing.T) {
 	r.frames(3)
 	if !u.tour.Active() || u.tour.Index() != 1 || !r.shows(i18n.T("tour.basics.start.title")) {
 		t.Errorf("with a project open the tour is on step %d:\n%s", u.tour.Index(), r.drawn())
+	}
+}
+
+// Not one dot behind the block, the field at its brightest: a floor over zero
+// still lights the Bayer pattern's lowest cell, a dot in the middle of a word.
+func TestNoDotLiesBehindTheBlock(t *testing.T) {
+	f := newBackdropField(200, 120)
+	for i := range f.coarse {
+		f.coarse[i] = 1
+	}
+	f.block = image.Rect(40, 20, 160, 70)
+	img := image.NewRGBA(image.Rect(0, 0, 200, 120))
+	var inks backdropInks
+	for i := range inks {
+		inks[i] = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
+	}
+	f.paint(img, 120, 0, image.Pt(100, 60), image.Rectangle{}, &inks)
+	lit := 0
+	for y := f.block.Min.Y; y < f.block.Max.Y; y++ {
+		for x := f.block.Min.X; x < f.block.Max.X; x++ {
+			if img.RGBAAt(x, y).A != 0 {
+				lit++
+			}
+		}
+	}
+	if lit != 0 {
+		t.Errorf("%d dots lie behind the block", lit)
 	}
 }
