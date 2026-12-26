@@ -88,6 +88,47 @@ func TestBackdropSameTimeSamePixels(t *testing.T) {
 }
 
 // lastLitRow is the last row with a lit cell, -1 for none.
+// The field a frame paints, row by row over what it keeps between frames, is
+// its definition cell by cell, whatever moved since the last one.
+func TestBackdropPaintsItsDefinition(t *testing.T) {
+	f := newBackdropField(131, 90)
+	inks := newBackdropInks(color.NRGBA{R: 90, G: 140, B: 220, A: 255}, color.NRGBA{R: 200, G: 220, B: 255, A: 255}, color.NRGBA{R: 20, G: 20, B: 24, A: 255})
+	line, block := image.Rect(40, 60, 90, 62), image.Rect(30, 20, 100, 40)
+	img, want := image.NewRGBA(image.Rect(0, 0, f.cols, f.rows)), image.NewRGBA(image.Rect(0, 0, f.cols, f.rows))
+	for i, c := range []struct {
+		cover       float64
+		centre      image.Point
+		line, block image.Rectangle
+	}{
+		{1, image.Pt(65, 45), line, block},
+		{0, image.Pt(65, 45), line, image.Rectangle{}},
+		{0.4, image.Pt(65, 45), line, image.Rectangle{}},
+		{0, image.Pt(65, 45), line, block},
+		{0, image.Pt(50, 45), line, block},
+		{0, image.Pt(50, 45), image.Rectangle{}, block},
+		{1, image.Pt(50, 45), image.Rectangle{}, block},
+	} {
+		f.block = c.block
+		f.step(float64(i)*5000, f.rows)
+		f.paint(img, f.rows, c.cover, c.centre, c.line, &inks)
+		for y := range f.rows {
+			keep := 1 - c.cover*(1-backdropFade((float64(y)+0.5)/float64(f.rows)))
+			for x := range f.cols {
+				v := f.at(x, y) * keep * (1 - (1-c.cover)*(1-f.calm(x, y, c.centre)*lull(x, y, c.line)*hush(x, y, c.block)))
+				ink := color.RGBA{}
+				if v > bayer8[y&7][x&7] {
+					k := inks[min(64, int(math.Round(v*64)))]
+					ink = color.RGBA{R: k.R, G: k.G, B: k.B, A: 255}
+				}
+				want.SetRGBA(x, y, ink)
+			}
+		}
+		if !bytes.Equal(img.Pix, want.Pix) {
+			t.Errorf("case %d: the painted field is not its definition", i)
+		}
+	}
+}
+
 func lastLitRow(img *image.RGBA) int {
 	last := -1
 	for y := range img.Rect.Dy() {

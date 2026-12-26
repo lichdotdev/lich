@@ -167,8 +167,20 @@ type backdropField struct {
 	fx, fy, diag float64
 	coarseW      int
 	coarse       []float32
+	// glow is the ember's light at each coarse value.
+	glow []float64
 	// block is the cells the field hushes behind (hush).
 	block image.Rectangle
+	// shows is what calm, lull and hush leave of the field at each cell,
+	// worked out for showsFor: they move with the layout, not with time.
+	shows    []float64
+	showsFor backdropRest
+}
+
+// backdropRest is where the field rests around a start screen's text.
+type backdropRest struct {
+	centre      image.Point
+	line, block image.Rectangle
 }
 
 func newBackdropField(cols, rows int) *backdropField {
@@ -184,6 +196,12 @@ func newBackdropField(cols, rows int) *backdropField {
 	f.fx, f.fy = dx*float64(cols)/f.diag, dy*float64(rows)/f.diag
 	f.coarseW = ceilDiv(cols, backdropCoarse) + 2
 	f.coarse = make([]float32, f.coarseW*(ceilDiv(rows, backdropCoarse)+2))
+	f.glow = make([]float64, len(f.coarse))
+	for i := range f.glow {
+		x, y := float64(i%f.coarseW*backdropCoarse), float64(i/f.coarseW*backdropCoarse)
+		glow := math.Exp(-math.Hypot(x-f.ox, y-f.oy) / (0.3 * f.diag))
+		f.glow[i] = glow * glow
+	}
 	return f
 }
 
@@ -196,8 +214,8 @@ func (f *backdropField) step(t float64, rows int) {
 			u, w := x*f.fx+y*f.fy, -x*f.fy+y*f.fx
 			warp := fbm(u/150, w/90+t*0.00002, 2, 70+s) * 3
 			band := min(1, max(0, (fbm(w/34+warp, u/190-t*0.00009, 3, 40+s)-0.3)/0.4))
-			glow := math.Exp(-math.Hypot(x-f.ox, y-f.oy) / (0.3 * f.diag))
-			f.coarse[ay*f.coarseW+ax] = float32(0.03 + 0.26*band*band + glow*glow*(0.25+0.75*band))
+			i := ay*f.coarseW + ax
+			f.coarse[i] = float32(0.03 + 0.26*band*band + f.glow[i]*(0.25+0.75*band))
 		}
 	}
 }
@@ -238,19 +256,59 @@ func newBackdropInks(primary, hot, ground color.NRGBA) (l backdropInks) {
 // their ink and the rest transparent. cover is 1 for a pane's band, whole at its top and
 // eased out past its middle, and 0 for the whole pane, calm around centre.
 func (f *backdropField) paint(img *image.RGBA, rows int, cover float64, centre image.Point, line image.Rectangle, inks *backdropInks) {
+	if cover < 1 {
+		f.rest(backdropRest{centre: centre, line: line, block: f.block})
+	}
+	values := make([]float64, f.cols)
 	for y := range rows {
+		f.row(values, y)
 		keep := 1 - cover*(1-backdropFade((float64(y)+0.5)/float64(f.rows)))
-		row := img.Pix[y*img.Stride:]
-		for x := range f.cols {
-			v := f.at(x, y) * keep * (1 - (1-cover)*(1-f.calm(x, y, centre)*lull(x, y, line)*hush(x, y, f.block)))
+		for x := range values {
+			values[x] *= keep
+		}
+		if cover < 1 {
+			for x, shows := range f.shows[y*f.cols:][:f.cols] {
+				values[x] *= 1 - (1-cover)*(1-shows)
+			}
+		}
+		row, bayer := img.Pix[y*img.Stride:][:4*f.cols], &bayer8[y&7]
+		for x, v := range values {
 			p := row[4*x : 4*x+4 : 4*x+4]
-			if v > bayer8[y&7][x&7] {
+			if v > bayer[x&7] {
 				c := inks[min(64, int(math.Round(v*64)))]
 				p[0], p[1], p[2], p[3] = c.R, c.G, c.B, 255
 			} else {
 				p[0], p[1], p[2], p[3] = 0, 0, 0, 0
 			}
 		}
+	}
+}
+
+// rest works out what shows of the field around r, unless it holds that.
+func (f *backdropField) rest(r backdropRest) {
+	if f.shows != nil && f.showsFor == r {
+		return
+	}
+	if f.shows == nil {
+		f.shows = make([]float64, f.cols*f.rows)
+	}
+	f.showsFor = r
+	for i := range f.shows {
+		x, y := i%f.cols, i/f.cols
+		f.shows[i] = f.calm(x, y, r.centre) * lull(x, y, r.line) * hush(x, y, r.block)
+	}
+}
+
+// row fills values with the field's at row y, what at gives cell by cell.
+func (f *backdropField) row(values []float64, y int) {
+	ty := float64(y%backdropCoarse) / backdropCoarse
+	above := f.coarse[y/backdropCoarse*f.coarseW:][:2*f.coarseW]
+	below := above[f.coarseW:]
+	for x := range values {
+		x0, tx := x/backdropCoarse, float64(x%backdropCoarse)/backdropCoarse
+		top := float64(above[x0])*(1-tx) + float64(above[x0+1])*tx
+		bottom := float64(below[x0])*(1-tx) + float64(below[x0+1])*tx
+		values[x] = top*(1-ty) + bottom*ty
 	}
 }
 
