@@ -40,6 +40,44 @@ type LoopBeat struct {
 	// the frame's goroutine only: every looping animation of a frame asks
 	// for the same beat.
 	frame time.Time
+	// gridAt is the last frame asked for on a finer grid, gridStep apart, by
+	// the animations that glide between their steps (On); the frame's
+	// goroutine only. Pending does not count it: output waits for a loop,
+	// never for a glide.
+	gridAt   time.Time
+	gridStep time.Duration
+}
+
+// On records a frame asked for at at on a grid step apart, for Ride to draw
+// on that grid's frames while they come.
+func (b *LoopBeat) On(at time.Time, step time.Duration) {
+	if b != nil {
+		b.gridAt, b.gridStep = at, step
+	}
+}
+
+// Ride is when an animation on a clock of its own, due at at, draws: on the
+// first frame from at on of the grid or the loop while one draws, so it adds
+// no frame to theirs, and at at itself while neither does.
+func (b *LoopBeat) Ride(now, at time.Time) time.Time {
+	if b == nil {
+		return at
+	}
+	if now.Sub(b.gridAt) <= b.gridStep {
+		return onBeat(at, b.gridAt, b.gridStep)
+	}
+	if due := time.Unix(0, b.due.Load()); now.Sub(due) <= LoopFrame {
+		return onBeat(at, due, LoopFrame)
+	}
+	return at
+}
+
+// onBeat is the first moment from at on that is whole steps after beat.
+func onBeat(at, beat time.Time, step time.Duration) time.Time {
+	if late := at.Sub(beat); late > 0 {
+		return beat.Add((late + step - 1) / step * step)
+	}
+	return beat
 }
 
 // Pending reports whether a looping frame is due after now.

@@ -556,6 +556,9 @@ func (b *backdrops) layout(gtx C, th *ui.Theme, id string, size image.Point, gro
 	e.clock.advance(gtx.Now, moving)
 	tick := int64(e.clock.moved / backdropStep)
 	if next, ok := backdropNext(gtx.Now, e.clock.moved, moving, th.Still); ok {
+		if !th.Still {
+			next = th.Beat.Ride(gtx.Now, next)
+		}
 		gtx.Execute(op.InvalidateCmd{At: next})
 	}
 	if e.cells.X == 0 || e.cells.Y == 0 {

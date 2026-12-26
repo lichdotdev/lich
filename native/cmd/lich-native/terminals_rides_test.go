@@ -65,6 +65,24 @@ func TestOutputRidesTheLoopingFrame(t *testing.T) {
 	}
 }
 
+// A status corner gliding in the sidebar is no loop: output never waits for
+// its frames.
+func TestOutputDoesNotWaitForAStatusCorner(t *testing.T) {
+	ts, th, frames := ridingTerminals(t)
+	s := &sidebar{corners: map[string]*corner{}}
+	var r input.Router
+	gtx := layout.Context{Ops: new(op.Ops), Now: time.Now(), Source: r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
+	s.cornerAt(gtx, th, &sessionView{ID: "a", status: statusBusy})
+	r.Frame(gtx.Ops)
+	if at, ok := r.WakeupTime(); !ok || !at.After(gtx.Now) {
+		t.Fatalf("the corner asked for %v (asked %v), want a frame to come", at, ok)
+	}
+	ts.onOutput("s", []byte("a"))
+	if *frames != 1 {
+		t.Errorf("beside a working corner, output asked for %d frames, want its own", *frames)
+	}
+}
+
 func TestAKeystrokesEchoNeverWaits(t *testing.T) {
 	ts, th, frames := ridingTerminals(t)
 	spin(th, time.Now())
