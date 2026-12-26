@@ -83,6 +83,8 @@ type sidebar struct {
 	// defaultKind is this frame's m.newSessionKind(), what a click on a
 	// launch menu's session opens.
 	defaultKind string
+	// continueTargets is m.continueTargets, asked when a card's menu opens.
+	continueTargets func(kind, profile string) []continueTarget
 }
 
 func newSidebar(root *ui.Root) *sidebar {
@@ -106,6 +108,8 @@ func newSidebar(root *ui.Root) *sidebar {
 		hints:        map[string]*ui.Tooltip{},
 		blocks:       map[string]*blockState{},
 		corners:      map[string]*corner{},
+
+		continueTargets: func(string, string) []continueTarget { return nil },
 	}
 	s.header.phases = map[sessionPhase]bool{}
 	s.list.Axis = layout.Vertical
@@ -315,9 +319,12 @@ func (s *sidebar) layout(gtx C, th *ui.Theme, m *model, active string) (D, sideb
 	s.header.leaveField(gtx)
 	s.header.clicks(gtx)
 	view := m.sidebarBlocksOf(s.header.filter(), s.shownBots(m))
-	live, _ := m.storedSessions()
-	s.selection.keep(live)
+	if len(s.selection.ids) > 0 {
+		live, _ := m.storedSessions()
+		s.selection.keep(live)
+	}
 	s.launchProviders, s.defaultKind = m.launchProviders(), m.newSessionKind()
+	s.continueTargets = m.continueTargets
 	splitID, splitName, groups, split := m.splitSidebar(gtx.Now)
 	if !split {
 		s.splitShown = ""

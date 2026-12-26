@@ -83,8 +83,8 @@ func (s *sidebar) card(gtx C, th *ui.Theme, sv *sessionView, active bool, folder
 			return group
 		}
 		var extra []ui.MenuEntry
-		if len(sv.continueIn) > 0 {
-			extra = append(extra, continueInItem(th, sv, &act))
+		if targets := s.continueTargets(sv.Kind, sv.Profile); len(targets) > 0 {
+			extra = append(extra, continueInItem(th, sv, targets, &act))
 		}
 		e := cardMenu(sv, folders, &act, func() { rename.Start(sv.Label) }, func() { s.askFolderName([]string{sv.ID}) }, extra...)
 		if !sv.guest {

@@ -14,7 +14,7 @@ const sidebarProject = "/home/me/try/repo"
 
 // sidebarModel is a model on project "p" at sidebarProject holding stored, the
 // last session active, backed by a fake settings backend.
-func sidebarModel(t *testing.T, stored []backend.Session) (*model, *sidebarBackend) {
+func sidebarModel(t testing.TB, stored []backend.Session) (*model, *sidebarBackend) {
 	t.Helper()
 	f, c := newSidebarBackend(t)
 	m := newModel(c, func() {})

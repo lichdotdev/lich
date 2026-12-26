@@ -182,6 +182,13 @@ func (s *botsStore) of(id string) (api.Bot, bool) {
 	return s.list[i], true
 }
 
+// all is every bot; the list is replaced whole and never written to.
+func (s *botsStore) all() []api.Bot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.list
+}
+
 // among is the bots of project projectID, open or closed, the ones a channel
 // may hold.
 func (s *botsStore) among(projectID string) []backend.Session {

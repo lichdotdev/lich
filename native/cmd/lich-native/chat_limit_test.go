@@ -122,11 +122,11 @@ func TestLimitResetSentence(t *testing.T) {
 }
 
 func TestLimitTargetIsTheFirstLoginWithQuota(t *testing.T) {
-	sv := sessionView{continueIn: []continueTarget{{slug: "spent", limited: true}, {slug: "work"}, {slug: "spare"}}}
-	if got, ok := limitTarget(sv); !ok || got.slug != "work" {
+	targets := []continueTarget{{slug: "spent", limited: true}, {slug: "work"}, {slug: "spare"}}
+	if got, ok := limitTarget(targets); !ok || got.slug != "work" {
 		t.Errorf("target = %+v %v, want work", got, ok)
 	}
-	if _, ok := limitTarget(sessionView{continueIn: []continueTarget{{slug: "spent", limited: true}}}); ok {
+	if _, ok := limitTarget([]continueTarget{{slug: "spent", limited: true}}); ok {
 		t.Error("a spent login was offered")
 	}
 }
