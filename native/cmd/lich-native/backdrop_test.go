@@ -277,6 +277,89 @@ func TestStillWindowMovesItsBackdropLessOften(t *testing.T) {
 	}
 }
 
+// framesIn draws r each time it asks to be, for d, and counts the frames.
+func framesIn(t *testing.T, r *frameRig, d time.Duration) int {
+	t.Helper()
+	end := r.now.Add(d)
+	for n := 0; ; n++ {
+		r.frame()
+		// frame already took the wakeup; the time it asked for stays
+		at, _ := r.router.WakeupTime()
+		if !at.After(r.now) {
+			t.Fatalf("frame %d at %v asked for no later frame, last %v", n, r.now, at)
+		}
+		if at.After(end) {
+			return n
+		}
+		r.now = at
+	}
+}
+
+// A backdrop moving beside a looping animation, or one gliding on its finer
+// grid, adds no frame to it and still takes every step; alone, it draws a
+// frame a step.
+func TestBackdropRidesTheOthersFrames(t *testing.T) {
+	const span = 10 * time.Second
+	loop := func(gtx C, th *ui.Theme) { th.Loop(gtx) }
+	glide := func(gtx C, th *ui.Theme) { nextFrame(gtx, th, glideFrame) }
+	for name, c := range map[string]struct {
+		beside []func(C, *ui.Theme)
+		frame  time.Duration
+	}{
+		"alone":      {nil, backdropStep},
+		"loop":       {[]func(C, *ui.Theme){loop}, ui.LoopFrame},
+		"glide":      {[]func(C, *ui.Theme){glide}, glideFrame},
+		"loop glide": {[]func(C, *ui.Theme){loop, glide}, glideFrame},
+		"glide loop": {[]func(C, *ui.Theme){glide, loop}, glideFrame},
+	} {
+		for _, last := range []bool{true, false} {
+			var b backdrops
+			r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
+				if !last {
+					b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, true)
+				}
+				for _, ask := range c.beside {
+					ask(gtx, th)
+				}
+				if last {
+					b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, true)
+				}
+			})
+			r.theme.Beat = &ui.LoopBeat{}
+			// The first frames find the phases; the count starts past them.
+			framesIn(t, r, time.Second)
+			painted := b.painted
+			if got, want := framesIn(t, r, span), int(span/c.frame)+1; got > want {
+				t.Errorf("%s (backdrop last %v): %d frames in %v, want at most %d", name, last, got, span, want)
+			}
+			if got, steps := b.painted-painted, int(span/backdropStep); got < steps-1 || got > steps+1 {
+				t.Errorf("%s (backdrop last %v): the field took %d steps in %v, want %d", name, last, got, span, steps)
+			}
+		}
+	}
+}
+
+// Once the last looping animation is gone, the backdrop goes on by itself, on
+// its own steps.
+func TestBackdropGoesOnOnceTheLoopEnds(t *testing.T) {
+	var b backdrops
+	loops := true
+	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
+		if loops {
+			th.Loop(gtx)
+		}
+		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, true)
+	})
+	r.theme.Beat = &ui.LoopBeat{}
+	framesIn(t, r, time.Second)
+	loops = false
+	painted := b.painted
+	framesIn(t, r, 10*backdropStep)
+	if got := b.painted - painted; got < 9 || got > 11 {
+		t.Fatalf("it took %d steps in the time of 10", got)
+	}
+}
+
 // Going from one card to another and back finds the first one's backdrop
 // kept; a pane no frame drew for backdropKeep loses it.
 func TestBackdropOutOfSightIsKeptAWhile(t *testing.T) {

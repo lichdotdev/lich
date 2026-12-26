@@ -328,14 +328,24 @@ func (s *sidebar) cornerAt(gtx C, th *ui.Theme, sv *sessionView) (*corner, bool)
 	return c, true
 }
 
+// wakeEarly is more than a timer fires before its time: X11's waits in whole
+// milliseconds.
+const wakeEarly = 2 * time.Millisecond
+
 // nextFrame asks for the frame after left, or a still window's slower look.
 // Every corner and glyph steps on a clock of its own, so each frame waits for
 // the next one of a grid they share: five agents at work drew the window at
-// the display's rate, each ring a few milliseconds after the last.
+// the display's rate, each ring a few milliseconds after the last. A frame
+// drawn late still takes the grid's next one, never the one after.
 func nextFrame(gtx C, th *ui.Theme, left time.Duration) {
 	at := onFrameGrid(gtx.Now.Add(left))
+	if at.Sub(gtx.Now) > glideFrame+wakeEarly {
+		at = at.Add(-glideFrame)
+	}
 	if th.Still {
 		at = gtx.Now.Add(ui.StillFrame)
+	} else {
+		th.Beat.On(at, glideFrame)
 	}
 	gtx.Execute(op.InvalidateCmd{At: at})
 }
