@@ -3332,8 +3332,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the channel was marked read. A channel never opened has no mark, and reads back page by page to its first
   message; Latest gives that up. A window that never hears a focus event marks nothing read.
 - **The keyboard's ring is drawn over everything that is not deferred after it** (`native/ui/focus.go`): deferring is
-  what keeps a list or a bar from cutting it, and Tab is not held inside a dialog, so a control behind one that
-  takes the focus is ringed over the dialog. Only a `Clickable`, a `Toggle` and an `Enum` option are ringed: a
+  what keeps a list or a bar from cutting it, so a control behind a dialog that takes the focus is ringed over
+  the dialog. Only a `Clickable`, a `Toggle` and an `Enum` option are ringed: a
   control that lays its own focus out gets none.
 - **An error toast with no ID of its own is the same failure when its title is** (`native/ui/toast.go`,
   `failure`): two actions that fail under one generic title would replace each other, so a call site whose title
