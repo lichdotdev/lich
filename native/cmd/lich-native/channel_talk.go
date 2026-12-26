@@ -32,6 +32,7 @@ var (
 	bubbleRoom     = ui.Space(20)
 	bubbleRunGap   = ui.Space(1)
 	bubbleGroupGap = ui.Space(4)
+	liveLineGap    = ui.Space(2)
 	bubblePadX     = ui.Space(3)
 	bubblePadY     = ui.Space(2)
 )
@@ -155,13 +156,15 @@ func (u *window) threadItems(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		})
 	}
 	for i, l := range live {
-		joined := joins && i == 0
-		top := bubbleGroupGap
-		if joined {
+		top := liveLineGap
+		switch {
+		case i == 0 && joins:
 			top = bubbleRunGap
+		case i == 0:
+			top = bubbleGroupGap
 		}
 		items = append(items, func(gtx C) D {
-			return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D { return u.liveBlock(gtx, th, l, joined) })
+			return layout.Inset{Top: top}.Layout(gtx, func(gtx C) D { return u.liveBlock(gtx, th, l) })
 		})
 	}
 	items = append(items, u.waitItems(th, c)...)

@@ -182,6 +182,7 @@
     "waitingOn": {
       "other": "세션 {count}개를 기다리는 중"
     },
+    "runningCommand": "명령 실행 중",
     "sessionsGoOn": {
       "other": "이 봇이 연 세션 {count}개는 계속 실행됩니다."
     },

@@ -182,6 +182,7 @@
     "waitingOn": {
       "other": "在等 {count} 个会话"
     },
+    "runningCommand": "正在运行命令",
     "sessionsGoOn": {
       "other": "它打开的 {count} 个会话会继续运行。"
     },

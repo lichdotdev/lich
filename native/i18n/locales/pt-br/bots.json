@@ -188,6 +188,7 @@
       "one": "Esperando {count} sessão",
       "other": "Esperando {count} sessões"
     },
+    "runningCommand": "Executando um comando",
     "sessionsGoOn": {
       "one": "A sessão que ele abriu continua rodando.",
       "other": "As {count} sessões que ele abriu continuam rodando."
