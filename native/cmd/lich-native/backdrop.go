@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"image/color"
+	"image/draw"
 	"math"
 	"time"
 
@@ -460,13 +461,11 @@ func (u *window) backdrop(gtx C, id string, size image.Point, ground color.NRGBA
 	case backdropPicture:
 		// unlike Grain's field, the user's picture keeps its Strength on a
 		// chat's start screen: a bright one would bury the composer's text
-		defer paint.PushOpacity(gtx.Ops, u.pictures.strength()).Pop()
-		u.pictures.layout(gtx, u.theme, id, size, ground, cover, u.backdropMoves(gtx, id))
+		u.pictures.layout(gtx, u.theme, id, size, ground, cover, u.pictures.strength(), u.backdropMoves(gtx, id))
 	default:
 		// the band behind a session's text is faint; a chat's start screen,
 		// its mark drawn in the field's dots, keeps the field whole
-		defer paint.PushOpacity(gtx.Ops, 1-(1-u.grainStrength)*cover).Pop()
-		u.backdrops.layout(gtx, u.theme, id, size, ground, cover, u.backdropMark(gtx, id, top), u.backdropMoves(gtx, id))
+		u.backdrops.layout(gtx, u.theme, id, size, ground, cover, 1-(1-u.grainStrength)*cover, u.backdropMark(gtx, id, top), u.backdropMoves(gtx, id))
 	}
 }
 
@@ -477,11 +476,9 @@ func (u *window) editorBackdrop(gtx C, size image.Point, ground color.NRGBA) {
 	switch u.backdropStyle {
 	case backdropNone:
 	case backdropPicture:
-		defer paint.PushOpacity(gtx.Ops, u.pictures.strength()).Pop()
-		u.pictures.layout(gtx, u.theme, editorBackdropID, size, ground, 1, false)
+		u.pictures.layout(gtx, u.theme, editorBackdropID, size, ground, 1, u.pictures.strength(), false)
 	default:
-		defer paint.PushOpacity(gtx.Ops, u.grainStrength).Pop()
-		u.backdrops.layout(gtx, u.theme, editorBackdropID, size, ground, 1, backdropMark{}, false)
+		u.backdrops.layout(gtx, u.theme, editorBackdropID, size, ground, 1, u.grainStrength, backdropMark{}, false)
 	}
 }
 
@@ -548,10 +545,11 @@ func backdropNext(now time.Time, moved time.Duration, moving, still bool) (time.
 	return now.Add(backdropStep - moved%backdropStep), true
 }
 
-// layout paints id's field, size big on ground, and while it moves asks for
+// layout paints id's field at strength, size big on a pane already filled with
+// ground, and while it moves asks for
 // the frame that moves it on; a field that does not move holds its frame and
 // asks for none.
-func (b *backdrops) layout(gtx C, th *ui.Theme, id string, size image.Point, ground color.NRGBA, cover float32, mark backdropMark, moving bool) {
+func (b *backdrops) layout(gtx C, th *ui.Theme, id string, size image.Point, ground color.NRGBA, cover, strength float32, mark backdropMark, moving bool) {
 	e := b.entry(gtx, id, size, ground)
 	e.clock.advance(gtx.Now, moving)
 	tick := int64(e.clock.moved / backdropStep)
@@ -588,8 +586,12 @@ func (b *backdrops) layout(gtx C, th *ui.Theme, id string, size image.Point, gro
 	defer clip.Rect{Max: image.Pt(min(size.X, e.cells.X*e.cell), min(size.Y, rows*e.cell))}.Push(gtx.Ops).Pop()
 	scale := op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(float32(e.cell), float32(e.cell)))).Push(gtx.Ops)
 	cells := clip.Rect{Max: image.Pt(e.cells.X, rows)}.Push(gtx.Ops)
+	// Around the dots alone: the gaps are the pane's own ground, and in here
+	// they would have the renderer paint the whole field twice.
+	dots := paint.PushOpacity(gtx.Ops, strength)
 	e.op.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
+	dots.Pop()
 	cells.Pop()
 	scale.Pop()
 	e.gapCall.Add(gtx.Ops)
@@ -625,19 +627,39 @@ func (e *backdropEntry) recordGaps() {
 	e.gapCall = recordDotGaps(&e.gaps, e.cells, e.cell, e.dot, e.ground)
 }
 
+// gapTileCells is the side of the picture the lines between the dots repeat,
+// in cells: a line each took more than a thousand draws a frame.
+const gapTileCells = 128
+
 // recordDotGaps records into ops, reset, the ground's lines between dots dot
 // pixels wide on a lattice of cells cell pixels apart.
 func recordDotGaps(ops *op.Ops, cells image.Point, cell, dot int, ground color.NRGBA) op.CallOp {
 	ops.Reset()
 	m := op.Record(ops)
-	full := cells.Mul(cell)
-	if dot < cell {
-		for i := range cells.X {
-			paint.FillShape(ops, ground, clip.Rect{Min: image.Pt(i*cell+dot, 0), Max: image.Pt((i+1)*cell, full.Y)}.Op())
-		}
-		for j := range cells.Y {
-			paint.FillShape(ops, ground, clip.Rect{Min: image.Pt(0, j*cell+dot), Max: image.Pt(full.X, (j+1)*cell)}.Op())
+	if full := cells.Mul(cell); dot < cell && full.X > 0 && full.Y > 0 {
+		side := cell * gapTileCells
+		tile := paint.NewImageOp(dotGaps(image.Pt(min(side, full.X), min(side, full.Y)), cell, dot, ground))
+		tile.Filter = paint.FilterNearest
+		for y := 0; y < full.Y; y += side {
+			for x := 0; x < full.X; x += side {
+				at := op.Offset(image.Pt(x, y)).Push(ops)
+				tile.Add(ops)
+				paint.PaintOp{}.Add(ops)
+				at.Pop()
+			}
 		}
 	}
 	return m.Stop()
+}
+
+// dotGaps is a size of ground with a hole for each dot.
+func dotGaps(size image.Point, cell, dot int, ground color.NRGBA) *image.RGBA {
+	img := image.NewRGBA(image.Rectangle{Max: size})
+	draw.Draw(img, img.Rect, image.NewUniform(ground), image.Point{}, draw.Src)
+	for y := 0; y < size.Y; y += cell {
+		for x := 0; x < size.X; x += cell {
+			draw.Draw(img, image.Rect(x, y, x+dot, y+dot), image.Transparent, image.Point{}, draw.Src)
+		}
+	}
+	return img
 }

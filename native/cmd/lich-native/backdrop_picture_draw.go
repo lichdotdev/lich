@@ -105,10 +105,11 @@ func (p *pictures) strength() float32 {
 	return float32(l.Strength)
 }
 
-// layout paints id's picture, size big on ground, at gtx's origin: its band
+// layout paints id's picture at strength, size big on a pane already filled
+// with ground, at gtx's origin: its band
 // for cover 1, all of it for 0; an animated one plays while moving, as
 // Grain's field does, and holds its frame otherwise.
-func (p *pictures) layout(gtx C, th *ui.Theme, id string, size image.Point, ground color.NRGBA, cover float32, moving bool) {
+func (p *pictures) layout(gtx C, th *ui.Theme, id string, size image.Point, ground color.NRGBA, cover, strength float32, moving bool) {
 	look, src, _ := p.state()
 	if src == nil || size.X <= 0 || size.Y <= 0 {
 		return
@@ -140,8 +141,10 @@ func (p *pictures) layout(gtx C, th *ui.Theme, id string, size image.Point, grou
 	defer clip.Rect{Max: image.Pt(min(size.X, e.cells.X*e.cell), min(size.Y, rows*e.cell))}.Push(gtx.Ops).Pop()
 	scale := op.Affine(f32.AffineId().Scale(f32.Point{}, f32.Pt(float32(e.cell), float32(e.cell)))).Push(gtx.Ops)
 	cells := clip.Rect{Max: image.Pt(e.cells.X, rows)}.Push(gtx.Ops)
+	dots := paint.PushOpacity(gtx.Ops, strength)
 	e.op.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
+	dots.Pop()
 	cells.Pop()
 	scale.Pop()
 	e.gapCall.Add(gtx.Ops)

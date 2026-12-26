@@ -68,8 +68,10 @@ require (
 // peak frame's vertices given back, and no Vulkan bind of what is already bound
 // (a descriptor set was written for every draw), and Vulkan presents and image
 // transitions that wait for what they need, with the surface refreshed for
-// every new frame size (a resize could lose the device on NVIDIA). Every patch of ours lands on that branch.
-replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261226182026-b403d4978894
+// every new frame size (a resize could lose the device on NVIDIA), and rounded
+// clips stencilled at their corners alone, with fades drawn straight onto the
+// window (each filled several times the window's area every frame). Every patch of ours lands on that branch.
+replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261226211218-d91963406f69
 
 replace github.com/lichdotdev/lich => ../
 

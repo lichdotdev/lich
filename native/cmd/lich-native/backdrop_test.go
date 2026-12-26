@@ -208,7 +208,7 @@ func TestBackdropHoldsStillAndGoesOn(t *testing.T) {
 	var b backdrops
 	moving := true
 	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, moving)
+		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, 1, backdropMark{}, moving)
 	})
 	r.frame()
 	r.now = r.now.Add(backdropStep)
@@ -268,7 +268,7 @@ func TestStirKeepsMovingAfterWork(t *testing.T) {
 func TestStillWindowMovesItsBackdropLessOften(t *testing.T) {
 	var b backdrops
 	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, true)
+		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, 1, backdropMark{}, true)
 	})
 	r.theme.Still = true
 	r.frame()
@@ -316,13 +316,13 @@ func TestBackdropRidesTheOthersFrames(t *testing.T) {
 			var b backdrops
 			r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
 				if !last {
-					b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, true)
+					b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, 1, backdropMark{}, true)
 				}
 				for _, ask := range c.beside {
 					ask(gtx, th)
 				}
 				if last {
-					b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, true)
+					b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, 1, backdropMark{}, true)
 				}
 			})
 			r.theme.Beat = &ui.LoopBeat{}
@@ -348,7 +348,7 @@ func TestBackdropGoesOnOnceTheLoopEnds(t *testing.T) {
 		if loops {
 			th.Loop(gtx)
 		}
-		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, true)
+		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, 1, backdropMark{}, true)
 	})
 	r.theme.Beat = &ui.LoopBeat{}
 	framesIn(t, r, time.Second)
@@ -367,7 +367,7 @@ func TestBackdropOutOfSightIsKeptAWhile(t *testing.T) {
 	id, size := "a", image.Pt(300, 200)
 	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
 		b.sweep(gtx.Now)
-		b.layout(gtx, th, id, size, th.Background, 1, backdropMark{}, true)
+		b.layout(gtx, th, id, size, th.Background, 1, 1, backdropMark{}, true)
 	})
 	r.frame()
 	first := b.byID["a"]
@@ -470,7 +470,7 @@ func TestBackdropTakesTheThemesPrimary(t *testing.T) {
 	var b backdrops
 	pink := color.NRGBA{R: 0xf3, G: 0x8b, B: 0xa8, A: 0xff}
 	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, backdropMark{}, true)
+		b.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, 1, backdropMark{}, true)
 	})
 	r.theme.Primary = pink
 	r.frame()
@@ -558,6 +558,25 @@ func TestBackdropFadeEasesOutWithNoStep(t *testing.T) {
 		}
 		if a-b > 0.01 {
 			t.Fatalf("backdropFade steps from %.3f to %.3f at y=%.3f", a, b, y)
+		}
+	}
+}
+
+// The picture the lines between the dots repeat covers what a line a column
+// and a row did: all but the dots, in the ground's color.
+func TestTheGapsLeaveOnlyTheDotsOpen(t *testing.T) {
+	ground := color.NRGBA{R: 20, G: 21, B: 24, A: 255}
+	size := image.Pt(gapTileCells*5, 13)
+	img := dotGaps(size, 5, 3, ground)
+	for y := range size.Y {
+		for x := range size.X {
+			want := color.RGBA{R: 20, G: 21, B: 24, A: 255}
+			if x%5 < 3 && y%5 < 3 {
+				want = color.RGBA{}
+			}
+			if got := img.RGBAAt(x, y); got != want {
+				t.Fatalf("pixel %d,%d is %v, want %v", x, y, got, want)
+			}
 		}
 	}
 }
