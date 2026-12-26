@@ -49,6 +49,12 @@ func (s SkeletonStyle) In(c color.NRGBA) SkeletonStyle {
 	return s
 }
 
+// Rounded is s with corners of radius r.
+func (s SkeletonStyle) Rounded(r unit.Dp) SkeletonStyle {
+	s.radius = r
+	return s
+}
+
 // Layout draws the block and asks for the next frame. Every skeleton pulses
 // off the same clock, so a stack laid out together stays in step, as the CSS
 // animations of elements mounted together do.

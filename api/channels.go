@@ -13,7 +13,7 @@ var (
 	ChannelsPost     = define[ChannelPostOptions, None]("channels.Post")
 	// ChannelsDiff reads one file's diff of a worked line's changes.
 	ChannelsDiff        = define[ChannelDiffOptions, ChannelDiff]("channels.Diff")
-	ChannelsMarkRead    = define[ChannelIDOptions, None]("channels.MarkRead")
+	ChannelsMarkRead    = define[MarkChannelReadOptions, None]("channels.MarkRead")
 	ChannelsReorder     = define[ReorderChannelOptions, Channel]("channels.Reorder")
 	ChannelsEditMembers = define[EditChannelMembersOptions, Channel]("channels.EditMembers")
 	// ChannelsEdit is the person renaming a channel or changing its topic.
@@ -53,7 +53,8 @@ const (
 // Members are in the order they answer the person, one at a time; First is the
 // first of them, the one a message from the person that names nobody
 // addresses, "" for a channel with no member. Unread counts what the person
-// has not seen. LastAt is its newest line, else when it was made. LastText is
+// has not seen: the ones past PersonRead, the id of the last message they
+// have. LastAt is its newest line, else when it was made. LastText is
 // its newest post or handoff, cut to one short line, and LastAuthor who wrote
 // it, "" for the person.
 type Channel struct {
@@ -64,9 +65,17 @@ type Channel struct {
 	First      string          `json:"first"`
 	Members    []ChannelMember `json:"members"`
 	Unread     int             `json:"unread"`
+	PersonRead int64           `json:"personRead"`
 	LastAt     int64           `json:"lastAt"`
 	LastText   string          `json:"lastText"`
 	LastAuthor string          `json:"lastAuthor"`
+}
+
+// MarkChannelReadOptions marks channel ID read for the person up to message
+// UpTo, the last one their window showed.
+type MarkChannelReadOptions struct {
+	ID   string `json:"id"`
+	UpTo int64  `json:"upTo"`
 }
 
 // ChannelMember is a bot in a channel. Unread counts the messages it has

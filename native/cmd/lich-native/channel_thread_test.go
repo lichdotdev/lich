@@ -29,6 +29,7 @@ func channelFrames(t testing.TB, msgs ...api.ChannelMessage) (*window, *frameRig
 	u.model.channels.setThread("c1", msgs)
 	u.channels.loaded["c1"] = "1"
 	u.model.openChannel("c1")
+	u.model.focused = true
 	r.draw = func(gtx C, th *ui.Theme) {
 		u.theme = th
 		u.root.Layout(gtx, func(gtx C) D {

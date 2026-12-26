@@ -672,9 +672,9 @@ func (s *Service) Post(_ context.Context, o api.ChannelPostOptions) (api.None, e
 	return api.None{}, err
 }
 
-// MarkRead marks a channel read for the person.
-func (s *Service) MarkRead(_ context.Context, o api.ChannelIDOptions) (api.None, error) {
-	if err := s.store.MarkPersonRead(o.ID); err != nil {
+// MarkRead marks a channel read for the person, up to the last message shown.
+func (s *Service) MarkRead(_ context.Context, o api.MarkChannelReadOptions) (api.None, error) {
+	if err := s.store.MarkPersonRead(o.ID, o.UpTo); err != nil {
 		return api.None{}, err
 	}
 	s.emitChannels()

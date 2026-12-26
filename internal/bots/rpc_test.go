@@ -109,7 +109,7 @@ func TestChannelListReadAndDelete(t *testing.T) {
 	if err != nil || len(msgs) != 1 {
 		t.Fatalf("read = %+v %v", msgs, err)
 	}
-	if _, err := r.MarkRead(t.Context(), api.ChannelIDOptions{ID: c.ID}); err != nil {
+	if _, err := r.MarkRead(t.Context(), api.MarkChannelReadOptions{ID: c.ID, UpTo: msgs[0].ID}); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := r.ChannelList(t.Context(), api.None{})
