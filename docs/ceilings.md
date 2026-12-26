@@ -1838,7 +1838,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `OriginSessionID`, which a native subagent becomes only through the subagent-cards hook
   (`docs/hooks/subagent-cards.md`): Cursor CLI drawn as a chat runs no hooks, so its subagents stay inside it and
   the block lists none, and a subagent type kept native is not listed on any provider. Who it asked is read off
-  its `channel_handoff` lines since the seat went busy.
+  its `channel_handoff` lines since the seat went busy. A terminal
+  command reads "Running a command" with the command in a tooltip, which has only what the report carried: a
+  terminal's hook sends its first line, cut at 120 runes with no "…", a chat the whole command.
 - **"worked 3m" finds its message by clocks, and a bot's own chat says it only for a turn that folded something**
   (`native/cmd/lich-native/channel_worked.go`, `bot_chat.go`). A channel's messages carry no turn, so the line
   joins the author's last message inside the turn's time, else one posted within 2s after the line; a final message

@@ -188,6 +188,7 @@
       "one": "Waiting on {count} session",
       "other": "Waiting on {count} sessions"
     },
+    "runningCommand": "Running a command",
     "sessionsGoOn": {
       "one": "The session it opened keeps running.",
       "other": "The {count} sessions it opened keep running."

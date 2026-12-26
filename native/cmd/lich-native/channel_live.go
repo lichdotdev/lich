@@ -113,21 +113,18 @@ func liveStep(seat sessionView, workers int) string {
 	return words + " " + chatShort(detail)
 }
 
-// liveBlock is a member at work: a balloon with the step its seat is on and
-// for how long, its face playing the seat's state, and a row per session it
-// opened. joined goes on the member's group over it.
-func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember, joined bool) D {
-	owner, _ := u.model.sessionViewOf(l.member.SessionID)
-	playing := onPerson(l.seat, l.member)
-	name := l.member.Label
-	if joined {
-		name = ""
+// memberStep is liveStep for a member's own line, where a terminal command is
+// only named: the command comes back apart, for the tooltip.
+func memberStep(seat sessionView, workers int) (words, command string) {
+	if kindOf(seat.tool.Name) == callRan {
+		return i18n.T("bots.channels.runningCommand"), expandTabs(strings.TrimSpace(seat.tool.Detail))
 	}
-	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
-		face := func(gtx C) D { return memberFace(gtx, th, owner.look, playing, gtx.Now, bubbleFace) }
-		box := memberColumn(gtx, th, name, gtx.Dp(bubbleRoom), face, func(gtx C) D { return u.liveStepRow(gtx, th.On(th.Accent), l) })
-		return D{Size: image.Pt(gtx.Constraints.Max.X, box.Max.Y)}
-	})}
+	return liveStep(seat, workers), ""
+}
+
+// liveBlock is a member at work: its line, and a row per session it opened.
+func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember) D {
+	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D { return u.liveLine(gtx, th, l) })}
 	if len(l.workers) > 0 {
 		rows = append(rows, ui.VGap(1))
 	}
@@ -140,14 +137,52 @@ func (u *window) liveBlock(gtx C, th *ui.Theme, l liveMember, joined bool) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
-// liveStepRow is the seat's step shimmering and how long its turn has run.
-func (u *window) liveStepRow(gtx C, th *ui.Theme, l liveMember) D {
+// liveLine is a member's face, playing its seat's state, and on the middle of
+// its height the member's name, the step its seat is on and for how long. A
+// narrow column cuts the step alone.
+func (u *window) liveLine(gtx C, th *ui.Theme, l liveMember) D {
+	owner, _ := u.model.sessionViewOf(l.member.SessionID)
+	face := memberFace(gtx, th, owner.look, onPerson(l.seat, l.member), gtx.Now, bubbleFace)
 	var since time.Time
 	if l.seat.aged {
 		since = gtx.Now.Add(-l.seat.age)
 	}
-	// the step reads as the messages do, only its time smaller
-	return liveLabel(gtx, th, ui.TextSM, liveStep(l.seat, len(l.workers)), th.MutedForeground, since)
+	words, command := memberStep(l.seat, len(l.workers))
+	step := th.Text(ui.TextSM, words).Muted().Shimmer().Truncated()
+	tip := u.channels.tip(l.member.Seat)
+	row := []layout.FlexChild{
+		layout.Rigid(th.Text(ui.TextSM, l.member.Label).Weight(font.Medium).In(th.Soft()).Layout),
+		ui.Gap(2),
+		layout.Flexed(1, func(gtx C) D {
+			// the time follows the step, not the column's end
+			gtx.Constraints.Min.X = 0
+			return th.Tooltip(&u.root, tip, command).Layout(gtx, step.Layout)
+		}),
+	}
+	if !since.IsZero() {
+		chatTick(gtx, since)
+		row = append(row, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, chatElapsed(gtx.Now.Sub(since))).Muted().Layout))
+	}
+	// the name starts where the balloons' text does
+	left := gtx.Dp(bubbleColumn + bubblePadX)
+	g := gtx
+	g.Constraints = layout.Constraints{Max: image.Pt(max(gtx.Constraints.Max.X-left, 0), gtx.Constraints.Max.Y)}
+	rec := op.Record(gtx.Ops)
+	d := layout.Flex{Alignment: layout.Baseline}.Layout(g, row...)
+	call := rec.Stop()
+	defer op.Offset(image.Pt(left, (face.Size.Y-d.Size.Y)/2)).Push(gtx.Ops).Pop()
+	call.Add(gtx.Ops)
+	return D{Size: image.Pt(gtx.Constraints.Max.X, face.Size.Y)}
+}
+
+// tip is the tooltip over the step of the member working from seat.
+func (s *channelsScreen) tip(seat string) *ui.Tooltip {
+	t, ok := s.tips[seat]
+	if !ok {
+		t = new(ui.Tooltip)
+		s.tips[seat] = t
+	}
+	return t
 }
 
 // workerLine is a session the member opened: its name, its step, and a click

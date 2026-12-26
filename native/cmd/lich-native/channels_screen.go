@@ -49,6 +49,8 @@ type channelsScreen struct {
 	panes, links map[string]*chatPane
 	opens        map[string]*ui.Clickable
 	members      map[string]*ui.Clickable
+	// tips hold each member's command, by seat.
+	tips map[string]*ui.Tooltip
 	// order drags the rail's faces; reordered is a channel's order
 	// dropped there, shown until the channel the backend sends holds it or
 	// the backend refuses it.
@@ -86,7 +88,7 @@ type channelsScreen struct {
 }
 
 func newChannelsScreen() channelsScreen {
-	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
+	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, tips: map[string]*ui.Tooltip{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
 		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]int64{}, quoted: map[string]int64{}, views: map[string]*threadRows{},
 		diffs: &channelDiffs{read: map[channelFileKey]api.ChannelDiff{}, landed: map[channelFileKey]api.ChannelDiff{}, asked: map[channelFileKey]bool{}}}
 	s.search.SingleLine = true

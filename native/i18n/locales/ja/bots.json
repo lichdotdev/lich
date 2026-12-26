@@ -182,6 +182,7 @@
     "waitingOn": {
       "other": "{count} 個のセッションを待っています"
     },
+    "runningCommand": "コマンドを実行中",
     "sessionsGoOn": {
       "other": "開いたセッション（{count}件）は実行を続けます。"
     },

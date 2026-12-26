@@ -190,9 +190,9 @@ func TestAMessagesMenuHoldsItsDetails(t *testing.T) {
 	}
 }
 
-// A member at work is a balloon with its step, going on its own group when
-// the last message is its own.
-func TestAWorkingMemberGoesOnItsGroup(t *testing.T) {
+// A member at work is a line outside any balloon, its name starting where the
+// balloons' text does, even right under its own message.
+func TestAWorkingMemberIsNamedUnderItsOwnMessage(t *testing.T) {
 	u, r := bubbleFrames(t, bubblePost(1, "atlas", "Atlas", "On it.", bubbleAt(11, 2)))
 	data, err := json.Marshal(api.SessionStatus{ID: "atlas-seat", State: statusBusy, Tool: "Edit", Detail: "banner.svg"})
 	if err != nil {
@@ -205,11 +205,17 @@ func TestAWorkingMemberGoesOnItsGroup(t *testing.T) {
 	if !r.shows("Editing banner.svg") {
 		t.Fatalf("no step drawn:\n%s", r.drawn())
 	}
-	if got := r.count("Atlas"); got != 1 {
-		t.Errorf("Atlas is named %d times, want 1:\n%s", got, r.drawn())
+	if got := r.count("Atlas"); got != 2 {
+		t.Errorf("Atlas is named %d times, want 2, over its message and on its line:\n%s", got, r.drawn())
 	}
-	if said, step := r.boundsOf(t, "On it."), r.boundsOf(t, "Editing banner.svg"); said.Min.X != step.Min.X {
-		t.Errorf("the step starts at %d, the balloons at %d", step.Min.X, said.Min.X)
+	var name image.Rectangle
+	for _, n := range r.nodes() {
+		if n.Desc.Label == "Atlas" && n.Desc.Bounds.Min.Y > name.Min.Y {
+			name = n.Desc.Bounds
+		}
+	}
+	if said := r.boundsOf(t, "On it."); said.Min.X != name.Min.X {
+		t.Errorf("the name starts at %d, the balloons at %d", name.Min.X, said.Min.X)
 	}
 	writeShot(t, r, "channel-talk-live.png")
 }

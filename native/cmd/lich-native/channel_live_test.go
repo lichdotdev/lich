@@ -2,8 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
+
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -119,6 +124,135 @@ func TestChannelBotsWorkingLive(t *testing.T) {
 		}
 	}
 	writeShot(t, r, "channel-bots-live.png")
+}
+
+// A member's own line names a terminal command and keeps it apart for the
+// tooltip, under every provider's name for it; any other step reads as it did.
+func TestMemberStepOnlyNamesACommand(t *testing.T) {
+	command := "cd /wt/assets &&\n\tnpx svgo banner.svg --multipass --pretty --output dist/newsletter-600x200.svg"
+	spelled := "cd /wt/assets &&\n" + hunkTab + "npx svgo banner.svg --multipass --pretty --output dist/newsletter-600x200.svg"
+	for kind, tool := range map[string]string{
+		"claude": "Bash", "codex": "Bash", "antigravity": "run_command", "opencode": "bash",
+		"omp": "bash", "crush": "bash", "cursor": "Shell", "kiro": "execute_bash", "acp": "execute",
+	} {
+		seat := sessionView{Kind: kind, path: "/wt", tool: sessionTool{Name: tool, Detail: command}}
+		if words, got := memberStep(seat, 0); words != "Running a command" || got != spelled {
+			t.Errorf("%s %q = %q with %q, want the command named and kept whole", kind, tool, words, got)
+		}
+		if got := liveStep(seat, 0); !strings.HasPrefix(got, "Running cd /wt/assets") {
+			t.Errorf("%s %q: liveStep = %q, want the command itself, as a worker's line and the rail say it", kind, tool, got)
+		}
+	}
+	edit := sessionView{path: "/wt", tool: sessionTool{Name: "apply_patch", Detail: "/wt/launch.md"}}
+	if words, got := memberStep(edit, 0); words != "Editing launch.md" || got != "" {
+		t.Errorf("an edit = %q with %q, want it unchanged and no tooltip", words, got)
+	}
+}
+
+// liveFrames is a channel whose Atlas is at work on a command right under its
+// own message, with a session it opened on another.
+func liveFrames(t *testing.T, command string) (*window, *frameRig) {
+	t.Helper()
+	now := time.Now()
+	u, r, _ := channelFrames(t,
+		api.ChannelMessage{ID: 1, Kind: api.MessagePost, Text: "Export the banner for the newsletter too.", At: now.Unix()},
+		api.ChannelMessage{ID: 2, Kind: api.MessagePost, Author: "atlas", AuthorLabel: "Atlas", Text: "On it.", At: now.Unix()},
+	)
+	u.model.projects = []backend.Project{{ID: "p", Path: "/wt", Sessions: []backend.Session{
+		{ID: "atlas", Kind: "claude", Label: "Atlas"}, {ID: "atlas-seat", Kind: "claude", Label: "Atlas in #launch"},
+		{ID: "w1", Kind: "claude", Label: "Socials schedule", OriginSessionID: "atlas-seat"},
+	}}}
+	u.model.bots.set("", []api.Bot{{SessionID: "atlas", Role: "Team lead", Look: "king"}})
+	u.model.channels.set("", []api.Channel{{ID: "c1", ProjectID: "p", Name: "launch", Members: []api.ChannelMember{
+		{SessionID: "atlas", Label: "Atlas", Seat: "atlas-seat"},
+	}}})
+	for _, s := range []api.SessionStatus{
+		{ID: "atlas-seat", State: statusBusy, Tool: "Bash", Detail: command},
+		{ID: "w1", State: statusBusy, Tool: "Bash", Detail: "go test ./..."},
+	} {
+		data, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := u.model.applyStatus(t.Context(), backend.Event{Name: api.SessionStatusEvent.Name, Data: data}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		r.frame()
+	}
+	return u, r
+}
+
+// A member on a command says only that it runs one, with the whole command in a
+// tooltip over the words; the session under it still spells its own. Drawn for
+// a look (LICH_SHOT_DIR).
+func TestChannelMemberLine(t *testing.T) {
+	command := "cd /home/ana/projects/launch/assets && npx svgo banner.svg --multipass -o dist/newsletter.svg"
+	_, r := liveFrames(t, command)
+	if !r.shows("Running go test ./...") {
+		t.Errorf("the session under the member no longer says its command:\n%s", r.drawn())
+	}
+	writeShot(t, r, "channel-step.png")
+	if r.shows(command) {
+		t.Fatalf("the command is drawn before the pointer is over the step:\n%s", r.drawn())
+	}
+	r.hover(r.at(t, "Running a command"))
+	r.now = r.now.Add(time.Second)
+	r.frame()
+	r.now = r.now.Add(time.Second)
+	r.frame()
+	if !r.shows(command) {
+		t.Errorf("the tooltip lacks the whole command:\n%s", r.drawn())
+	}
+	writeShot(t, r, "channel-step-tooltip.png")
+}
+
+// A narrow window cuts the step and keeps the name and the time whole. Drawn
+// for a look (LICH_SHOT_DIR).
+func TestChannelMemberLineCutsOnlyTheStep(t *testing.T) {
+	u, r := liveFrames(t, "")
+	data, err := json.Marshal(api.SessionStatus{ID: "atlas-seat", State: statusBusy, Tool: "Edit", Detail: "/wt/site/blog/2026/friday-launch-announcement-final.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := u.model.applyStatus(t.Context(), backend.Event{Name: api.SessionStatusEvent.Name, Data: data}); err != nil {
+		t.Fatal(err)
+	}
+	const step = "Editing site/blog/2026/friday-launch-announcement-final.md"
+	// A label's semantic bounds are the room it was given, not its glyphs:
+	// widths are read between where one starts and the next.
+	line := func() (name, words, since int) {
+		t.Helper()
+		for range 3 {
+			r.frame()
+		}
+		at := r.boundsOf(t, step).Min
+		for _, n := range r.nodes() {
+			b := n.Desc.Bounds.Min
+			switch {
+			case n.Desc.Label == "Atlas" && b.Y == at.Y:
+				name = b.X
+			case n.Desc.Label != "" && b.X > at.X && b.Y == at.Y+2:
+				since = b.X
+			}
+		}
+		return name, at.X, since
+	}
+	wideName, wideWords, wideSince := line()
+	r.size.X = 340
+	name, words, since := line()
+	if words-name != wideWords-wideName {
+		t.Errorf("the name takes %d in a narrow column, want %d, whole", words-name, wideWords-wideName)
+	}
+	gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
+	if since-words >= wideSince-wideWords {
+		t.Errorf("the step takes %d in a narrow column, want it cut under %d", since-words, wideSince-wideWords)
+	}
+	if end := since + labelWidth(gtx, r.theme, "0s"); since == 0 || end > r.size.X {
+		t.Errorf("the time runs from %d to %d, want it whole inside %d:\n%s", since, end, r.size.X, r.drawn())
+	}
+	writeShot(t, r, "channel-step-narrow.png")
 }
 
 // A woken member's turn ends in a worked line under its face, still; a member

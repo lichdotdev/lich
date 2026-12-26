@@ -2757,13 +2757,18 @@ a chevron opens the seat it names. Under
 the messages each member whose seat waits on a permission or a question has a raised row, 36 tall at `RadiusLG`, on
 the balloons' column, 12 under what is over it: `clock` and "*name* is waiting for you" in `ToneWait`, what it asks in medium when
 its agent says, a chevron, the whole row opening the seat. A member whose seat is in a turn that has done more than read (`reads`) has a live block at the thread's end, one per member,
-the earliest woken first (`channel_live.go`): a balloon with its step, its look playing its seat's state beside it,
-going on the member's group when the last message is its own. The step is in the chat's running-call words, shimmering,
-at the messages' `TextSM`, its time alone at `TextXS` on the same baseline,
-with the turn's time muted ("Waiting on *n* sessions" while it runs none or one of lich's tools and its children
-work). Under it a 28dp `NavRow` per session the seat opened that still works or waits, its mark on the balloon's text and its
-fill reaching 8 past it: the name in
-`TextXS` medium, its step muted and truncated, `arrow-up-right` at the end, the row opening the session. Who it
+the earliest woken first (`channel_live.go`). A balloon holds only what a member said, so what it is doing stands
+outside any: its look at 36 playing its seat's state, and on the middle of the look's height, from where the balloons'
+text starts, its name in `Soft` medium, the step, `Space(2)` after it, and the turn's time, `Space(2)` after that. Name
+and step are at the messages' `TextSM` on one baseline with the time, muted at `TextXS`; the step alone shimmers. The
+name always shows, under a message of the same member too: there the message hands its face to the line, `Space(1)`
+under it. A group's `Space(4)` is over the first line otherwise and `Space(2)` between two lines. A narrow column cuts
+the step alone, with "…", and keeps the name and the time whole. The step is in the chat's running-call words, but a
+terminal command (`kindOf`) reads "Running a command", the whole command in a tooltip over it; the line of a session
+under the member and the rail still spell it. It reads "Waiting on *n* sessions" while the seat runs none or one of
+lich's tools and its children work. Under the line a 28dp `NavRow` per session the seat opened that still works or
+waits, its mark on the balloon's text and its fill reaching 8 past it: the name in `TextXS` medium, its step muted and
+truncated, `arrow-up-right` at the end, the row opening the session. Who it
 handed to is no row: a handoff is the member's own message in the thread. The block goes when the turn ends. A turn that only reads shows on the member's face on the rail alone, so a member that reads and stays
 quiet never flickers in. A seat, a member's own conversation in one channel, is no row of the sidebar: it opens
 from those chevrons, a member's card and the Bot tab, titled "*name* in *channel*" in the band, the bot's tab
