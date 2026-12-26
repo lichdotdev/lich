@@ -66,8 +66,10 @@ require (
 // arrived as a release and a press for each repeat), and a path that comes back
 // on screen kept in that cache (it was rebuilt every frame from then on), a
 // peak frame's vertices given back, and no Vulkan bind of what is already bound
-// (a descriptor set was written for every draw). Every patch of ours lands on that branch.
-replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261226160834-fc3b5383cb49
+// (a descriptor set was written for every draw), and Vulkan presents and image
+// transitions that wait for what they need, with the surface refreshed for
+// every new frame size (a resize could lose the device on NVIDIA). Every patch of ours lands on that branch.
+replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261226182026-b403d4978894
 
 replace github.com/lichdotdev/lich => ../
 
