@@ -223,7 +223,19 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		sv := u.model.authorView(m.Author)
 		mark := func(gtx C) D { return workedFace(gtx, th, sv) }
 		text := i18n.T("bots.channels.worked", i18n.Args{"name": m.AuthorLabel, "duration": formatAge(time.Duration(m.Seconds) * time.Second)})
-		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
+		line := func(gtx C) D {
+			return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
+		}
+		if len(m.Changes) == 0 {
+			return line(gtx)
+		}
+		// a turn that ended with no message: its files hang under its line
+		return layout.Inset{Bottom: bubbleRunGap}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(line),
+				layout.Rigid(func(gtx C) D { return u.channelChanges(gtx, th, c, p, &m) }),
+			)
+		})
 	case api.MessageJoined:
 		return u.memberEvent(gtx, th, m, i18n.T("bots.channels.joined", i18n.Args{"name": m.AuthorLabel}))
 	case api.MessageLeft:
