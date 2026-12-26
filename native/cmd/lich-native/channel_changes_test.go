@@ -61,8 +61,8 @@ func TestAChangedFileOpensUnderTheBotThatChangedIt(t *testing.T) {
 		{SessionID: "atlas", Label: "Atlas"}, {SessionID: "forge", Label: "Forge", Seat: "forge-seat"},
 	}}})
 	r.settle(t)
-	// opening a session reads its checkout through the model's client
-	u.model.client = u.client
+	// opening a session reads its checkout, and its forge, through the model
+	u.model.client, u.model.forges = u.client, newForgeStore(u.client, r.invalidate)
 	u.dock = &dock{code: &codeTab{toggled: map[string]bool{}}}
 	u.terms.linkKeyHeld = true
 	r.clickLabel(t, "app.go")
