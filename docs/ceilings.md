@@ -1839,10 +1839,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `internal/chat` `TurnEdits`). Only a seat drawn as a chat has them: Crush has no chat, and a seat in its terminal shows
   none. A file a shell command changed (`ChatToolCall.Files`) is left out, unlike in the chat's own card, since another
   session in the same checkout may have written it; so is the bot's own home, and whatever the sessions the seat opened
-  changed. They are kept when the turn ends, on its `worked` line: a turn that left no message, a lich that quit
-  mid-turn and a turn that ran before the upgrade show nothing (a stopped one that posted nothing keeps them on a
-  `worked` line that stands alone and draws none), and one the person starts in the seat's chat is no
-  channel turn. A file keeps 64 KiB of diff and a turn 512 KiB, past which the open row says only the start was kept;
+  changed. They are kept when the turn ends, on its `worked` line, which stands alone and draws them itself when the
+  turn left no message: a turn that ended quiet writes no line, so its files are not shown; a turn that ran before the
+  upgrade shows none (one stopped since #1507 does), a lich that quit mid-turn may show none, and one the person
+  starts in the seat's chat is no channel turn. A file keeps 64 KiB of diff and a turn 512 KiB, past which the open row says only the start was kept;
   paths and counts are always whole. A file is its path as written, so an edit through a symlink lists it twice.
 - **The channel's rail and Work panel show only what a session reports** (`native/cmd/lich-native/channel_work.go`).
   Work lists the open sessions whose `OriginSessionID` is a member's seat in this channel: one closed leaves it,
@@ -3327,6 +3327,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   every frame, or on news from outside (a page's prompt), that skips the question types under the next dialog.
   A dialog also cannot know what was focused before it: the terminal and the chat's composer take the keys back
   on their own, any other field does not.
+- **A channel's unread line is the window's memory** (`native/cmd/lich-native/channel_news.go`): it is read off the
+  channel's mark and lasts until the person leaves or sends there, so a restart loses it once
+  the channel was marked read. A channel never opened has no mark, and reads back page by page to its first
+  message; Latest gives that up. A window that never hears a focus event marks nothing read.
 - **The keyboard's ring is drawn over everything that is not deferred after it** (`native/ui/focus.go`): deferring is
   what keeps a list or a bar from cutting it, and Tab is not held inside a dialog, so a control behind one that
   takes the focus is ringed over the dialog. Only a `Clickable`, a `Toggle` and an `Enum` option are ringed: a

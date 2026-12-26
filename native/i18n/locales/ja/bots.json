@@ -173,6 +173,10 @@
     "workedShort": "{duration}作業",
     "handedTo": "{name} に引き継ぎ",
     "dayTime": "{day} {time}",
+    "newSince": "前回見たあとの新着",
+    "newCount": {
+      "other": "新着{count}件"
+    },
     "joined": "{name} が参加しました",
     "left": "{name} が抜けました",
     "waitingOn": {

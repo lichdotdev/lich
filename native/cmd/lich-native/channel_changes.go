@@ -20,8 +20,8 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// The files a member's turn changed hang under its last message, on the
-// balloons' column: the chat's card, shut until asked, for in a conversation
+// The files a member's turn changed hang under its last message, or under its
+// worked line when it sent none, on the balloons' column: the chat's card, shut until asked, for in a conversation
 // of several bots the words lead. The thread carries paths and counts; a
 // file's diff is read when its row first opens.
 

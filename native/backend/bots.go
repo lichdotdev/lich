@@ -179,8 +179,8 @@ func (c *Client) PostChannel(ctx context.Context, id, text string, files []Attac
 	return err
 }
 
-// MarkChannelRead marks a channel read for the person.
-func (c *Client) MarkChannelRead(ctx context.Context, id string) error {
-	_, err := callMethod(ctx, c, api.ChannelsMarkRead, api.ChannelIDOptions{ID: id})
+// MarkChannelRead marks a channel read for the person up to message upTo.
+func (c *Client) MarkChannelRead(ctx context.Context, id string, upTo int64) error {
+	_, err := callMethod(ctx, c, api.ChannelsMarkRead, api.MarkChannelReadOptions{ID: id, UpTo: upTo})
 	return err
 }

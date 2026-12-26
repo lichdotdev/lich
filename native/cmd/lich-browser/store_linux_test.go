@@ -317,6 +317,24 @@ func TestABlankAnswersOnceTheStoreIsDoneWriting(t *testing.T) {
 	staysDeleted(t, store)
 }
 
+// The clear changes the cookies, and lich-browser saves the ones left: a blank
+// answered with that save under way had session-cookies written back into the
+// store the backend was deleting.
+func TestABlankAnswersOnceTheStoreIsLetGoOf(t *testing.T) {
+	site, store := loginSite(t), filepath.Join(t.TempDir(), "project")
+	c := start(t)
+	c.openOn("a", site+"/login", store)
+	lock, err := os.Open(filepath.Join(store, "lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	c.blank(store, "a")
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Errorf("the blank answered with the store still in use: %v", err)
+	}
+}
+
 // WebKit's clear answers with HTTP cache records still waiting to be written:
 // with the network process behind, one landed after the backend had deleted
 // the store and checked it.

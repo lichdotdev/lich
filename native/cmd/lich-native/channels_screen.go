@@ -65,9 +65,11 @@ type channelsScreen struct {
 	pickRows   widget.List
 	picks      map[string]*ui.Bool
 	newChannel channelDialog
-	// loaded is the channels whose thread was read, marked the unread count a
-	// channel was last marked read at.
-	loaded, marked map[string]string
+	// loaded is the channels whose thread was read.
+	loaded map[string]string
+	// marked is the last message a channel was marked read up to.
+	marked map[string]int64
+	news   channelNews
 	// quoted is, by channel, the message a clicked quote is taking the thread to.
 	quoted map[string]int64
 	// diffs are the diffs read for the files opened under worked turns.
@@ -85,7 +87,7 @@ type channelsScreen struct {
 
 func newChannelsScreen() channelsScreen {
 	s := channelsScreen{opens: map[string]*ui.Clickable{}, members: map[string]*ui.Clickable{}, reorderMu: new(sync.Mutex), reordered: map[string][]string{}, picks: map[string]*ui.Bool{},
-		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]string{}, quoted: map[string]int64{}, views: map[string]*threadRows{},
+		panes: map[string]*chatPane{}, links: map[string]*chatPane{}, loaded: map[string]string{}, marked: map[string]int64{}, quoted: map[string]int64{}, views: map[string]*threadRows{},
 		diffs: &channelDiffs{read: map[channelFileKey]api.ChannelDiff{}, landed: map[channelFileKey]api.ChannelDiff{}, asked: map[channelFileKey]bool{}}}
 	s.search.SingleLine = true
 	s.rail.faces.Axis, s.rail.body.Axis = layout.Vertical, layout.Vertical
@@ -124,7 +126,7 @@ func (u *window) channelOnStage(v stageView) bool {
 }
 
 // channelsIsland is the channel on the stage: its head, its thread and the
-// composer. Opening it reads the thread once and marks it read.
+// composer. Opening it reads the thread once; what it shows is marked read.
 func (u *window) channelsIsland(gtx C) error {
 	c, ok := u.model.channels.byID(u.model.channelShown())
 	if !ok {
@@ -133,7 +135,6 @@ func (u *window) channelsIsland(gtx C) error {
 	}
 	th := u.theme.On(u.theme.Sidebar)
 	s := &u.channels
-	client := u.client.For(c.ID)
 	if s.shown != c.ID {
 		u.model.channels.leave(s.shown)
 		u.model.channels.retry(c.ID)
@@ -141,17 +142,19 @@ func (u *window) channelsIsland(gtx C) error {
 		s.shown = c.ID
 	}
 	u.readThread(c.ID)
-	if mark := strconv.Itoa(c.Unread); c.Unread > 0 && s.marked[c.ID] != mark {
-		s.marked[c.ID] = mark
-		go func() { u.logErr("mark a channel read", client.MarkChannelRead(u.ctx, c.ID)) }()
-	}
 	u.drop.add(c.ID, image.Rectangle{Min: u.islandAt, Max: u.islandAt.Add(gtx.Constraints.Max)})
 	p := s.pane(c.ID)
 	msgs, _ := u.model.channels.thread(c.ID)
+	s.followNews(c, msgs, u.model.windowFocused())
 	u.channelActs(gtx, p, c, msgs)
 	u.terms.readLinkKey(gtx)
 	p.slashRoom = gtx.Constraints.Max.Y
 	p.mentions = u.channelMentions(c)
+	// what the person is shown: nothing while the thread is read back to its line
+	seeking := u.seekingNews(c.ID, msgs)
+	if !seeking {
+		u.markShown(c, msgs)
+	}
 	// before threadItems: a page landing in this frame keeps its place only in a
 	// list already held
 	s.holdOpening(gtx, p)
@@ -165,6 +168,10 @@ func (u *window) channelsIsland(gtx C) error {
 			return d
 		}),
 		layout.Flexed(1, func(gtx C) D {
+			if seeking {
+				return u.newsSeek(gtx, th, p, u.channelWorking(c))
+			}
+			u.openAtNews(gtx, p, items, msgs)
 			p.runToEnd(gtx, len(items))
 			list := th.ScrollArea(&p.list)
 			list.AnchorStrategy = material.Overlay
@@ -179,6 +186,7 @@ func (u *window) channelsIsland(gtx C) error {
 				return row
 			})
 			u.readBack(c.ID, p.list.Position, msgs)
+			u.newsPill(gtx, th, p, items, msgs)
 			p.jumpToLatest(gtx, th, d.Size.Y, u.channelWorking(c))
 			u.layoutCommentBox(gtx, th, p, p.slashRoom-head, gtx.Dp(list.Width()))
 			return d

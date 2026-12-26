@@ -44,11 +44,13 @@ const channelPause = 15 * time.Minute
 // bubbleTurn is message i of a thread as the conversation draws it: joined goes
 // on the group of the row over it, ends has no row joining it, stamp is the
 // time line over it, worked the turn it ends and waits that its face shows a
-// member waiting on the person.
+// member waiting on the person. news puts the unread line in the time line's
+// place.
 type bubbleTurn struct {
 	i                   int
 	stamp               string
 	joined, ends, waits bool
+	news                bool
 	worked              *api.ChannelMessage
 }
 
@@ -132,6 +134,7 @@ func (u *window) threadItems(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 			rows[len(rows)-1].ends = false
 		}
 	}
+	u.markRow(c.ID, msgs, rows)
 	u.lightWaiting(c, msgs, rows, live)
 	ids := make([]int64, 1, len(rows)+1)
 	for n, r := range rows {
@@ -140,7 +143,12 @@ func (u *window) threadItems(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		items = append(items, func(gtx C) D {
 			return layout.Inset{Top: gap}.Layout(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return timeLine(gtx, th, r.stamp) }),
+					layout.Rigid(func(gtx C) D {
+						if r.news {
+							return newsLine(gtx, th, cmp.Or(r.stamp, time.Unix(msgs[r.i].At, 0).In(gtx.Now.Location()).Format(chatClock)))
+						}
+						return timeLine(gtx, th, r.stamp)
+					}),
 					layout.Rigid(func(gtx C) D { return u.channelLine(gtx, th, c, p, msgs[:r.i+1], len(msgs), r) }),
 				)
 			})
@@ -176,6 +184,8 @@ func (u *window) threadItems(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 func bubbleGap(msgs []api.ChannelMessage, rows []bubbleTurn, n int) unit.Dp {
 	r := rows[n]
 	switch {
+	case r.news:
+		return newsGap
 	case n == 0 && r.stamp != "", r.joined:
 		return bubbleRunGap
 	case n == 0 || r.stamp != "":
@@ -213,7 +223,19 @@ func (u *window) channelLine(gtx C, th *ui.Theme, c api.Channel, p *chatPane, ms
 		sv := u.model.authorView(m.Author)
 		mark := func(gtx C) D { return workedFace(gtx, th, sv) }
 		text := i18n.T("bots.channels.worked", i18n.Args{"name": m.AuthorLabel, "duration": formatAge(time.Duration(m.Seconds) * time.Second)})
-		return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
+		line := func(gtx C) D {
+			return u.threadEvent(gtx, th, strconv.FormatInt(m.ID, 10), seatOf(c, m.Author), mark, th.MutedForeground, text, "")
+		}
+		if len(m.Changes) == 0 {
+			return line(gtx)
+		}
+		// a turn that ended with no message: its files hang under its line
+		return layout.Inset{Bottom: bubbleRunGap}.Layout(gtx, func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(line),
+				layout.Rigid(func(gtx C) D { return u.channelChanges(gtx, th, c, p, &m) }),
+			)
+		})
 	case api.MessageJoined:
 		return u.memberEvent(gtx, th, m, i18n.T("bots.channels.joined", i18n.Args{"name": m.AuthorLabel}))
 	case api.MessageLeft:

@@ -19,6 +19,7 @@ func (s *Service) Channels() ([]api.Channel, error) {
 	rows, err := s.db.Query(
 		`SELECT c.id, c.project_id, c.name, c.topic,
 		        (SELECT COUNT(*) FROM channel_messages m WHERE m.channel_id = c.id AND m.id > c.person_read AND m.author != '' AND m.kind NOT IN ('worked', 'joined', 'left')),
+		        c.person_read,
 		        COALESCE((SELECT MAX(at) FROM channel_messages m WHERE m.channel_id = c.id), c.created_at),
 		        COALESCE(last.text, ''), COALESCE(last.files, ''),
 		        CASE WHEN COALESCE(last.author, '') = '' THEN '' ELSE last.author_label END
@@ -34,7 +35,7 @@ func (s *Service) Channels() ([]api.Channel, error) {
 		var c api.Channel
 		var text, files string
 		var author sql.NullString
-		if err := rows.Scan(&c.ID, &c.ProjectID, &c.Name, &c.Topic, &c.Unread, &c.LastAt, &text, &files, &author); err != nil {
+		if err := rows.Scan(&c.ID, &c.ProjectID, &c.Name, &c.Topic, &c.Unread, &c.PersonRead, &c.LastAt, &text, &files, &author); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan channel: %w", err)
 		}
@@ -549,10 +550,10 @@ func (s *Service) MarkRead(channelID, sessionID string, upTo int64) error {
 	return nil
 }
 
-// MarkPersonRead marks a whole channel read for the person.
-func (s *Service) MarkPersonRead(channelID string) error {
-	_, err := s.db.Exec(`UPDATE channels SET person_read = COALESCE((SELECT MAX(id) FROM channel_messages WHERE channel_id = ?), 0)
-		WHERE id = ?`, channelID, channelID)
+// MarkPersonRead marks a channel read for the person up to message upTo,
+// never back.
+func (s *Service) MarkPersonRead(channelID string, upTo int64) error {
+	_, err := s.db.Exec(`UPDATE channels SET person_read = MAX(person_read, ?) WHERE id = ?`, upTo, channelID)
 	if err != nil {
 		return fmt.Errorf("mark channel read: %w", err)
 	}

@@ -89,7 +89,7 @@ type Store interface {
 	Unread(channelID, sessionID string, limit int) ([]api.ChannelMessage, error)
 	CountUnread(channelID, sessionID string) (int, error)
 	MarkRead(channelID, sessionID string, upTo int64) error
-	MarkPersonRead(channelID string) error
+	MarkPersonRead(channelID string, upTo int64) error
 	SetSeat(channelID, member, seat string) error
 	SeatOf(seat string) (channelID, member string, ok bool, err error)
 	Seats(member string) ([]string, error)

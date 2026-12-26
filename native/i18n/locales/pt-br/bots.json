@@ -177,6 +177,11 @@
     "workedShort": "trabalhou {duration}",
     "handedTo": "Passada para {name}",
     "dayTime": "{day}, {time}",
+    "newSince": "Novas desde sua última visita",
+    "newCount": {
+      "one": "{count} nova",
+      "other": "{count} novas"
+    },
     "joined": "{name} entrou",
     "left": "{name} saiu",
     "waitingOn": {
