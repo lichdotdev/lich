@@ -1361,6 +1361,16 @@ never makes the Latest pill show.
     bubble its text makes, never what widens it.
   - **In the channel list** a last message that opens with a quote shows what it says of it, or the quote without
     its ">" when it says nothing.
+- **New since your last visit** (`channel_news.go`): a `Strong` hairline across the column, broken by the words in
+  `TextXS` medium `Foreground` and the time of the first unread message in `Dim`, `Space(1.5)` apart and
+  `Space(3)` from the line on each side, `Space(5)` over it and `Space(4)` under. It takes the pause's time line when
+  both fall there, with its day. A channel opens with the row over the line in sight, or at its end when what is new
+  fits. The line stays while the channel is on screen and what arrives does not move it: only what comes while the
+  window is behind another one, once the person has seen the earlier new ones, takes it to the first of those (not
+  seen yet, it stays and the count adds up). Leaving or sending takes it. Notes
+  alone never make it. Far back, the thread is a skeleton of balloons (`Accent`) standing over Latest, which gives
+  the read up. What came while the window was behind another one, with the line above what is on screen, is
+  counted in a pill like Latest's (`pillBox`), `Space(3)` from the list's top, with `arrow-up`.
 - **The tray** (`chat_activity.go`) is what runs or waits for this chat, over the box in the box's column: one
   raised fill, `RadiusXL` with a `Border` hairline, its rows `ui.RowHeight` (28) and `Space(1)` from its edge,
   `Space(2)` from the box; no tray while nothing is in it. One order: the usage limit, the tasks, the native

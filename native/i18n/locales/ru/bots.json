@@ -185,6 +185,13 @@
     "workedShort": "работал {duration}",
     "handedTo": "Передано: {name}",
     "dayTime": "{day}, {time}",
+    "newSince": "Новое с прошлого визита",
+    "newCount": {
+      "one": "{count} новое",
+      "few": "{count} новых",
+      "many": "{count} новых",
+      "other": "{count} новых"
+    },
     "joined": "{name} теперь в канале",
     "left": "{name} больше не в канале",
     "waitingOn": {

@@ -177,6 +177,11 @@
     "workedShort": "worked {duration}",
     "handedTo": "Handed to {name}",
     "dayTime": "{day}, {time}",
+    "newSince": "New since your last visit",
+    "newCount": {
+      "one": "{count} new",
+      "other": "{count} new"
+    },
     "joined": "{name} joined",
     "left": "{name} left",
     "waitingOn": {
