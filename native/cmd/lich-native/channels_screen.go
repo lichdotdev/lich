@@ -142,10 +142,10 @@ func (u *window) channelsIsland(gtx C) error {
 		s.shown = c.ID
 	}
 	u.readThread(c.ID)
-	s.followNews(c, u.model.windowFocused())
 	u.drop.add(c.ID, image.Rectangle{Min: u.islandAt, Max: u.islandAt.Add(gtx.Constraints.Max)})
 	p := s.pane(c.ID)
 	msgs, _ := u.model.channels.thread(c.ID)
+	s.followNews(c, msgs, u.model.windowFocused())
 	u.channelActs(gtx, p, c, msgs)
 	u.terms.readLinkKey(gtx)
 	p.slashRoom = gtx.Constraints.Max.Y

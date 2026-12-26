@@ -39,10 +39,10 @@ type channelNews struct {
 	pill ui.Clickable
 }
 
-// followNews takes channel c's frame: a channel coming on screen keeps where
-// the person had read, and one that hears something while the window is behind
-// another does too.
-func (s *channelsScreen) followNews(c api.Channel, focused bool) {
+// followNews takes channel c's frame, msgs its thread. A channel coming on
+// screen keeps where the person had read; what comes while the window is behind
+// another one takes the line there once the earlier new ones were seen.
+func (s *channelsScreen) followNews(c api.Channel, msgs []api.ChannelMessage, focused bool) {
 	n := &s.news
 	if n.id != c.ID {
 		*n = channelNews{id: c.ID, after: c.PersonRead, line: c.Unread > 0, opening: c.Unread > 0}
@@ -50,9 +50,14 @@ func (s *channelsScreen) followNews(c api.Channel, focused bool) {
 	if focused || c.Unread == 0 {
 		return
 	}
-	if !n.line {
-		// a mark sent may not be in c yet
-		n.line, n.after = true, max(c.PersonRead, s.marked[c.ID])
+	// a mark sent may not be in c yet
+	read := max(c.PersonRead, s.marked[c.ID])
+	if !slices.ContainsFunc(msgs, func(m api.ChannelMessage) bool { return isNews(m, read) }) {
+		return
+	}
+	// away is still set while the line was not reached
+	if !n.line || !n.away && read > n.after {
+		n.line, n.after = true, read
 	}
 	n.away = true
 }
