@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -31,6 +32,9 @@ const gitTool = "git"
 type command struct {
 	provider, dir string
 	env, args     []string
+	// stderr receives the error output of a command that answers there, nil
+	// to leave it to the error alone.
+	stderr io.Writer
 }
 
 // runCLI runs c with the provider's binary as the person set it, else its
@@ -49,6 +53,7 @@ func (s *Service) runCLI(c command) ([]byte, error) {
 	winexec.Hide(cmd)
 	cmd.Dir, cmd.WaitDelay = c.dir, cliWaitDelay
 	cmd.Env = append(os.Environ(), c.env...)
+	cmd.Stderr = c.stderr
 	out, err := cmd.Output()
 	if err != nil {
 		detail := ""
