@@ -517,7 +517,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	updates := appupdate.New(version, coord.Install, hub.Emit, db.BetaUpdates)
 	db.SetSessionGate(updates.RequiredUpdate)
 	// A new session is drawn as a chat where its provider has one.
-	db.SetChatKinds(func(kind string) bool { return slices.Contains(chat.Kinds, kind) })
+	db.SetChatKinds(func(kind, projectID string) bool { return chats.Offers(kind, projectID) == nil })
 	routes.AppUpdate(dispatcher, updates)
 	routes.PatchNotes(dispatcher, patchnotes.New(version, changelog, changelogTranslations))
 	routes.Store(dispatcher, db)

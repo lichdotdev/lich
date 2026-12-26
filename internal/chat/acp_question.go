@@ -6,12 +6,14 @@ import (
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/providers"
 )
 
 // acpElicit is the ACP client method an agent asks the person through, MCP's
 // elicitation in form mode: a JSON schema whose properties are the questions.
-// Antigravity and oh-my-pi send it for their question tools once the client
-// declares the capability (measured on agy 1.5.3 and omp 18.8.9).
+// Antigravity, oh-my-pi and Crush send it for their question tools once the
+// client declares the capability (measured on agy 1.5.3, omp 18.8.9 and Crush
+// 1.2.1).
 const acpElicit = "elicitation/create"
 
 // acpOtherSuffixes name the property that holds an ask's own words beside it:
@@ -19,8 +21,9 @@ const acpElicit = "elicitation/create"
 var acpOtherSuffixes = []string{"__other", "_other"}
 
 type acpChoice struct {
-	Const string `json:"const"`
-	Title string `json:"title"`
+	Const       string `json:"const"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
 }
 
 type acpProperty struct {
@@ -38,14 +41,19 @@ type acpProperty struct {
 }
 
 // acpAsk is one question of an elicitation: the property that answers it,
-// its choices, and the property for the person's own words, "" for none.
+// its choices, and the property for the person's own words, "" for none and
+// key itself for Crush, which hands the agent whatever stands there (1.2.1).
 type acpAsk struct {
 	key, other string
 	choices    []acpChoice
 	multi      bool
+	yesNo      bool
 }
 
 func (p acpProperty) choices() []acpChoice {
+	if p.Type == "boolean" {
+		return enumChoices([]string{api.OfferYes, api.OfferNo})
+	}
 	if p.Type == "array" {
 		return slices.Concat(p.Items.AnyOf, p.Items.OneOf, enumChoices(p.Items.Enum))
 	}
@@ -68,8 +76,10 @@ func (c acpChoice) label() string {
 }
 
 // readElicitation reads a form's schema into a question, its properties
-// sorted by name, which is the order both agents number them in.
-func readElicitation(props map[string]acpProperty) (api.ChatQuestion, []acpAsk) {
+// sorted by name, which is the order Antigravity and oh-my-pi number them in,
+// or in required's where that names them all: Crush names each by a random id
+// and keeps the order there alone.
+func readElicitation(props map[string]acpProperty, required []string) (api.ChatQuestion, []acpAsk) {
 	keys := slices.Sorted(func(yield func(string) bool) {
 		for k := range props {
 			if otherOf(props, k) == "" && !yield(k) {
@@ -77,19 +87,22 @@ func readElicitation(props map[string]acpProperty) (api.ChatQuestion, []acpAsk) 
 			}
 		}
 	})
+	if !slices.ContainsFunc(keys, func(k string) bool { return !slices.Contains(required, k) }) {
+		slices.SortFunc(keys, func(a, b string) int { return slices.Index(required, a) - slices.Index(required, b) })
+	}
 	q := api.ChatQuestion{Questions: []api.ChatAsk{}}
 	asks := make([]acpAsk, 0, len(keys))
 	for _, k := range keys {
 		p := props[k]
-		a := acpAsk{key: k, choices: p.choices(), multi: p.Type == "array"}
+		a := acpAsk{key: k, choices: p.choices(), multi: p.Type == "array", yesNo: p.Type == "boolean"}
 		for _, s := range acpOtherSuffixes {
 			if _, ok := props[k+s]; ok {
 				a.other = k + s
 			}
 		}
-		ask := api.ChatAsk{Header: p.Description, Text: p.Title, Multi: a.multi}
+		ask := api.ChatAsk{Header: p.Description, Text: p.Title, Multi: a.multi, YesNo: a.yesNo}
 		for _, c := range a.choices {
-			ask.Options = append(ask.Options, api.ChatOffer{Label: c.label()})
+			ask.Options = append(ask.Options, api.ChatOffer{Label: c.label(), Description: c.Description})
 		}
 		q.Questions = append(q.Questions, ask)
 		asks = append(asks, a)
@@ -110,8 +123,9 @@ func otherOf(props map[string]acpProperty, k string) string {
 	return ""
 }
 
-// elicitContent is the form's answer: each ask's choices by their const, and
-// its own words in its other property, or in itself when it has no choices.
+// elicitContent is the form's answer: each ask's choices by their const, a yes
+// or no as a boolean, and its own words in its other property, or in itself
+// when it has no choices.
 func elicitContent(asks []acpAsk, r api.ChatQReplied) map[string]any {
 	content := map[string]any{}
 	for i, a := range asks {
@@ -125,12 +139,18 @@ func elicitContent(asks []acpAsk, r api.ChatQReplied) map[string]any {
 		switch {
 		case len(a.choices) == 0:
 			content[a.key] = ans.Other
+		case a.yesNo && len(picked) > 0:
+			content[a.key] = picked[0] == api.OfferYes
 		case a.multi && len(picked) > 0:
 			content[a.key] = picked
 		case len(picked) > 0:
 			content[a.key] = picked[0]
 		}
-		if a.other != "" && ans.Other != "" {
+		switch {
+		case a.other == "" || ans.Other == "":
+		case a.other == a.key && a.multi:
+			content[a.key] = append(picked, ans.Other)
+		default:
 			content[a.other] = ans.Other
 		}
 	}
@@ -144,13 +164,22 @@ func (d *acpDriver) elicit(m acpMessage) {
 		Mode   string `json:"mode"`
 		Schema struct {
 			Properties map[string]acpProperty `json:"properties"`
+			Required   []string               `json:"required"`
 		} `json:"requestedSchema"`
 	}
 	d.decode(acpElicit, m.Params, &req)
 	respond := func(result acpElicitResult) error {
 		return d.c.out.send(acpResponse{JSONRPC: jsonRPCVersion, ID: m.ID, Result: result})
 	}
-	q, asks := readElicitation(req.Schema.Properties)
+	q, asks := readElicitation(req.Schema.Properties, req.Schema.Required)
+	if d.c.kind == providers.Crush {
+		for i, a := range asks {
+			asks[i].other = a.key
+			// Its description is the question's context, not a short label.
+			ask := &q.Questions[i]
+			ask.Header, ask.Text = "", strings.TrimSpace(ask.Header+"\n\n"+ask.Text)
+		}
+	}
 	if req.Mode != "form" || len(asks) == 0 {
 		if err := respond(acpElicitResult{Action: "decline"}); err != nil {
 			slog.Debug("chat: decline an elicitation", "session", d.c.id, "err", err)

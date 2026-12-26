@@ -13,9 +13,15 @@ import (
 // TestACPResumeReplaysTheConversation: session/load reproduces the history
 // into the chat without reaching the window, and the turns after it stream.
 func TestACPResumeReplaysTheConversation(t *testing.T) {
-	r := newRig(t, providers.OMP)
+	for _, kind := range []string{providers.OMP, providers.Crush} {
+		t.Run(kind, func(t *testing.T) { acpResumeReplaysTheConversation(t, kind) })
+	}
+}
+
+func acpResumeReplaysTheConversation(t *testing.T, kind string) {
+	r := newRig(t, kind)
 	_ = r.db.SetProviderSession("s1", "omp-conv")
-	r.writeOMPSession("omp-conv")
+	r.fileConversation(kind, "omp-conv")
 	if err := r.setView(api.ViewChat); err != nil {
 		t.Fatalf("SetView: %v", err)
 	}
@@ -62,7 +68,13 @@ func TestACPResumeReplaysTheConversation(t *testing.T) {
 // JSON-RPC error into a notice and refuses the client methods lich does not
 // serve.
 func TestACPToolsPermissionsAndErrors(t *testing.T) {
-	r := newRig(t, providers.OMP)
+	for _, kind := range []string{providers.OMP, providers.Crush} {
+		t.Run(kind, func(t *testing.T) { acpToolsPermissionsAndErrors(t, kind) })
+	}
+}
+
+func acpToolsPermissionsAndErrors(t *testing.T, kind string) {
+	r := newRig(t, kind)
 	_ = r.db.SetSessionModel("s1", "cheap-model")
 	if err := r.setView(api.ViewChat); err != nil {
 		t.Fatalf("SetView: %v", err)
@@ -174,6 +186,25 @@ func TestACPConversationsThatDidNotComeBack(t *testing.T) {
 			if want := map[bool]string{true: "omp-empty", false: "ses-new"}[tc.conv == "omp-empty"]; conv != want {
 				t.Errorf("bound conversation = %q, want %q", conv, want)
 			}
+		})
+	}
+}
+
+// TestAPermissionNamingItsCallByIDSaysWhatItAsks: an agent may ask about a
+// call by its id alone, and the person still reads what they allow.
+func TestAPermissionNamingItsCallByIDSaysWhatItAsks(t *testing.T) {
+	for _, kind := range []string{providers.OpenCode, providers.OMP, providers.Antigravity, providers.Kiro, providers.Cursor, providers.Crush} {
+		t.Run(kind, func(t *testing.T) {
+			r := newChat(t, kind)
+			r.prompt("perm-by-id")
+			perm := r.waitPermission()
+			if got := perm.Permission.Tool; got.Name != "execute" || got.Title != "rm -r build" {
+				t.Errorf("permission asks about %+v, want the call it names", got)
+			}
+			if _, err := r.svc.Answer(t.Context(), api.ChatAnswerOptions{ID: "s1", ItemID: perm.ID, OptionID: "once"}); err != nil {
+				t.Fatalf("Answer: %v", err)
+			}
+			r.turnEnd(0)
 		})
 	}
 }

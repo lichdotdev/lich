@@ -71,6 +71,22 @@ func TestClickingASingleChoiceAnswersAtOnce(t *testing.T) {
 	wantReply(t, f, `"itemId":"q1"`, `"answers":[{"picked":["Pear"]}]`)
 }
 
+// A yes or no is asked and read back in the window's language, and answered
+// with the labels the agent's side knows.
+func TestAYesOrNoIsWordedByTheWindow(t *testing.T) {
+	ask := api.ChatAsk{Text: "Proceed?", YesNo: true, Options: []api.ChatOffer{{Label: api.OfferYes}, {Label: api.OfferNo}}}
+	i18n.SetCurrent(i18n.PtBR)
+	t.Cleanup(func() { i18n.SetCurrent(i18n.EN) })
+	_, r, f := questionFrames(t, nil, ask)
+	r.click(t, r.at(t, "Não"))
+	wantReply(t, f, `"answers":[{"picked":["no"]}]`)
+
+	_, r, _ = questionFrames(t, &api.ChatQReplied{Answers: []api.ChatAskAnswer{{Picked: []string{api.OfferYes}}}}, ask)
+	if !r.shows("Sim") {
+		t.Errorf("the answer is not in the window's language:\n%s", r.drawn())
+	}
+}
+
 func TestSingleChoiceKeys(t *testing.T) {
 	for name, tc := range map[string]struct {
 		keys []key.Name

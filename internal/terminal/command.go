@@ -203,6 +203,11 @@ func resolveCommand(kind, bin, shellEnv string) string {
 	return resolveBin(kind, bin)
 }
 
+// Binary is what a session of kind in projectID runs.
+func (s *Service) Binary(kind, projectID string) string {
+	return resolveBin(kind, s.store.ProviderBin(kind, projectID))
+}
+
 // resolveBin returns the configured binary, or the provider's default when it is
 // empty (falling back to defaultBin for an unknown kind).
 func resolveBin(kind, bin string) string {

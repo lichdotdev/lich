@@ -29,12 +29,15 @@ var (
 )
 
 // chatSwitch draws session sv's GUI | TUI selector, on th's ground, for a
-// provider that can be drawn as a chat, and nothing for another. Its click is
+// provider that can be drawn as a chat, and nothing for another. A session on
+// its chat always has the way back: the kinds are read as the window connects,
+// and a Crush updated or downgraded since is in them or out by its old version.
+// Its click is
 // read before it is drawn, so the frame that took it already shows the
 // switch on its way.
 func (u *window) chatSwitch(gtx C, th *ui.Theme, sv sessionView) D {
 	c := &u.model.chat
-	shown, block := chatSwitchState(c.offers(sv.ID, sv.Kind), sv, c.isRunning(sv.ID), c.isSwitching(sv.ID))
+	shown, block := chatSwitchState(c.offers(sv.ID, sv.Kind) || sv.View == api.ViewChat, sv, c.isRunning(sv.ID), c.isSwitching(sv.ID))
 	if !shown {
 		return D{}
 	}

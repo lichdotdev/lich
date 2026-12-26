@@ -182,7 +182,7 @@ func TestClaudeSetSkill(t *testing.T) {
 
 // The ACP providers and Kiro report neither, and take no action.
 func TestACPReportsNoTools(t *testing.T) {
-	for _, kind := range []string{providers.OpenCode, providers.Kiro} {
+	for _, kind := range []string{providers.OpenCode, providers.Kiro, providers.Crush} {
 		t.Run(kind, func(t *testing.T) {
 			r := newChat(t, kind)
 			if got := r.mcp(); got.Reported {

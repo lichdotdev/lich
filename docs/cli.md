@@ -880,9 +880,9 @@ $ lich control auth-fix compact "keep the test plan"
   The slash commands `/model` and `/effort` are refused: in Claude Code's
   terminal they save what they set as your default for every new session.
 - **Every agent with a chat**: Claude Code, Codex, Antigravity, opencode,
-  oh-my-pi, Cursor CLI (not verified) and Kiro CLI. A session on its terminal is
-  refused on every provider, naming the switch to GUI; Crush has no chat and is
-  always refused.
+  oh-my-pi, Crush from 1.2.0, Cursor CLI (not verified) and Kiro CLI. A session
+  on its terminal is refused on every provider, naming the switch to GUI. Crush's
+  chat takes no `compact`.
 - **A session cannot control itself**, except for `model`, `effort` and
   `compact`. An abort would end the turn asking for it, a new conversation would
   drop the one that turn runs in (`lich handoff` passes the work on instead),

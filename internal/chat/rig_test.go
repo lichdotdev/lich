@@ -6,6 +6,7 @@
 package chat
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,6 +88,10 @@ func newRig(t *testing.T, kind string) *rig {
 	key := "provider." + kind + ".bin"
 	if kind == providers.Claude {
 		key = "claude.bin"
+	}
+	if kind == providers.Crush {
+		// The version is asked of the binary outside the session's environment.
+		t.Setenv(fakeEnv, "1")
 	}
 	ctx := t.Context()
 	_, _ = db.SetSetting(ctx, api.SetSettingOptions{Key: key, Value: exe})
@@ -234,6 +239,25 @@ func (r *rig) writeClaudeTranscript(id string, lines ...string) {
 	dir := filepath.Join(r.home, "claude", "projects", "-proj")
 	_ = os.MkdirAll(dir, 0o755)
 	if err := os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// fileConversation files conversation id as kind would, for a resume to find.
+func (r *rig) fileConversation(kind, id string) {
+	r.t.Helper()
+	if kind != providers.Crush {
+		r.writeOMPSession(id)
+		return
+	}
+	dir := filepath.Join(r.home, "proj", ".crush")
+	_ = os.MkdirAll(dir, 0o755)
+	db, err := sql.Open("sqlite", filepath.Join(dir, "crush.db"))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '', cost REAL NOT NULL DEFAULT 0); INSERT INTO sessions (id) VALUES (?)`, id); err != nil {
 		r.t.Fatal(err)
 	}
 }

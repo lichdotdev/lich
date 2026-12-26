@@ -54,6 +54,20 @@ func TestACPChatHandsTheBotsServers(t *testing.T) {
 	}
 }
 
+// Crush reads a bot's servers from its composed config in the chat too, and
+// would run a second copy of each handed over ACP.
+func TestCrushChatHandsNoServersOverACP(t *testing.T) {
+	r := newRig(t, providers.Crush)
+	r.term.SetLibrary(botLibrary{})
+	r.term.SetBot(func(string) (string, []string) { return "", []string{"gockup"} })
+	if err := r.setView(api.ViewChat); err != nil {
+		t.Fatalf("SetView: %v", err)
+	}
+	if log := r.fakeLog(); !strings.Contains(log, `"mcpServers":[]`) {
+		t.Errorf("fake log = %q, want a session/new with no servers", log)
+	}
+}
+
 // A resumed bot chat hands them to session/load too.
 func TestACPChatHandsTheBotsServersOnLoad(t *testing.T) {
 	r := newRig(t, providers.OMP)

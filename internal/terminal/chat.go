@@ -72,8 +72,8 @@ var ErrChatView = errors.New("this session is drawn as a chat; switch it to the 
 
 // chatArgs is the argv of a session's chat. Each ACP server takes far fewer
 // flags than its TUI, so only the ones its own `acp --help` lists are passed
-// (measured on Kiro 2.21.0 and Antigravity 1.5.3; opencode, oh-my-pi and Cursor
-// take none of lich's): an unknown flag kills the spawn before the session
+// (measured on Kiro 2.21.0, Antigravity 1.5.3 and Crush 1.2.1; opencode, oh-my-pi
+// and Cursor take none of lich's): an unknown flag kills the spawn before the session
 // exists. What a flag cannot carry, the protocol sets (chatBirth). l is what a
 // chat restarted for a setting its protocol cannot change carries.
 func chatArgs(a spawnArgs, l ChatLaunch) []string {
@@ -89,7 +89,7 @@ func chatArgs(a spawnArgs, l ChatLaunch) []string {
 		}
 		return kiroEngineArgs(a.kiro3, kiroACPV2Args, slices.Concat([]string{acpSubcmd}, agentArgs(a.kind, a.agent),
 			skipPermissionArgs(a.kind, a.skipPermissions), model, effortArgs(a.kind, a.effort, a.resume)))
-	case providers.Antigravity:
+	case providers.Antigravity, providers.Crush:
 		return slices.Concat([]string{acpSubcmd}, skipPermissionArgs(a.kind, a.skipPermissions))
 	case providers.Codex:
 		// The `-c` overrides are global options and go before the subcommand;
@@ -192,7 +192,9 @@ type ChatProcess struct {
 	Birth  ChatBirth
 	// MCP are the bot's own servers an ACP chat hands its session/new and
 	// session/load, the one route Antigravity, oh-my-pi, Cursor CLI and Kiro
-	// CLI take for one session alone.
+	// CLI take for one session alone. Crush reads them from its composed config
+	// (CRUSH_GLOBAL_CONFIG) in the chat too, and runs both copies when handed
+	// them twice (measured on 1.2.1).
 	MCP []ACPServer
 	// ProfileDir is the profile's config directory the process runs in, ""
 	// for Personal's.
@@ -319,7 +321,9 @@ func (s *Service) spawnChat(opts api.StartOptions, launch ChatLaunch, profileDir
 		return nil, spawnLaunch{}, fmt.Errorf("failed to start the chat of %q: %w", opts.ID, err)
 	}
 	p.Birth, p.cli = s.chatBirth(opts), l.cli
-	p.MCP = acpServers(l.botMCP)
+	if opts.Kind != providers.Crush {
+		p.MCP = acpServers(l.botMCP)
+	}
 	s.chatProcs.Store(opts.ID, p)
 	return p, l, nil
 }

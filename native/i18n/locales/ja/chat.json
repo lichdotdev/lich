@@ -198,7 +198,9 @@
     "recommended": "おすすめ",
     "continue": "次へ",
     "more": "すべて表示",
-    "less": "折りたたむ"
+    "less": "折りたたむ",
+    "yes": "はい",
+    "no": "いいえ"
   },
   "proposal": {
     "header": "プラン",

@@ -19,7 +19,7 @@ var (
 // runsKiro3 tells whether this spawn runs Kiro CLI 3. Before the lock, since it
 // may run the CLI.
 func (s *Service) runsKiro3(opts api.StartOptions) bool {
-	return opts.Kind == providers.Kiro && providers.IsKiro3(resolveBin(opts.Kind, s.store.ProviderBin(opts.Kind, opts.ProjectID)))
+	return opts.Kind == providers.Kiro && providers.IsKiro3(s.Binary(opts.Kind, opts.ProjectID))
 }
 
 // kiroEngineArgs puts pin right after the subcommand that leads a Kiro argv.

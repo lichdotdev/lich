@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/spawn"
 )
 
@@ -102,7 +103,8 @@ var controlTools = []mcpTool{
 			"compact its conversation, start it on a new, empty one, or run one of its slash commands. " +
 			"A prompt, a command or a compaction waits up to 10 seconds for its turn to start; a result " +
 			"saying it waits behind the running turn is not a failure, and it still goes through. A " +
-			"session in its terminal is refused, and so is Crush, which has no chat. Your own session " +
+			"session in its terminal is refused, as a Crush older than " + providers.CrushACPVersion + ", which has no " +
+			"chat, always is. Your own session " +
 			"takes model, effort and compact, never the other actions: a compaction of your own runs " +
 			"once the turn asking for it ends, so ask for it as your last step. The slash commands /model and /effort are refused because Claude Code would " +
 			"save them as the user's default for every new session; use the model and effort actions. " +

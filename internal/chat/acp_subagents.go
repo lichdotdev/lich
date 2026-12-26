@@ -12,10 +12,10 @@ import (
 )
 
 // An ACP agent's native subagent is its subagent tool's call, measured on
-// opencode 1.19.4, oh-my-pi 19.1.1, Kiro 2.21.0 and Cursor 2026.11.19: the
+// opencode 1.19.4, oh-my-pi 19.1.1, Kiro 2.21.0, Cursor 2026.11.19 and Crush 1.2.1: the
 // subagent runs while the call does. Each names the tool in its own field
 // (opencode the first report's title, oh-my-pi name, Kiro _meta.kiro.toolName,
-// Cursor rawInput._toolName), and opencode sends the call's input only on a
+// Cursor rawInput._toolName, Crush a first title of its own words), and opencode sends the call's input only on a
 // later report. oh-my-pi's call completes once the subagent is spawned, runs
 // again and completes once more when it ends. Antigravity's call completes as
 // soon as it spawns, with nothing to say when its subagent ends, so it is left
@@ -25,16 +25,18 @@ var acpSubagentTools = map[string]string{
 	providers.OMP:      "task",
 	providers.Kiro:     "subagent",
 	providers.Cursor:   "task",
+	providers.Crush:    "Run subagent",
 }
 
 // acpSubagentInput is the fields of a subagent call's input each agent fills:
 // opencode description and subagent_type, oh-my-pi tasks[].agent, Kiro task,
-// Cursor _toolName and description.
+// Cursor _toolName and description, Crush prompt alone.
 type acpSubagentInput struct {
 	ToolName     string `json:"_toolName"`
 	Description  string `json:"description"`
 	SubagentType string `json:"subagent_type"`
 	Task         string `json:"task"`
+	Prompt       string `json:"prompt"`
 	Tasks        []struct {
 		Agent string `json:"agent"`
 	} `json:"tasks"`
@@ -79,7 +81,8 @@ func isSubagentTool(tool string, t acpToolCall, in acpSubagentInput) bool {
 // movedSubagent applies a report to a: the words and type its input gives,
 // and its state, a running report opening it again.
 func movedSubagent(a *api.ChatSubagent, status string, in acpSubagentInput, now time.Time) {
-	if desc := cmp.Or(in.Description, in.Task); desc != "" {
+	line, _, _ := strings.Cut(strings.TrimSpace(in.Prompt), "\n")
+	if desc := cmp.Or(in.Description, in.Task, line); desc != "" {
 		a.Description = desc
 	}
 	typ := in.SubagentType

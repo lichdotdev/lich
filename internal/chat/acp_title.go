@@ -17,7 +17,8 @@ import (
 // that runs no tool, so it keeps the default agent's tools off. Antigravity,
 // Cursor CLI and Kiro CLI always leave a conversation with no way to delete it
 // that lich can use, and Cursor's --model rewrites the user's default model
-// (docs/ceilings.md).
+// (docs/ceilings.md). Crush titles its own, which lich reads as the turn ends
+// (terminal.filedTitle).
 func (d *acpDriver) titleArgs(prompt string) []string {
 	switch d.c.kind {
 	case providers.OMP:

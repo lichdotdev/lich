@@ -18,7 +18,7 @@ import (
 
 // chatPrefKinds is chat.Kinds: the providers a session can be drawn as a
 // chat of, the only sessions born on the preferred model and effort.
-var chatPrefKinds = []string{"claude", "opencode", "omp", "antigravity", "kiro", "cursor", "codex"}
+var chatPrefKinds = []string{"claude", "opencode", "omp", "antigravity", "kiro", "cursor", "codex", "crush"}
 
 // chatPrefSearchFrom is how many choices a list holds before it gets a search
 // field: opencode lists every model of every configured provider.

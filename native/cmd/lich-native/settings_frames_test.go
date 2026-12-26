@@ -134,6 +134,37 @@ func TestEachProfileShowsTheModelItsChatsStartOn(t *testing.T) {
 	}
 }
 
+// Crush's New chats rows wait for its first chat: a Crush below 1.2.0 has none
+// to be born on them.
+func TestCrushsChatPreferencesWaitForItsFirstChat(t *testing.T) {
+	s, r, f := settingsFramesOn(t, sectionProviders)
+	setDetected(f, []backend.DetectedProvider{{ID: "crush", Name: "Crush", Installed: true}})
+	f.mu.Lock()
+	f.settings["provider.crush.enabled@"] = "1"
+	f.mu.Unlock()
+	if err := s.providers.book.reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	s.providers.open = "crush"
+	r.settle(t)
+	if !r.shows(i18n.T("settings.providerBinSettings.skipTitle")) {
+		t.Fatalf("Crush's screen is not open: %s", r.drawn())
+	}
+	if r.shows(i18n.T("settings.chatPrefSetting.modelTitle")) {
+		t.Fatalf("a Crush never opened in a chat has a model row: %s", r.drawn())
+	}
+	f.mu.Lock()
+	f.settings["provider.crush.model.choices@"] = `[{"id":"fake/m1","label":"M1"}]`
+	f.mu.Unlock()
+	if err := s.providers.book.reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	r.settle(t)
+	if !r.shows(i18n.T("settings.chatPrefSetting.modelTitle")) {
+		t.Errorf("no model row after its first chat: %s", r.drawn())
+	}
+}
+
 // TestAProfileRowsMenuOpensFromItsDots: the ⋯ a profile row shows under the
 // pointer stays while the pointer is on it, and a click opens the row's menu.
 // The row once lost its hover to the button over it, hid the button, found the

@@ -11,9 +11,9 @@ import (
 
 // ACP's compaction updates (schema v1.34.1, stable), which an agent sends only
 // to a client that advertises session.compaction: compaction_update upserts
-// one by its id, compaction_summary_chunk appends to its summary. No agent
-// lich runs sends them yet (opencode 1.19.4, oh-my-pi 18.8.9, Antigravity
-// 1.5.14, Kiro 2.21.0, Cursor).
+// one by its id, compaction_summary_chunk appends to its summary. Crush 1.2.1
+// sends them; opencode 1.19.4, oh-my-pi 18.8.9, Antigravity 1.5.14, Kiro 2.21.0
+// and Cursor do not yet.
 const (
 	acpCompactInProgress = "in_progress"
 	acpCompactCompleted  = "completed"

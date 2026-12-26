@@ -12,7 +12,7 @@ import (
 // What each provider records decides what its bot is limited in, in a terminal
 // and in a chat, with the cost shown and hidden. Written out, not read back
 // from spendUnit: they are what the usage ledger was measured to hold
-// (docs/ceilings.md). Crush has no chat.
+// (docs/ceilings.md).
 func TestWhatEachProvidersBotIsLimitedIn(t *testing.T) {
 	const tokens, usd, hidden, none = api.SpendTokens, api.SpendUSD, api.SpendOffCostHidden, api.SpendOffNotRecorded
 	type answer struct{ unit, off string }

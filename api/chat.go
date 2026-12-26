@@ -447,13 +447,21 @@ type ChatProposal struct {
 
 // ChatAsk is one question. Header is its short label; an ask with no Options
 // takes free text alone. Multi lets the person pick more than one option.
-// Every ask also takes the person's own words.
+// Every ask also takes the person's own words. YesNo marks one whose options
+// are OfferYes and OfferNo, which the window words in its own language.
 type ChatAsk struct {
 	Header  string      `json:"header,omitempty"`
 	Text    string      `json:"text"`
 	Options []ChatOffer `json:"options,omitempty"`
 	Multi   bool        `json:"multi,omitempty"`
+	YesNo   bool        `json:"yesNo,omitempty"`
 }
+
+// The labels of a ChatAsk that is YesNo.
+const (
+	OfferYes = "yes"
+	OfferNo  = "no"
+)
 
 // ChatOffer is one option of a question; Preview is a block of text shown
 // beside the options while this one is highlighted.

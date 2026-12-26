@@ -4157,6 +4157,7 @@ ChatAsk {
 	text string
 	options,omitempty []ChatOffer
 	multi,omitempty bool
+	yesNo,omitempty bool
 }
 
 ChatProposal {

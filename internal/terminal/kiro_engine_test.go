@@ -122,9 +122,6 @@ func TestOnlyKiroIsPinnedToAnEngine(t *testing.T) {
 			continue
 		}
 		for _, chat := range []bool{false, true} {
-			if chat && p.ID == providers.Crush {
-				continue
-			}
 			t.Run(fmt.Sprintf("%s/chat=%v", p.ID, chat), func(t *testing.T) {
 				home := t.TempDir()
 				t.Setenv("HOME", home)

@@ -19,6 +19,7 @@ func TestATurnRefusedForALoginIsMarked(t *testing.T) {
 		{providers.Claude, "Not logged in", "API Error: 401"},
 		{providers.Codex, "401 Unauthorized", "The model is not supported"},
 		{providers.OMP, "Authentication required", "Model access is disabled"},
+		{providers.Crush, "Authentication required", "Model access is disabled"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			r := newRig(t, tc.kind)
@@ -47,7 +48,7 @@ func TestATurnRefusedForALoginIsMarked(t *testing.T) {
 // failPrompt is what has each fake fail its turn for a reason other than a
 // login.
 func failPrompt(kind string) string {
-	if kind == providers.OMP {
+	if kind == providers.OMP || kind == providers.Crush {
 		return "err"
 	}
 	return "fail"

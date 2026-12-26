@@ -198,7 +198,9 @@
     "recommended": "추천",
     "continue": "계속",
     "more": "모두 보기",
-    "less": "접기"
+    "less": "접기",
+    "yes": "예",
+    "no": "아니요"
   },
   "proposal": {
     "header": "계획",

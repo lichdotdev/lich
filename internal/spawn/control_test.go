@@ -96,7 +96,7 @@ func TestControlRefusesBeforeReachingTheSession(t *testing.T) {
 		name, from, target, action, value, args, want string
 	}{
 		{"a terminal session", "s1", "term-run", "abort", "", "", `"term-run" runs in a terminal`},
-		{"a provider with no chat", "s1", "crush-run", "abort", "", "", `"crush-run" runs Crush, which lich cannot draw as a chat`},
+		{"a Crush in its terminal", "s1", "crush-run", "abort", "", "", `switch it to GUI first, which takes Crush 1.2.0 or newer`},
 		{"the caller itself", "s1", "Session 3", "abort", "", "", "cannot control itself"},
 		{"the caller itself, by its id", "s1", "s1", "abort", "", "", `"Session 3" is this session, and a session cannot control itself`},
 		{"a value on an abort", "s1", "auth-fix", "abort", "now", "", "takes nothing after it"},

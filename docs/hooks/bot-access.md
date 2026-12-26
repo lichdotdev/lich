@@ -161,7 +161,7 @@ The refusal each provider takes is the one the subagent veto uses
 | oh-my-pi 19.1.1 | extension `tool_call` | `bash`: `input.command` | `mcp__<server>_<tool>` |
 | Antigravity 1.6.1 | `PreToolUse` | `run_command`: `toolCall.args.CommandLine` | `call_mcp_tool`: `ToolName`, without the server |
 | Kiro CLI 2.21.0 | `preToolUse`, every tool | `shell` (`execute_bash` with `--no-interactive`): `tool_input.command` | `@<server>/<tool>` |
-| Crush 0.100.0 | `PreToolUse`, every tool | `bash`: `tool_input.command` | `mcp_<server>_<tool>` |
+| Crush 0.100.0 | `PreToolUse`, every tool | `bash`: `tool_input.command` | `mcp_<server>_<tool>`; `mcp__<server>__<tool>` on 1.2.1 |
 | Cursor CLI 2026.11.19 | the Claude Code install's `PreToolUse`, terminal only | `Shell`: `tool_input.command` | `MCP:<tool>` |
 
 Measured on 2026-12-19 against a stub MCP server and a hook that recorded the

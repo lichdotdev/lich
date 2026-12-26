@@ -555,6 +555,10 @@ func (b *providerBlocks) only(global bool, title string, draw func(gtx C, first 
 // chatPrefRows are New chats: the model and the effort a new chat starts on,
 // as rows a project can change.
 func (s *settingsScreen) chatPrefRows(th *ui.Theme, b *providerBlocks, values scopedValues, m providersMachine, p providerInfo) {
+	// A Crush below 1.2.0 has no chat, so its rows wait for its first one.
+	if p.id == "crush" && len(chatPrefChoices(m.globals[providerChoicesKey(p.id, api.OptionModel)])) == 0 {
+		return
+	}
 	headed := false
 	for _, pref := range []struct {
 		category, titleKey string
