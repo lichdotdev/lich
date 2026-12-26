@@ -218,7 +218,9 @@
     "recommended": "Recomendada",
     "continue": "Continuar",
     "more": "Mostrar tudo",
-    "less": "Mostrar menos"
+    "less": "Mostrar menos",
+    "yes": "Sim",
+    "no": "Não"
   },
   "proposal": {
     "header": "Plano",

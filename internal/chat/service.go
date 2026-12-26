@@ -21,10 +21,10 @@ import (
 	"github.com/lichdotdev/lich/internal/terminal"
 )
 
-// Kinds is the providers whose sessions can be drawn as a chat. Crush is out:
-// its server speaks HTTP, not stdio. Cursor's ACP server is in unmeasured,
-// behind a login (docs/ceilings.md).
-var Kinds = []string{providers.Claude, providers.OpenCode, providers.OMP, providers.Antigravity, providers.Kiro, providers.Cursor, providers.Codex}
+// Kinds is the providers whose sessions can be drawn as a chat, Crush only in
+// a version with one (Offers). Cursor's ACP server is in unmeasured, behind a
+// login (docs/ceilings.md).
+var Kinds = []string{providers.Claude, providers.OpenCode, providers.OMP, providers.Antigravity, providers.Kiro, providers.Cursor, providers.Codex, providers.Crush}
 
 // openTimeout bounds a chat's handshake and the conversation it opens, which
 // for a long resumed one is the whole replay.
@@ -62,9 +62,21 @@ func New(term *terminal.Service, db *store.Service, hub *events.Hub, lang func()
 	return s
 }
 
-// Kinds answers api.ChatKinds.
+// Kinds answers api.ChatKinds, by the binaries Global names.
 func (s *Service) Kinds(context.Context, api.None) ([]string, error) {
-	return slices.Clone(Kinds), nil
+	return slices.DeleteFunc(slices.Clone(Kinds), func(kind string) bool { return s.Offers(kind, "") != nil }), nil
+}
+
+// Offers is why a session of kind in projectID cannot be drawn as a chat, nil
+// where it can.
+func (s *Service) Offers(kind, projectID string) error {
+	if !slices.Contains(Kinds, kind) {
+		return fmt.Errorf("a %s session cannot be drawn as a chat", kind)
+	}
+	if kind == providers.Crush && !providers.CrushHasACP(s.term.Binary(kind, projectID)) {
+		return fmt.Errorf("Crush has a chat from %s on: update it, or use this session in its terminal", providers.CrushACPVersion)
+	}
+	return nil
 }
 
 // SetView switches session opts.ID between its terminal and its chat: the side
@@ -111,8 +123,8 @@ func (s *Service) toChat(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if !slices.Contains(Kinds, kind) {
-		return fmt.Errorf("a %s session cannot be drawn as a chat", kind)
+	if err := s.Offers(kind, projectID); err != nil {
+		return err
 	}
 	if s.term.TurnOpen(id) {
 		return errBusy
@@ -204,6 +216,9 @@ func (s *Service) start(ctx context.Context, id, projectID, kind, cwd string, ca
 // lich keeps for it, and records it as running, its conversation not open yet
 // (openOn). It returns the conversation the process resumes.
 func (s *Service) launch(id, projectID, kind, cwd string, carry map[string]string) (*chatSession, string, error) {
+	if err := s.Offers(kind, projectID); err != nil {
+		return nil, "", err
+	}
 	resume, err := s.store.ProviderSession(id)
 	if err != nil {
 		return nil, "", err

@@ -356,6 +356,7 @@ func TestACPUsageUpdateReportsWindowAndCost(t *testing.T) {
 		providers.OMP,
 		providers.Cursor,
 		providers.Kiro,
+		providers.Crush,
 	} {
 		t.Run(kind, func(t *testing.T) {
 			r := newChat(t, kind)

@@ -73,8 +73,8 @@ func TestNoTitleAfterEnvelope(t *testing.T) {
 }
 
 // TestTitleOnOtherProviders: oh-my-pi is named by its own print mode; opencode's
-// session is deleted once its JSON events are read; Kiro CLI is out, and its
-// chat is asked nothing.
+// session is deleted once its JSON events are read; Kiro CLI and Crush are out,
+// and their chats are asked nothing.
 func TestTitleOnOtherProviders(t *testing.T) {
 	for _, tc := range []struct {
 		kind string
@@ -83,6 +83,7 @@ func TestTitleOnOtherProviders(t *testing.T) {
 		{providers.OMP, []string{"Fake title"}},
 		{providers.OpenCode, []string{"Fake title"}},
 		{providers.Kiro, nil},
+		{providers.Crush, nil},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			r := newRig(t, tc.kind)

@@ -51,9 +51,7 @@ func (u *window) chatAsking(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D 
 		return D{}
 	}
 	it := *waiting
-	if it.Question.Proposal != nil {
-		it = proposalShown(it)
-	}
+	it = questionShown(it)
 	q := p.quiz(it.ID, it.Question.Questions)
 	q.proposal = it.Question.Proposal != nil
 	// it grows out of the box's left corner, as the lists over it do
@@ -80,9 +78,7 @@ func chatQuestion(gtx C, th *ui.Theme, it backend.ChatItem) D {
 	if it.Question.Reply == nil {
 		return D{}
 	}
-	if it.Question.Proposal != nil {
-		it = proposalShown(it)
-	}
+	it = questionShown(it)
 	return chatQuestionAnswered(gtx, th, it.Question.Questions, it.Question.Reply)
 }
 

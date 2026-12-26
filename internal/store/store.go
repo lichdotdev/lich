@@ -236,7 +236,7 @@ type Service struct {
 	sessionGate func() error
 	// chatKinds, when set, says which providers can be drawn as a chat. See
 	// SetChatKinds.
-	chatKinds func(kind string) bool
+	chatKinds func(kind, projectID string) bool
 	// sessionGone, when set, is told the files key of every session whose row
 	// is deleted for good. See SetSessionGone.
 	sessionGone func(filesKey string)

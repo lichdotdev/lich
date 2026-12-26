@@ -173,7 +173,7 @@ func (s *Service) addSession(
 	profile := s.bornProfile(kind, projectID)
 	// With the row for the sandbox's reason: the first spawn reads it, a chat's
 	// or a terminal's.
-	view := s.bornView(kind)
+	view := s.bornView(kind, projectID)
 	// A chat is born on the model and effort preferred for its project and
 	// profile; a terminal is left to the provider's own configuration, which the user set there.
 	model, effort := "", ""

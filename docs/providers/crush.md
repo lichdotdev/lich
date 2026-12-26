@@ -21,10 +21,34 @@ nothing before its first turn, so the start gate has only a quiet screen to read
 
 `--effort` is refused: Crush has no such option (0.88.0).
 
+## Chat
+
+From 1.2.0 a session can be drawn as a chat, over `crush acp` (`internal/chat/acp*.go`); an older Crush answers
+`Unknown command "acp"`, so lich asks `--version` first (`providers.CrushHasACP`). Measured on 1.2.1 on Linux, with a
+throwaway home and a local OpenAI-compatible model, never a real account:
+
+| What | How `crush acp` does it |
+| --- | --- |
+| Conversation | the row of `.crush/crush.db` the terminal resumes, one id both ways; `session/load` replays it, a turn cut short included |
+| Model, effort | `configOptions`: `model` as `provider/model`, `reasoning_effort` only for a model with levels |
+| Mode | the older `modes`: `normal`, `yolo` (asks nothing, refuses dangerous commands), `sysadmin` (asks and refuses nothing) |
+| Skip permissions | `--yolo`, which `crush acp` takes as the TUI does |
+| Permission | `session/request_permission` naming the call by id alone |
+| Questions | `elicitation/create` in form mode, fields under random ids, their order in `required` alone, a yes or no as a boolean |
+| Stop | `session/cancel`, in the middle of an answer or over a permission |
+| Images | `promptCapabilities.image`, from the model it starts on; one with no text beside it is refused as an empty prompt |
+| Compaction | `compaction_update` for the ones it runs by itself; no `/compact` in its command list |
+| Usage | `usage_update` with the window, the tokens and the cost in dollars |
+| Config | `crushrc` and `crush.json` as in the terminal, hooks and MCP servers included, and `CRUSH_GLOBAL_CONFIG` and `CRUSH_SKILLS_DIR` |
+| Errors | the code's name in `message`, the reason in `data.error`; -32000 with no model provider configured |
+
+It exits as its stdin closes. A real account, Windows and macOS were not measured. What the chat leaves out is in
+[`../ceilings.md`](../ceilings.md).
+
 ## Hooks
 
 Crush has 13 hook events from 0.99.0 (read off its source; measured on 0.100.0 in the TUI and in `crush run`,
-which fire the same ones). lich registers the state reports, the session id and the tool line on them, and the
+which fire the same ones, as `crush acp` does on 1.2.1). lich registers the state reports, the session id and the tool line on them, and the
 mapping is in [`../hooks/session-state.md`](../hooks/session-state.md). Every payload carries `session_id` and
 `cwd`, and the environment carries `CRUSH_EVENT`, `CRUSH_SESSION_ID`, `CRUSH_CWD`, `CRUSH_PROJECT_DIR`, and on a tool
 event `CRUSH_TOOL_NAME` plus `CRUSH_TOOL_INPUT_COMMAND` or `CRUSH_TOOL_INPUT_FILE_PATH`. Only the tool events and
@@ -77,7 +101,8 @@ silence as meaningful only when lich's block registers `TurnEnd`.
 
 ## MCP
 
-Crush's config block registers lich's MCP server by the absolute path of the binary that installed it.
+Crush's config block registers lich's MCP server by the absolute path of the binary that installed it. The chat reads
+it from there too, so lich hands `session/new` no server: one given both ways starts twice (1.2.1).
 
 ## Account
 

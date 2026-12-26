@@ -336,7 +336,7 @@ func TestSessionModelRoundTrips(t *testing.T) {
 // provider's own configuration. A pick in a chat stays that session's.
 func TestChatSessionBornOnProviderPreference(t *testing.T) {
 	svc := newTestStore(t)
-	svc.SetChatKinds(func(kind string) bool { return kind != providers.Crush })
+	svc.SetChatKinds(func(kind, _ string) bool { return kind != providers.Crush })
 	_, _ = svc.AddProject(t.Context(), api.AddProjectOptions{ID: "p1", Name: "alpha", Path: "/tmp/alpha"})
 	seq := 1
 	add := func(id, kind string) {
@@ -1777,7 +1777,7 @@ func TestChatPreferenceByProfileThenProject(t *testing.T) {
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			svc := newTestStore(t)
-			svc.SetChatKinds(func(string) bool { return true })
+			svc.SetChatKinds(func(_, _ string) bool { return true })
 			for _, p := range []string{"p1", "p2"} {
 				_, _ = svc.AddProject(t.Context(), api.AddProjectOptions{ID: p, Name: p, Path: "/tmp/" + p})
 			}

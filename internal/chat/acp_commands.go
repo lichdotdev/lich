@@ -11,8 +11,8 @@ import (
 // the slash; a command it marks local runs only in its TUI.
 const kiroCommands = "_kiro.dev/commands/available"
 
-// commandsAvailable reads ACP's available_commands_update (opencode, oh-my-pi
-// and Antigravity send it once a session opens).
+// commandsAvailable reads ACP's available_commands_update (opencode, oh-my-pi,
+// Antigravity and Crush send it once a session opens).
 func (d *acpDriver) commandsAvailable(update json.RawMessage) {
 	var u struct {
 		Commands []struct {

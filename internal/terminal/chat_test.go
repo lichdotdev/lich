@@ -21,8 +21,8 @@ import (
 )
 
 // TestChatArgsPassOnlyWhatEachModeTakes pins the chat argv per provider: Claude
-// Code keeps its whole terminal argv behind the stream-json flags, Kiro and
-// Antigravity take the flags their own `acp --help` lists, and the rest take
+// Code keeps its whole terminal argv behind the stream-json flags, Kiro,
+// Antigravity and Crush take the flags their own `acp --help` lists, and the rest take
 // none of lich's, which would kill the spawn.
 func TestChatArgsPassOnlyWhatEachModeTakes(t *testing.T) {
 	t.Parallel()
@@ -33,6 +33,7 @@ func TestChatArgsPassOnlyWhatEachModeTakes(t *testing.T) {
 	}{
 		{providers.Kiro, []string{"acp", "--agent", "lich", "--trust-all-tools", "--model", "m1", "--effort", "high"}},
 		{providers.Antigravity, []string{"acp", "--dangerously-skip-permissions"}},
+		{providers.Crush, []string{"acp", "--yolo"}},
 		{providers.OpenCode, []string{"acp"}},
 		{providers.OMP, []string{"acp"}},
 		{providers.Cursor, []string{"acp"}},
@@ -103,6 +104,7 @@ func TestChatBirthCarriesWhatTheArgvCannot(t *testing.T) {
 		{providers.OMP, "conv", ChatBirth{AutoApprove: true}},
 		{providers.Antigravity, "", ChatBirth{Model: "m1", Effort: "low", AutoApprove: true}},
 		{providers.Codex, "", ChatBirth{Model: "m1", Effort: "low", AutoApprove: true}},
+		{providers.Crush, "", ChatBirth{Model: "m1", Effort: "low", AutoApprove: true}},
 		{providers.Claude, "", ChatBirth{AutoApprove: true}},
 		{providers.Kiro, "", ChatBirth{AutoApprove: true}},
 	}

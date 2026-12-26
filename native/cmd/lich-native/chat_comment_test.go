@@ -406,8 +406,8 @@ func promptText(t *testing.T, body string) string {
 func waitAside(t *testing.T) { t.Parallel() }
 
 // The agents a chat runs, by the three ways their messages go: Claude Code,
-// Codex, and ACP for the others. Crush has no chat.
-var chatKinds = []string{claudeKind, codexKind, opencodeKind, "antigravity", "omp", "cursor", "kiro"}
+// Codex, and ACP for the others.
+var chatKinds = []string{claudeKind, codexKind, opencodeKind, "antigravity", "omp", "cursor", "kiro", "crush"}
 
 // kindFrames is session s1 of kind with a turn of its own behind it, running
 // another or not.

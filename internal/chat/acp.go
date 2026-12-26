@@ -13,12 +13,13 @@ import (
 	"sync"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/terminal"
 )
 
 // acpDriver speaks the Agent Client Protocol: JSON-RPC 2.0, one message per
 // line, over the server's stdio. Measured against opencode 1.19.4, oh-my-pi
-// 18.8.9, Antigravity 1.5.3 and Kiro 2.21.0; Cursor's `agent acp` answered
+// 18.8.9, Antigravity 1.5.3, Kiro 2.21.0 and Crush 1.2.1; Cursor's `agent acp` answered
 // initialize and nothing after it, behind a login.
 type acpDriver struct {
 	c *chatSession
@@ -52,6 +53,8 @@ type acpDriver struct {
 	// images is whether the agent takes an image in a prompt, as its
 	// initialize says (promptCapabilities.image).
 	images bool
+	// needsText is an agent that refuses a prompt of images alone as empty.
+	needsText bool
 	// compactID is the compaction the agent last named (acp_compact.go).
 	compactID string
 	// subagents is the native subagents' calls, in the order they started
@@ -68,11 +71,22 @@ type acpMessage struct {
 }
 
 type acpError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	Code    int             `json:"code"`
+	Data    json.RawMessage `json:"data,omitempty"`
+	Message string          `json:"message"`
 }
 
-func (e *acpError) Error() string { return e.Message }
+// Error is data.error where the agent says it there: Crush's message is the
+// code's own name, "Internal error" for a provider out of quota (1.2.1).
+func (e *acpError) Error() string {
+	var data struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(e.Data, &data) == nil && data.Error != "" {
+		return data.Error
+	}
+	return e.Message
+}
 
 // acpAuthRequiredCode is the error ACP answers a request with when the agent
 // needs the client to authenticate first (the protocol's RequestError
@@ -92,7 +106,7 @@ type acpReply struct {
 var errExited = errors.New("the agent's process exited")
 
 func newACPDriver(c *chatSession, server *terminal.OpenCodeServer) *acpDriver {
-	return &acpDriver{c: c, server: server, calls: map[string]chan acpReply{}, asked: map[string]bool{}}
+	return &acpDriver{c: c, server: server, calls: map[string]chan acpReply{}, asked: map[string]bool{}, needsText: c.kind == providers.Crush}
 }
 
 // call sends a request and waits for its response.
@@ -277,12 +291,13 @@ func (d *acpDriver) prompt(m message) error {
 
 // content is m as a prompt's content blocks: an image block for each image
 // where the agent takes one, its path under the text where it does not. A
-// message of images alone has no text block.
+// message of images alone has no text block, which Crush refuses as empty
+// (1.2.1), so there it goes as paths.
 func (d *acpDriver) content(m message) []map[string]string {
 	d.mu.Lock()
 	images := d.images
 	d.mu.Unlock()
-	if !images {
+	if !images || (m.text == "" && d.needsText) {
 		m = m.imagesAsText()
 	}
 	var blocks []map[string]string
@@ -387,7 +402,14 @@ func (d *acpDriver) request(m acpMessage) {
 	respond := func(outcome acpPermissionOutcome) error {
 		return d.c.out.send(acpResponse{JSONRPC: jsonRPCVersion, ID: m.ID, Result: acpPermissionResult{Outcome: outcome}})
 	}
-	tool := ask.Tool.call(api.ChatToolCall{State: api.ToolPending}, d.c.cwd, false)
+	// Crush names the call by its id alone (1.2.1): the rest is what the call
+	// already reported.
+	asked := api.ChatToolCall{}
+	if it, ok := d.c.conv.get("tool-" + ask.Tool.ID); ok && it.Tool != nil {
+		asked = *it.Tool
+	}
+	asked.State = api.ToolPending
+	tool := ask.Tool.call(asked, d.c.cwd, false)
 	d.c.ask("perm-"+strings.Trim(string(m.ID), `"`), tool, permission{
 		options: options,
 		reply: func(o api.ChatPermitOption) error {

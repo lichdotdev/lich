@@ -210,13 +210,13 @@ func (u *window) channelPermit(gtx C, th *ui.Theme, p *chatPane, a channelAsk, h
 // channelQuestion is a question's box in a channel; a plan stands in it,
 // which the chat draws in its conversation.
 func (u *window) channelQuestion(gtx C, th *ui.Theme, p *chatPane, a channelAsk, head chatAskHead, item string) D {
-	// it is drawn; raw answers, a plan's options being its modes' ids.
+	// it is drawn; raw answers, whose options are what the agent is told.
 	it, raw := *a.question, *a.question
 	if it.Question.Proposal != nil {
 		plan := it
 		head.plan = func(gtx C, th *ui.Theme) D { return u.channelPlan(gtx, th, p, plan) }
-		it = proposalShown(it)
 	}
+	it = questionShown(it)
 	p.dropQuizzes(&it)
 	q := p.quiz(it.ID, it.Question.Questions)
 	q.proposal = it.Question.Proposal != nil

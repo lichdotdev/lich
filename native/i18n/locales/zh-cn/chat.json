@@ -198,7 +198,9 @@
     "recommended": "推荐",
     "continue": "继续",
     "more": "显示全部",
-    "less": "收起"
+    "less": "收起",
+    "yes": "是",
+    "no": "否"
   },
   "proposal": {
     "header": "计划",

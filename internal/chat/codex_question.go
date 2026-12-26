@@ -183,13 +183,14 @@ func (d *codexDriver) elicit(m acpMessage) {
 		Mode   string `json:"mode"`
 		Schema struct {
 			Properties map[string]acpProperty `json:"properties"`
+			Required   []string               `json:"required"`
 		} `json:"requestedSchema"`
 	}
 	_ = json.Unmarshal(m.Params, &req)
 	answer := func(action string, content any) error {
 		return d.respond(m.ID, map[string]any{"action": action, "content": content, "_meta": nil})
 	}
-	q, asks := readElicitation(req.Schema.Properties)
+	q, asks := readElicitation(req.Schema.Properties, req.Schema.Required)
 	if req.Mode != "form" || len(asks) == 0 {
 		if err := answer(codexDecline, nil); err != nil {
 			slog.Debug("chat: decline a Codex elicitation", "session", d.c.id, "err", err)

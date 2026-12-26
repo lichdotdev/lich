@@ -49,6 +49,10 @@ type fake struct {
 }
 
 func runFake(args []string) {
+	if slices.Contains(args, "--version") {
+		fmt.Println("crush version v1.2.1")
+		return
+	}
 	f := &fake{in: bufio.NewReader(os.Stdin), args: args}
 	if path := os.Getenv(fakeLogEnv); path != "" {
 		f.log, _ = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
@@ -585,6 +589,15 @@ func (f *fake) acpTurn(id any, text string) {
 		result, _ := reply["result"].(map[string]any)
 		outcome, _ := result["outcome"].(map[string]any)
 		f.update(chunk("agent_message_chunk", str(outcome, "outcome")+":"+str(outcome, "optionId")))
+	case "perm-by-id":
+		// Crush 1.2.1 reports the call, then asks naming its id alone.
+		f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "t4", "title": "Run command", "kind": "execute", "status": "pending"})
+		f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "t4", "title": "rm -r build", "kind": "execute"})
+		f.send(map[string]any{"jsonrpc": "2.0", "id": "p4", "method": "session/request_permission", "params": map[string]any{
+			"toolCall": map[string]any{"toolCallId": "t4"},
+			"options":  []any{map[string]any{"optionId": "once", "kind": "allow_once"}},
+		}})
+		f.next()
 	case "mute":
 		for m := f.next(); m != nil && str(m, "method") != "session/cancel"; m = f.next() {
 		}
@@ -643,9 +656,13 @@ func (f *fake) acpTurn(id any, text string) {
 	case "noauth":
 		f.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32000, "message": "Authentication required"}})
 		return
+	case "quota":
+		// Crush says why in data (1.2.1)
+		f.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32603, "message": "Internal error", "data": map[string]any{"error": "Bad Request: quota exhausted"}}})
+		return
 	case "octool":
 		f.openCodeQuestion()
-	case "question", "question-then-write", "question-url":
+	case "question", "question-then-write", "question-url", "question-crush":
 		if f.acpElicit(id, text) {
 			return
 		}
@@ -730,6 +747,16 @@ var fakeElicitSchema = map[string]any{"type": "object", "properties": map[string
 	"q2":        map[string]any{"type": "string", "title": "Anything else?"},
 }}
 
+// fakeCrushSchema is Crush's form for its question tool, as measured on 1.2.1:
+// each question under a random id, in required's order alone, with no property
+// for the person's own words.
+var fakeCrushSchema = map[string]any{"type": "object", "required": []any{"f5", "c8", "a1", "b2"}, "properties": map[string]any{
+	"a1": map[string]any{"type": "array", "title": "Which sizes?", "items": map[string]any{"anyOf": []any{map[string]any{"const": "s", "title": "Small"}, map[string]any{"const": "l", "title": "Large"}}}},
+	"b2": map[string]any{"type": "string", "title": "Which shape?", "oneOf": []any{map[string]any{"const": "o", "title": "Round"}}},
+	"c8": map[string]any{"type": "boolean", "title": "Proceed?"},
+	"f5": map[string]any{"type": "string", "title": "Which color?", "description": "The logo needs one.", "oneOf": []any{map[string]any{"const": "r", "title": "Red", "description": "warm"}, map[string]any{"const": "b", "title": "Blue"}}},
+}}
+
 // acpElicit asks the fake's questions and writes back what came; with write it
 // ends the turn on the decline, as oh-my-pi does, before the cancel a message
 // sent past them brings (true).
@@ -738,8 +765,12 @@ func (f *fake) acpElicit(id any, text string) bool {
 	if text == "question-url" {
 		mode = "url"
 	}
+	schema := fakeElicitSchema
+	if text == "question-crush" {
+		schema = fakeCrushSchema
+	}
 	f.send(map[string]any{"jsonrpc": "2.0", "id": 8, "method": "elicitation/create", "params": map[string]any{
-		"sessionId": "s", "mode": mode, "message": "Answer 3 questions", "requestedSchema": fakeElicitSchema,
+		"sessionId": "s", "mode": mode, "message": "Answer 3 questions", "requestedSchema": schema,
 	}})
 	reply := f.next()
 	out, _ := json.Marshal(reply["result"])

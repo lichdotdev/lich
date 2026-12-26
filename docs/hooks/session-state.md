@@ -297,6 +297,9 @@ between; and one at the turn's last step, followed by `TurnEnd`. A `done` on
 `PostCompact` would end the second kind mid-task, the end of turn a relayed task
 is answered at; a `busy` would leave the first spinning.
 
+In Crush's chat (1.2.0 on) its ACP reports the compaction, and the card takes it
+from there.
+
 lich reads `compacting` as a bracket everywhere it keeps turn accounting: it
 neither opens nor closes a turn. Three consequences a client can rely on:
 
@@ -364,9 +367,9 @@ which is the list of servers that session's own spawn found registered with its
 provider — read from the harness's own config documents and the session's
 directory, recorded on its row (`store.Session`'s `mcpServers`) and announced as
 `session-mcp`. The card takes the longest server name the tool name spells, and
-leaves a name no server claims whole. Crush is not in the table: the name its
-MCP tools reach `PreToolUse` with was not measured (its own docs match them with
-`^mcp_`), and the card shows whatever arrives.
+leaves a name no server claims whole. Crush is not in the table: its MCP
+tools reach `PreToolUse` as `mcp_<server>_<tool>` on 0.100.0 and
+`mcp__<server>__<tool>` on 1.2.1, and the card shows whatever arrives.
 
 `detail` is whatever identifies the call at a glance — the command line, the
 file path, the pattern, and on Antigravity the MCP tool its step name does not

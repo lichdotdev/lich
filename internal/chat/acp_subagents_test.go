@@ -31,6 +31,7 @@ func TestACPNativeSubagentsReachTheWindow(t *testing.T) {
 		{providers.OMP, api.ChatSubagent{ID: "toolu_013cXdjq56aiEkwQyDST7rDt", Type: "task"}, 1},
 		{providers.Kiro, api.ChatSubagent{ID: "tooluse_qw377NJ8kmTGEBMnAwRhiD", Description: "Read the file a.txt and report its full content"}, 1},
 		{providers.Cursor, api.ChatSubagent{ID: "call-62ce611c-e012-4d91-900b-bd29f59b9c2d-1\nfc_aeea5d8f-bc4f-4560-af89-bb06a0fb279f_0"}, 1},
+		{providers.Crush, api.ChatSubagent{ID: "call_1798297212982", Description: "child job"}, 1},
 		{providers.Antigravity, api.ChatSubagent{}, 0},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {

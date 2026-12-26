@@ -130,6 +130,7 @@ func (o *fakeACP) session(answer map[string]any) map[string]any {
 	}
 	answer["modes"] = map[string]any{"currentModeId": o.mode, "availableModes": []any{
 		map[string]any{"id": "default", "name": "default"}, map[string]any{"id": "plan", "name": "planner", "description": "plans"},
+		map[string]any{"id": "yolo", "name": "Yolo"}, map[string]any{"id": "sysadmin", "name": "Sysadmin"},
 	}}
 	answer["models"] = map[string]any{"currentModelId": o.model, "availableModels": []any{
 		map[string]any{"modelId": "m1", "name": "m1"}, map[string]any{"modelId": "m2", "name": "m2"},

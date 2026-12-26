@@ -130,8 +130,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A session runs its chat or its terminal, never both, and only the providers in `chat.Kinds` have a chat**
   (`internal/chat`, `internal/terminal/chat.go`): the structured modes keep no lock on a conversation, so two
   processes on one would write one transcript from two histories; a switch stops one side, waits for it to exit
-  and resumes the other, and refuses while a turn runs. Crush has no chat: its structured mode is an HTTP server,
-  where every other provider speaks over stdio, Claude Code's stream-json, Codex's app-server (`codex_*.go`) or ACP.
+  and resumes the other, and refuses while a turn runs. Each speaks over stdio: Claude Code's stream-json, Codex's
+  app-server (`codex_*.go`), or ACP for the other six.
   A Codex chat's thread is the rollout `codex resume <id>` opens, both ways (measured on 0.170.0: a thread the
   app-server opened took a turn in the TUI, and one the TUI wrote reopened in the app-server); `codex exec resume`
   of an older Codex refuses these threads (`paginated_threads is not supported yet`), and lich never runs it. A
@@ -176,8 +176,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `argsTitle`): the window knows a lich tool by the name it is called under (`mcp__lich__…`, and the single
   underscore and bare forms `toolline.go` lists), and a session by the `session` argument read into the call's
   title. An ACP chat names a call after its kind, or Antigravity's `call_mcp_tool` and Kiro CLI's own name, and
-  titles it as its server does, so on Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI a lich call is a
-  plain MCP call; Crush has no chat. The pill shows only when the session is still open and its label is unique
+  titles it as its server does, so on Antigravity, opencode, oh-my-pi, Crush, Cursor CLI and Kiro CLI a lich call is a
+  plain MCP call. The pill shows only when the session is still open and its label is unique
   in the project, and a failed call keeps its row so its reason shows.
 - **A chat makes a file's name a link only when the checkout's listing holds it**
   (`native/cmd/lich-native/chat_paths.go`): the listing is git's, so a file git ignores or one outside the
@@ -190,13 +190,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Claude Code (2.1.330) and Codex (0.170.0) report a compaction's start and end, typed or automatic, with the
   tokens on each side (Claude Code's `compact_boundary`, Codex's token usage before and after). Kiro CLI (2.21.0)
   reports it in `_kiro.dev/compaction/status`, with no token count: its metadata gives a percentage alone. lich
-  advertises ACP's `session.compaction` and reads `compaction_update`, but no agent it runs sends one yet.
+  advertises ACP's `session.compaction` and reads `compaction_update`, which Crush (1.2.1) alone sends, for the
+  compactions it runs by itself: live and read back, with its summary, whose end keeps Crush's own `<compaction_info
+  …/>` tag. Its ACP lists no /compact, so one typed there reaches the model as text, and a chat read back after a
+  compaction in the middle of a turn shows the line Crush gave its agent ("The previous session was interrupted
+  because it got too long…") as a message of the person's.
   Antigravity (1.5.14), opencode (1.19.4) and oh-my-pi (18.8.9) say nothing of a compaction: a /compact the person
   types (or opencode's /summarize), where the agent lists it, makes its turn the compaction, done when the turn
   ends, its tokens the agent's `usage_update` before and after where it sends one; a compaction they run on their
   own draws nothing, and oh-my-pi's "Compaction complete" reply stays a message. Cursor CLI gets the same for a
-  /summarize its command list offers, not measured. Crush has no chat, and its card does not say it compacts
-  either: its PreCompact and PostCompact take no matcher, and one fixed closing state cannot tell a `/compact`
+  /summarize its command list offers, not measured. In its terminal, Crush's card does not say it compacts: its
+  PreCompact and PostCompact take no matcher, and one fixed closing state cannot tell a `/compact`
   at the prompt from an auto-compaction mid-turn (`docs/hooks/session-state.md`, compaction). Read back, a Claude Code compaction comes
   from the transcript's boundary and summary, and a Codex one from its `contextCompaction` item, typed when its
   turn holds no message of the person's; an ACP agent draws one only where its replay sends `compaction_update`.
@@ -206,10 +210,26 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   draws live reaches the card and the relay as `compacting`, once per compaction, and as `busy` again when it ends
   inside a running turn (docs/hooks/session-state.md); one read back reaches neither, and a session in its
   terminal reports no compaction on any provider.
+- **Crush has a chat from 1.2.0, the release that added `crush acp`, and an older one keeps its terminal alone**
+  (`internal/chat/service.go` `Offers`, `internal/providers/version.go` `CrushHasACP`): lich asks the binary
+  `--version`, and one it cannot read counts as old. The window's list of chats goes by the binary Global names and is
+  read as the window connects, so an updated Crush shows GUI | TUI on the sessions already open after the window is
+  opened again; a project with a binary of its own is born, switched and refused by that one. A session on its chat
+  whose Crush was downgraded opens to an error naming the version, and keeps the switch back to its terminal. Measured
+  on 1.2.1 on Linux against a local model, never a real account: the conversation is the one `.crush/crush.db` holds,
+  resumed from the terminal and back under one id. What its ACP does differently:
+  - An error's message is its code's name ("Internal error"), so lich shows the reason in `data.error`.
+  - A permission names its call by id alone, so the box says what the call itself reported.
+  - A question has no field for the person's own words, but takes them in place of a choice; its context stands over
+    the question; a yes or no is drawn with the window's own words.
+  - Moving to a model that takes no images drops the image from the message with nothing said, and whether Crush takes
+    images at all is fixed when the chat starts, by the model it starts on.
+  - The count of context on the first turn can include the call Crush makes to name the conversation.
 - **A new session is born as a chat only where its provider is in `chat.Kinds`, and a fork never is**
   (`internal/store/sessionview.go`, `internal/spawn`): the store writes the view with the row, a chat unless the
   global `session.view` (Settings › Providers › New sessions open as) asks for the terminal, so the window, the
-  `lich` CLI, `open_session` and a handoff all get it from the same insert. A provider outside `chat.Kinds` opens
+  `lich` CLI, `open_session` and a handoff all get it from the same insert. A provider outside `chat.Kinds`, and a
+  Crush below 1.2.0, opens
   its terminal whatever the setting says. A fork opens its terminal too (`MarkForked` clears the view): its first
   start branches its source's conversation, and only the terminal's resume flag does that; the chat resumes a
   conversation, it cannot branch one. The setting decides the birth only: a resumed or restored session keeps
@@ -234,7 +254,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   The strip offers to put files back only where Claude Code's dry run lists some; that the rest stay is said only
   when a call of the conversation shows a file changed, and an older backend's chats offer no rewind at all.
   The conversation read back leaves out what a rewind cut, but the cost and token ledger keeps it: those answers
-  were billed. Crush has no chat.
+  were billed.
 - **A session drawn as a chat takes the relay's tasks and notes as its next message, and nothing that needs its
   terminal** (`internal/chat/relay.go`, `internal/terminal/chatprompt.go`): `ChatPrompt` hands the text to the
   chat, which sends it at once or queues it, oldest first, behind the turn running; the receipt is acked when its
@@ -246,8 +266,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the transcript lich reads itself and the handshake ends behind it (`begin`), while Codex and every ACP provider
   replay the conversation in the handshake, so theirs appears once the agent is up. An ACP
   chat opens its conversation with no MCP servers of its own (`mcpServers: []`), so whether its agent answers a
-  task with lich's tools rests on the provider loading lich's registration in its ACP mode, which was not
-  measured for any ACP provider in `chat.Kinds`; Claude Code's chat is given `--mcp-config` like its terminal.
+  task with lich's tools rests on the provider loading lich's registration in its ACP mode, which was measured on
+  Crush alone (1.2.1, whose `crush acp` loads the servers and hooks of `crushrc`); Claude Code's chat is given
+  `--mcp-config` like its terminal.
 - **A chat says its turn waits on other sessions only while the turn is blocked in one of lich's own waits, and
   only Claude Code is known to reach them from the chat** (`internal/relay/awaiting.go`,
   `native/cmd/lich-native/chat_awaiting.go`): the relay announces `session-awaiting` while a `send_to_session`
@@ -255,22 +276,22 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   to subagent cards and ended is not blocked, so it keeps the chip rather than the line, and a window that
   connects mid-wait shows nothing until the next one: the event is live, never replayed. An ACP chat opens with
   no MCP servers of its own (above), so on Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI the line
-  shows only if the agent loaded lich's registration, which was not measured, and a Codex chat calling lich's
-  tools was not verified either; Crush has no chat. Only sessions still working or waiting on the person are
+  shows only if the agent loaded lich's registration, which was not measured (Crush's loads it, above), and a Codex
+  chat calling lich's tools was not verified either. Only sessions still working or waiting on the person are
   named: one that finished leaves the line though its ticket stays open until the turn collects it, and with
   none left the strip shows the chip.
 - **A message the chat's queue forces into the turn running reaches the agent in that turn only on Claude Code
   and Codex** (`internal/chat/service.go` `Steer`, each driver's `follow`): Claude Code reads a user message
   written mid-turn, and Codex takes it as `turn/steer`. ACP takes no message during a turn, so on Antigravity,
-  opencode, oh-my-pi, Cursor CLI and Kiro CLI forcing stops the turn and sends the message as the next one. The
+  opencode, oh-my-pi, Crush, Cursor CLI and Kiro CLI forcing stops the turn and sends the message as the next one. The
   queue itself is the window's (`native/cmd/lich-native/chat_queue.go`): on Claude Code and Codex it is steered,
   joined, into the turn when a tool starts (`steerQueue`), which the agent reads as that tool ends, as Claude
   Code's own queue does (measured on 2.1.331); a fast tool can end before the steer lands, and the message then
   waits for the next tool or becomes the next turn. Steered, it is shown in the chat at once and can no longer
   be edited or dropped. Elsewhere, and with no tool in the turn, it is sent, joined, when the turn ends as
-  anything but stopped, and lost if the window closes before. Crush has no chat. The arrow on a comment in the file
-  editor goes the same way (`relay.RequestNow`, `Service.SteerRunning`); a session in its terminal, Crush always,
-  has it typed at its prompt like the batch, for the agent's own queue to hold. The batch itself waits for the
+  anything but stopped, and lost if the window closes before. The arrow on a comment in the file editor goes the same
+  way (`relay.RequestNow`, `Service.SteerRunning`); a session in its terminal has it typed at its prompt like the
+  batch, for the agent's own queue to hold. The batch itself waits for the
   turn's end in every chat.
 - **A chat runs a line that starts with `!` as the person's own shell command only on Claude Code, Codex and
   opencode 1, and has no `#` memory line on any** (`internal/chat/shell.go`, `claude_shell.go`, `codex.go`
@@ -294,8 +315,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   comes without the person's line, since the user message opencode files it under is addressed to the agent alone. Stop ends it on all three (Claude Code prints `[interrupted]`,
   Codex interrupts the turn, opencode's `session/cancel` aborts the command), though opencode's turn then ends as
   done, not stopped. One runs at a time, never while a turn runs, and never from the queue: joined with the queued
-  messages it would reach the agent as text. ACP has no such method, so on Antigravity, oh-my-pi, Cursor CLI, Kiro
-  CLI and opencode 2 (which runs no server) a `!` line goes to the agent as typed; this was read from their ACP
+  messages it would reach the agent as text. ACP has no such method, so on Antigravity, oh-my-pi, Crush, Cursor CLI,
+  Kiro CLI and opencode 2 (which runs no server) a `!` line goes to the agent as typed; this was read from their ACP
   code and extension methods, not run. On opencode 2 the box still wears the shell mode, since the window cannot
   tell it from opencode 1, and the agent's first call after the line is drawn as the command's, its output
   open: the window knows the command's call only as the one right after a `!` message. Claude Code 2.1.330 has no
@@ -304,7 +325,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   in its own order (default, accept edits, plan, auto where the model has it, back to default; dontAsk goes to
   default), but never into a `Danger` one: Claude Code cycles into bypass only when launched for it, and lich
   launches it so only for a person who picked bypass in the menu. While the agent works it does nothing, as the
-  mode's chip takes no click then, where Claude Code's prompt switches mode mid-turn. Crush has no chat.
+  mode's chip takes no click then, where Claude Code's prompt switches mode mid-turn.
 - **A chat shows the agent's task list only where its provider reports one, and every Claude Code spawn is
   given its task tools for it** (`internal/chat/claude_plan.go`, `codex_items.go` `codexPlan`, `acp.go` `acpPlan`,
   `internal/terminal/claude_todo.go`, `native/cmd/lich-native/chat_plan.go`): Claude Code 2.1.330 offers its task
@@ -316,9 +337,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   list. Codex sends `turn/plan/updated` with no words for a step while it runs, and `thread/turns/list` holds no
   plan, so a resumed Codex chat shows none until the agent updates it. ACP's `plan` update is read for every ACP
   provider, an empty one clearing the list: oh-my-pi and Cursor CLI were read sending it in their code, and
-  whether opencode 1.19.4, Antigravity and Kiro 2.21.0 send one is not verified (each carries the schema, none
+  Crush's code sends its todos there too, and whether opencode 1.19.4, Antigravity and Kiro 2.21.0 send one is not
+  verified (each carries the schema, none
   was seen emitting it). The window shows the latest turn's list while a task is left, so a new message hides
-  a list the agent does not update in the new turn. Crush has no chat.
+  a list the agent does not update in the new turn.
 - **A chat asks to start on the agent's plan with a card only for Claude Code** (`internal/chat/claude_proposal.go`,
   `native/cmd/lich-native/chat_proposal.go`): ExitPlanMode reaches the chat as a `can_use_tool` holding the plan
   and its file, which the card draws as Markdown under the two approvals Claude Code's TUI offers when the
@@ -333,7 +355,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   this plan?" is the TUI's own prompt, not an app-server request (0.170.0 schema). No ACP provider was measured
   leaving a plan mode; read from their binaries, opencode's `plan_exit` asks with its own question (the question
   card) and Antigravity's `exit_plan_mode` starts the work without asking, and Cursor CLI, oh-my-pi and Kiro CLI
-  are not verified. Crush has no chat.
+  are not verified. Crush's ACP offers no plan mode (1.2.1).
 - **A chat lists the agent's background shells only on Claude Code, and they end with the chat's process**
   (`internal/chat/claude_shells.go`, `shells.go`, `native/cmd/lich-native/chat_shells.go`): Claude Code 2.1.330
   reports a command its Bash tool runs in the background as a `local_bash` task (`system/task_started` with
@@ -355,7 +377,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Codex lists its background terminals only on its experimental app-server API
   (`thread/backgroundTerminals/list`, 0.170.0's schema), with no event and no output, and lich opens Codex on the
   stable one; ACP has no such report, its `terminal/*` methods being the client running commands for the agent,
-  which lich does not offer (`terminal: false`). Their chats show no shells. Crush has no chat.
+  which lich does not offer (`terminal: false`). Their chats show no shells.
 - **A chat shows a running workflow only on Claude Code, and only to watch it**
   (`internal/chat/claude_workflows.go`, `native/cmd/lich-native/chat_workflows.go`): Claude Code 2.1.330 reports
   its Workflow tool as a `local_workflow` task (measured): `system/task_started` with `workflow_name`, then
@@ -401,7 +423,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   hint, and neither does a command run inside a subagent, since lich keeps no item for a subagent's calls.
   Codex has no request that moves a running command (codex-cli 0.170.0 app-server schema, `--experimental`
   included: only `thread/backgroundTerminals/list`, `clean` and `terminate`), and ACP's schema has none either,
-  its `terminal/*` methods being the agent's requests to the client; Crush has no chat.
+  its `terminal/*` methods being the agent's requests to the client.
 - **A chat message waits two seconds in the window before it reaches the agent**
   (`native/cmd/lich-native/chat_hold.go`): Esc or Stop takes it back meanwhile, and nothing reached the agent.
   It is drawn sent with its turn running from Enter, so the wait does not show, and a window closed inside it
@@ -425,8 +447,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   it printed an id leaves its session in opencode's history, and opencode 2.x was not measured. Antigravity,
   Cursor CLI and Kiro CLI are out, because each call leaves a conversation in the provider's history that lich
   has no safe way to delete (Antigravity has no delete command; Kiro's id is printed only by an engine v2 JSON
-  mode, and Cursor's two directories are its own), and Cursor's `--model` rewrites the user's default model.
-  Crush has no chat.
+  mode, and Cursor's two directories are its own), and Cursor's `--model` rewrites the user's default model. Crush is
+  out because it names its conversation itself, and lich reads that name as the turn ends.
 - **The Changes screen's agent writes a commit message only on Claude Code, Codex, oh-my-pi and opencode**
   (`internal/commitmsg`). The sparkle runs the print mode of the provider of the session working in that checkout,
   on its profile, or with none the provider a new session would start with (the window's default, switched off
@@ -461,11 +483,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   unloads at once was not taken, since it writes a rollout in the meantime and a crash would leave it. An ACP agent's
   suggestion shows only when the agent sends ACP's unstable `prompt_suggestions_update` (schema v1.34.1), which
   lich asks for in initialize (`clientCapabilities.session.promptSuggestions`) and which none sends yet (opencode
-  1.19.4, oh-my-pi 18.8.9, Antigravity 1.5.14, Kiro CLI 2.21.0 and Cursor CLI, read in their code, not run). lich
+  1.19.4, oh-my-pi 18.8.9, Antigravity 1.5.14, Crush 1.2.1, Kiro CLI 2.21.0 and Cursor CLI, read in their code, not
+  run). lich
   makes none for them: opencode, oh-my-pi and Antigravity (1.5.23+) have `session/fork`, but the fork is saved and listed among their
   sessions (opencode's ACP closes a session, never deletes it, and Antigravity has no delete command); Kiro CLI and Cursor CLI have no fork,
   and their one-shot modes (`kiro-cli chat --no-interactive --resume-id`, `cursor-agent
-  -p --resume`) write into the real conversation. Crush has no chat. No suggestion follows a turn lich's relay
+  -p --resume`) write into the real conversation. No suggestion follows a turn lich's relay
   opened (its message is an envelope) or a `!` shell command, and none comes in a worker (a session another
   opened, or a subagent card) until the person writes in it: that mark is the backend's memory, so after lich
   restarts a worker waits for them again. Claude Code is sent `set_prompt_suggestions_paused` for a worker, which
@@ -477,8 +500,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `default_to_no` (measured on 2.1.331) for an ask no stray key may allow: the box then fills the first one-time
   reject and answers to no digit, as Claude Code's own prompt takes none, and Esc still rejects. Codex's approvals
   and ACP's `session/request_permission` (`options{optionId,name,kind}`) carry no such field, so on Codex and the
-  five ACP agents (Antigravity, opencode, oh-my-pi, Cursor CLI, Kiro CLI) the suggestion is always the first
-  one-time allow and every digit answers. Crush has no chat. On every provider Enter answers nothing and an
+  six ACP agents (Antigravity, opencode, oh-my-pi, Crush, Cursor CLI, Kiro CLI) the suggestion is always the first
+  one-time allow and every digit answers. On every provider Enter answers nothing and an
   "always" option is never the suggestion; a digit typed on an empty composer the instant the box comes still
   answers, since nothing holds the keys for a moment after it shows.
 - **A chat permission finds its call by name and target, not by id** (`native/cmd/lich-native/chat_rows.go`,
@@ -539,10 +562,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   the turns after it, so a change made during a turn applies from the next message. The mode shown is read off
   the thread's sandbox alone: a config.toml approval policy other than the profile's (`untrusted`) shows as the
   mode of its sandbox until a mode is picked, and an external sandbox shows as none. A config.toml model that
-  `model/list` leaves out (one the account cannot run) stays the current choice, with no effort offered. No ACP
-  server offers a mode that runs every tool
-  without asking, so their chat has none; the checkout's skip-permissions setting still answers every question
-  yes (above). Kiro CLI offers no effort over ACP, opencode one only for a model that has one, and what Cursor
+  `model/list` leaves out (one the account cannot run) stays the current choice, with no effort offered. Of the ACP
+  servers only Crush offers modes that run every tool without asking, Yolo and Sysadmin, marked as Claude Code's
+  bypass is so Shift+Tab never lands on one; the checkout's skip-permissions setting still answers every question yes
+  (above). Kiro CLI offers no effort over ACP, opencode and Crush one only for a model that has one, and what Cursor
   CLI offers was not measured past its login. The model and effort picked become the session's own, which a new
   conversation starts on, and only that session's. A new session drawn as a chat is born on the model and effort
   Settings › Providers names for its provider, global rather than per project or profile, so it starts on them in
@@ -550,7 +573,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   protocol answers. A session born in its terminal is passed neither and runs on the provider's own configuration,
   and one switched to a chat later keeps what it was born on. Settings lists what the provider's last chat offered,
   so a provider never opened in a chat lists nothing yet, and Claude Code's efforts are those of the model that chat
-  ran. Crush has no chat, so no preference. The mode is kept for the session's later chats, because
+  ran. Crush's rows wait for its first chat, since one below 1.2.0 never has any. The mode is kept for the session's
+  later chats, because
   Claude Code resumes on the mode of the last turn, not one picked after it, and oh-my-pi on its default. A later
   chat leaves the model and effort to the provider's resume, which for Claude Code loses the effort and, after a
   turn in plan mode, came back on
@@ -594,7 +618,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   in the user message (measured on 2.1.330: seen with and without text), Codex a `localImage` it reads itself
   (0.170.0's app-server schema, not sent to a real thread; that it shows the model the image was not measured), and an ACP agent an image block when its `initialize`
   says `promptCapabilities.image`, which opencode 1.19.4, oh-my-pi 18.8.9, Antigravity 1.5.11, Kiro CLI 2.21.0 and
-  Cursor CLI all declare; that each one shows the model the image was not measured. Any other file, a larger
+  Cursor CLI all declare, and Crush 1.2.1 for a model that takes them; that each one shows the model the image was
+  measured on Crush alone, which refuses a message of images with no text, so those go there as paths. Any other file,
+  a larger
   image, and an image for an ACP agent that declares none go as their paths under the text, quoted where they
   hold a space, with the copy notice a confined session's file outside its checkout gets, and the agent opens
   them with tools of its own. The window reads the file to draw its thumbnail, and the backend reads it again to
@@ -602,7 +628,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   for as long as the chat's process runs: a conversation read back shows its text alone, and a message of
   images alone read back from Claude Code or replayed by an ACP agent shows no message at all. So going back to a
   message of a Claude Code chat opened again hands its text back without its images, with nothing said, and one of
-  images alone, a turn all the same (`skipTurn`), can be gone back past but not to. Crush has no chat.
+  images alone, a turn all the same (`skipTurn`), can be gone back past but not to.
 - **A channel reads back a page at a time** (`native/cmd/lich-native/channel_older.go`): the window holds the
   newest 100 messages and reads older pages as the thread is scrolled up, so ↑ and Ctrl+R in the composer and a
   message's "copy up to here" reach only what has been read. A first read that fails is asked again when the
@@ -613,7 +639,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   is refused and the agents edit a copy, never the person's file. A wake copies each file of the messages it carries
   into the woken seat's own copies, which a confined seat reads, and hands them over as the chat does above; a seat
   in a terminal gets their paths typed under the wake, with the copy notice, and opens them with its own tools, so an
-  image reaches it as a path whatever the provider, and Crush, which has no chat, always gets the path.
+  image reaches it as a path whatever the provider.
   `channels.Post` refuses a path outside the channel's copies: any agent holds the token that reaches it, and a path
   it named would otherwise be copied into a sandbox. An agent attaches its own files with `channel_post`'s `files`:
   absolute paths of regular files, never a symlink, at most 10 a message and 32 MB each, copied into the channel's
@@ -671,7 +697,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that ends the message: with the text before an attached image it left the mention unread, so lich sends a
   message's images first (`internal/chat/claude.go` `claudeContent`). Codex passes it on as text (measured
   on `codex exec` 0.170.0: the model said the file was not in the message) and opens the path with its own tools
-  when it wants it. An ACP agent (opencode, oh-my-pi, Antigravity, Kiro CLI, Cursor CLI) gets it inside the text
+  when it wants it. An ACP agent (opencode, oh-my-pi, Antigravity, Crush, Kiro CLI, Cursor CLI) gets it inside the
+  text
   block; ACP carries a file as a `resource_link` block, which lich does not send, so what each does with the text
   was not measured. The list is the checkout's listing the chat already reads to make an answer's paths links
   (`project.Tree`: `git ls-files --cached --others --exclude-standard`, Claude Code's own listing), read again as
@@ -679,7 +706,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   next one. It ranks the way Claude Code 2.1.330's file index does, its 15 best; a bare @ offers the listing's top
   level, where Claude Code reads the directory, so an ignored folder such as `node_modules` is not offered. Claude
   Code's @ also lists agents and MCP resources, and takes a quoted `@"path with spaces"` as typed; lich's lists
-  files and folders, and quotes a path with a space only when it puts one in. Crush has no chat.
+  files and folders, and quotes a path with a space only when it puts one in.
 - **`lich insert` cannot reach a session drawn as a chat** (`internal/relay/insert.go` `refuseChat`): it leaves text
   at a prompt unsent, and a chat's unsent text lives in the window's composer, which the backend has no way to type
   into. It is refused, saying so, where it used to wait out its timeout and report the session stopped. Inside the
@@ -690,12 +717,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (2.1.329), but says which are skills, and which five only its TUI runs, only in `system/init`, written once the
   first message arrives: until then every one shows as a command and those five are listed. One sent as text runs
   (measured: `/context` answered locally at no cost). opencode (1.19.4), oh-my-pi (18.8.9) and Antigravity (1.5.11)
-  list theirs in ACP's `available_commands_update` and do not tell skills apart. Kiro CLI (2.21.0) lists its own in
+  list theirs in ACP's `available_commands_update` and do not tell skills apart. Crush (1.2.1) lists there only the
+  person's own commands and skills, none of its TUI's. Kiro CLI (2.21.0) lists its own in
   `_kiro.dev/commands/available`, the ones it marks local left out, and runs one sent as text (measured with
   `/usage`). Codex lists no commands over app-server, its slash commands being its TUI's: the list holds the
   enabled skills `skills/list` gives, typed `$name` as its TUI takes them, and a message naming one also hands
   `turn/start` the skill as the schema has it; that this loads the skill was not measured. Cursor CLI was not
-  measured past its login, and Crush has no chat. lich adds one command of its own, `/new` (`internal/chat/new.go`):
+  measured past its login. lich adds one command of its own, `/new` (`internal/chat/new.go`):
   the chat's process is started again with nothing to resume, which every provider opens as an empty
   conversation, after the session forgets the one it leaves; that conversation stays the provider's, reopened from
   the palette's History, which lists a conversation no row holds (Cursor CLI's not). `/clear` and `/reset`,
@@ -719,7 +747,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `mcp_authenticate` answers the page, refused when its callback would need relaying (no `callbackPort`), Codex's
   `mcpServer/oauth/login` its `authorizationUrl`. lich's own server, injected at spawn, cannot be turned off. A
   server's target is its URL or command line, never its env or headers, though an argument or a query string can
-  still carry a token. The ACP providers and Kiro CLI report neither list, and Crush has no chat.
+  still carry a token. The ACP providers, Crush and Kiro CLI included, report neither list.
 - **A chat's /plugin panel runs the CLI on Claude Code and the app-server on Codex, and nothing elsewhere**
   (`internal/chat/plugins.go`, `claude_plugins.go`, `codex_plugins.go`). Claude Code (2.1.330) has no stream-json
   request for plugins: lich runs `claude plugin list --json --available` and `claude plugin marketplace list
@@ -764,7 +792,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   thread's life, with no setting; /agents lists the roles `config/read`'s `agents` table declares, opened by their
   `config_file`, without Codex's built-in roles, which no method lists, and with no add, since a role is declared
   in `config.toml`. A memory file outside the checkout opens in the checkout's stage editor and saves in place.
-  The ACP providers and Kiro CLI report neither, and Crush has no chat.
+  The ACP providers, Crush and Kiro CLI included, report neither.
 
 - **A chat's /permissions and /hooks panels show what Claude Code and Codex report, and nothing elsewhere**
   (`internal/chat/permissions.go`, `claude_permissions.go`, `claude_hooks.go`, `codex_hooks.go`). Claude Code
@@ -948,12 +976,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   row keeps the old id and a restart resumes the conversation the card opened with (each provider's version:
   `docs/providers/`, Hooks). Reopening from lich itself is not this gap: every door through `store.reopen`
   focuses the card that holds the conversation.
-- **Only a session drawn as a chat can be driven, so Crush never can** (`spawn.Control`,
-  `internal/spawn/control.go`): `lich control` and `control_session` act through the chat of Claude Code, Codex,
-  Antigravity, opencode, oh-my-pi, Cursor CLI and Kiro CLI, the way the person would there: a prompt or a slash
+- **Only a session drawn as a chat can be driven** (`spawn.Control`, `internal/spawn/control.go`): `lich control` and
+  `control_session` act through the chat of any of the eight providers, the way the person would there: a prompt or a
+  slash
   command goes in as the chat's next message, an abort is the chat's Stop, and a model or an effort is set through
   the chat's own picker. A session on its terminal is refused on every provider until it is switched to GUI, since
-  lich has no way into a TUI but typing, and Crush has no chat, so it is always refused. The traps a caller walks
+  lich has no way into a TUI but typing, and so is a Crush below 1.2.0, which has no chat. The traps a caller walks
   into:
   - A prompt or a slash command queues behind a running turn, and the call waits up to 10 seconds (`promptWait`)
     for its turn to start: past that it reports `delivered` (exit 2) and the message still goes in when the turn
@@ -969,7 +997,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
     conversation would drop the one it runs in, and a prompt or a slash command would only run after it. Its own
     `compact` is taken as its next message, so it runs once the asking turn ends, and nothing tells the agent when.
   - `compact` sends the compaction command the chat lists (`/compact`, `/summarize`, `internal/chat/compaction.go`)
-    and is refused on a chat that lists neither; which providers list one is whatever each reports at its start.
+    and is refused on a chat that lists neither, Crush's among them (1.2.1); which providers list one is whatever each
+    reports at its start.
   - A slash command reaches the agent as the text of a message, never the window: the commands the chat's own
     box answers itself (`/new`, `/clear`, `/reset`, and the `/mcp`, `/memory`, `/permissions` panels) are
     sent to the agent as typed, and what each agent makes of them in its structured mode was not measured.
@@ -1136,7 +1165,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **ACP `usage_update` reports context window and USD cost on the ACP chat providers that send one, without plan rate limits**
   (`internal/chat/acp_compact.go`, `internal/terminal/chatusage.go`): `usageUpdate` forwards `size` and USD
   `cost.amount` to `ReportChatUsage` for every ACP provider in `chat.Kinds` (Antigravity, opencode, oh-my-pi,
-  Cursor CLI and Kiro CLI), but neither Cursor CLI (2026.11.19) nor Kiro CLI (2.21.0) sends a `usage_update` at all:
+  Crush, Cursor CLI and Kiro CLI), but neither Cursor CLI (2026.11.19) nor Kiro CLI (2.21.0) sends a `usage_update` at
+  all:
   Kiro reports its spend in credits on `_kiro.dev/metadata` (`meteringUsage`), so neither has a cost to file. On
   Kiro CLI an ACP `size` overrides the window Kiro records itself. Neither ACP
   `usage_update` nor Antigravity's `statusLine` carries plan rate limits, so Antigravity reports context and cost
@@ -1224,9 +1254,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   five. Antigravity always waits the five, since asking it starts its CLI. The reason is in `lich.log` alone.
 - **A mode's line in the chat's menu is lich's only where the behaviour was sourced**
   (`native/cmd/lich-native/chat_modes.go` `modeDetails`): Claude Code, Codex, Antigravity's default, oh-my-pi's
-  default and opencode's Plan. Cursor CLI, Kiro CLI, opencode's Build and the other Antigravity and oh-my-pi modes
-  show the provider's own description, or no line; what opencode's Build may do follows the person's own config.
-  Crush has no chat. A line states the provider's behaviour as documented or measured when written, and nothing
+  default and opencode's Plan. Crush, Cursor CLI, Kiro CLI, opencode's Build and the other Antigravity and oh-my-pi
+  modes show the provider's own description, or no line; what opencode's Build may do follows the person's own config.
+  A line states the provider's behaviour as documented or measured when written, and nothing
   checks it against a newer release.
 - **The usage limit notice is a chat's alone, follows only a plan lich reads, and forgets a dismissal on restart**
   (`native/cmd/lich-native/chat_limit.go`): its row over the composer reads the session's own plan quota,
@@ -1363,7 +1393,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   and a compaction may summarise its ticket away; with two errands open an answer that names none is refused, so
   the worker cannot answer either. The reminder after a compaction lists only the errands answered by their
   ticket. A chat is never reminded, and that is intended: every errand there is answered by the turn's final
-  message, so there is no ticket to remember. Claude Code, Codex and Kiro CLI chats report each compaction they
+  message, so there is no ticket to remember. Claude Code, Codex, Crush and Kiro CLI chats report each compaction they
   run live; Antigravity, opencode, oh-my-pi and Cursor CLI report only a /compact or /summarize the person types
   where the provider lists it. A session in its terminal reports no compaction on any provider, so a terminal
   worker answered by its ticket (Cursor CLI, Crush, a provider without the plugin) can lose it to a compaction
@@ -1748,8 +1778,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 - **A routine's failed turn is known in every chat, and in a terminal only on Claude Code and Codex**
   (`internal/terminal/turnfault.go`, `internal/bots`, `conclude`). A provider reports a failed turn's end as any
   other (`done`), so the cause is read where it is kept. A chat's driver has every error, in the provider's words;
-  a missing login is told apart as the Log in notice tells it (`loginFailure`), on the ACP providers by a code none
-  of them was measured sending. In a terminal, Claude Code's transcript names the error and Codex's rollout shows
+  a missing login is told apart as the Log in notice tells it (`loginFailure`), on the ACP providers by a code only
+  Crush was measured sending, with no model provider configured. In a terminal, Claude Code's transcript names the
+  error and Codex's rollout shows
   only a usage limit, with no words for it, so that run reads failed with no reason: a Codex turn refused for its
   login, and any failed turn of Antigravity, opencode, oh-my-pi, Crush, Cursor CLI and Kiro CLI, still ends its run as
   reported and clears the failures before it. A missing login pauses the bot at the first failure until the person
@@ -1848,8 +1879,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   text alone has no time beside its name, and one that ran no work has nothing to open, on every provider. A 48dp
   face is 1.5 times its 32px frame, uneven on a 1x screen.
 - **The files under a channel message are what the seat's chat saw its own edits do** (`internal/bots/channel_changes.go`,
-  `internal/chat` `TurnEdits`). Only a seat drawn as a chat has them: Crush has no chat, and a seat in its terminal shows
-  none. A file a shell command changed (`ChatToolCall.Files`) is left out, unlike in the chat's own card, since another
+  `internal/chat` `TurnEdits`). Only a seat drawn as a chat has them, and one in its terminal shows none. A file a
+  shell command changed (`ChatToolCall.Files`) is left out, unlike in the chat's own card, since another
   session in the same checkout may have written it; so is the bot's own home, and whatever the sessions the seat opened
   changed. They are kept when the turn ends, on its `worked` line, which stands alone and draws them itself when the
   turn left no message: a turn that ended quiet writes no line, so its files are not shown; a turn that ran before the
@@ -1874,7 +1905,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   `memberCard`). Its permission, question or plan shows over the composer, and Stop on the member's card cancels
   its turn (`chat.Cancel`). A seat in its terminal keeps the row that opens it, where its provider reports the
   wait (Claude Code, Codex, opencode and Crush from 0.99.0), and has no Stop; Antigravity, oh-my-pi, Kiro CLI and
-  Cursor CLI report none there, so their channel shows nothing. Crush has no chat, so neither reaches it.
+  Cursor CLI report none there, so their channel shows nothing.
 - **A stopped turn posts none of its words in its channel**, only how long it worked, an answer it had all but
   finished included (`observeWake`, `internal/bots/channels.go`). A chat ends such a turn as `done`, which the
   relay reads, so `observeWake` asks `TurnWasStopped` apart. Nothing else does: a routine run stopped in its chat
@@ -1888,9 +1919,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   its next turn unacted. An ACP chat (Antigravity, opencode, oh-my-pi, Cursor CLI, Kiro CLI) names an MCP call by
   its kind, `other`, or Antigravity's `call_mcp_tool`, and lich's read-only tool is recognised only when the
   call's title names it in one of `lichPrefixes`' spellings or as `lich/<tool>`; how each server titles an MCP
-  call is not measured, so such a chat seat may enter the thread on its first `channel_read`. Codex reads and searches through `Bash`, so a Codex member enters on its first read. Crush
-  names its file read `view` and its listing `ls`, which the chat's tool table does not hold, so a Crush member
-  enters on its first file read; its `grep` and `glob` stay off the thread. A read-only turn shows on the
+  call is not measured, so such a chat seat may enter the thread on its first `channel_read`. Crush's chat titles one
+  `mcp__lich__<tool>` (1.2.1), so its seat stays out. Codex reads and searches through `Bash`, so a Codex member
+  enters on its first read. In its terminal, Crush names its file read `view` and its listing `ls`, which the chat's
+  tool table does not hold, so a Crush member there enters on its first file read; its `grep` and `glob` stay off the
+  thread. A read-only turn shows on the
   member's face on the rail alone, and one ending in `[[quiet]]` leaves no trace in the thread.
 - **A bot's git switches hold at the tool call, not in git** (`internal/bots/access.go`, `gitcmd.go`,
   docs/hooks/bot-access.md). lich-plugin's pre-tool hook asks `/bot-access` before every shell command and MCP
@@ -2006,8 +2039,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   stopped, on every provider: lich has no channel into a TUI and a terminal's resume is passed neither (the
   birth-value bullet), so a recorded change would name what it does not run. Claude Code, Codex, Antigravity, opencode
   and oh-my-pi change in flight, Codex from the next message; Cursor CLI goes the same way, not verified past its login;
-  Kiro CLI changes its model by restarting the chat, so not mid-turn, and offers no effort over ACP; Crush has no chat
-  and takes neither. A parked chat is started to be changed. A channel seat has the change recorded for its next
+  Kiro CLI changes its model by restarting the chat, so not mid-turn, and offers no effort over ACP; Crush takes
+  neither, as it is born on none (below). A parked chat is started to be changed. A channel seat has the change
+  recorded for its next
   start and its running chat changed too, tried again as each of its turns ends while its agent refuses it, which a
   lich restart forgets: the seat then reads the record when its chat opens. A seat the person switched to its terminal
   runs on the change from its next conversation. A routine's session keeps what it was born on, the half its routine
@@ -2529,13 +2563,15 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   that session alone: Claude Code, Codex and opencode beside the library's own (above); Crush through
   `CRUSH_GLOBAL_CONFIG` naming a folder lich composes, its `crush.json` with the bot's servers added and a link to
   every other entry of Crush's global folder, `crushrc` among them, since the variable moves where Crush reads both
-  (measured on 0.100.0), the folder Crush's own `crush dirs` names; on Windows, which grants symlinks only to some
+  (measured on 0.100.0), the folder Crush's own `crush dirs` names, in its terminal and in its chat alike (1.2.1
+  starts a server twice when ACP hands it over too, so its chat is handed none); on Windows, which grants symlinks
+  only to some
   accounts, lich composes no folder at all (`internal/library/links_windows.go`), so a Crush bot there gets none of
   its servers and the tab says so, and a folder that fails to compose anywhere hands the session no variable at all
   rather than one that would cost it its own `crush.json` and `crushrc`; Kiro CLI's
   terminal through a copy of lich's agent carrying them, `lich-bot-<hash>.json` beside it, which `--agent` names
   only once the copy is written;
-  and every ACP chat, Kiro CLI's included, through `session/new` and `session/load` (measured on Antigravity
+  and every other ACP chat, Kiro CLI's included, through `session/new` and `session/load` (measured on Antigravity
   1.5.26, opencode, oh-my-pi 19.1.1, Cursor CLI 2026.11.19 and Kiro CLI 2.21.0; Cursor's `session/load` unmeasured,
   since it keeps no conversation without a turn), a remote server only where the agent's `mcpCapabilities` name its
   transport. Antigravity's, oh-my-pi's and Cursor CLI's terminals read no server but their config's (no flag or
@@ -2754,8 +2790,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   for a provider with profiles** (`internal/chat`, `loginFailure`; `native/cmd/lich-native/chat_login.go`). Claude
   Code says so on the assistant line (`error: "authentication_failed"`, measured on 2.1.334); Codex says only
   `other` on the failed turn, so the 401 its retries report in an `error` notification marks the turn first
-  (measured on 0.144.5); the ACP providers are read by the protocol's `auth_required` code, -32000, which none of
-  them was measured sending. Any other wording stays a plain notice. The notice is lich's own, so a backend that
+  (measured on 0.144.5); the ACP providers are read by the protocol's `auth_required` code, -32000, which only Crush
+  was measured sending (1.2.1, with no model provider configured). Any other wording stays a plain notice. The notice
+  is lich's own, so a backend that
   restarted reads it back only from Claude Code, whose transcript keeps the refusal; a Codex or ACP turn refused
   before the restart reads back with neither the notice nor its failure mark: Codex's rollout ends such a turn in a
   plain `task_complete` with no error recorded (measured on 0.144.5 with a rejected API key), and lich stores

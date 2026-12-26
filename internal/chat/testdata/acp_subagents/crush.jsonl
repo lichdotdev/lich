@@ -1,0 +1,4 @@
+{"kind":"think","sessionUpdate":"tool_call","status":"pending","title":"Run subagent","toolCallId":"call_1798297212982"}
+{"kind":"think","rawInput":{"prompt":"child job"},"sessionUpdate":"tool_call_update","title":"child job","toolCallId":"call_1798297212982"}
+{"sessionUpdate":"tool_call_update","status":"in_progress","toolCallId":"call_1798297212982"}
+{"content":[{"content":{"text":"word0 word1 word2 word3 word4 word5 ","type":"text"},"type":"content"}],"rawOutput":"word0 word1 word2 word3 word4 word5 ","sessionUpdate":"tool_call_update","status":"completed","toolCallId":"call_1798297212982"}

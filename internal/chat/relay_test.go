@@ -87,7 +87,7 @@ func TestASubmittedHandoffReachesAChat(t *testing.T) {
 // moment Open returns reaches its agent.
 func TestABornChatTakesItsFirstTask(t *testing.T) {
 	r := newRig(t, providers.Claude)
-	r.db.SetChatKinds(func(kind string) bool { return kind == providers.Claude })
+	r.db.SetChatKinds(func(kind, _ string) bool { return kind == providers.Claude })
 	if _, err := r.db.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "s2", Label: "Born", Kind: providers.Claude, NextSeq: 3}); err != nil {
 		t.Fatal(err)
 	}

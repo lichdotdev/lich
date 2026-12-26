@@ -133,6 +133,18 @@ func chatFramesIn(t testing.TB, view string, size image.Point, in footerInput) (
 	return u, r, f
 }
 
+// A session on its chat keeps the way back when its provider's kind left the
+// list: a Crush downgraded below its chat's version.
+func TestAChatWhoseProviderHasNoneNowStillSwitchesBack(t *testing.T) {
+	u, r, _ := chatFrames(t, api.ViewChat)
+	u.model.chat.kinds = nil
+	r.settle(t)
+	r.clickLabel(t, i18n.T("chat.switch.tui"))
+	if !u.model.chat.isSwitching("s1") {
+		t.Fatal("the click missed TUI")
+	}
+}
+
 func TestTheSwitchIsOffInTheFrameThatTookItsClick(t *testing.T) {
 	u, r, f := chatFrames(t, api.ViewChat)
 	r.clickLabel(t, i18n.T("chat.switch.tui"))

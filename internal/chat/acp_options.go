@@ -11,10 +11,10 @@ import (
 
 // What an ACP chat can be set to is what session/new and session/load answer
 // with, and what config_option_update and current_mode_update say later:
-// configOptions where the server has them (opencode, oh-my-pi, Antigravity),
-// and the older modes and models where it has none of a category (Kiro, which
-// has only those). Measured on opencode 1.19.4, oh-my-pi 18.8.9, Antigravity
-// 1.5.3 and Kiro 2.21.0.
+// configOptions where the server has them (opencode, oh-my-pi, Antigravity,
+// Crush), and the older modes and models where it has none of a category (Kiro,
+// which has only those, and Crush's modes). Measured on opencode 1.19.4,
+// oh-my-pi 18.8.9, Antigravity 1.5.3, Kiro 2.21.0 and Crush 1.2.1.
 
 // The ids lich gives the older modes and models, which carry none.
 const (
@@ -24,6 +24,10 @@ const (
 
 // acpCategories are the config option categories lich offers, the contract's.
 var acpCategories = []string{api.OptionModel, api.OptionEffort, api.OptionMode}
+
+// crushNeverAsks is the modes Crush runs every tool in without asking (its own
+// descriptions, 1.2.1).
+var crushNeverAsks = []string{"yolo", "sysadmin"}
 
 // acpSession is the part of session/new's and session/load's answer that says
 // what the conversation can be set to.
@@ -74,7 +78,8 @@ func (d *acpDriver) readSession(raw json.RawMessage) {
 	if s.Modes != nil {
 		modes = &api.ChatOption{ID: acpModesOption, Category: api.OptionMode, Current: s.Modes.Current}
 		for _, m := range s.Modes.Available {
-			modes.Choices = append(modes.Choices, api.ChatChoice{ID: m.ID, Label: m.Name, Description: m.Description})
+			danger := d.c.kind == providers.Crush && slices.Contains(crushNeverAsks, m.ID)
+			modes.Choices = append(modes.Choices, api.ChatChoice{ID: m.ID, Label: m.Name, Description: m.Description, Danger: danger})
 		}
 	}
 	if s.Models != nil {

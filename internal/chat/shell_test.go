@@ -223,7 +223,7 @@ func TestOpenCodeShellRunsUnderTheAgentInForce(t *testing.T) {
 // TestShellIsTextWhereTheProtocolHasNone: an ACP agent other than
 // opencode 1 runs no command of the person's, and gets the line as typed.
 func TestShellIsTextWhereTheProtocolHasNone(t *testing.T) {
-	for _, kind := range []string{providers.OMP, providers.Antigravity, providers.Kiro} {
+	for _, kind := range []string{providers.OMP, providers.Antigravity, providers.Kiro, providers.Crush} {
 		r := newChat(t, kind)
 		if err := r.shell("ls"); err != nil {
 			t.Errorf("%s: Shell = %v", kind, err)

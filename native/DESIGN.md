@@ -1085,7 +1085,8 @@ never makes the Latest pill show.
   row: a keycap with its number (a checkbox when it takes several), the label in `TextSM` medium and the
   description muted under it; the row the keys stand on is lit on `Accent`, `RadiusMD`. A label ending in
   Claude Code's "(Recommended)" is drawn without it, a muted `TextXS` "Recommended" beside it; the reply
-  keeps the label as it came. The last option row is "Other…", a bare field whose placeholder reads as its
+  keeps the label as it came. A yes or no question has the window's own Yes and No for its rows
+  (`questionShown`). The last option row is "Other…", a bare field whose placeholder reads as its
   label. There is no summary,
   as in Claude Code's terminal: a single choice answers on a click, its digit or Enter on the lit row, and that
   row carries Enter's keycap (↵) at its right; once the field holds text, a `SizeSM` Send wearing ↵ stands at
@@ -1500,8 +1501,8 @@ The strip has no ground. At its left the bot's look, where the session is a bot'
 the session's label in `TextSM` semibold, cut with an ellipsis when the room is short. At its right, 8 from the
 edge, the GUI | TUI selector (`chat_switch.go`), which takes its room first: the segmented control, items h-5
 with a `Text2XS` label and a size-3 icon, the view on screen in `Accent`. Only a provider `chat.Kinds` lists
-gets the selector, so a Codex or Crush session's strip is the name alone. While the agent works, or a switch is
-on its way, it takes no click and says why in a tooltip.
+gets the selector, and any session already on its chat, so the way back is always there: a Crush below 1.2.0 has the
+name alone. While the agent works, or a switch is on its way, it takes no click and says why in a tooltip.
 
 A split's pane is headed by this same strip (`sessionHeader`), at the same height, with the same type and
 spacing and no hairline under it, so a session reads the same alone and in a layout. Only the pane's own controls

@@ -306,14 +306,15 @@ func (s *Service) chatTarget(ctx context.Context, target, projectName string) (l
 		return located{}, err
 	}
 	label, kind := found.session.Label, found.session.Kind
-	switch {
-	case kind == providers.Crush:
-		return located{}, fmt.Errorf(
-			"%q runs %s, which lich cannot draw as a chat, so lich control cannot reach it", label, kindName(kind))
-	case s.chat == nil || !s.chat.Drawn(found.session.ID):
-		return located{}, fmt.Errorf(
-			"%q runs in a terminal, and lich control drives only a session drawn as a chat: switch "+
-				"it to GUI first", label)
+	if s.chat != nil && s.chat.Drawn(found.session.ID) {
+		return found, nil
 	}
-	return found, nil
+	if kind == providers.Crush {
+		return located{}, fmt.Errorf(
+			"%q runs Crush in a terminal, and lich control drives only a session drawn as a chat: switch "+
+				"it to GUI first, which takes Crush %s or newer", label, providers.CrushACPVersion)
+	}
+	return located{}, fmt.Errorf(
+		"%q runs in a terminal, and lich control drives only a session drawn as a chat: switch "+
+			"it to GUI first", label)
 }

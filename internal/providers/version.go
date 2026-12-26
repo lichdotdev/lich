@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/semver"
 	"github.com/lichdotdev/lich/internal/winexec"
 )
 
@@ -158,13 +159,21 @@ const (
 	// kiroProbeTimeout bounds what a Kiro CLI that hangs on --version adds to a
 	// spawn: 2.21.0, 3.0.0 and 3.10.2 answer in under 25ms.
 	kiroProbeTimeout = 2 * time.Second
+
+	// CrushACPVersion is the first Crush with `crush acp`, the server its chat
+	// runs on (its release notes; measured on 1.2.1). 0.100.0 answers "Unknown
+	// command" and exits.
+	CrushACPVersion = "1.2.0"
+	// crushProbeTimeout bounds what a Crush that hangs on --version adds to a new
+	// session: 0.100.0 and 1.2.1 answer in under 100ms.
+	crushProbeTimeout = 2 * time.Second
 )
 
-// binaryMajors caches each binary's major by path, size and modification time:
-// the --version probe runs once per install rather than per spawn (opencode
-// 1.19.4 takes about 0.4s to answer), and again after an upgrade rewrites the
-// file.
-var binaryMajors sync.Map
+// binaryVersions caches each binary's version by path, size and modification
+// time: the --version probe runs once per install rather than per spawn
+// (opencode 1.19.4 takes about 0.4s to answer), and again after an upgrade
+// rewrites the file.
+var binaryVersions sync.Map
 
 // IsOpencode2 reports whether bin, resolved on PATH, is opencode 2 or later,
 // which shares the 1.x binary name, config and database but not its argv.
@@ -183,28 +192,43 @@ func IsKiro3(bin string) bool {
 	return binaryMajor(ctx, bin) >= kiro3Major
 }
 
+// CrushHasACP reports whether bin, resolved on PATH, is a Crush with `crush
+// acp`. False whenever that cannot be told: the terminal is what every Crush
+// runs.
+func CrushHasACP(bin string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), crushProbeTimeout)
+	defer cancel()
+	version := binaryVersion(ctx, bin)
+	return version != "" && !semver.Less(version, CrushACPVersion)
+}
+
 // binaryMajor is the major version of bin, resolved on PATH, 0 when it cannot
 // be told.
 func binaryMajor(ctx context.Context, bin string) int {
+	return versionMajor(binaryVersion(ctx, bin))
+}
+
+// binaryVersion is the version of bin, resolved on PATH, "" when it cannot be
+// told.
+func binaryVersion(ctx context.Context, bin string) string {
 	path, err := exec.LookPath(bin)
 	if err != nil {
-		return 0
+		return ""
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		return 0
+		return ""
 	}
 	key := fmt.Sprintf("%s\x00%d\x00%d", path, info.Size(), info.ModTime().UnixNano())
-	if major, ok := binaryMajors.Load(key); ok {
-		return major.(int)
+	if version, ok := binaryVersions.Load(key); ok {
+		return version.(string)
 	}
 	version, err := ProbeVersion(ctx, path)
 	if err != nil {
-		return 0
+		return ""
 	}
-	major := versionMajor(version)
-	binaryMajors.Store(key, major)
-	return major
+	binaryVersions.Store(key, version)
+	return version
 }
 
 // versionMajor is the leading number of a version, 0 when there is none.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -129,5 +130,35 @@ func TestVersionMajor(t *testing.T) {
 		if got := versionMajor(version); got != want {
 			t.Errorf("versionMajor(%q) = %d, want %d", version, got, want)
 		}
+	}
+}
+
+func TestCrushHasACPFromItsVersionOn(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stub is a shell script")
+	}
+	for name, tc := range map[string]struct {
+		script string
+		want   bool
+	}{
+		"the release that added it": {"echo 'crush version v1.2.0'", true},
+		"a newer one":               {"echo 'crush version v1.10.0'", true},
+		"the one before":            {"echo 'crush version v1.1.0'", false},
+		"0.100.0":                   {"echo 'crush version v0.100.0'", false},
+		"a build with no version":   {"echo 'crush version (devel)'", false},
+		"one that fails":            {"exit 1", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bin := filepath.Join(t.TempDir(), "crush")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+tc.script+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if got := CrushHasACP(bin); got != tc.want {
+				t.Errorf("CrushHasACP = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	if CrushHasACP(filepath.Join(t.TempDir(), "gone")) {
+		t.Error("a Crush that is not there has a chat")
 	}
 }

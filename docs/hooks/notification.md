@@ -137,8 +137,8 @@ worker's permission from the asker is not part of version 1.
 
 | Where the session runs | How the envelope arrives |
 |---|---|
-| Chat (GUI), the seven providers with one | the chat's next user message, queued while a turn runs and sent when it ends; never written into the running turn, but for a request sent with `relay.RequestNow`, which goes in as the queue's Send now does |
-| Terminal (TUI), every provider, Crush always | typed at the prompt by the relay, with every trap the typed-delivery ceilings describe |
+| Chat (GUI), every provider, Crush from 1.2.0 | the chat's next user message, queued while a turn runs and sent when it ends; never written into the running turn, but for a request sent with `relay.RequestNow`, which goes in as the queue's Send now does |
+| Terminal (TUI), every provider | typed at the prompt by the relay, with every trap the typed-delivery ceilings describe |
 
 In a terminal, a `worker-finished` leaves `<result>` out and the envelope's
 `<summary>` says to collect it with `wait_for_answer` and the ticket: a long

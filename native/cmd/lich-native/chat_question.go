@@ -12,6 +12,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
 
@@ -120,6 +121,41 @@ func (v *chatView) dropQuizzes(asking *backend.ChatItem) {
 	if asking == nil {
 		v.asked = ""
 	}
+}
+
+// questionShown is a question as its card draws it: a plan's in the window's
+// words (proposalShown), and a yes or no in the window's language. The item's
+// own asks stay as they are for the keys, which answer with their labels.
+func questionShown(it backend.ChatItem) backend.ChatItem {
+	if it.Question.Proposal != nil {
+		return proposalShown(it)
+	}
+	if !slices.ContainsFunc(it.Question.Questions, func(a api.ChatAsk) bool { return a.YesNo }) {
+		return it
+	}
+	q := *it.Question
+	q.Questions = slices.Clone(q.Questions)
+	if q.Reply != nil {
+		q.Reply = &api.ChatQReplied{Answers: slices.Clone(q.Reply.Answers), Declined: q.Reply.Declined}
+	}
+	for i, a := range q.Questions {
+		if !a.YesNo {
+			continue
+		}
+		q.Questions[i].Options = []api.ChatOffer{{Label: yesNoLabel(api.OfferYes)}, {Label: yesNoLabel(api.OfferNo)}}
+		if q.Reply != nil && i < len(q.Reply.Answers) && len(q.Reply.Answers[i].Picked) > 0 {
+			q.Reply.Answers[i].Picked = []string{yesNoLabel(q.Reply.Answers[i].Picked[0])}
+		}
+	}
+	it.Question = &q
+	return it
+}
+
+func yesNoLabel(offer string) string {
+	if offer == api.OfferYes {
+		return i18n.T("chat.question.yes")
+	}
+	return i18n.T("chat.question.no")
 }
 
 // askParts is an ask's text cut at the start of its last sentence when that

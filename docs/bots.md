@@ -80,7 +80,7 @@ tokens instead of 52k measured on Claude Code). Claude Code, Codex, opencode and
 route they take; the others start a seat with everything ([ceilings.md](ceilings.md)).
 
 Antigravity, oh-my-pi and Cursor CLI take a bot's servers only in the chat view: their terminal reads servers from
-their own config alone, and the tab says so. Crush takes them in its terminal except on Windows,
+their own config alone, and the tab says so. Crush takes them in both except on Windows,
 where the tab says so too ([ceilings.md](ceilings.md)).
 
 ## Environment variables

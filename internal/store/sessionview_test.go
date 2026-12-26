@@ -9,7 +9,7 @@ import (
 // A new session is drawn as a chat where its provider has one, unless the
 // setting asks for the terminal; a fork is drawn as its terminal either way.
 func TestANewSessionIsBornInTheViewTheSettingNames(t *testing.T) {
-	chatKind := func(kind string) bool { return kind == "claude" }
+	chatKind := func(kind, _ string) bool { return kind == "claude" }
 	cases := []struct {
 		name, setting, kind, want string
 	}{
@@ -41,7 +41,7 @@ func TestANewSessionIsBornInTheViewTheSettingNames(t *testing.T) {
 
 func TestAForkIsDrawnAsItsTerminal(t *testing.T) {
 	s := newTestStore(t)
-	s.SetChatKinds(func(string) bool { return true })
+	s.SetChatKinds(func(_, _ string) bool { return true })
 	ctx := t.Context()
 	if _, err := s.AddProject(ctx, api.AddProjectOptions{ID: "p1", Name: "p", Path: t.TempDir()}); err != nil {
 		t.Fatal(err)

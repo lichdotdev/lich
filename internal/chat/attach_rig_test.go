@@ -71,6 +71,21 @@ func TestACPChatWithoutImagesSendsThePath(t *testing.T) {
 	r.wantUserFiles(shot)
 }
 
+// Crush refuses a prompt with no text as empty, so an image alone goes as its
+// path even to a model that takes images; beside text it is a block.
+func TestCrushChatSendsAnImageAloneAsItsPath(t *testing.T) {
+	c := &chatSession{kind: providers.Crush}
+	d := newACPDriver(c, nil)
+	d.images = true
+	shot := attachedImage{path: "/x/shot.png", mime: "image/png", data: pngHead}
+	if got := d.content(message{images: []attachedImage{shot}}); len(got) != 1 || got[0]["type"] != "text" || !strings.Contains(got[0]["text"], shot.path) {
+		t.Errorf("an image alone went as %v", got)
+	}
+	if got := d.content(message{text: "look", images: []attachedImage{shot}}); len(got) != 2 || got[1]["type"] != "image" {
+		t.Errorf("an image beside text went as %v", got)
+	}
+}
+
 // A message the relay hands a chat (a channel's wake) carries its files as the
 // person's prompt does, on each of the three chat protocols.
 func TestTakeCarriesFilesAsAPromptDoes(t *testing.T) {
