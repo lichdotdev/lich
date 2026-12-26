@@ -83,7 +83,7 @@ func (p *linkPRPanel) content(ctx context.Context, gtx C, th *ui.Theme, client *
 		p.start(ctx, client, ref, invalidate)
 		busy = true
 	}
-	if !gtx.Focused(&p.field) {
+	if !th.Overlays.Modal() && !gtx.Focused(&p.field) {
 		gtx.Execute(key.FocusCmd{Tag: &p.field})
 	}
 	field := th.Input(&p.field, i18n.T(forgeKey(p.forge, "sidebar.sessionCard.linkPlaceholder", "sidebar.sessionCard.linkPlaceholderGitLab")))

@@ -14,13 +14,15 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 	"gioui.org/widget"
+
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // The terminal takes the keys every frame it may: a field of the dock it may
 // take them from would send what the person types to the agent's prompt.
 func TestTheDockKeepsTheKeysOfItsPageFields(t *testing.T) {
 	u := &window{ctx: t.Context(), model: newModel(nil, func() {}), sidebar: &sidebar{}, footer: &footer{}, git: &gitPanel{},
-		topbar: &topbar{}, palette: &commandPalette{}, worktree: &worktreeDialog{}}
+		topbar: &topbar{}, palette: &commandPalette{}, worktree: &worktreeDialog{}, theme: &ui.Theme{}}
 	u.dock = &dock{tab: dockArtifacts}
 	u.dock.artifacts = u.newArtifactsTab()
 	u.dock.artifacts.view = &artifactView{active: "s", owner: "s"}

@@ -16,6 +16,8 @@ import (
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
+
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // The window hands the backend each note's element whole and the closing
@@ -187,7 +189,7 @@ func TestTheHoverOutlineGlidesToTheNextElement(t *testing.T) {
 
 func TestTheClosingNoteKeepsTheKeysOfAFocusedPane(t *testing.T) {
 	u := &window{sidebar: &sidebar{}, footer: &footer{}, dock: &dock{}, git: &gitPanel{}, topbar: &topbar{},
-		palette: &commandPalette{}, worktree: &worktreeDialog{}}
+		palette: &commandPalette{}, worktree: &worktreeDialog{}, theme: &ui.Theme{}}
 	p := &browserPaneUI{copied: make(chan string, 1), notes: newBrowserNotes()}
 	var router input.Router
 	shaper := text.NewShaper(text.WithCollection(gofont.Collection()))
@@ -211,7 +213,7 @@ func TestTheClosingNoteKeepsTheKeysOfAFocusedPane(t *testing.T) {
 
 func TestAnOpenPaletteKeepsTheKeysFromAFocusedPane(t *testing.T) {
 	u := &window{sidebar: &sidebar{}, footer: &footer{}, dock: &dock{}, git: &gitPanel{}, topbar: &topbar{},
-		palette: &commandPalette{open: true}, worktree: &worktreeDialog{}}
+		palette: &commandPalette{open: true}, worktree: &worktreeDialog{}, theme: &ui.Theme{}}
 	p := &browserPaneUI{copied: make(chan string, 1), notes: newBrowserNotes()}
 	var router input.Router
 	shaper := text.NewShaper(text.WithCollection(gofont.Collection()))

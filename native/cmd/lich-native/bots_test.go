@@ -407,7 +407,7 @@ func TestBotDialogsKeepTheKeysFromTheTerminal(t *testing.T) {
 		func(u *window) { u.newBot.open = true },
 	} {
 		u := window{sidebar: newSidebar(nil), footer: &footer{}, dock: &dock{tab: dockClosed}, git: &gitPanel{},
-			topbar: &topbar{}, settings: &settingsScreen{}, palette: &commandPalette{}, worktree: &worktreeDialog{}}
+			topbar: &topbar{}, settings: &settingsScreen{}, palette: &commandPalette{}, worktree: &worktreeDialog{}, theme: &ui.Theme{}}
 		open(&u)
 		rig := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
 			if u.terminalTakesKeys(gtx) {
