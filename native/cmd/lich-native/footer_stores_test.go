@@ -285,6 +285,7 @@ func TestPlanQuotaRereadsASessionWhoseSpendMoved(t *testing.T) {
 	for _, ev := range []backend.Event{
 		footerEvent("session-status", `{"id":"s1","state":"done"}`),
 		footerEvent("session-limit", `{"id":"s1","window":"session","resetsAt":0}`),
+		footerEvent("session-agent", `{"id":"s1","agent":"claude"}`),
 	} {
 		next := r.readCount()
 		r.q.apply(ev)
