@@ -149,7 +149,7 @@ func TestPictureGIFHoldsStillAndGoesOn(t *testing.T) {
 	p := &pictures{look: pictureLook{Path: "a.gif"}, src: src, read: "a.gif"}
 	moving := true
 	r := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-		p.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, moving)
+		p.layout(gtx, th, "p", image.Pt(300, 200), th.Background, 1, 1, moving)
 	})
 	r.frame()
 	moving = false

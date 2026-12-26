@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Scrolling is smoother on a large window and on integrated graphics.** The window has far less to paint for its rounded panels and for the dots behind a conversation, which look the same. Nothing to turn on.
 - **lich uses less of your machine while an agent works.** The backdrop now moves on frames the window already draws for its other animations. Nothing to turn on.
 - **What a bot is doing in a channel now stands outside its messages.** Its face, name, step and time take one line, and a terminal command reads "Running a command". Point at those words for the whole command.
 - **Answers in a chat are easier to read.** Tables lose their box and follow your column alignment, code with a language scrolls sideways instead of wrapping, struck text is drawn struck, and another repository's issue or pull request address reads as `owner/repo #N`. Headings, lists and inline code also get new spacing.
