@@ -71,11 +71,14 @@ func (u *window) layoutWelcome(gtx C, th *ui.Theme) {
 	if !w.open {
 		return
 	}
-	if w.cont.Clicked(gtx) || w.skip.Clicked(gtx) || welcomeKey(gtx, key.NameReturn) || welcomeKey(gtx, key.NameEscape) && !w.signing {
+	// A dialog over it, a sign-in's, keeps its own keys.
+	onTop := th.Overlays.OnTop(&w.tag)
+	if w.cont.Clicked(gtx) || w.skip.Clicked(gtx) || onTop && (welcomeKey(gtx, th, key.NameReturn) || welcomeKey(gtx, th, key.NameEscape) && !w.signing) {
 		u.closeWelcome()
 		gtx.Execute(op.InvalidateCmd{})
 		return
 	}
+	th.Overlays.Hold(&w.tag)
 	if !th.Overlays.Open() && !gtx.Focused(&w.tag) {
 		gtx.Execute(key.FocusCmd{Tag: &w.tag})
 	}
@@ -86,16 +89,15 @@ func (u *window) layoutWelcome(gtx C, th *ui.Theme) {
 	op.Defer(gtx.Ops, macro.Stop())
 }
 
-// welcomeKey reports a press of name, as a dialog reads its Escape: the
-// Welcome takes the focus off whatever is under it, a sign-in dialog over it
-// takes it first.
-func welcomeKey(gtx C, name key.Name) bool {
+// welcomeKey reports a press of name, as a dialog reads its Escape.
+func welcomeKey(gtx C, th *ui.Theme, name key.Name) bool {
 	pressed := false
 	for {
 		ev, ok := gtx.Event(key.Filter{Name: name})
 		if !ok {
 			return pressed
 		}
+		th.Overlays.Took(gtx, ev)
 		if ke, ok := ev.(key.Event); ok && ke.State == key.Press {
 			pressed = true
 		}

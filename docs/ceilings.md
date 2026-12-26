@@ -3337,6 +3337,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   every frame, or on news from outside (a page's prompt), that skips the question types under the next dialog.
   A dialog also cannot know what was focused before it: the terminal and the chat's composer take the keys back
   on their own, any other field does not.
+- **What is on top is what was laid out last** (`OverlayCount.OnTop`): a dialog, or a screen over the window that
+  called `Hold` as the Welcome does, reads Escape only when nothing was laid out after it. A dialog a shortcut
+  opens from a place `main.go` lays out earlier is drawn under the one already up, and waits its turn for Escape
+  while its field may hold the keyboard. A screen that covers the window without calling `Hold` leaves the keys
+  to whatever is under it.
 - **A channel's unread line is the window's memory** (`native/cmd/lich-native/channel_news.go`): it is read off the
   channel's mark and lasts until the person leaves or sends there, so a restart loses it once
   the channel was marked read. A channel never opened has no mark, and reads back page by page to its first

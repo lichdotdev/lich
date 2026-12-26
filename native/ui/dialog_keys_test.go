@@ -230,3 +230,56 @@ func TestAMenuShutInTheTopDialogLeavesItTheKeys(t *testing.T) {
 	}
 	c.only(t, "Pin")
 }
+
+// Escape shuts what is on top and nothing else: a menu, then the top dialog,
+// then the one under it, a press each.
+func TestEscapeClosesOnlyWhatIsOnTop(t *testing.T) {
+	for name, withMenu := range map[string]bool{"two dialogs": false, "a menu in the top one": true} {
+		t.Run(name, func(t *testing.T) {
+			g, th := newEscapeRig(), testTheme()
+			th.Overlays = new(OverlayCount)
+			var below, above DialogState
+			var menu MenuState
+			var c chosen
+			lower, upper := true, false
+			g.body = func(gtx C) {
+				th.Overlays.Frame()
+				th.Overlays.TakeHeldEscape(gtx)
+				if th.Dialog(&below, lower, "Below", "").Layout(gtx) {
+					lower = false
+				}
+				d := th.Dialog(&above, upper, "Above", "")
+				d.Root = &g.root
+				d.Body = func(gtx C) D { return th.DropdownMenu(&g.root, &menu, []MenuEntry{c.item("Pin")}).Layout(gtx, trigger) }
+				if d.Layout(gtx) {
+					upper = false
+				}
+				th.Overlays.Settle(gtx)
+			}
+			press := func() {
+				g.router.Queue(key.Event{Name: key.NameEscape, State: key.Press}, key.Event{Name: key.NameEscape, State: key.Release})
+				g.frame()
+				g.settle(t)
+			}
+			g.settle(t)
+			upper = true
+			g.settle(t)
+			if withMenu {
+				menu.OpenAt(triggerAt)
+				g.settle(t)
+				press()
+				if menu.Opened() || !upper || !lower {
+					t.Fatalf("after one press: menu %v, top %v, below %v; want only the menu shut", menu.Opened(), upper, lower)
+				}
+			}
+			press()
+			if upper || !lower {
+				t.Fatalf("after the top dialog's press: top %v, below %v; want only the top shut", upper, lower)
+			}
+			press()
+			if lower {
+				t.Error("the next press left the dialog underneath open")
+			}
+		})
+	}
+}
