@@ -822,7 +822,8 @@ func (s *Service) woken(seat string) *wake {
 // observeWake ends a woken member's turn in its seat: what it said when it
 // posted nothing there and did not end quiet, and before it how long it
 // worked, unless the turn stayed silent; then the next held wake goes out. A
-// turn the person stopped says how long it ran and none of its words.
+// turn the person stopped says how long it ran and none of its words. One that
+// changed files says so however it ended, unless it ended quiet.
 func (s *Service) observeWake(seat, state string) {
 	s.mu.Lock()
 	w := s.woken(seat)
@@ -850,16 +851,20 @@ func (s *Service) observeWake(seat, state string) {
 	delete(s.wakes, wakeKey(w.channelID, w.member))
 	s.idle[seat] = s.now()
 	s.mu.Unlock()
-	final, stopped := "", state == stateInterrupted
+	final, quiet, stopped := "", false, state == stateInterrupted
 	// A chat ends a stopped turn as done, which the relay reads, so it is asked
 	// for apart.
 	if state == stateDone {
 		if stopped = s.term.TurnWasStopped(w.seat); !stopped && !w.posted {
-			final = s.finalOf(w.seat)
+			final, quiet = s.finalOf(w.seat)
 		}
 	}
-	if w.busy && (w.posted || stopped || final != "") {
-		s.postWorked(*w)
+	if w.busy && !quiet {
+		// A turn that failed or was cut by a limit ends as a done with no
+		// message: its files are all there is to show for it.
+		if changes := s.turnChanges(*w); w.posted || stopped || final != "" || len(changes) > 0 {
+			s.postWorked(*w, changes)
+		}
 	}
 	if final != "" {
 		s.postFinal(*w, final)
@@ -867,23 +872,26 @@ func (s *Service) observeWake(seat, state string) {
 	s.dequeue(w.channelID)
 }
 
-func (s *Service) postWorked(w wake) {
+func (s *Service) postWorked(w wake, changes []store.ChannelChange) {
 	c, err := s.channel(w.channelID)
 	if err != nil {
 		return
 	}
 	s.addWorked(c, api.ChannelMessage{Author: w.member, AuthorLabel: s.store.SessionLabel(w.member), Kind: api.MessageWorked,
-		Seconds: int64(s.now().Sub(w.started).Seconds())}, s.turnChanges(w))
+		Seconds: int64(s.now().Sub(w.started).Seconds())}, changes)
 }
 
-// finalOf is a seat's final message to post for it, "" for none or one that
-// ends quiet: the member chose to stay silent.
-func (s *Service) finalOf(seat string) string {
+// finalOf is a seat's final message to post for it, "" for none, and whether
+// it ended quiet: the member chose to stay silent.
+func (s *Service) finalOf(seat string) (final string, quiet bool) {
 	final, ok := s.term.FinalMessage(seat)
-	if !ok || isQuiet(final) {
-		return ""
+	if !ok {
+		return "", false
 	}
-	return strings.TrimSpace(final)
+	if isQuiet(final) {
+		return "", true
+	}
+	return strings.TrimSpace(final), false
 }
 
 // postFinal posts a woken member's final message for it: the channel works

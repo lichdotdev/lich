@@ -38,3 +38,29 @@ func TestTurnEditsAreTheLastTurnsAlone(t *testing.T) {
 		})
 	}
 }
+
+// TestAStoppedTurnKeepsOnlyTheEditsThatFinished: an edit the Stop caught part
+// way changed nothing lich can show.
+func TestAStoppedTurnKeepsOnlyTheEditsThatFinished(t *testing.T) {
+	for _, kind := range Kinds {
+		t.Run(kind, func(t *testing.T) {
+			r := newRig(t, kind)
+			if err := r.setView(api.ViewChat); err != nil {
+				t.Fatalf("SetView: %v", err)
+			}
+			r.prompt("half-edit")
+			r.eventually("the turn under way", func() bool { _, ok := r.item(api.ItemAgent, "counting"); return ok })
+			if _, err := r.svc.Cancel(t.Context(), api.SessionIDOptions{ID: "s1"}); err != nil {
+				t.Fatalf("Cancel: %v", err)
+			}
+			r.turnEnd(0)
+			_, edits := r.svc.TurnEdits("s1")
+			if len(edits) != 1 || !strings.Contains(edits[0].Diff, "a.txt") {
+				t.Fatalf("TurnEdits = %+v, want the edit of a.txt alone", edits)
+			}
+			if !r.svc.TurnWasStopped("s1") {
+				t.Error("the turn was not taken as stopped")
+			}
+		})
+	}
+}

@@ -286,6 +286,23 @@ func (c *fakeCodex) turn(turn, text string) (status, message string) {
 				return "interrupted", ""
 			}
 		}
+	case "half-edit":
+		for _, edit := range [][3]string{{"fc1", "a.txt", "completed"}, {"fc2", "b.txt", "inProgress"}} {
+			method := "item/completed"
+			if edit[2] == "inProgress" {
+				method = "item/started"
+			}
+			c.item(method, map[string]any{"type": "fileChange", "id": edit[0], "status": edit[2], "changes": []any{
+				map[string]any{"path": edit[1], "kind": map[string]any{"type": "update", "move_path": nil}, "diff": "@@ -1 +1 @@\n-x\n+y\n"},
+			}})
+		}
+		c.notify("item/agentMessage/delta", map[string]any{"itemId": "slow1", "delta": "counting"})
+		for m := c.next(); m != nil; m = c.next() {
+			if str(m, "method") == "turn/interrupt" {
+				c.reply(m["id"], map[string]any{})
+				return "interrupted", ""
+			}
+		}
 	case "slow":
 		c.notify("item/agentMessage/delta", map[string]any{"itemId": "slow1", "delta": "counting"})
 		for m := c.next(); m != nil; m = c.next() {
