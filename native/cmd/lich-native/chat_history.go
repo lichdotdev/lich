@@ -162,7 +162,7 @@ func (s *chatSearch) acts(gtx C, ed *widget.Editor, sent []string, overlays *ui.
 			return false
 		}
 	}
-	if !gtx.Focused(&s.query) {
+	if !overlays.Modal() && !gtx.Focused(&s.query) {
 		gtx.Execute(key.FocusCmd{Tag: &s.query})
 	}
 	filters := []event.Filter{searchFilter(&s.query, "R"), searchFilter(&s.query, "C")}

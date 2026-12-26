@@ -22,6 +22,7 @@ func TestServiceDialogKeepsFocusFromTheTerminal(t *testing.T) {
 		settings: &settingsScreen{},
 		palette:  &commandPalette{},
 		worktree: &worktreeDialog{},
+		theme:    &ui.Theme{},
 	}
 	rig := newFrameRig(image.Pt(1000, 800), func(gtx C, th *ui.Theme) {
 		u.settings.layoutServiceDialog(gtx, th)

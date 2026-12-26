@@ -53,7 +53,10 @@ type DialogState struct {
 	close Clickable
 	scrim popupBackdrop
 	panel bool // the panel's event tag
-	shown transition
+	// head and tail are the event tags before and after the dialog's own
+	// controls: the focus lands on one only by Tab leaving the dialog.
+	head, tail bool
+	shown      transition
 	// popup is whether the last frame laid a menu or a dropdown panel out open
 	// in the dialog: Escape is that one's first.
 	popup bool
@@ -112,6 +115,10 @@ func (th *Theme) Dialog(state *DialogState, open bool, title, description string
 func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 	s := d.State
 	dismissed = d.Open && s.dismissed(gtx, d.theme.Overlays) && !d.Held
+	if d.Open && !dismissed {
+		d.theme.Overlays.countModal()
+		s.holdFocus(gtx, !d.HideClose && d.Raw == nil)
+	}
 	if s.shown.set(gtx, d.Open && !dismissed) && s.shown.open {
 		gtx.Execute(key.FocusCmd{Tag: &s.panel})
 	}
@@ -133,14 +140,19 @@ func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 // included, for what draws over the window and must step aside for them.
 type OverlayCount struct {
 	shown, last int
-	boxes       []Cover
+	// modals and lastModals are the open dialogs alone, fading ones out.
+	modals, lastModals int
+	boxes              []Cover
 	// escape is set from the Escape press a popup or a dialog took until its
 	// release.
 	escape bool
 }
 
 // Frame closes a frame's count; call it once a frame, before the overlays.
-func (c *OverlayCount) Frame() { c.last, c.shown, c.boxes = c.shown, 0, c.boxes[:0] }
+func (c *OverlayCount) Frame() {
+	c.last, c.shown, c.boxes = c.shown, 0, c.boxes[:0]
+	c.lastModals, c.modals = c.modals, 0
+}
 
 // TakeHeldEscape takes the repeats of the Escape that closed a popup or a
 // dialog while the key is held, so they do not reach what was under it; call
@@ -198,6 +210,16 @@ func (c *OverlayCount) Open() bool { return c != nil && c.last > 0 }
 // Shown is how many dialogs and menus the last frame showed, one over another.
 func (c *OverlayCount) Shown() int { return c.last }
 
+// Modal is whether a dialog is open: nothing under it may take the keyboard.
+// The last frame counts too, for what is laid out before the dialog's turn.
+func (c *OverlayCount) Modal() bool { return c != nil && (c.modals > 0 || c.lastModals > 0) }
+
+func (c *OverlayCount) countModal() {
+	if c != nil {
+		c.modals++
+	}
+}
+
 // count is one overlay on screen; a Theme with no count ignores it.
 func (c *OverlayCount) count() {
 	if c != nil {
@@ -231,11 +253,38 @@ func (s *DialogState) dismissed(gtx C, overlays *OverlayCount) bool {
 	}
 	// The release with the press, for the reason popupBackdrop.pressed does.
 	for {
-		if _, ok := gtx.Event(key.FocusFilter{Target: &s.panel}, pointer.Filter{Target: &s.panel, Kinds: pointer.Press | pointer.Release}); !ok {
+		if _, ok := gtx.Event(key.FocusFilter{Target: &s.panel}, key.FocusFilter{Target: &s.head}, key.FocusFilter{Target: &s.tail},
+			pointer.Filter{Target: &s.panel, Kinds: pointer.Press | pointer.Release}); !ok {
 			break
 		}
 	}
 	return dismissed
+}
+
+// tabStop is a focusable tag that takes no press: in the panel's own area,
+// the one laid last would take them from the controls.
+func tabStop(gtx C, tag event.Tag) {
+	defer clip.Rect{}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, tag)
+}
+
+// holdFocus keeps the keyboard in the open dialog: Tab past either end goes
+// round, and a focus that fell nowhere (a control gone, a menu shut) returns,
+// so the next Tab does not start at the top of the window. Every open dialog
+// asks; the top one, laid last, wins because it asks after reading its own
+// events, which has Gio defer the grab past the dialog laid after it.
+func (s *DialogState) holdFocus(gtx C, closable bool) {
+	switch {
+	case gtx.Focused(nil), gtx.Focused(&s.tail):
+		gtx.Execute(key.FocusCmd{Tag: &s.panel})
+	case gtx.Focused(&s.head):
+		// Back from the first control is the last one: the ×.
+		var last event.Tag = &s.panel
+		if closable {
+			last = &s.close.Clickable
+		}
+		gtx.Execute(key.FocusCmd{Tag: last})
+	}
 }
 
 func (d DialogStyle) overlay(gtx C, amount float32) {
@@ -297,11 +346,13 @@ func (d DialogStyle) panel(gtx C) D {
 	surface := clip.UniformRRect(image.Rectangle{Max: size}, radius).Push(gtx.Ops)
 	paint.ColorOp{Color: d.theme.Popover}.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
+	tabStop(gtx, &d.State.head)
 	event.Op(gtx.Ops, &d.State.panel)
 	call.Add(gtx.Ops)
 	if !d.HideClose && d.Raw == nil {
 		d.closeButton(gtx, size.X)
 	}
+	tabStop(gtx, &d.State.tail)
 	surface.Pop()
 	return content
 }

@@ -22,6 +22,7 @@ func keysWindow() *window {
 		settings: &settingsScreen{},
 		palette:  &commandPalette{},
 		worktree: &worktreeDialog{},
+		theme:    &ui.Theme{},
 	}
 }
 

@@ -272,7 +272,8 @@ func (u *window) dialogCardInput(gtx C, p *browserPaneUI, session string) {
 			u.answerDialog(p, session, false)
 		}
 	}
-	if d.focusField {
+	// A page's prompt can arrive under one of the window's dialogs.
+	if d.focusField && !u.theme.Overlays.Modal() {
 		d.focusField = false
 		gtx.Execute(key.FocusCmd{Tag: &d.field})
 	}

@@ -3322,13 +3322,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Window, sidebar and settings
 
+- **A field that takes the focus on its own must ask `OverlayCount.Modal` first** (`native/ui/dialog.go`): Gio
+  has no focus scope, so a dialog holds the keys only while nothing under it asks for them. A `FocusCmd` run
+  every frame, or on news from outside (a page's prompt), that skips the question types under the next dialog.
+  A dialog also cannot know what was focused before it: the terminal and the chat's composer take the keys back
+  on their own, any other field does not.
 - **A channel's unread line is the window's memory** (`native/cmd/lich-native/channel_news.go`): it is read off the
   channel's mark and lasts until the person leaves or sends there, so a restart loses it once
   the channel was marked read. A channel never opened has no mark, and reads back page by page to its first
   message; Latest gives that up. A window that never hears a focus event marks nothing read.
 - **The keyboard's ring is drawn over everything that is not deferred after it** (`native/ui/focus.go`): deferring is
-  what keeps a list or a bar from cutting it, and Tab is not held inside a dialog, so a control behind one that
-  takes the focus is ringed over the dialog. Only a `Clickable`, a `Toggle` and an `Enum` option are ringed: a
+  what keeps a list or a bar from cutting it, so a control behind a dialog that takes the focus is ringed over
+  the dialog. Only a `Clickable`, a `Toggle` and an `Enum` option are ringed: a
   control that lays its own focus out gets none.
 - **An error toast with no ID of its own is the same failure when its title is** (`native/ui/toast.go`,
   `failure`): two actions that fail under one generic title would replace each other, so a call site whose title

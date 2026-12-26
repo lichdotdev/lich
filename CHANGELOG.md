@@ -157,6 +157,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Typing with a dialog open no longer reaches what is under it.** Keys and pastes could land in the message box, a terminal or a search field while a dialog such as the desktop notification question was up. Tab now goes round the dialog's own controls.
 - **A chat warns you when your plan limit is close again.** A session drawn only as a chat never read its account, so the notice over the message box stayed away until the agent stopped. It shows while the chat's process is running.
 - **Every bot you name with @ in a channel starts on your message at once.** The second one used to wait for the first to finish, and now and then a request was marked read before its bot got it. Two work at a time; a third starts as soon as one of them ends.
 - **Narrow screens no longer draw things over each other or cut them.** A pane's header always keeps the session's name, the message box leaves out a chip that does not fit, and the file editor shortens the folder before the file's name. The empty Bots screen wraps its text.

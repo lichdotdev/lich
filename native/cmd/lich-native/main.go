@@ -1486,7 +1486,8 @@ func (u *window) reconnectingNotice(gtx C) D {
 // this frame: not while a menu, a field or a dialog over it is typing.
 func (u *window) terminalTakesKeys(gtx C) bool {
 	typing := u.sidebar.holdsKeys() || u.footer.holdsKeys() || u.dock.holdsKeys(gtx) || u.git.holdsKeys(gtx) || u.extPanel.holdsKeys(gtx) || u.topbar.holdsKeys()
-	dialog := u.palette.open || u.worktree.open || u.channels.newChannel.open || u.newBot.open
+	// The flags cover the frame that asks for a dialog, before it is drawn.
+	dialog := u.theme.Overlays.Modal() || u.palette.open || u.worktree.open || u.channels.newChannel.open || u.newBot.open
 	return !typing && !dialog && !u.root.MenuOpen() && (u.settings == nil || !u.settings.services.open) && !u.comments.isEditing() && !u.servers.holdsKeys()
 }
 
