@@ -63,8 +63,11 @@ require (
 // first rune drew them monochrome) with the text's own space beside them, and,
 // from upstream (gioui/gio@a0122173b0), a transfer that outlives its source (a
 // dragged item taken off screen crashed the window), and detectable auto-repeat on X11 (a held key
-// arrived as a release and a press for each repeat). Every patch of ours lands on that branch.
-replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261224030225-de9000595e47
+// arrived as a release and a press for each repeat), and a path that comes back
+// on screen kept in that cache (it was rebuilt every frame from then on), a
+// peak frame's vertices given back, and no Vulkan bind of what is already bound
+// (a descriptor set was written for every draw). Every patch of ours lands on that branch.
+replace gioui.org => github.com/lichdotdev/gio v0.0.0-20261226160834-fc3b5383cb49
 
 replace github.com/lichdotdev/lich => ../
 
