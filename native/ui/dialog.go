@@ -270,7 +270,9 @@ func tabStop(gtx C, tag event.Tag) {
 
 // holdFocus keeps the keyboard in the open dialog: Tab past either end goes
 // round, and a focus that fell nowhere (a control gone, a menu shut) returns,
-// so the next Tab does not start at the top of the window.
+// so the next Tab does not start at the top of the window. Every open dialog
+// asks; the top one, laid last, wins because it asks after reading its own
+// events, which has Gio defer the grab past the dialog laid after it.
 func (s *DialogState) holdFocus(gtx C, closable bool) {
 	switch {
 	case gtx.Focused(nil), gtx.Focused(&s.tail):
