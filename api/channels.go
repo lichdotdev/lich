@@ -91,7 +91,7 @@ type ChannelMember struct {
 	// person (waiting_on) and nothing has ended that wait yet.
 	WaitingOnPerson bool `json:"waitingOnPerson"`
 	// WaitPost is the post that left it waiting on the person, and WaitText
-	// that post's first line.
+	// what that post says, on its own lines, cut with "…" when long.
 	WaitPost int64  `json:"waitPost,omitempty"`
 	WaitText string `json:"waitText,omitempty"`
 }

@@ -1993,7 +1993,8 @@ else changes: a remote project has no color, badge or border of its own.
   cannot do it (`serversOff`) Add server… stays at `rowOffOpacity` with the reason in its tooltip, instead of a
   connect that fails with a toast.
 - **The bell** opens beside the rail, 320 wide. What waits comes first, then what finished. A row is a 24 column,
-  the name and, muted `TextXS`, the project and what it asks in one line (" · "), whole in a tooltip at the right.
+  the name and, muted `TextXS`, the project and what it asks in one line (" · "), whole in a tooltip at the right:
+  a post with all its lines, cut with "…", without the `**` and backticks it was written with.
   The column holds a waiting bot's face in its waiting pose, still, else the status glyph at 16. A bot seated in a
   channel is "<name> in <channel>". Past the window's height the rows scroll and the title stays.
 - **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item

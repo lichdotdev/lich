@@ -198,3 +198,20 @@ func TestABellPostBeatsTheLineOfNews(t *testing.T) {
 		t.Errorf("the post stands at %v, not at the thread's top:\n%s", got, r.drawn())
 	}
 }
+
+// A post's row says its first line and its tooltip the whole of it, neither
+// with the marks its markdown is written with; a command keeps its own.
+func TestABellPostReadsWithoutItsMarks(t *testing.T) {
+	u := bellWindow(t, "claude")
+	bellReport(t, u, "atlas-seat", statusWaiting, "ls **/*.go")
+	list := bellChannel(true)
+	list[0].Members[1].WaitText = "**Ana, which `branch`?**\nmain or dev"
+	u.model.channels.set("", list)
+	items := u.model.notifications()
+	if items[0].ask != "ls **/*.go" || items[1].ask != "Ana, which branch?\nmain or dev" {
+		t.Fatalf("asks %q and %q", items[0].ask, items[1].ask)
+	}
+	if got := items[1].under(); got != "lich · Ana, which branch?" {
+		t.Errorf("the row says %q", got)
+	}
+}

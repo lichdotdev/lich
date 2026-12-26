@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -47,7 +48,7 @@ func TestARestartKeepsTheWaits(t *testing.T) {
 			ada := r.seatOf(t, c, "ada")
 			r.sayWaiting(t, ada, "need your ok\nto publish", WaitPerson)
 			before := r.waitOf(t, c, "ada")
-			if before.WaitPost == 0 || before.WaitText != "need your ok" {
+			if before.WaitPost == 0 || before.WaitText != "need your ok\nto publish" {
 				t.Fatalf("the wait names post %d %q", before.WaitPost, before.WaitText)
 			}
 			r.advance(followUpAfter)
@@ -138,5 +139,28 @@ func TestAMovedBotKeepsItsWait(t *testing.T) {
 	}
 	if got := r.waitOf(t, c, "ada2"); !got.WaitingOnPerson || got.WaitText != "need your ok" {
 		t.Fatalf("the moved bot waits as %+v", got)
+	}
+}
+
+// The window gets the post whole, on every line, past a quote it opens with,
+// and marked where it was cut.
+func TestAWaitCarriesItsPostWhole(t *testing.T) {
+	long := strings.Repeat("a", tellLimit+1)
+	for _, tc := range []struct{ name, post, want string }{
+		{"several lines", "**Ana, which one?**\nmain or dev", "**Ana, which one?**\nmain or dev"},
+		{"a quote first", "> the old one\nIs this it?", "Is this it?"},
+		{"too long", long, long[:tellLimit] + "…"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, c := waitRig(t, "claude")
+			r.sayWaiting(t, r.seatOf(t, c, "ada"), tc.post, WaitPerson)
+			if got := r.waitOf(t, c, "ada").WaitText; got != tc.want {
+				t.Errorf("the wait carries %q, want %q", got, tc.want)
+			}
+			r.restart(t)
+			if got := r.waitOf(t, c, "ada").WaitText; got != tc.want {
+				t.Errorf("after a restart %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

@@ -29,6 +29,16 @@ type notification struct {
 	post            int64
 }
 
+// under is the row's second line: the project, then the first line of what it
+// asks, which the tooltip has whole.
+func (n notification) under() string {
+	line, _, _ := strings.Cut(n.ask, "\n")
+	if line == "" {
+		return n.projectName
+	}
+	return n.projectName + " · " + line
+}
+
 // bellPost prefixes the ID of a post's row, which no session's starts with.
 const bellPost = "post\x00"
 
@@ -105,7 +115,7 @@ func (m *model) notifications() []notification {
 			}
 			n := m.bellRow(m.projects[i], pendingStatus{ID: id, Status: statusWaiting})
 			n.sessionLabel = i18n.T("tabs.notificationsButton.inChannel", i18n.Args{"name": member.Label, "channel": c.Name})
-			n.ask, n.look = member.WaitText, m.lookOf(member.SessionID)
+			n.ask, n.look = markdownMarks.Replace(member.WaitText), m.lookOf(member.SessionID)
 			n.channelID, n.post = c.ID, member.WaitPost
 			place(n, member.Seat)
 		}

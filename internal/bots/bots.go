@@ -167,7 +167,8 @@ const (
 	// summaryLimit is how much of a turn's final message a run keeps: the
 	// whole report the Today list opens, short of a runaway one.
 	summaryLimit = 4000
-	// tellLimit is how much of it a desktop notification carries.
+	// tellLimit is how much of it a desktop notification carries, and how much
+	// of a post the window's wait does.
 	tellLimit = 280
 	// pausedForever is the pause a failure streak sets: until resumed.
 	pausedForever = int64(1) << 62

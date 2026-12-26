@@ -41,7 +41,7 @@ type channelWait struct {
 	// left is the name on had when it left the channel, "" while it is there.
 	left string
 	// post is the message that declared the wait, 0 until it lands, and text
-	// its first line: what the window says the member asks.
+	// what it says: what the window says the member asks.
 	post int64
 	text string
 }
@@ -58,7 +58,7 @@ func (s *Service) loadWaits() {
 	clear(s.waits)
 	for _, k := range kept {
 		s.waits[wakeKey(k.ChannelID, k.Member)] = &channelWait{channelID: k.ChannelID, member: k.Member, on: k.On,
-			left: k.Left, since: time.Unix(k.Since, 0), root: k.Root, chased: k.Chased, post: k.Post, text: waitLine(k.Text)}
+			left: k.Left, since: time.Unix(k.Since, 0), root: k.Root, chased: k.Chased, post: k.Post, text: waitText(k.Text)}
 	}
 }
 
@@ -91,7 +91,11 @@ func (s *Service) keepWait(channelID, member string) {
 	}
 }
 
-func waitLine(text string) string { return clipTo(firstLine(text), tellLimit) }
+// waitText is a post as the window says what its member asks: whole, on its
+// own lines, past a quote it opens with.
+func waitText(text string) string {
+	return clipTo(strings.TrimSpace(store.QuoteAnswered(text)), tellLimit)
+}
 
 // waitTarget is whom a post's waiting_on names in c: a member other than
 // the poster, or the person (""). declared is false when it names nobody.
@@ -159,7 +163,7 @@ func (s *Service) postWait(channelID, member string, id int64, text string) {
 	if w == nil {
 		return
 	}
-	w.post, w.text = id, waitLine(text)
+	w.post, w.text = id, waitText(text)
 	if w.root == 0 {
 		w.root = id
 	}

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
@@ -420,7 +421,12 @@ func (s *Service) ReportChatState(id, state, tool, detail string) {
 	// A chat has no hook to say what it waits on: what it asks about does.
 	if state == statusWaiting {
 		line, _, _ := strings.Cut(strings.TrimSpace(detail), "\n")
-		req.Reason = clampRunes(cmp.Or(line, tool), hookTextLimit)
+		req.Reason = cmp.Or(line, tool)
+		// lich writes this one, so a cut is marked; a hook's stays bare
+		// (docs/hooks/session-state.md).
+		if utf8.RuneCountInString(req.Reason) > hookTextLimit {
+			req.Reason = clampRunes(req.Reason, hookTextLimit-1) + "…"
+		}
 	}
 	s.applyState(req)
 }

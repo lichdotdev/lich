@@ -68,10 +68,10 @@ const lastTextRunes = 160
 // lines of its widest column, or a quote would stop short with no mark.
 const quoteRunes = 400
 
-// quoteAnswered is text without the passages it quotes and the rules between
+// QuoteAnswered is text without the passages it quotes and the rules between
 // its parts when it opens with a quote, or those passages when it says nothing
 // of them.
-func quoteAnswered(text string) string {
+func QuoteAnswered(text string) string {
 	if !strings.HasPrefix(strings.TrimSpace(text), ">") {
 		return text
 	}
@@ -112,7 +112,7 @@ func filesIn(column string) []string {
 // oneLine is a message as one line of at most limit runes: its text, else its
 // first file's name.
 func oneLine(text string, paths []string, limit int) string {
-	line := strings.Join(strings.Fields(quoteAnswered(text)), " ")
+	line := strings.Join(strings.Fields(QuoteAnswered(text)), " ")
 	if line == "" && len(paths) > 0 {
 		line = filepath.Base(paths[0])
 	}

@@ -7,6 +7,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -113,7 +114,10 @@ func (b *bellMenu) content(gtx C, th *ui.Theme, root *ui.Root, items []notificat
 		// Past the window's height the rows scroll under the title.
 		children = append(children, layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Min.Y = 0
-			return th.ThinScrollArea(&b.list).Layout(gtx, len(items), func(gtx C, i int) D { return b.tipped(gtx, th, root, items[i]) })
+			list := th.ScrollArea(&b.list)
+			// laid over the rows, so the bar never pushes their right edge in
+			list.AnchorStrategy = material.Overlay
+			return list.Layout(gtx, len(items), func(gtx C, i int) D { return b.tipped(gtx, th, root, items[i]) })
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
@@ -134,15 +138,11 @@ func (b *bellMenu) tipped(gtx C, th *ui.Theme, root *ui.Root, item notification)
 // highlighted.
 func (b *bellMenu) row(gtx C, th *ui.Theme, item notification) D {
 	click, x := clickableOf(b.rows, item.ID), clickableOf(b.dismiss, item.ID)
-	under := item.projectName
-	if item.ask != "" {
-		under += " · " + item.ask
-	}
 	return th.PopoverRow(click, func(gtx C, th *ui.Theme) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return bellFace(gtx, th, item) }),
 			ui.Gap(2),
-			layout.Flexed(1, th.TwoLines(item.sessionLabel, under).Layout),
+			layout.Flexed(1, th.TwoLines(item.sessionLabel, item.under()).Layout),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {
 				if item.host == "" {

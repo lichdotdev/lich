@@ -245,6 +245,8 @@ func TestAChatsWaitSaysWhatItAsks(t *testing.T) {
 		{"Bash", "npm publish --tag launch", "npm publish --tag launch"},
 		{"", "Which branch?\nmain or dev", "Which branch?"},
 		{"Edit", "", "Edit"},
+		{"Bash", strings.Repeat("é", hookTextLimit), strings.Repeat("é", hookTextLimit)},
+		{"Bash", strings.Repeat("é", hookTextLimit+1), strings.Repeat("é", hookTextLimit-1) + "…"},
 	} {
 		svc := New(stubBins{}, nil, events.New())
 		svc.spawns.Store("s1", spawn{kind: providers.Claude, chat: true})
