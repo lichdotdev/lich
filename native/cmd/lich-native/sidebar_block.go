@@ -427,7 +427,7 @@ func (s *sidebar) blockRow(gtx C, th *ui.Theme, st *blockState, b blockView, r s
 		}
 		return st.presence.Layout(gtx, r.key, row)
 	}
-	sv := r.sv
+	sv := *r.sv
 	sv.place = r.place(tree)
 	sv.place.onTray = b.kind == blockFolder && b.color != "" && sv.Color == b.color
 	sv.place.ground = nodeGround(th, b)

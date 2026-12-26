@@ -91,9 +91,9 @@ func (m *model) profileNameOf(kind, profile string) string {
 // continueInItem is the card menu's Continue in: each other login with its
 // five-hour usage, a spent one in the destructive color and still clickable,
 // since moving to it is what the user may want while it resets.
-func continueInItem(th *ui.Theme, sv *sessionView, act *sidebarAction) ui.MenuEntry {
+func continueInItem(th *ui.Theme, sv *sessionView, targets []continueTarget, act *sidebarAction) ui.MenuEntry {
 	sub := []ui.MenuEntry{{Kind: ui.MenuLabel, Label: i18n.T("sidebar.sidebarProfile.continueInHint")}}
-	for _, t := range sv.continueIn {
+	for _, t := range targets {
 		sub = append(sub, ui.MenuEntry{
 			Label: t.name, Shortcut: t.usage, ShortcutDestructive: t.limited,
 			Lead:    func(gtx C, size unit.Dp) D { return profileAvatar(gtx, th, t.look, size) },

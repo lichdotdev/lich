@@ -81,8 +81,7 @@ func (m *model) neighborLocked(sessions []backend.Session, i int, id string, own
 	before := slices.Clone(sessions[:i])
 	slices.Reverse(before)
 	near := append(slices.Clone(sessions[i:]), before...)
-	seats := m.channels.seats()
-	maps.Copy(seats, m.bots.routineSeats())
+	seats := m.seats()
 	same := slices.IndexFunc(near, func(s backend.Session) bool {
 		return !seats[s.ID] && (owners[s.ID] != "") == (owners[id] != "")
 	})
@@ -101,8 +100,61 @@ func (m *model) neighborLocked(sessions []backend.Session, i int, id string, own
 // session: the bot itself, or the nearest bot up its chain of origins, at any
 // depth, a channel seat or routine session standing for its bot. A session
 // whose bot has no session in sessions is left out, and so is the chat a bot
-// moved out of (api.Bot.Former), which stays a plain one. Callers hold m.mu.
+// moved out of (api.Bot.Former), which stays a plain one. Callers hold m.mu and
+// only read the answer, which stands until what it was read from changes.
 func (m *model) botOwners(sessions []backend.Session) map[string]string {
+	// Read before the owners are: a list replaced meanwhile fails the next match.
+	bots, channels := m.bots.all(), m.channels.all()
+	if !m.crew.holds(sessions, bots, channels) {
+		m.crew = botCrew{links: linksOf(sessions), bots: bots, channels: channels, owners: m.readBotOwners(sessions)}
+	}
+	return m.crew.owners
+}
+
+// seats are the sessions with no row of their own: a member's in a channel and
+// a routine's.
+func (m *model) seats() map[string]bool {
+	seats := m.channels.seats()
+	maps.Copy(seats, m.bots.routineSeats())
+	return seats
+}
+
+// botCrew is the owners read from a project's sessions, the bots and the
+// channels.
+type botCrew struct {
+	links    []sessionLink
+	bots     []api.Bot
+	channels []api.Channel
+	owners   map[string]string
+}
+
+// sessionLink is what botOwners reads of a session.
+type sessionLink struct{ id, origin, gitBot string }
+
+func linkOf(s backend.Session) sessionLink {
+	return sessionLink{s.ID, s.OriginSessionID, s.GitBot}
+}
+
+func linksOf(sessions []backend.Session) []sessionLink {
+	links := make([]sessionLink, len(sessions))
+	for i, s := range sessions {
+		links[i] = linkOf(s)
+	}
+	return links
+}
+
+func (c *botCrew) holds(sessions []backend.Session, bots []api.Bot, channels []api.Channel) bool {
+	return c.owners != nil && sameList(c.bots, bots) && sameList(c.channels, channels) &&
+		slices.EqualFunc(c.links, sessions, func(l sessionLink, s backend.Session) bool { return l == linkOf(s) })
+}
+
+// sameList is whether a and b are one list, for a store that replaces its list
+// whole.
+func sameList[T any](a, b []T) bool {
+	return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0])
+}
+
+func (m *model) readBotOwners(sessions []backend.Session) map[string]string {
 	byID := make(map[string]backend.Session, len(sessions))
 	for _, s := range sessions {
 		byID[s.ID] = s
@@ -234,8 +286,7 @@ func (m *model) listMarks(rowed map[string]bool) (sessions, bots listMark) {
 		return listMark{}, listMark{}
 	}
 	owners := m.botOwners(p.Sessions)
-	seats := m.channels.seats()
-	maps.Copy(seats, m.bots.routineSeats())
+	seats := m.seats()
 	for _, s := range p.Sessions {
 		list := &sessions
 		if owners[s.ID] != "" {

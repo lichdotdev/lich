@@ -75,7 +75,9 @@ type model struct {
 	// on the stage last (sidebar_lists.go).
 	list   sidebarList
 	lastOn map[sidebarList]string
-	lost   bool // the window gave the backend up
+	// crew is botOwners' last answer.
+	crew botCrew
+	lost bool // the window gave the backend up
 	// reconnecting is a drop the window is attaching again after.
 	reconnecting bool
 	focused      bool            // the window has the user's focus
@@ -910,10 +912,8 @@ type sessionView struct {
 	prOthers []*backend.PullRequest
 	branchPR *backend.PullRequest
 	forge    string // the shown path's forge, "" while it is read
-	// profileName is the profile the session runs in, "" for Personal;
-	// continueIn are the other logins its conversation could move to.
+	// profileName is the profile the session runs in, "" for Personal.
 	profileName string
-	continueIn  []continueTarget
 	// split is the id of the layout the session is a pane of, "" for none.
 	split string
 	// guest is a card drawn in a layout's own sidebar, outside its project's
@@ -974,8 +974,8 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 		agent: m.agent[s.ID], sandbox: m.sandbox[s.ID], git: m.git[shown],
 		base: m.base[shown], pr: pr, prLink: prLink, prOthers: prOthers, branchPR: branchPR, forge: m.forges.peek(shown),
 		relay: m.relay[s.ID], background: m.background[s.ID], awaiting: m.awaiting[s.ID], reason: m.status.reason(s.ID), tool: tool, acted: m.status.acted(s.ID), browser: m.browsers.states[s.ID].Open,
-		profileName: m.profileNameOf(s.Kind, s.Profile), continueIn: m.continueTargets(s.Kind, s.Profile),
-		split: split, running: usage.Model,
+		profileName: m.profileNameOf(s.Kind, s.Profile),
+		split:       split, running: usage.Model,
 	}
 }
 

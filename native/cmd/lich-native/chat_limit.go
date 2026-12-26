@@ -174,7 +174,7 @@ func (u *window) composerLimit(gtx C, th *ui.Theme, p *chatPane, sv sessionView)
 		return D{}
 	}
 	acts := limitActions{resets: sv.Kind == claudeKind && len(plan.Resets) > 0}
-	acts.target, acts.canMove = limitTarget(sv)
+	acts.target, acts.canMove = limitTarget(u.model.continueTargets(sv.Kind, sv.Profile))
 	u.limitActs(gtx, l, n, sv, acts)
 	if l.dismissed.hides(n) {
 		return D{}
@@ -193,8 +193,8 @@ type limitActions struct {
 
 // limitTarget is the login a reached limit offers to move the conversation
 // to: the first other one with quota left.
-func limitTarget(sv sessionView) (continueTarget, bool) {
-	for _, t := range sv.continueIn {
+func limitTarget(targets []continueTarget) (continueTarget, bool) {
+	for _, t := range targets {
 		if !t.limited {
 			return t, true
 		}

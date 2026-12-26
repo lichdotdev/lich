@@ -78,9 +78,9 @@ func sessionBlocks(sessions []backend.Session) []sessionBlock {
 	var blocks []sessionBlock
 	var pinned []backend.Session
 	at := map[string]int{}
-	byID := make(map[string]backend.Session, len(sessions))
-	for _, s := range sessions {
-		byID[s.ID] = s
+	byID := make(map[string]*backend.Session, len(sessions))
+	for i := range sessions {
+		byID[sessions[i].ID] = &sessions[i]
 	}
 	roots := rootsOf(sessions)
 	for _, s := range sessions {

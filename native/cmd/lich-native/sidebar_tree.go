@@ -60,12 +60,12 @@ func rootsOf(sessions []backend.Session) map[string]string {
 // placedBy is the session whose placement decides s's block: s itself when it
 // was pinned or filed on its own, else the root of its tree, so a child sits
 // with its mother whatever checkout it runs in.
-func placedBy(s backend.Session, byID map[string]backend.Session, roots map[string]string) backend.Session {
+func placedBy(s backend.Session, byID map[string]*backend.Session, roots map[string]string) backend.Session {
 	if s.Pinned || s.Folder != "" {
 		return s
 	}
 	if root, ok := byID[roots[s.ID]]; ok {
-		return root
+		return *root
 	}
 	return s
 }
@@ -89,11 +89,11 @@ const (
 type sessionRow struct {
 	kind    sessionRowKind
 	key     string
-	sv      sessionView // rowCard, and rowBrowser's session
-	seat    seatPage    // rowBrowser of a session with no card, else zero
-	path    string      // rowEditor: the checkout
-	editor  editorNode  // rowEditor
-	channel channelView // rowChannel
+	sv      *sessionView // rowCard, and rowBrowser's session
+	seat    seatPage     // rowBrowser of a session with no card, else zero
+	path    string       // rowEditor: the checkout
+	editor  editorNode   // rowEditor
+	channel channelView  // rowChannel
 	// depth is the row's level; its elbow leaves the ring of level depth-1.
 	depth int
 	// lanes says, per level under depth-1, whether that level's line runs on
@@ -140,7 +140,7 @@ func rootTree(sessions []sessionView, folded func(id string) bool, editors map[s
 		}
 		roots = append(roots, sv)
 	}
-	return &tree{children: children, folded: folded, editors: editors}, roots
+	return &tree{children: children, folded: folded, editors: editors, rows: make([]sessionRow, 0, len(sessions))}, roots
 }
 
 const editorRowPrefix = "__editor__:"
@@ -154,20 +154,18 @@ func blockRows(b blockView, sessions []sessionView) []sessionRow {
 	return rows
 }
 
-// hungUnder is sessions with every one whose mother is not among them hung from
+// hangUnder hangs every one of sessions whose mother is not among them from
 // bot: a seat or a routine session has no row, and a closed opener leaves none.
-func hungUnder(sessions []sessionView, bot string) []sessionView {
+func hangUnder(sessions []sessionView, bot string) {
 	in := make(map[string]bool, len(sessions))
 	for _, sv := range sessions {
 		in[sv.ID] = true
 	}
-	out := slices.Clone(sessions)
-	for i := range out {
-		if in[bot] && out[i].ID != bot && !in[out[i].treeMother()] {
-			out[i].under = bot
+	for i := range sessions {
+		if in[bot] && sessions[i].ID != bot && !in[sessions[i].treeMother()] {
+			sessions[i].under = bot
 		}
 	}
-	return out
 }
 
 // underBot sets the rows under each bot that hangs from nobody a level up: they
@@ -248,8 +246,11 @@ func (t *tree) walk(sv *sessionView, depth int, lanes []bool, tail bool, seen ma
 		return
 	}
 	seen[sv.ID] = true
-	all := t.descendants(sv.ID, maps.Clone(seen))
-	row := sessionRow{kind: rowCard, key: sv.ID, sv: *sv, depth: depth, lanes: lanes, tail: tail, kids: len(all),
+	var all []*sessionView
+	if len(t.children[sv.ID]) > 0 {
+		all = t.descendants(sv.ID, maps.Clone(seen))
+	}
+	row := sessionRow{kind: rowCard, key: sv.ID, sv: sv, depth: depth, lanes: lanes, tail: tail, kids: len(all),
 		folded: len(all) > 0 && t.folded(sv.ID)}
 	if row.folded {
 		row.mark = treeMark(all)
@@ -257,7 +258,7 @@ func (t *tree) walk(sv *sessionView, depth int, lanes []bool, tail bool, seen ma
 	open := len(all) > 0 && !row.folded
 	var browsers []sessionRow
 	if sv.browser {
-		browsers = append(browsers, sessionRow{sv: *sv})
+		browsers = append(browsers, sessionRow{sv: sv})
 	}
 	for _, p := range sv.seatPages {
 		browsers = append(browsers, sessionRow{sv: p.sv, seat: p})

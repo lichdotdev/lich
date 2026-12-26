@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -124,8 +123,7 @@ func (m *model) listLocked(f sidebarFilter, bots bool) sidebarView {
 		return sidebarView{}
 	}
 	p := *shown
-	seats := m.channels.seats()
-	maps.Copy(seats, m.bots.routineSeats())
+	seats := m.seats()
 	owners := m.botOwners(shown.Sessions)
 	// A member's seat in a channel is opened from the channel, and a routine's
 	// own session from its bot: neither is listed. Each session is listed in
@@ -209,9 +207,11 @@ func (m *model) hangSeatPages(p backend.Project, blocks []blockView, now time.Ti
 		}
 		if c, member, ok := m.channels.seatOf(s.ID); ok {
 			title := i18n.T("bots.channels.seatTitle", i18n.Args{"name": member.Label, "channel": c.Name})
-			pages[member.SessionID] = append(pages[member.SessionID], seatPage{sv: m.viewOf(p, s, now), from: c.Name, title: title})
+			sv := m.viewOf(p, s, now)
+			pages[member.SessionID] = append(pages[member.SessionID], seatPage{sv: &sv, from: c.Name, title: title})
 		} else if r, ok := m.bots.ofRoutineSeat(s.ID); ok {
-			pages[r.SessionID] = append(pages[r.SessionID], seatPage{sv: m.viewOf(p, s, now), from: r.Name, title: r.Name})
+			sv := m.viewOf(p, s, now)
+			pages[r.SessionID] = append(pages[r.SessionID], seatPage{sv: &sv, from: r.Name, title: r.Name})
 		}
 	}
 	for _, b := range blocks {
@@ -226,6 +226,7 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	collapsed := m.folds[foldKey(p.ID, b.key)]
 	v := blockView{key: b.key, kind: b.kind, folder: b.folder, path: b.path, collapsed: collapsed}
 	ids := make([]string, 0, len(b.sessions))
+	v.sessions = make([]sessionView, 0, len(b.sessions))
 	for _, s := range b.sessions {
 		ids = append(ids, s.ID)
 		sv := m.viewOf(p, s, now)
@@ -234,7 +235,7 @@ func (m *model) dressBlock(p backend.Project, b sessionBlock, pending []pendingS
 	}
 	// Once, here: the rows and the menu's descendants have to read the same tree.
 	if b.kind == blockBots {
-		v.sessions = hungUnder(v.sessions, strings.TrimPrefix(b.key, botBlockPrefix))
+		hangUnder(v.sessions, strings.TrimPrefix(b.key, botBlockPrefix))
 	}
 	if collapsed {
 		v.mark = collapsedMark(pending, ids)

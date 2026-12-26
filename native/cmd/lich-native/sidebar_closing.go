@@ -33,6 +33,9 @@ func departed(previous, live []sessionView) []closingCard {
 // withClosing is live with each closing session put back where it was, in
 // slot order whatever order they closed in.
 func withClosing(live []sessionView, closing []closingCard) []sessionView {
+	if len(closing) == 0 {
+		return live
+	}
 	shown := slices.Clone(live)
 	sorted := slices.Clone(closing)
 	slices.SortStableFunc(sorted, func(a, b closingCard) int { return a.index - b.index })
@@ -85,7 +88,7 @@ func (c *closingCards) shown(live []sessionView, now time.Time) ([]sessionView, 
 	if next, changed := holdDeparted(c.held, c.previous, live); changed {
 		c.held, c.since = next, now
 	}
-	c.previous = slices.Clone(live)
+	c.previous = live
 	closing := map[string]bool{}
 	var still []closingCard
 	for _, h := range c.held {

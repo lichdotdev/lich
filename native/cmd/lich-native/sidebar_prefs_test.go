@@ -29,7 +29,7 @@ type sidebarBackend struct {
 	diff string
 }
 
-func newSidebarBackend(t *testing.T) (*sidebarBackend, *backend.Client) {
+func newSidebarBackend(t testing.TB) (*sidebarBackend, *backend.Client) {
 	t.Helper()
 	f := &sidebarBackend{settings: map[string]string{}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -316,12 +316,40 @@ func (u *window) hotkeyStep(step int) {
 }
 
 // The list up comes first, then the other one, which the rail's dot points at.
+// Every frame asks (hasWaiting), so a list nobody waits in is not derived.
 func (u *window) waitingTarget() string {
-	cards := u.hotkeyCards()
-	if !u.sidebar.header.filter().narrows() {
+	up, other := u.model.listsWaiting()
+	filtering := u.sidebar.header.filter().narrows()
+	var cards []hotkeyCard
+	if up || other && filtering {
+		cards = u.hotkeyCards()
+	}
+	if other && !filtering {
 		cards = append(cards, viewCards(u.model.otherList(sidebarFilter{}))...)
 	}
 	return nextShownCard(cards, u.activeSessionID(), 1, u.model.isWaiting)
+}
+
+// listsWaiting is whether a session with a row, the active one apart, waits in
+// the list the sidebar shows and in the other one.
+func (m *model) listsWaiting() (up, other bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := m.shownProject()
+	if p == nil {
+		return false, false
+	}
+	bots, owners, seats := m.listBotsLocked(), m.botOwners(p.Sessions), m.seats()
+	for _, s := range p.Sessions {
+		switch {
+		case s.ID == m.active || seats[s.ID] || m.phaseOfSession(s.ID) != phaseWaiting:
+		case (owners[s.ID] != "") == bots:
+			up = true
+		default:
+			other = true
+		}
+	}
+	return up, other
 }
 
 // hasWaiting declines the chord when no other session waits: there is no move

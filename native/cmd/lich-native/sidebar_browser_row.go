@@ -34,7 +34,7 @@ type webView struct {
 // channel or a routine's own: from is where it works, #channel or the
 // routine's name, and title names it whole.
 type seatPage struct {
-	sv          sessionView
+	sv          *sessionView
 	from, title string
 }
 
