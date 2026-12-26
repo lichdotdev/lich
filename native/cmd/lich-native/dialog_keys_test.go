@@ -185,3 +185,34 @@ func TestTypingUnderADialogNeverReachesTheLinkPanel(t *testing.T) {
 		t.Errorf("the link panel took %q under the dialog", got)
 	}
 }
+
+// A page's prompt arriving under a dialog takes the keys only once it closes.
+func TestAPagePromptWaitsForTheDialogToClose(t *testing.T) {
+	u, r, _ := chatFrames(t, api.ViewChat)
+	p := &browserPaneUI{}
+	r.draw = func(gtx C, th *ui.Theme) {
+		u.theme = th
+		u.dialogCardInput(gtx, p, "s1")
+		th.Input(&p.dialog.field, "").Layout(gtx)
+	}
+	underDialogs(u, r)
+	u.notifier.asking = true
+	r.frames(3)
+	p.dialog.sync(&api.BrowserDialog{Type: "prompt", Message: "Name?", Default: "Ada"}, false)
+	r.frames(3)
+	if r.router.Source().Focused(&p.dialog.field) {
+		t.Error("the page's prompt took the keys under the dialog")
+	}
+	typeKey(r)
+	if got := p.dialog.field.Text(); got != "Ada" {
+		t.Errorf("the prompt's field is %q after typing under the dialog", got)
+	}
+	r.press(key.NameEscape)
+	r.frames(3)
+	if _, asking := u.notifier.snapshot(); asking {
+		t.Fatal("Escape left the dialog open")
+	}
+	if !r.router.Source().Focused(&p.dialog.field) {
+		t.Error("the prompt did not get the keys once the dialog closed")
+	}
+}

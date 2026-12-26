@@ -97,6 +97,9 @@ func TestAMenuInADialogKeepsItsKeys(t *testing.T) {
 			g.settle(t)
 			menu.OpenAt(triggerAt)
 			g.settle(t)
+			if !g.router.Source().Focused(&menu.backdrop) {
+				t.Fatal("the menu does not hold the focus")
+			}
 			if drop {
 				dropFocus(t, g)
 			}
@@ -145,13 +148,17 @@ func TestADialogOverAnotherKeepsItsKeys(t *testing.T) {
 		d.Layout(gtx)
 		th.Overlays.Settle(gtx)
 	}
-	tab := func() {
-		g.router.MoveFocus(key.FocusForward)
+	move := func(dir key.FocusDirection) {
+		g.router.MoveFocus(dir)
 		g.settle(t)
 	}
+	tab := func() { move(key.FocusForward) }
 	g.settle(t)
 	open = true
 	g.settle(t)
+	if !g.router.Source().Focused(&above.panel) {
+		t.Fatal("the top dialog did not take the focus on opening")
+	}
 	// A focused control that goes away drops the focus, as the router ends
 	// its frame.
 	g.router.Source().Execute(key.FocusCmd{Tag: &gone.Clickable})
@@ -165,10 +172,12 @@ func TestADialogOverAnotherKeepsItsKeys(t *testing.T) {
 	if !g.router.Source().Focused(&above.panel) {
 		t.Fatal("the dropped focus did not go to the top dialog")
 	}
-	for range 6 {
-		tab()
-		if g.router.Source().Focused(&lower.Clickable) {
-			t.Fatal("Tab reached the dialog underneath")
+	for _, dir := range []key.FocusDirection{key.FocusForward, key.FocusBackward} {
+		for range 12 {
+			move(dir)
+			if g.router.Source().Focused(&lower.Clickable) || g.router.Source().Focused(&below.close.Clickable) {
+				t.Fatalf("focus moved %v reached the dialog underneath", dir)
+			}
 		}
 	}
 	for range 6 {
