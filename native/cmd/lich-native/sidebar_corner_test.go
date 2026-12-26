@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"testing"
 	"time"
 
@@ -167,6 +168,27 @@ func TestCornersOutOfStepShareTheirFrames(t *testing.T) {
 		}
 		if !at.Equal(at.Truncate(glideFrame)) {
 			t.Errorf("a frame due in %v lands off the grid the others are on", left)
+		}
+	}
+}
+
+// A frame drawn a little off the grid, late as a busy window's or early as
+// X11's timer, still asks for the grid's next one: skipping it halved the
+// corners' pace.
+func TestAGlideOffTheGridKeepsItsPace(t *testing.T) {
+	tick := time.Unix(1000, 0).Truncate(glideFrame)
+	for off, want := range map[time.Duration]time.Time{
+		-time.Millisecond:     tick.Add(glideFrame),
+		0:                     tick.Add(glideFrame),
+		time.Microsecond:      tick.Add(glideFrame),
+		3 * time.Millisecond:  tick.Add(glideFrame),
+		20 * time.Millisecond: tick.Add(glideFrame),
+	} {
+		r := newFrameRig(image.Pt(10, 10), func(gtx C, th *ui.Theme) { nextFrame(gtx, th, glideFrame) })
+		r.now = tick.Add(off)
+		r.frame()
+		if at, _ := r.router.WakeupTime(); !at.Equal(want) {
+			t.Errorf("a frame %v off the grid asked for one %v after the tick, want %v", off, at.Sub(tick), glideFrame)
 		}
 	}
 }

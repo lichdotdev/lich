@@ -660,7 +660,9 @@ edges and leave the middle, where the text is, calm.
 - **When it moves.** A session's field moves while its agent works (a chat's own turn; a terminal's status that
   spins the card) or its user types, and holds still `backdropAwake` (10s) after; a chat's start screen moves
   it for as long as it shows. A still field asks for no frame, and starting again it goes on from where it
-  stopped.
+  stopped. It takes a step every 66ms by itself; while a status corner or the chat's snake glides (a frame every
+  30ms) or anything else loops (`Theme.Loop`, 42ms) it steps on their frames, up to one late, and asks for none
+  of its own: each frame redraws the whole window.
 - **The start screen's mark.** lich's logo, still, at half size, drawn in the field's own dots in the
   `Primary`'s tones: the bands lift its dots and drop some where they thin, so the mark keeps its shape and
   moves with the field. The question over the composer is 17sp semibold, 36dp above it.
