@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The bell lists every bot waiting for you, with what it asks.** A click opens its channel with the request over the message field, or at the message that asks you. Waiting on you now survives a restart.
 - **A channel keeps the files of a turn that ended with no message.** A bot you stop, or one whose turn fails or hits a limit before it answers, shows what it had changed under its "worked" line.
 - **A channel marks what is new since your last visit.** It opens at a line under the last message you read, with Latest to jump to the end. While lich is behind another window nothing is marked read, and a button at the top takes you back to the line.
 - **A channel shows the files each bot's turn changed.** They hang under the bot's last message: click to open the list, a file for its diff, the arrow to open it in the editor. Not with Crush, or for a bot whose channel conversation runs in a terminal.

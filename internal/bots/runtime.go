@@ -217,6 +217,7 @@ func routineLabel(bot, routine string) string {
 // Moved announces a bot whose rows now name session to, and the bots and
 // channels that do.
 func (s *Service) Moved(from, to string) {
+	s.loadWaits()
 	events.Send(s.window.Emit, api.BotMovedEvent, api.BotMoved{From: from, To: to})
 	s.emitBots()
 	s.emitChannels()

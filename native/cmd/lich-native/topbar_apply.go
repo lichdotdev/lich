@@ -339,9 +339,6 @@ func (u *window) projectClosed(out closedProject) {
 	}
 }
 
-// openNotification routes a queue row to its project and session.
-func (u *window) openNotification(n notification) { u.openSession(n.projectID, n.ID) }
-
 // openSession puts a session of any open project on screen.
 func (u *window) openSession(projectID, id string) {
 	if !u.model.setActiveProject(projectID) {

@@ -47,18 +47,20 @@ type model struct {
 	// shows it, the store's order does not hold it. projects-reordered
 	// settles it, a refused reorder drops it.
 	pendingOrder []string
-	status       *statusStore
-	usage        *footerUsage
-	quota        *planQuota
-	cwd          map[string]sessionCwd          // session id -> last session-cwd report
-	agent        map[string]string              // session id -> provider CLI live in its PTY
-	sandbox      map[string]sandboxEvent        // session id -> how its spawn was confined
-	relay        map[string]sessionRelay        // session id -> request open with another
-	background   map[string]bool                // session id -> its agent left work running
-	awaiting     map[string][]string            // session id -> sessions its turn is blocked on
-	git          map[string]backend.DiffStats   // shown path -> its branch and changes
-	base         map[string]*backend.BaseStatus // shown path -> where it stands against its base
-	prs          map[string]prLookup            // shown path -> its open pull request
+	// bellDismissed is the posts' rows the person took off the bell.
+	bellDismissed map[string]bool
+	status        *statusStore
+	usage         *footerUsage
+	quota         *planQuota
+	cwd           map[string]sessionCwd          // session id -> last session-cwd report
+	agent         map[string]string              // session id -> provider CLI live in its PTY
+	sandbox       map[string]sandboxEvent        // session id -> how its spawn was confined
+	relay         map[string]sessionRelay        // session id -> request open with another
+	background    map[string]bool                // session id -> its agent left work running
+	awaiting      map[string][]string            // session id -> sessions its turn is blocked on
+	git           map[string]backend.DiffStats   // shown path -> its branch and changes
+	base          map[string]*backend.BaseStatus // shown path -> where it stands against its base
+	prs           map[string]prLookup            // shown path -> its open pull request
 	// prLinks is each session's pull requests linked or unlinked by hand,
 	// newest first (sessionpr_store.go).
 	prLinks       map[string][]backend.SessionPullRequest

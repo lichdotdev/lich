@@ -325,6 +325,13 @@ func (s *channelsStore) load(ctx context.Context, client *backend.Client) error 
 	return nil
 }
 
+// all is every channel; the list is replaced whole and never written to.
+func (s *channelsStore) all() []api.Channel {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.list
+}
+
 // of is projectID's channels, by name.
 func (s *channelsStore) of(projectID string) []api.Channel {
 	s.mu.Lock()

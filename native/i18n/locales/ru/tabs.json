@@ -1,5 +1,6 @@
 {
   "notificationsButton": {
+    "inChannel": "{name} в {channel}",
     "title": "Уведомления",
     "caughtUp": "Всё прочитано",
     "waiting": {

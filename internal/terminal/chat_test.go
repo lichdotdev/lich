@@ -237,6 +237,30 @@ func TestAChatReportsItsOwnState(t *testing.T) {
 	}
 }
 
+// A chat has no hook to say what it waits on: the report's reason is what it
+// asks about, else the tool.
+func TestAChatsWaitSaysWhatItAsks(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ tool, detail, want string }{
+		{"Bash", "npm publish --tag launch", "npm publish --tag launch"},
+		{"", "Which branch?\nmain or dev", "Which branch?…"},
+		{"Bash", "npm publish \r\n  --tag launch", "npm publish…"},
+		{"Bash", "go test ./...\n", "go test ./..."},
+		{"Bash", strings.Repeat("é", hookTextLimit) + "\nrest", strings.Repeat("é", hookTextLimit-1) + "…"},
+		{"Edit", "", "Edit"},
+		{"Bash", strings.Repeat("é", hookTextLimit), strings.Repeat("é", hookTextLimit)},
+		{"Bash", strings.Repeat("é", hookTextLimit+1), strings.Repeat("é", hookTextLimit-1) + "…"},
+	} {
+		svc := New(stubBins{}, nil, events.New())
+		svc.spawns.Store("s1", spawn{kind: providers.Claude, chat: true})
+		svc.ReportChatState("s1", statusBusy, "", "")
+		svc.ReportChatState("s1", statusWaiting, tc.tool, tc.detail)
+		if got := svc.Status("s1").Reason; got != tc.want {
+			t.Errorf("reason of %q %q = %q, want %q", tc.tool, tc.detail, got, tc.want)
+		}
+	}
+}
+
 func TestTailBufferKeepsTheEnd(t *testing.T) {
 	t.Parallel()
 	b := &tailBuffer{max: 4}

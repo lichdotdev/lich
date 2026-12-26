@@ -3,6 +3,7 @@ package chat
 import (
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/lichdotdev/lich/api"
 )
@@ -26,6 +27,10 @@ func (c *chatSession) question(itemID string, q api.ChatQuestion, reply func(api
 	detail := ""
 	if len(q.Questions) > 0 {
 		detail = q.Questions[0].Text
+	}
+	if q.Proposal != nil {
+		// A plan asks nothing in words of its own: its first line names it.
+		detail = strings.TrimLeft(strings.TrimSpace(q.Proposal.Plan), "# ")
 	}
 	c.svc.term.ReportChatState(c.id, stateWaiting, "", detail)
 }

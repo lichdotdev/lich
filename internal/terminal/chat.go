@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,8 +10,10 @@ import (
 	"os/exec"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
@@ -414,7 +417,21 @@ func (s *Service) StopTerminal(id string) error {
 // off the transcript all follow it. A chat reports for itself, so the hooks its
 // provider still fires are dropped (onHookState).
 func (s *Service) ReportChatState(id, state, tool, detail string) {
-	s.applyState(hookRequest{SessionID: id, State: state, Tool: tool, Detail: detail})
+	req := hookRequest{SessionID: id, State: state, Tool: tool, Detail: detail}
+	// A chat has no hook to say what it waits on: what it asks about does.
+	if state == statusWaiting {
+		line, _, more := strings.Cut(strings.TrimSpace(detail), "\n")
+		if more {
+			line = strings.TrimSpace(line) + "…"
+		}
+		req.Reason = cmp.Or(line, tool)
+		// lich writes this one, so a cut is marked; a hook's stays bare
+		// (docs/hooks/session-state.md).
+		if utf8.RuneCountInString(req.Reason) > hookTextLimit {
+			req.Reason = clampRunes(req.Reason, hookTextLimit-1) + "…"
+		}
+	}
+	s.applyState(req)
 }
 
 // ReportChatCut is the `done` of a turn the chat's process ended under. The

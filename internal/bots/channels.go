@@ -967,7 +967,9 @@ func (s *Service) shownChannels() ([]api.Channel, error) {
 	for _, c := range chans {
 		for i, m := range c.Members {
 			w := s.waits[wakeKey(c.ID, m.SessionID)]
-			c.Members[i].WaitingOnPerson = w != nil && w.on == ""
+			if w != nil && w.on == "" {
+				c.Members[i].WaitingOnPerson, c.Members[i].WaitPost, c.Members[i].WaitText = true, w.post, w.text
+			}
 		}
 	}
 	return chans, nil

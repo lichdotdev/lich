@@ -133,6 +133,8 @@ func (u *window) goToQuoted(c api.Channel, p *chatPane, msgs []api.ChannelMessag
 	if !ok {
 		return
 	}
+	// A jump asked for wins over the line a channel with news opens at.
+	u.channels.news.opening = false
 	if len(msgs) > 0 && id < msgs[0].ID {
 		switch older := u.model.channels.olderState(c.ID); {
 		case older.failed:

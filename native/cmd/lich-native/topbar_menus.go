@@ -6,6 +6,8 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -21,6 +23,8 @@ type bellMenu struct {
 	trigger ui.Clickable
 	rows    map[string]*ui.Clickable
 	dismiss map[string]*ui.Clickable
+	tips    map[string]*ui.Tooltip
+	list    widget.List
 }
 
 func (t *topbar) bellButton(gtx C, th *ui.Theme, items []notification, act *topbarAction) D {
@@ -45,7 +49,7 @@ func (t *topbar) bellButton(gtx C, th *ui.Theme, items []notification, act *topb
 func (t *topbar) bellPopup(gtx C, th *ui.Theme, items []notification, act *topbarAction, trigger layout.Widget) D {
 	b := &t.bell
 	if b.rows == nil {
-		b.rows, b.dismiss = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}
+		b.rows, b.dismiss, b.tips = map[string]*ui.Clickable{}, map[string]*ui.Clickable{}, map[string]*ui.Tooltip{}
 	}
 	for _, item := range items {
 		dismissed := clickableOf(b.dismiss, item.ID).Clicked(gtx)
@@ -57,7 +61,7 @@ func (t *topbar) bellPopup(gtx C, th *ui.Theme, items []notification, act *topba
 			b.popover.Close()
 		}
 	}
-	pop := th.DropdownPanel(t.root, &b.popover, bellWidth, func(gtx C, th *ui.Theme) D { return b.content(gtx, th, items) }).Beside()
+	pop := th.DropdownPanel(t.root, &b.popover, bellWidth, func(gtx C, th *ui.Theme) D { return b.content(gtx, th, t.root, items) }).Beside()
 	return pop.Layout(gtx, trigger)
 }
 
@@ -90,7 +94,7 @@ func bellHeader(gtx C, th *ui.Theme, items []notification) D {
 	})
 }
 
-func (b *bellMenu) content(gtx C, th *ui.Theme, items []notification) D {
+func (b *bellMenu) content(gtx C, th *ui.Theme, root *ui.Root, items []notification) D {
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx C) D { return bellHeader(gtx, th, items) }),
 	}
@@ -105,25 +109,40 @@ func (b *bellMenu) content(gtx C, th *ui.Theme, items []notification) D {
 			})
 		}))
 	}
-	for _, item := range items {
-		children = append(children, layout.Rigid(func(gtx C) D { return b.row(gtx, th, item) }))
+	if len(items) > 0 {
+		b.list.Axis = layout.Vertical
+		// Past the window's height the rows scroll under the title.
+		children = append(children, layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.Y = 0
+			list := th.ScrollArea(&b.list)
+			// laid over the rows, so the bar never pushes their right edge in
+			list.AnchorStrategy = material.Overlay
+			return list.Layout(gtx, len(items), func(gtx C, i int) D { return b.tipped(gtx, th, root, items[i]) })
+		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
-// row is a queue row: the status glyph, the session over its project, and
-// the × that dismisses it, shown while the row is highlighted.
+// tipped is item's row with what it asks whole in the tooltip.
+func (b *bellMenu) tipped(gtx C, th *ui.Theme, root *ui.Root, item notification) D {
+	if b.tips[item.ID] == nil {
+		b.tips[item.ID] = new(ui.Tooltip)
+	}
+	tip := th.Tooltip(root, b.tips[item.ID], item.ask)
+	tip.Side = ui.SideRight
+	return tip.Layout(gtx, func(gtx C) D { return b.row(gtx, th, item) })
+}
+
+// row is a queue row: the bot's face or the status glyph, the name over its
+// project and what it asks, and the × that dismisses it, shown while the row is
+// highlighted.
 func (b *bellMenu) row(gtx C, th *ui.Theme, item notification) D {
-	click, x := b.rows[item.ID], b.dismiss[item.ID]
+	click, x := clickableOf(b.rows, item.ID), clickableOf(b.dismiss, item.ID)
 	return th.PopoverRow(click, func(gtx C, th *ui.Theme) D {
-		ic, tone := icTabDone, th.TonePass
-		if item.Status == statusWaiting {
-			ic, tone = icTabWaiting, th.ToneWait
-		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(4), tone) }),
+			layout.Rigid(func(gtx C) D { return bellFace(gtx, th, item) }),
 			ui.Gap(2),
-			layout.Flexed(1, th.TwoLines(item.sessionLabel, item.projectName).Layout),
+			layout.Flexed(1, th.TwoLines(item.sessionLabel, item.under()).Layout),
 			ui.Gap(2),
 			layout.Rigid(func(gtx C) D {
 				if item.host == "" {
@@ -139,6 +158,20 @@ func (b *bellMenu) row(gtx C, th *ui.Theme, item notification) D {
 			}),
 		)
 	}).Layout(gtx)
+}
+
+// bellFace is a waiting bot's face in its waiting pose, else the status glyph.
+func bellFace(gtx C, th *ui.Theme, item notification) D {
+	side := ui.Space(6)
+	if item.look != "" && item.Status == statusWaiting {
+		return drawLook(gtx, item.look, botPose{name: poseWaiting, still: true}, side)
+	}
+	ic, tone := icTabDone, th.TonePass
+	if item.Status == statusWaiting {
+		ic, tone = icTabWaiting, th.ToneWait
+	}
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(side), gtx.Dp(side)))
+	return layout.Center.Layout(gtx, func(gtx C) D { return ic.Layout(gtx, ui.Space(4), tone) })
 }
 
 func clickableOf(m map[string]*ui.Clickable, id string) *ui.Clickable {

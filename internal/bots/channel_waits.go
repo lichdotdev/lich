@@ -3,12 +3,14 @@ package bots
 import (
 	"cmp"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/prompt"
+	"github.com/lichdotdev/lich/internal/store"
 )
 
 const (
@@ -38,6 +40,61 @@ type channelWait struct {
 	root      int64
 	// left is the name on had when it left the channel, "" while it is there.
 	left string
+	// post is the message that declared the wait, 0 until it lands, and text
+	// what it says: what the window says the member asks.
+	post int64
+	text string
+}
+
+// loadWaits reads the waits the store keeps over the ones in memory.
+func (s *Service) loadWaits() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept, err := s.store.ChannelWaits()
+	if err != nil {
+		slog.Warn("bots: read channel waits", "err", err)
+		return
+	}
+	clear(s.waits)
+	for _, k := range kept {
+		s.waits[wakeKey(k.ChannelID, k.Member)] = &channelWait{channelID: k.ChannelID, member: k.Member, on: k.On,
+			left: k.Left, since: time.Unix(k.Since, 0), root: k.Root, chased: k.Chased, post: k.Post, text: waitText(k.Text)}
+	}
+}
+
+// resumeWaits gives a wait that came due while lich was closed followUpAfter
+// again: opening lich must not wake bots at once.
+func (s *Service) resumeWaits() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	for _, w := range s.waits {
+		if now.Sub(w.since) >= followUpAfter {
+			w.since = now
+			s.keepWait(w.channelID, w.member)
+		}
+	}
+}
+
+// keepWait writes member's wait in channelID as it now stands, gone included.
+// mu is held, so two writes of one wait land in the order they happened.
+func (s *Service) keepWait(channelID, member string) {
+	var err error
+	if w := s.waits[wakeKey(channelID, member)]; w == nil {
+		err = s.store.DropChannelWait(channelID, member)
+	} else {
+		err = s.store.SetChannelWait(store.ChannelWait{ChannelID: channelID, Member: member, On: w.on,
+			Left: w.left, Post: w.post, Since: w.since.Unix(), Root: w.root, Chased: w.chased})
+	}
+	if err != nil {
+		slog.Warn("bots: keep a channel wait", "channel", channelID, "member", member, "err", err)
+	}
+}
+
+// waitText is a post as the window says what its member asks: whole, on its
+// own lines, past a quote it opens with.
+func waitText(text string) string {
+	return clipTo(strings.TrimSpace(store.QuoteAnswered(text)), tellLimit)
 }
 
 // waitTarget is whom a post's waiting_on names in c: a member other than
@@ -72,6 +129,7 @@ func (s *Service) setWait(channelID, member, on string, declared bool, root int6
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		delete(s.waits, key)
+		s.keepWait(channelID, member)
 	}
 	if w != nil {
 		saved := *w
@@ -79,10 +137,12 @@ func (s *Service) setWait(channelID, member, on string, declared bool, root int6
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.waits[key] = &saved
+			s.keepWait(channelID, member)
 		}
 	}
 	if !declared {
 		delete(s.waits, key)
+		s.keepWait(channelID, member)
 		return undo
 	}
 	if w == nil || w.on != on {
@@ -90,17 +150,24 @@ func (s *Service) setWait(channelID, member, on string, declared bool, root int6
 		s.waits[key] = w
 	}
 	w.since, w.root = s.now(), root
+	s.keepWait(channelID, member)
 	return undo
 }
 
-// rootWait gives member's wait in channelID the request it answers, its own
-// post id when that post answered none.
-func (s *Service) rootWait(channelID, member string, id int64) {
+// postWait names the post that declared member's wait in channelID, and gives
+// the wait the request it answers, that post when it answered none.
+func (s *Service) postWait(channelID, member string, id int64, text string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if w := s.waits[wakeKey(channelID, member)]; w != nil && w.root == 0 {
+	w := s.waits[wakeKey(channelID, member)]
+	if w == nil {
+		return
+	}
+	w.post, w.text = id, waitText(text)
+	if w.root == 0 {
 		w.root = id
 	}
+	s.keepWait(channelID, member)
 }
 
 // answerWaits ends the waits in channelID on author ("" the person), whose
@@ -112,6 +179,7 @@ func (s *Service) answerWaits(channelID, author string) []string {
 	for key, w := range s.waits {
 		if w.channelID == channelID && w.on == author && w.member != author {
 			delete(s.waits, key)
+			s.keepWait(channelID, w.member)
 			waiters = append(waiters, w.member)
 		}
 	}
@@ -125,9 +193,11 @@ func (s *Service) leftWaits(channelID, member, label string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.waits, wakeKey(channelID, member))
+	s.keepWait(channelID, member)
 	for _, w := range s.waits {
 		if w.channelID == channelID && w.on == member {
 			w.left, w.chased = label, max(w.chased, followUpLimit-1)
+			s.keepWait(channelID, w.member)
 		}
 	}
 }
@@ -142,6 +212,18 @@ func (s *Service) wakeWaiters(c api.Channel, author string, targets []string, ad
 		}
 	}
 	return targets
+}
+
+// dropChannelWaits forgets the waits of a deleted channel, whose rows the
+// store drops with it.
+func (s *Service) dropChannelWaits(channelID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, w := range s.waits {
+		if w.channelID == channelID {
+			delete(s.waits, key)
+		}
+	}
 }
 
 // chaseWaits wakes each member whose wait went unanswered for followUpAfter
@@ -161,11 +243,13 @@ func (s *Service) chaseWaits(now time.Time) {
 		if w.chased >= followUpLimit || s.agentPosts[w.root] > maxAgentPosts {
 			if w.on != "" {
 				delete(s.waits, key)
+				s.keepWait(w.channelID, w.member)
 			}
 			continue
 		}
 		w.chased++
 		w.since = now
+		s.keepWait(w.channelID, w.member)
 		due = append(due, &wake{channelID: w.channelID, member: w.member, root: w.root, addressed: true, chase: true, waitingOn: w.on, waitedLeft: w.left})
 	}
 	s.mu.Unlock()

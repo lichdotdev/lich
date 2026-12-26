@@ -33,6 +33,8 @@ func moveBotRows(tx *sql.Tx, oldID, newID string) (bool, error) {
 		`UPDATE routine_runs SET session_id = ? WHERE session_id = ?`,
 		`UPDATE channel_members SET session_id = ? WHERE session_id = ?`,
 		`UPDATE channel_members SET seat = ? WHERE seat = ?`,
+		`UPDATE channel_waits SET member = ? WHERE member = ?`,
+		`UPDATE channel_waits SET waiting_on = ? WHERE waiting_on = ?`,
 		`UPDATE channel_messages SET author = ? WHERE author = ?`,
 		`UPDATE sessions SET git_bot = ? WHERE git_bot = ?`,
 	} {

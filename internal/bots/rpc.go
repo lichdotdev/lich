@@ -642,6 +642,7 @@ func (s *Service) DeleteChannel(_ context.Context, o api.ChannelIDOptions) (api.
 	if err := s.store.DeleteChannel(o.ID); err != nil {
 		return api.None{}, err
 	}
+	s.dropChannelWaits(o.ID)
 	if s.drops != nil {
 		s.drops.PurgeChannel(o.ID)
 	}
@@ -726,10 +727,12 @@ func (s *Service) Send(_ context.Context, o api.ChannelSendOptions) (api.Channel
 		removeCopies(files)
 		return posted, err
 	}
-	if root == 0 {
-		s.rootWait(c.ID, member, id)
+	if waits {
+		s.postWait(c.ID, member, id, text)
 	}
 	if waits && on == "" {
+		// The post's own emit went out before the wait knew its post.
+		s.emitChannels()
 		s.tell(member, clipTo(firstLine(text), tellLimit))
 	}
 	return posted, nil

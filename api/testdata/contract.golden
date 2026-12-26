@@ -3546,6 +3546,8 @@ ChannelMember {
 	unread int
 	seat string
 	waitingOnPerson bool
+	waitPost,omitempty int64
+	waitText,omitempty string
 }
 
 ChannelQuote {

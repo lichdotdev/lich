@@ -387,6 +387,10 @@ a broken script could do was lose a status report.
 
 ## What a turn is waiting for
 
+A chat has no hook: lich writes the `reason` itself (`Service.ReportChatState`), from the permission's title,
+the question's first line or the plan's, else the tool's name, on every provider drawn as a chat. It holds the
+same 120 characters and ends in "…" when cut or when lines of it are left out; a hook's `reason` is cut with no mark.
+
 A `waiting` may carry `reason`: one short line naming what the agent is blocked
 on, shown on the card in place of its "Waiting on you" and under the session's
 name in the toast. Free text, passed through as sent — the same rule the tool
