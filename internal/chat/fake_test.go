@@ -390,6 +390,15 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 		f.back = append(f.back, behind)
 		f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id")}})
 		f.claudeResult(true, "aborted_streaming", "")
+	case "half-edit":
+		msg("m2", map[string]any{"type": "tool_use", "id": "toolu_1", "name": "Edit", "input": map[string]any{"file_path": "a.txt", "old_string": "x", "new_string": "y"}})
+		f.send(map[string]any{"type": "user", "message": map[string]any{"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "toolu_1", "content": []any{map[string]any{"type": "text", "text": "edited"}}}}}})
+		msg("m3", map[string]any{"type": "tool_use", "id": "toolu_2", "name": "Edit", "input": map[string]any{"file_path": "b.txt", "old_string": "x", "new_string": "y"}})
+		msg("m5", map[string]any{"type": "text", "text": "counting"})
+		if m := f.next(); str(m, "request", "subtype") == "interrupt" {
+			f.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": str(m, "request_id")}})
+		}
+		f.claudeResult(true, "aborted_streaming", "")
 	case "slow":
 		msg("m5", map[string]any{"type": "text", "text": "counting"})
 		if m := f.next(); str(m, "request", "subtype") == "interrupt" {
@@ -577,6 +586,18 @@ func (f *fake) acpTurn(id any, text string) {
 		outcome, _ := result["outcome"].(map[string]any)
 		f.update(chunk("agent_message_chunk", str(outcome, "outcome")+":"+str(outcome, "optionId")))
 	case "mute":
+		for m := f.next(); m != nil && str(m, "method") != "session/cancel"; m = f.next() {
+		}
+		f.result(id, map[string]any{"stopReason": "cancelled"})
+		return
+	case "half-edit":
+		for _, edit := range [][3]string{{"t1", "a.txt", "completed"}, {"t2", "b.txt", "in_progress"}} {
+			f.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": edit[0], "title": "Editing " + edit[1], "kind": "edit", "status": "pending"})
+			f.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": edit[0], "status": edit[2], "content": []any{
+				map[string]any{"type": "diff", "path": edit[1], "oldText": "x", "newText": "y"},
+			}})
+		}
+		f.update(chunk("agent_message_chunk", "counting"))
 		for m := f.next(); m != nil && str(m, "method") != "session/cancel"; m = f.next() {
 		}
 		f.result(id, map[string]any{"stopReason": "cancelled"})

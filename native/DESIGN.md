@@ -2715,6 +2715,8 @@ shut: a conversation of several bots leads with the words. Shut, it is the chat 
 chevron). A click opens the chat's card (`chatFilesCard`) the column wide, its head shutting it again; past 6 files the
 first 5 show. A file's diff is read when its row opens, and one lich kept only part of says so in a muted line under it.
 The thread stays put while it opens, so it opens under the pointer.
+A turn that ended with no message, stopped or not, shows the same card 4 under its `worked` line, and the row keeps 4
+under the card, as an event's padding.
 
 **Time** is one centred `TextXS` `Dim` line when the thread starts and after a quiet of 15 minutes or more
 (`channelPause`): "Today, 11:02", then the time alone while the day is the same. A handoff is its sender's balloon,
