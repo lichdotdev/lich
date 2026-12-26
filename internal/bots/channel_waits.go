@@ -48,13 +48,13 @@ type channelWait struct {
 
 // loadWaits reads the waits the store keeps over the ones in memory.
 func (s *Service) loadWaits() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	kept, err := s.store.ChannelWaits()
 	if err != nil {
 		slog.Warn("bots: read channel waits", "err", err)
 		return
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	clear(s.waits)
 	for _, k := range kept {
 		s.waits[wakeKey(k.ChannelID, k.Member)] = &channelWait{channelID: k.ChannelID, member: k.Member, on: k.On,

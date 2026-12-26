@@ -7,6 +7,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/botenv"
+	"github.com/lichdotdev/lich/internal/store"
 )
 
 // restart is lich closing and opening again over the same database.
@@ -161,6 +162,71 @@ func TestAWaitCarriesItsPostWhole(t *testing.T) {
 			if got := r.waitOf(t, c, "ada").WaitText; got != tc.want {
 				t.Errorf("after a restart %q, want %q", got, tc.want)
 			}
+		})
+	}
+}
+
+// gapStore runs during between a read of the kept waits and its answer.
+type gapStore struct {
+	Store
+	during func()
+}
+
+func (g gapStore) ChannelWaits() ([]store.ChannelWait, error) {
+	kept, err := g.Store.ChannelWaits()
+	g.during()
+	return kept, err
+}
+
+// loadWhile reloads the waits with act running as they are read.
+func (r *rig) loadWhile(t *testing.T, act func()) {
+	t.Helper()
+	r.delivering.Wait()
+	real, done := r.Service.store, make(chan struct{})
+	r.Service.store = gapStore{real, func() {
+		go func() { defer close(done); act() }()
+		// act waits on the lock the load holds, and ends after it.
+		select {
+		case <-done:
+		case <-time.After(300 * time.Millisecond):
+		}
+	}}
+	r.loadWaits()
+	<-done
+	r.Service.store = real
+}
+
+func (r *rig) wantWaits(t *testing.T, want int) {
+	t.Helper()
+	kept, err := r.db.ChannelWaits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.waits) != want || len(kept) != want {
+		t.Errorf("%d waits in memory and %d kept, want %d", len(r.waits), len(kept), want)
+	}
+}
+
+func TestAWaitMadeWhileTheyLoadIsNotLost(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r, c := waitRig(t, kind)
+			r.loadWhile(t, func() { r.setWait(c.ID, "ada", "", true, 0) })
+			r.wantWaits(t, 1)
+		})
+	}
+}
+
+func TestAWaitAnsweredWhileTheyLoadStaysEnded(t *testing.T) {
+	for _, kind := range providerKinds() {
+		t.Run(kind, func(t *testing.T) {
+			r, c := waitRig(t, kind)
+			r.sayWaiting(t, r.seatOf(t, c, "ada"), "need your ok", WaitPerson)
+			r.settle(t, c)
+			r.loadWhile(t, func() { r.answerWaits(c.ID, "") })
+			r.wantWaits(t, 0)
 		})
 	}
 }
