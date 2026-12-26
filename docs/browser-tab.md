@@ -66,8 +66,9 @@ writing them, and clearing the store does not cancel them. What a site keeps wit
 
 Turning it off, or Delete, deletes the store (`emptyStore`). WebKit's call to clear a store answers true whatever
 happened, so lich does not take its word: every page on the store goes blank on a context that keeps nothing
-(`blank`), and one the backend lost track of closes. lich-browser then has WebKit clear the store and answers once
-it has, because WebKit's network process writes what it holds on its own time, past the last page on it. lich takes
+(`blank`), and one the backend lost track of closes. lich-browser then has WebKit clear the store, because WebKit's
+network process writes what it holds on its own time, past the last page on it, and answers once it let go of the
+store, its own last write of `session-cookies` included. lich takes
 the store's `lock`, which says no lich-browser is on it, deletes the files, deletes again 2 seconds later what the
 engine still wrote, and reads the directory; then the pages come back (`restore`). Until then what the agent asks
 of them fails, to be tried again. A file left, a directory that cannot be read, a `lock` still held or a browser
