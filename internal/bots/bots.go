@@ -81,6 +81,9 @@ type Store interface {
 	ReorderChannel(channelID string, members []string) error
 	LeaveChannels(member string) (store.MemberChange, error)
 	DeleteChannel(id string) error
+	ChannelWaits() ([]store.ChannelWait, error)
+	SetChannelWait(store.ChannelWait) error
+	DropChannelWait(channelID, member string) error
 	AddMessage(api.ChannelMessage) (int64, error)
 	AddWorked(api.ChannelMessage, []store.ChannelChange) (int64, error)
 	ChannelDiff(api.ChannelDiffOptions) (api.ChannelDiff, error)
@@ -276,7 +279,7 @@ type Service struct {
 // where bots keep their homes (project.BotsRoot), files a session's artifacts
 // folder and env the bots' environment variables.
 func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, detail string), root string, files func(sessionID string) string, env *botenv.Store) *Service {
-	return &Service{
+	s := &Service{
 		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files, env: env, envPending: map[string]bool{},
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
@@ -284,6 +287,8 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		briefed: map[string]bool{}, followAfterTurn: map[string]string{}, retuneAfterTurn: map[string]bool{}, waits: map[string]*channelWait{},
 		refs: checkoutRefs{}, releases: map[string]string{}, memory: map[string]string{}, states: map[string]string{},
 	}
+	s.loadWaits()
+	return s
 }
 
 // Run starts the routine clock; it returns when ctx ends.
@@ -291,6 +296,7 @@ func (s *Service) Run(ctx context.Context) {
 	t := time.NewTicker(tick)
 	defer t.Stop()
 	defer close(s.quit)
+	s.resumeWaits()
 	for {
 		select {
 		case <-ctx.Done():

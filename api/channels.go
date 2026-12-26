@@ -81,6 +81,10 @@ type ChannelMember struct {
 	// WaitingOnPerson is whether its last post here left it waiting on the
 	// person (waiting_on) and nothing has ended that wait yet.
 	WaitingOnPerson bool `json:"waitingOnPerson"`
+	// WaitPost is the post that left it waiting on the person, and WaitText
+	// that post's first line.
+	WaitPost int64  `json:"waitPost,omitempty"`
+	WaitText string `json:"waitText,omitempty"`
 }
 
 // ChannelMessage is one line of a channel. Author is "" for the person. A

@@ -1,5 +1,6 @@
 {
   "notificationsButton": {
+    "inChannel": "{channel}의 {name}",
     "title": "알림",
     "caughtUp": "새 알림이 없습니다",
     "waiting": {

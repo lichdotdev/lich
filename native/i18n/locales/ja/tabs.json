@@ -1,5 +1,6 @@
 {
   "notificationsButton": {
+    "inChannel": "{channel} の {name}",
     "title": "通知",
     "caughtUp": "すべて確認済みです",
     "waiting": {

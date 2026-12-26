@@ -1982,7 +1982,10 @@ else changes: a remote project has no color, badge or border of its own.
 - A server's row carries at its end a `TonePass` dot once connected or a spinner while it connects. Where ssh
   cannot do it (`serversOff`) Add server… stays at `rowOffOpacity` with the reason in its tooltip, instead of a
   connect that fails with a toast.
-- **The bell** opens beside the rail, 320 wide.
+- **The bell** opens beside the rail, 320 wide. What waits comes first, then what finished. A row is a 24 column,
+  the name and, muted `TextXS`, the project and what it asks in one line (" · "), whole in a tooltip at the right.
+  The column holds a waiting bot's face in its waiting pose, still, else the status glyph at 16. A bot seated in a
+  channel is "<name> in <channel>". Past the window's height the rows scroll and the title stays.
 - **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item
   has none. The needs-your-input toast ends its lines with the mark, the `server` glyph and the name, after the
   project's, and a local session's toast has no such line.

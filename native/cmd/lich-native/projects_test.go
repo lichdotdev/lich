@@ -172,9 +172,10 @@ func TestNotificationsJoinProjectsAndSkipTheFocusedSession(t *testing.T) {
 	report(t, m, "gone", statusWaiting) // no session: dropped
 	report(t, m, "c1", statusBusy)      // not pending
 	got := m.notifications()
+	// What waits comes first, whatever was reported first.
 	want := []notification{
-		{pendingStatus{"a2", statusDone}, "a", "alpha", "A two", ""},
-		{pendingStatus{"b1", statusWaiting}, "b", "beta", "B one", ""},
+		{pendingStatus: pendingStatus{"b1", statusWaiting}, projectID: "b", projectName: "beta", sessionLabel: "B one"},
+		{pendingStatus: pendingStatus{"a2", statusDone}, projectID: "a", projectName: "alpha", sessionLabel: "A two"},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("queue %+v, want %+v", got, want)

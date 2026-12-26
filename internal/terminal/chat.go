@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -413,7 +415,13 @@ func (s *Service) StopTerminal(id string) error {
 // off the transcript all follow it. A chat reports for itself, so the hooks its
 // provider still fires are dropped (onHookState).
 func (s *Service) ReportChatState(id, state, tool, detail string) {
-	s.applyState(hookRequest{SessionID: id, State: state, Tool: tool, Detail: detail})
+	req := hookRequest{SessionID: id, State: state, Tool: tool, Detail: detail}
+	// A chat has no hook to say what it waits on: what it asks about does.
+	if state == statusWaiting {
+		line, _, _ := strings.Cut(strings.TrimSpace(detail), "\n")
+		req.Reason = clampRunes(cmp.Or(line, tool), hookTextLimit)
+	}
+	s.applyState(req)
 }
 
 // ReportChatCut is the `done` of a turn the chat's process ended under. The

@@ -59,6 +59,24 @@ var migrations = []func(*sql.Tx) error{
 	addBotEnvID,
 	addChannelReplyTo,
 	addChannelChanges,
+	addChannelWaits,
+}
+
+// addChannelWaits is version 43: what each member's last post in a channel
+// left it waiting on, so a restart keeps it (internal/bots channelWait).
+func addChannelWaits(tx *sql.Tx) error {
+	_, err := tx.Exec(`CREATE TABLE IF NOT EXISTS channel_waits (
+    channel_id TEXT    NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    member     TEXT    NOT NULL,
+    waiting_on TEXT    NOT NULL,
+    post_id    INTEGER NOT NULL,
+    since      INTEGER NOT NULL,
+    chased     INTEGER NOT NULL,
+    root       INTEGER NOT NULL,
+    left_name  TEXT    NOT NULL,
+    PRIMARY KEY (channel_id, member)
+) WITHOUT ROWID`)
+	return err
 }
 
 // addChannelChanges is version 42: the files the turn of a worked line changed.

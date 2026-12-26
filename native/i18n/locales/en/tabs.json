@@ -1,5 +1,6 @@
 {
   "notificationsButton": {
+    "inChannel": "{name} in {channel}",
     "title": "Notifications",
     "caughtUp": "You're all caught up",
     "waiting": {
