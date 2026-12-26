@@ -850,26 +850,28 @@ func (s *Service) observeWake(seat, state string) {
 	}
 	delete(s.wakes, wakeKey(w.channelID, w.member))
 	s.idle[seat] = s.now()
+	// The delivery may still be writing w (sendWake), so the rest reads a copy.
+	ended := *w
 	s.mu.Unlock()
 	final, quiet, stopped := "", false, state == stateInterrupted
 	// A chat ends a stopped turn as done, which the relay reads, so it is asked
 	// for apart.
 	if state == stateDone {
-		if stopped = s.term.TurnWasStopped(w.seat); !stopped && !w.posted {
-			final, quiet = s.finalOf(w.seat)
+		if stopped = s.term.TurnWasStopped(seat); !stopped && !ended.posted {
+			final, quiet = s.finalOf(seat)
 		}
 	}
-	if w.busy && !quiet {
+	if ended.busy && !quiet {
 		// A turn that failed or was cut by a limit ends as a done with no
 		// message: its files are all there is to show for it.
-		if changes := s.turnChanges(*w); w.posted || stopped || final != "" || len(changes) > 0 {
-			s.postWorked(*w, changes)
+		if changes := s.turnChanges(ended); ended.posted || stopped || final != "" || len(changes) > 0 {
+			s.postWorked(ended, changes)
 		}
 	}
 	if final != "" {
-		s.postFinal(*w, final)
+		s.postFinal(ended, final)
 	}
-	s.dequeue(w.channelID)
+	s.dequeue(ended.channelID)
 }
 
 func (s *Service) postWorked(w wake, changes []store.ChannelChange) {
