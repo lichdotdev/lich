@@ -21,7 +21,8 @@ import (
 // limitAccount is the login a seat spends: seats that match share one reading
 // and one line. It is the profile rather than the reading's Account, a display
 // name that may be empty, and the reading is by profile rather than by session,
-// which only a terminal's process answers for, never a chat's.
+// which only a running process answers for, and a seat has none until woken or
+// after it stops.
 type limitAccount struct{ server, kind, profile string }
 
 // accountOf is the account sv spends, false for one lich reads no plan of: a
