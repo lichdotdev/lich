@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **The bell lists every bot waiting for you, with what it asks.** A click opens its channel with the request over the message field, or at the message that asks you. Waiting on you now survives a restart.
+- **A channel marks what is new since your last visit.** It opens at a line under the last message you read, with Latest to jump to the end. While lich is behind another window nothing is marked read, and a button at the top takes you back to the line.
 - **A channel shows the files each bot's turn changed.** They hang under the bot's last message: click to open the list, a file for its diff, the arrow to open it in the editor. Not with Crush, or for a bot whose channel conversation runs in a terminal.
 - **See each bot's context and plan limit in a channel.** A member's card shows how full its context is there, and from 80% its account's plan limit, which also gets a line over the message box, one an account. Oh-my-pi, Crush and Kiro CLI have no plan to read, and opencode, oh-my-pi, Crush and Cursor CLI report no context.
 - **Answer a bot and stop it without leaving the channel.** A bot waiting on a permission, a question or a plan shows that box over the message field, and Stop on its face's card ends its turn while the sessions it opened go on. Both need the bot in the chat view.

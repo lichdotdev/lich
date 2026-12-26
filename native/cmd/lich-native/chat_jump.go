@@ -63,6 +63,11 @@ func chatJumpPill(gtx C, th *ui.Theme, hovered, live bool) D {
 		ui.Gap(1.5),
 		layout.Rigid(words.Layout),
 	)
+	return pillBox(gtx, th, row...)
+}
+
+// pillBox is row raised in a pill, floating over a list.
+func pillBox(gtx C, th *ui.Theme, row ...layout.FlexChild) D {
 	m := op.Record(gtx.Ops)
 	d := layout.Inset{Left: ui.Space(2), Right: ui.Space(3), Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)

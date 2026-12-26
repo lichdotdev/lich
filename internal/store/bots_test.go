@@ -248,7 +248,7 @@ func TestChannelThreadAndReads(t *testing.T) {
 	if len(page) != 2 || page[0].Text != "hello team" {
 		t.Fatalf("page = %+v, want oldest first", page)
 	}
-	if err := svc.MarkPersonRead("c1"); err != nil {
+	if err := svc.MarkPersonRead("c1", page[len(page)-1].ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SaveChannel(api.SaveChannelOptions{ID: "c1", ProjectID: "p1", Name: "launch", Members: []string{"s1"}}); err != nil {

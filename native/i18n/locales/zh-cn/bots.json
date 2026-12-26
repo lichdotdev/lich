@@ -173,6 +173,10 @@
     "workedShort": "用时 {duration}",
     "handedTo": "已交给 {name}",
     "dayTime": "{day} {time}",
+    "newSince": "上次查看后的新消息",
+    "newCount": {
+      "other": "{count} 条新消息"
+    },
     "joined": "{name} 加入了频道",
     "left": "{name} 离开了频道",
     "waitingOn": {

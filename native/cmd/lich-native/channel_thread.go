@@ -157,6 +157,10 @@ func (u *window) postChannel(gtx C, p *chatPane, id string) {
 // the composer.
 func (u *window) postMessage(gtx C, p *chatPane, id string, m chatMessage) {
 	p.toEnd(gtx.Now)
+	// what the person answers is no longer new
+	if u.channels.news.id == id {
+		u.channels.news = channelNews{id: id}
+	}
 	client := u.client.For(id)
 	go func() {
 		if err := client.PostChannel(u.ctx, id, m.text, m.files); err != nil {

@@ -186,3 +186,15 @@ func TestTheBellScrollsUnderItsTitle(t *testing.T) {
 		t.Fatalf("after scrolling: first %d, title shown %v", b.list.Position.First, r.shows("Notifications"))
 	}
 }
+
+// A post's row wins over the line a channel with news opens at.
+func TestABellPostBeatsTheLineOfNews(t *testing.T) {
+	u, r, _ := newsFrames(t, 110, 30, newsThread(101, 40)...)
+	u.model.client = u.client
+	u.model.projects = []backend.Project{{ID: "p", Sessions: []backend.Session{{ID: "s1", Label: "Atlas"}}}}
+	u.openNotification(notification{projectID: "p", channelID: "c1", post: 130})
+	r.settle(t)
+	if got := r.boundsOf(t, "Line 130"); got.Min.Y < 0 || got.Min.Y > r.size.Y/3 {
+		t.Errorf("the post stands at %v, not at the thread's top:\n%s", got, r.drawn())
+	}
+}

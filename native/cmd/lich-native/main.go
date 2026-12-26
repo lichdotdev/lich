@@ -776,6 +776,7 @@ func (u *window) layout(gtx C) error {
 	u.takeCodeAsk()
 	u.takeBrowserOffers()
 	u.extension.writeClipboard(gtx)
+	u.leaveNews()
 	paint.Fill(gtx.Ops, u.theme.Canvas)
 	u.backdrops.sweep(gtx.Now)
 	u.pictures.sweep(gtx.Now)

@@ -3330,6 +3330,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Window, sidebar and settings
 
+- **A channel's unread line is the window's memory** (`native/cmd/lich-native/channel_news.go`): it is read off the
+  channel's mark and lasts until the person leaves or sends there, so a restart loses it once
+  the channel was marked read. A channel never opened has no mark, and reads back page by page to its first
+  message; Latest gives that up. A window that never hears a focus event marks nothing read.
 - **The keyboard's ring is drawn over everything that is not deferred after it** (`native/ui/focus.go`): deferring is
   what keeps a list or a bar from cutting it, and Tab is not held inside a dialog, so a control behind one that
   takes the focus is ringed over the dialog. Only a `Clickable`, a `Toggle` and an `Enum` option are ringed: a
