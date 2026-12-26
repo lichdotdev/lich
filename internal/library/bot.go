@@ -1,6 +1,7 @@
 package library
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -158,18 +159,22 @@ func (s *Service) buildCrushConfig(servers map[string]Server) (string, error) {
 }
 
 // crushConfigDir is the global folder Crush reads crush.json and crushrc
-// from, as Crush itself names it (the first line of `crush dirs`, which
+// from, as Crush itself names it (the first path of `crush dirs`, which
 // follows XDG_CONFIG_HOME and CRUSH_GLOBAL_CONFIG; agentplugin.crushrcPath).
+// It answers on stderr on 0.100.0 and on stdout on 1.2.1, so stdout is read
+// first, and a line that is no path is a warning.
 func (s *Service) crushConfigDir() (string, error) {
-	out, err := s.cli(command{provider: providers.Crush, args: []string{"dirs"}})
+	var stderr bytes.Buffer
+	out, err := s.cli(command{provider: providers.Crush, args: []string{"dirs"}, stderr: &stderr})
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w%s", err, strings.TrimSpace(stderr.String()))
 	}
-	dir, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
-	if dir = strings.TrimSpace(dir); dir == "" {
-		return "", fmt.Errorf("crush dirs printed no config directory")
+	for line := range strings.Lines(string(out) + "\n" + stderr.String()) {
+		if dir := strings.TrimSpace(line); filepath.IsAbs(dir) {
+			return dir, nil
+		}
 	}
-	return dir, nil
+	return "", fmt.Errorf("crush dirs printed no config directory")
 }
 
 // crushServer is sv in Crush's shape, which names stdio's type.

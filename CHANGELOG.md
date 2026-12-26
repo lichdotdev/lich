@@ -158,6 +158,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A Crush bot gets the MCP servers you turned on for it, on Crush older than 1.2 too.** They were left out without a word. Start the bot again to pick them up.
 - **Escape now closes only what is on top, and the Welcome screen keeps your typing to itself.** With one dialog over another, it used to close the one underneath; now each press closes the open menu, then the top dialog, then the one below. Keys typed on the Welcome screen no longer land in the message box or the terminal behind it.
 - **Typing with a dialog open no longer reaches what is under it.** Keys and pastes could land in the message box, a terminal or a search field while a dialog such as the desktop notification question was up. Tab now goes round the dialog's own controls.
 - **A chat warns you when your plan limit is close again.** A session drawn only as a chat never read its account, so the notice over the message box stayed away until the agent stopped. It shows while the chat's process is running.
