@@ -36,7 +36,7 @@ func TestClaudeProposalApproved(t *testing.T) {
 	if st := r.term.Status("s1"); st.State != stateWaiting {
 		t.Errorf("card state while asking = %q, want waiting", st.State)
 	}
-	if st := r.term.Status("s1"); st.Reason != "Plan" {
+	if st := r.term.Status("s1"); st.Reason != "Plan…" {
 		t.Errorf("what the plan waits on reads %q, want its first line", st.Reason)
 	}
 	if err := r.reply(q.ID, api.ChatQReplied{Answers: []api.ChatAskAnswer{{Picked: []string{"acceptEdits"}}}}); err != nil {

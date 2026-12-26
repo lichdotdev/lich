@@ -1825,8 +1825,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   first line, the plan's), Claude Code's sentence in a terminal, the tool's name from Codex, opencode and Crush
   0.99.0 there. Antigravity, oh-my-pi, Kiro CLI and Cursor CLI in a terminal report no wait, so they never reach
   the bell, and a report with nothing to say leaves the project alone. A reason is one line cut at 120 runes, so
-  the tooltip has no more than that; a chat's ends in "…" when cut, a hook's does not, and a question or
-  command of several lines keeps the first with no mark. A post's row is its first line and its tooltip the post
+  the tooltip has no more than that; a chat's ends in "…" when cut or when lines are left out, a hook's does
+  not. A post's row is its first line and its tooltip the post
   up to 280, both with `**` and backticks taken out and the rest of its markdown left as written, on every
   provider, `waiting_on` being lich's own tool; a post with no text shows the project alone, and a server older than this names no post, so
   its row opens the channel at the newest message. The × lives in the window: a restart brings a post's row back.

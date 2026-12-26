@@ -420,7 +420,10 @@ func (s *Service) ReportChatState(id, state, tool, detail string) {
 	req := hookRequest{SessionID: id, State: state, Tool: tool, Detail: detail}
 	// A chat has no hook to say what it waits on: what it asks about does.
 	if state == statusWaiting {
-		line, _, _ := strings.Cut(strings.TrimSpace(detail), "\n")
+		line, _, more := strings.Cut(strings.TrimSpace(detail), "\n")
+		if more {
+			line = strings.TrimSpace(line) + "…"
+		}
 		req.Reason = cmp.Or(line, tool)
 		// lich writes this one, so a cut is marked; a hook's stays bare
 		// (docs/hooks/session-state.md).

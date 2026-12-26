@@ -243,7 +243,10 @@ func TestAChatsWaitSaysWhatItAsks(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ tool, detail, want string }{
 		{"Bash", "npm publish --tag launch", "npm publish --tag launch"},
-		{"", "Which branch?\nmain or dev", "Which branch?"},
+		{"", "Which branch?\nmain or dev", "Which branch?…"},
+		{"Bash", "npm publish \r\n  --tag launch", "npm publish…"},
+		{"Bash", "go test ./...\n", "go test ./..."},
+		{"Bash", strings.Repeat("é", hookTextLimit) + "\nrest", strings.Repeat("é", hookTextLimit-1) + "…"},
 		{"Edit", "", "Edit"},
 		{"Bash", strings.Repeat("é", hookTextLimit), strings.Repeat("é", hookTextLimit)},
 		{"Bash", strings.Repeat("é", hookTextLimit+1), strings.Repeat("é", hookTextLimit-1) + "…"},
