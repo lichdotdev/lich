@@ -161,6 +161,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Resizing the window on Linux can no longer trip the NVIDIA driver.** Under X11 or XWayland, a frame drawn in the middle of a resize could be larger than the surface under it, which the driver answers with an error.
 - **The window gives memory back after a busy moment.** It kept the drawing data of the largest screen it had shown for as long as it stayed open.
 - **A Crush bot gets the MCP servers you turned on for it, on Crush older than 1.2 too.** They were left out without a word. Start the bot again to pick them up.
 - **Escape now closes only what is on top, and the Welcome screen keeps your typing to itself.** With one dialog over another, it used to close the one underneath; now each press closes the open menu, then the top dialog, then the one below. Keys typed on the Welcome screen no longer land in the message box or the terminal behind it.
