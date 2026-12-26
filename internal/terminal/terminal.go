@@ -309,7 +309,9 @@ type Service struct {
 	// Written once per spawn and read on every report, which is what sync.Map
 	// is for.
 	spawns sync.Map
-	views  viewRecord
+	// chatProcs holds each session's last *ChatProcess (processOf).
+	chatProcs sync.Map
+	views     viewRecord
 	// turns is which sessions have a turn open right now, which is what tells a
 	// `waiting` report that a human is blocking from one that only says the
 	// session is sitting at its prompt (see turnLog). It carries its own lock:

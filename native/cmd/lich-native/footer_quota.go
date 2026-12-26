@@ -143,7 +143,8 @@ func (q *planQuota) reread(key string) {
 }
 
 // apply reads a session's quota again when its events say the spend moved: a
-// turn that ended, a usage limit it hit, or a switch of login. It is the
+// turn that ended, a usage limit it hit, a switch of login, or a process
+// that started, which is what answers for the account. It is the
 // store listening to /events, so the code that made the change names no one.
 func (q *planQuota) apply(ev backend.Event) {
 	var id string
@@ -156,6 +157,12 @@ func (q *planQuota) apply(ev backend.Event) {
 		id = e.ID
 	case api.SessionProfileEvent.Name:
 		e, err := backend.Decode(ev, api.SessionProfileEvent)
+		if err != nil {
+			return
+		}
+		id = e.ID
+	case api.SessionAgentEvent.Name:
+		e, err := backend.Decode(ev, api.SessionAgentEvent)
 		if err != nil {
 			return
 		}
