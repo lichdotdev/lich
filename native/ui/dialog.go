@@ -109,14 +109,15 @@ func (th *Theme) Dialog(state *DialogState, open bool, title, description string
 // Layout handles the dialog's input and defers its drawing above everything
 // laid out in the frame; it occupies no space where it is called. Call it with
 // the window's constraints and transform, and before the content under it, so
-// it claims Escape ahead of any key filter there. It reports true when the
+// it claims Escape ahead of any key filter there. Of dialogs stacked, the one
+// laid out last is on top and alone reads Escape. It reports true when the
 // user dismissed the dialog (Escape, a press on the scrim, the ×); the caller
 // then closes it by passing Open false from the next frame on.
 func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 	s := d.State
 	dismissed = d.Open && s.dismissed(gtx, d.theme.Overlays) && !d.Held
 	if d.Open && !dismissed {
-		d.theme.Overlays.countModal()
+		d.theme.Overlays.Hold(s)
 		s.holdFocus(gtx, !d.HideClose && d.Raw == nil)
 	}
 	if s.shown.set(gtx, d.Open && !dismissed) && s.shown.open {
@@ -140,9 +141,10 @@ func (d DialogStyle) Layout(gtx C) (dismissed bool) {
 // included, for what draws over the window and must step aside for them.
 type OverlayCount struct {
 	shown, last int
-	// modals and lastModals are the open dialogs alone, fading ones out.
-	modals, lastModals int
-	boxes              []Cover
+	// top and lastTop are what holds the keyboard over the rest, the one laid
+	// out last: an open dialog, fading ones out, or a screen that called Hold.
+	top, lastTop any
+	boxes        []Cover
 	// escape is set from the Escape press a popup or a dialog took until its
 	// release.
 	escape bool
@@ -151,7 +153,7 @@ type OverlayCount struct {
 // Frame closes a frame's count; call it once a frame, before the overlays.
 func (c *OverlayCount) Frame() {
 	c.last, c.shown, c.boxes = c.shown, 0, c.boxes[:0]
-	c.lastModals, c.modals = c.modals, 0
+	c.lastTop, c.top = c.top, nil
 }
 
 // TakeHeldEscape takes the repeats of the Escape that closed a popup or a
@@ -210,15 +212,22 @@ func (c *OverlayCount) Open() bool { return c != nil && c.last > 0 }
 // Shown is how many dialogs and menus the last frame showed, one over another.
 func (c *OverlayCount) Shown() int { return c.last }
 
-// Modal is whether a dialog is open: nothing under it may take the keyboard.
-// The last frame counts too, for what is laid out before the dialog's turn.
-func (c *OverlayCount) Modal() bool { return c != nil && (c.modals > 0 || c.lastModals > 0) }
+// Modal is whether a dialog is open, or a screen holds the keyboard as one:
+// nothing under it may take it. The last frame counts too, for what is laid
+// out before the dialog's turn.
+func (c *OverlayCount) Modal() bool { return c != nil && (c.top != nil || c.lastTop != nil) }
 
-func (c *OverlayCount) countModal() {
+// Hold marks tag as holding the keyboard over what was laid out before it;
+// call it every frame tag does, in draw order.
+func (c *OverlayCount) Hold(tag any) {
 	if c != nil {
-		c.modals++
+		c.top = tag
 	}
 }
+
+// OnTop is whether nothing was over tag in the last frame: Escape, and any key
+// that answers it, is tag's alone only then.
+func (c *OverlayCount) OnTop(tag any) bool { return c == nil || c.lastTop == nil || c.lastTop == tag }
 
 // count is one overlay on screen; a Theme with no count ignores it.
 func (c *OverlayCount) count() {
@@ -238,7 +247,7 @@ func (s *DialogState) dismissed(gtx C, overlays *OverlayCount) bool {
 	dismissed := s.close.Clicked(gtx)
 	// The press only: the release of an Escape that closed a popup inside
 	// the dialog arrives a frame later, with the popup already gone.
-	for !s.popup {
+	for !s.popup && overlays.OnTop(s) {
 		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
 		if !ok {
 			break
