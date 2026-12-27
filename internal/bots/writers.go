@@ -78,9 +78,9 @@ func (s *Service) forgeTakes(r, old api.Routine) error {
 	s.forgetFailed(writersKey(path))
 	switch _, err := s.writersOf(path, s.now()); {
 	case errors.Is(err, project.ErrNoPush):
-		return fmt.Errorf("lich cannot see who has write access here: use an account that can push to the repository, or turn off \"Only from people with write access\". %w", err)
+		return errors.New(`lich cannot see who has write access: the account it uses here cannot push to this repository. Use one that can, or turn off "Only from people with write access".`)
 	case err != nil:
-		return fmt.Errorf("lich could not read who has write access here, so the routine was not saved. Try again once this is solved: %w", err)
+		return fmt.Errorf(`lich cannot see who has write access: %w Try again, or turn off "Only from people with write access".`, err)
 	}
 	return nil
 }

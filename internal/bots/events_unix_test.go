@@ -61,17 +61,17 @@ func TestPullRequestFiltersHoldOnEveryEvent(t *testing.T) {
 }
 
 // What a refused save says, on the real forge reader with gh faked on PATH in
-// its own words: the account's push only when GitHub refused for it, else what
-// went wrong and to try again.
+// its own words: the cause, then what to do. Another account is the way out only
+// when GitHub refused this one.
 func TestARefusedSaveNamesItsCause(t *testing.T) {
-	for name, c := range map[string]struct {
-		said string
-		push bool
-		want string
-	}{
-		"403":     {"gh: Must have push access to view repository collaborators. (HTTP 403)", true, "turn off"},
-		"offline": {"Get \"https://api.github.com/repos/o/r/collaborators\": dial tcp 4.228.31.149:443: connect: network is unreachable", false, "could not reach GitHub"},
-		"login":   {"gh: Bad credentials (HTTP 401)", false, "gh auth login"},
+	const off = `turn off "Only from people with write access".`
+	for name, c := range map[string]struct{ said, want string }{
+		"403": {"gh: Must have push access to view repository collaborators. (HTTP 403)",
+			"lich cannot see who has write access: the account it uses here cannot push to this repository. Use one that can, or " + off},
+		"offline": {`Get "https://api.github.com/repos/o/r/collaborators": dial tcp 4.228.31.149:443: connect: network is unreachable`,
+			"lich cannot see who has write access: lich could not reach GitHub. Check the connection. Try again, or " + off},
+		"login": {"gh: Bad credentials (HTTP 401)",
+			"lich cannot see who has write access: GitHub refused gh's login. Run `gh auth login` in a terminal. Try again, or " + off},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -82,11 +82,8 @@ func TestARefusedSaveNamesItsCause(t *testing.T) {
 			r.SetForge(project.New(nil))
 			_, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: api.Routine{SessionID: "ada", Name: "n", Prompt: "p",
 				Event: api.EventPRComment, Every: 2, Filter: api.RoutineFilter{Writers: true}}})
-			if err == nil || !strings.Contains(err.Error(), c.want) {
-				t.Fatalf("%v, want %q", err, c.want)
-			}
-			if strings.Contains(err.Error(), "push") != c.push || strings.Contains(err.Error(), "Try again") == c.push {
-				t.Errorf("%v: speaks of push, want %v, and of trying again otherwise", err, c.push)
+			if err == nil || err.Error() != c.want {
+				t.Fatalf("%v\nwant %s", err, c.want)
 			}
 		})
 	}

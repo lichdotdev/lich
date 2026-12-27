@@ -260,7 +260,7 @@ func TestARoutineThatCannotTellWhoWritesIsNotSaved(t *testing.T) {
 				}
 				continue
 			}
-			if !errors.Is(err, denied) || !strings.Contains(err.Error(), "can push") || !strings.Contains(err.Error(), "turn off") {
+			if !strings.Contains(err.Error(), "cannot push") || !strings.Contains(err.Error(), "turn off") {
 				t.Errorf("%s: %v, want what to do and the forge's cause", name, err)
 			}
 			if c.stored == nil && len(kept) != 0 || c.stored != nil && (kept[0].Prompt == "other words" || kept[0].Filter != c.stored.Filter) {
