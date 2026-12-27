@@ -304,3 +304,25 @@ func TestTheWayBackIsWholeWhereTheWindowHasRoomForIt(t *testing.T) {
 		}
 	}
 }
+
+func TestAHeaderButtonWithNoRoomForItsWordsKeepsItsIcon(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	i18n.SetCurrent(i18n.Locale("ru"))
+	const width = 420
+	for key, set := range map[string]func(*gitPanelInput){
+		"git.sync.push":    func(in *gitPanelInput) { in.cur.Ahead, in.cur.Upstream = 2, "origin/main" },
+		"git.sync.publish": func(in *gitPanelInput) { in.cur.Upstream = "" },
+	} {
+		t.Run(key, func(t *testing.T) {
+			r, _, in := changesRig(t, width)
+			in.back = longBackLabel
+			set(in)
+			r.settle(t)
+			label := i18n.T(key, i18n.Args{"count": 2})
+			b := buttonOf(t, r, label)
+			if b.Dx() != int(ui.RowHeight) || b.Max.X > width-int(ui.Space(2)) {
+				t.Errorf("%q is %v, want its icon alone inside the header", label, b)
+			}
+		})
+	}
+}

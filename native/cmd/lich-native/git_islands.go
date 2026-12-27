@@ -186,7 +186,9 @@ func (g *gitPanel) backFit(gtx C, th *ui.Theme, in gitPanelInput, room unit.Dp) 
 func (g *gitPanel) backMax(gtx C, th *ui.Theme, files int) int {
 	most := gtx.Dp(gitBranchMax)
 	if g.single {
-		return most
+		// The header's end keeps room for its button's icon at least.
+		end := gtx.Dp(ui.Space(2)) + gtx.Dp(ui.RowHeight)
+		return min(most, max(g.width-g.headerFixed(gtx, th, files)-end, gtx.Dp(gitBackFloor)))
 	}
 	column := max(gtx.Dp(unit.Dp(min(g.changesCol.rem, g.logCol.rem)*remDp)), gtx.Dp(g.changesCol.fit))
 	return min(most, max(column-g.headerFixed(gtx, th, files), gtx.Dp(gitBackFloor)))

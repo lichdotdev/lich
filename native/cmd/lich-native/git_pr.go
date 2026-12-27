@@ -42,6 +42,8 @@ type gitPR struct {
 	create ui.Clickable
 	number ui.Clickable
 	tip    ui.Tooltip
+	// createTip names the header button when only its icon fits.
+	createTip ui.Tooltip
 	// shown is the draft the panel was last opened on.
 	shown  gitPRKey
 	drafts map[gitPRKey]*gitPRDraft
