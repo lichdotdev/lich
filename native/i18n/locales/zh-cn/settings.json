@@ -516,6 +516,9 @@
     "groupAgents": "智能体",
     "groupWorkspace": "工作区"
   },
+  "settingsScope": {
+    "projectClosed": "项目已不再打开"
+  },
   "settingsRow": {
     "overriddenIn": "已在以下项目覆盖",
     "followsGlobal": "沿用全局",

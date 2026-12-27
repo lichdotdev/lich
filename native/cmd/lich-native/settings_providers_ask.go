@@ -7,6 +7,8 @@ import "sync"
 type askOnce[V any] struct {
 	got   map[string]V
 	asked map[string]bool
+	// visit counts the resets: an answer asked for before one is not kept.
+	visit int
 }
 
 // get returns key's answer, ok false until fetch answered. It takes mu, the
@@ -23,13 +25,16 @@ func (a *askOnce[V]) get(mu *sync.Mutex, key string, invalidate func(), fetch fu
 			a.asked = map[string]bool{}
 		}
 		a.asked[key] = true
+		visit := a.visit
 		go func() {
 			v, ok := fetch()
 			if !ok {
 				return
 			}
 			mu.Lock()
-			a.put(key, v)
+			if a.visit == visit {
+				a.put(key, v)
+			}
 			mu.Unlock()
 			invalidate()
 		}()
@@ -49,4 +54,5 @@ func (a *askOnce[V]) put(key string, v V) {
 // reset forgets every answer and question; the caller holds the lock guarding a.
 func (a *askOnce[V]) reset() {
 	a.got, a.asked = nil, nil
+	a.visit++
 }

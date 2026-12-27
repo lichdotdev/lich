@@ -516,6 +516,9 @@
     "groupAgents": "Agents",
     "groupWorkspace": "Workspace"
   },
+  "settingsScope": {
+    "projectClosed": "the project is no longer open"
+  },
   "settingsRow": {
     "overriddenIn": "Overridden in",
     "followsGlobal": "Follows Global",

@@ -168,6 +168,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Settings saves a change where you asked for it, even if you move on before it finishes.** A binary picked, a Move in all or a confirmation left open while you switch project or server no longer lands on the one you switched to, and loosening one project's sandbox can no longer loosen every project's. If the project was closed or the server left, nothing is saved and a notice says so.
 - **The desktop notification no longer shows the previous answer.** Claude Code in its terminal files a turn's last words just after the turn ends, and lich now waits for them.
 - **Pictures in a chat no longer fill the memory.** Every screenshot and attachment a conversation had shown stayed in memory at close to full size until lich was closed. Now a card keeps a small copy, the large one is read when you open the picture, and the ones you left behind are let go.
 - **Resizing the window on Linux can no longer trip the NVIDIA driver.** Under X11 or XWayland, a frame drawn in the middle of a resize could be larger than the surface under it, which the driver answers with an error.

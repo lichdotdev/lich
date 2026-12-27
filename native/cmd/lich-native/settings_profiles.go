@@ -283,7 +283,7 @@ func (c *profileSettings) pref(key, slug string, m providersMachine) string {
 func (s *settingsScreen) setProfilePref(c *profileSettings, key, slug, value string) {
 	k := profilePrefKey(key, slug)
 	if k == key {
-		s.writeProviderKey(key, "", value, nil)
+		s.writeProviderKey(key, serverScope(c.book.server()), value, nil)
 		return
 	}
 	c.prefsMu.Lock()
@@ -292,11 +292,8 @@ func (s *settingsScreen) setProfilePref(c *profileSettings, key, slug, value str
 	}
 	c.prefs[k] = value
 	c.prefsMu.Unlock()
-	s.providers.enqueue(k+"\x00", func() {
-		if err := c.book.client.SetSetting(s.ctx, k, "", value); err != nil {
-			log.Printf("settings: save %s: %v", k, err)
-		}
-	})
+	scope := serverScope(c.book.server())
+	s.providers.enqueue(k+"\x00"+scope, func() { s.store(c.book.client, k, scope, value) })
 }
 
 // setProfile stores the profile the open scope's new sessions are born in.
@@ -414,10 +411,14 @@ func (s *settingsScreen) confirmFlow(c *profileSettings, d flowData) {
 	}
 }
 
-// failFlow puts the dialog back on its form with the backend's sentence.
+// failFlow puts the dialog back on its form with the backend's sentence, a
+// toast when the dialog closed meanwhile.
 func (s *settingsScreen) failFlow(c *profileSettings, err error) {
 	text := backend.ErrorText(err)
 	c.flow.set(func(d *flowData) { d.step, d.failure = stepForm, text })
+	if !c.flow.view().open {
+		s.writeFailed("profile", err)
+	}
 	s.invalidate()
 }
 
