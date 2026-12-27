@@ -1197,7 +1197,8 @@ never makes the Latest pill show.
   name on one line (whole in the tooltip when cut), when it closed. A click opens it here; Tab goes from the box
   to the list, which takes neither the focus, the arrows nor Enter on its own. It never moves the box: it comes
   when read, leaves while the box holds anything, and is not drawn in a pane too low for it or a column under
-  360. A bot's chat, a channel seat's and a session another opened have none. The backdrop hushes behind it.
+  360. A bot's chat, a channel seat's and a session another opened have none, and the list leaves out the sessions
+  a bot or an agent opened, forks aside. The backdrop hushes behind it.
 - **The composer** stands at the column's foot: a textarea (Enter sends, Shift+Enter breaks the line) in a
   `RadiusXL` box on the raised fill with no edge, 96 tall at rest, growing with the text to a ceiling and
   scrolling past it. The channel's composer is the same box (`composerField`, `drawComposerBox`). Its

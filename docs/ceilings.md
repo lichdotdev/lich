@@ -2866,7 +2866,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   made again outside lich on a profile that still read as logged in leaves the row until the next message.
 - **A new chat's recent conversations are only the ones lich itself parked** (`internal/store/recent.go`): same
   project, provider, profile and folder, among the 20 last closed, and still resumable. A conversation started
-  outside lich is not listed, unlike `/resume <id>`, which opens it.
+  outside lich is not listed, unlike `/resume <id>`, which opens it. Sessions a bot or an agent opened are left
+  out, a handoff's successor among them, even one the person asked for; an agent's fork stays, since its row
+  reads the same as a fork the person made.
 - **A chat offers Log in under a refused turn only where lich can tell the refusal is a missing login, and only
   for a provider with profiles** (`internal/chat`, `loginFailure`; `native/cmd/lich-native/chat_login.go`). Claude
   Code says so on the assistant line (`error: "authentication_failed"`, measured on 2.1.334); Codex says only
