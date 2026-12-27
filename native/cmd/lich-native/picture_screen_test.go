@@ -46,9 +46,9 @@ func pictureRig(t *testing.T, blobs map[string][]byte, items ...backend.ChatItem
 // land before it is asked about, so a new one counts as on its way and the
 // frame that draws it runs.
 func readsPending(u *window) func() bool {
-	var seen [3]any
+	var seen [5]any
 	return func() bool {
-		now := [3]any{len(u.chats.thumbs), u.chats.pane("s1").artifacts.key, u.viewer.full}
+		now := [5]any{len(u.chats.thumbs), u.chats.pane("s1").artifacts.key, u.viewer.full, u.viewer.large, u.viewer.sharpAsked}
 		fresh := now != seen
 		seen = now
 		return fresh || reading(u)
@@ -68,7 +68,18 @@ func reading(u *window) bool {
 		}
 	}
 	if u.viewer.full != nil {
-		_, loading, _ := u.viewer.full.get()
+		if _, loading, _ := u.viewer.full.get(); loading {
+			return true
+		}
+	}
+	// A reduction to a new size keeps the old one meanwhile, and is no load.
+	if u.viewer.sharp != nil {
+		if got, _, err := u.viewer.sharp.get(); err == nil && (got == nil || got.size != u.viewer.sharpAsked) {
+			return true
+		}
+	}
+	if u.viewer.large != nil {
+		_, loading, _ := u.viewer.large.get()
 		return loading
 	}
 	return false
@@ -149,7 +160,7 @@ func TestOnePictureKeepsItsAspectAndHasNoArrows(t *testing.T) {
 	before := u.viewer.view.scale
 	r.click(t, r.at(t, "100%"))
 	r.settle(t)
-	if u.viewer.view.actual || u.viewer.view.scale != before {
+	if u.viewer.view.scale != before {
 		t.Error("a picture that fits went to another size")
 	}
 }
@@ -240,16 +251,16 @@ func TestActualSizeReadsTheWholeFileAndPans(t *testing.T) {
 	open(t, u, r, "big.png")
 	v := &u.viewer.view
 	fitted := v.scale
-	if fitted >= 1 || v.actual || u.viewer.full != nil {
-		t.Fatalf("opened at %v, actual %v, whole file %v", fitted, v.actual, u.viewer.full)
+	if fitted >= 1 || u.viewer.full != nil {
+		t.Fatalf("opened at %v, whole file %v", fitted, u.viewer.full)
 	}
 	middle := boundsOf(t, r, "big.png").Min.Add(boundsOf(t, r, "big.png").Max).Div(2)
 	at := f32.Pt(float32(middle.X), float32(middle.Y))
-	r.click(t, at)
+	v.zoom.Click()
 	r.settle(t)
 	writeShot(t, r, "actual.png")
-	if !v.actual || v.scale != 1 || !r.shows("100%") || v.pan.X <= 0 || v.pan.Y != 0 {
-		t.Fatalf("a click: actual %v at %v, pan %v", v.actual, v.scale, v.pan)
+	if v.scale != 1 || !r.shows("100%") || v.pan.X <= 0 || v.pan.Y != 0 {
+		t.Fatalf("the percentage: at %v, pan %v", v.scale, v.pan)
 	}
 	full, _, err := u.viewer.full.get()
 	if err != nil || full == nil || len(full.tiles) != 4 || full.tiles[3].at != image.Rect(2048, 2048, 3000, 2400) {
@@ -257,29 +268,29 @@ func TestActualSizeReadsTheWholeFileAndPans(t *testing.T) {
 	}
 	start := v.pan
 	r.dragAcross(at, at.Sub(f32.Pt(50, 30)))
-	if !v.actual || v.pan != start.Add(image.Pt(50, 30)) {
-		t.Errorf("a drag: actual %v, pan %v from %v", v.actual, v.pan, start)
+	if v.scale != 1 || v.pan != start.Add(f32.Pt(50, 30)) {
+		t.Errorf("a drag: at %v, pan %v from %v", v.scale, v.pan, start)
 	}
 	dragged := v.pan
 	r.router.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: at, Scroll: f32.Pt(0, 100)})
 	r.settle(t)
-	if v.pan != dragged.Add(image.Pt(0, 100)) {
+	if v.pan != dragged.Add(f32.Pt(0, 100)) {
 		t.Errorf("the wheel: pan %v from %v", v.pan, dragged)
 	}
 	// The last tile draws the file's own pixels at the bottom right.
-	v.pan = image.Pt(1<<20, 1<<20)
+	v.pan = f32.Pt(1<<20, 1<<20)
 	r.settle(t)
 	area := boundsOf(t, r, "big.png")
 	p := image.Pt(area.Max.X-10, area.Max.Y-10)
-	file := p.Sub(area.Min).Add(v.pan)
+	file := p.Sub(area.Min).Add(v.pan.Round())
 	want := color.NRGBA{R: uint8(30 + file.X%200), G: uint8(40 + file.Y%200), B: 90, A: 255}
 	if got := renderRig(t, r).RGBAAt(p.X, p.Y); !inkNear(got, want) {
 		t.Errorf("at %v of the file: %v, want %v (pan %v, area %v)", file, got, want, v.pan, area)
 	}
 	r.click(t, r.at(t, "100%"))
 	r.settle(t)
-	if v.actual || v.scale != fitted {
-		t.Errorf("the percentage: actual %v at %v, want fitted %v", v.actual, v.scale, fitted)
+	if v.scale != fitted {
+		t.Errorf("the percentage: at %v, want fitted %v", v.scale, fitted)
 	}
 	r.press(key.NameEscape)
 	r.settle(t)
@@ -475,8 +486,8 @@ func TestActualSizeHoldsAmongSeveral(t *testing.T) {
 	u.viewer.view.zoom.Click()
 	r.settle(t)
 	r.frames(2)
-	if !u.viewer.view.actual || u.viewer.full == nil {
-		t.Errorf("actual %v, the whole file %v after two more frames", u.viewer.view.actual, u.viewer.full)
+	if u.viewer.view.scale != 1 || u.viewer.full == nil {
+		t.Errorf("at %v, the whole file %v after two more frames", u.viewer.view.scale, u.viewer.full)
 	}
 }
 
@@ -575,15 +586,15 @@ func TestActualSizeFillsTheWell(t *testing.T) {
 			if got := boundsOf(t, r, "big.png"); got != want {
 				t.Fatalf("at 100%% it is %v, want %v", got, want)
 			}
-			most := image.Pt(c.w-want.Dx(), c.h-want.Dy())
-			for _, pan := range []image.Point{{}, {X: most.X}, {Y: most.Y}, most} {
+			most := f32.Pt(float32(c.w-want.Dx()), float32(c.h-want.Dy()))
+			for _, pan := range []f32.Point{{}, {X: most.X}, {Y: most.Y}, most} {
 				u.viewer.view.pan = pan
 				r.settle(t)
 				if u.viewer.view.pan != pan {
 					t.Errorf("pan %v was held to %v", pan, u.viewer.view.pan)
 				}
 			}
-			u.viewer.view.pan = image.Pt(1<<20, 1<<20)
+			u.viewer.view.pan = f32.Pt(1<<20, 1<<20)
 			r.settle(t)
 			if u.viewer.view.pan != most {
 				t.Errorf("the furthest pan is %v, want %v", u.viewer.view.pan, most)
