@@ -357,6 +357,63 @@ func TestAFailedNextPageSaysSoAndIsAskedAgainOnlyByScrollingToTheEnd(t *testing.
 	}
 }
 
+// The name stands in the middle of its 28, which leaves the 8 over the row and
+// nothing between it and its own lines, pinned at the top too.
+func TestAFilesNameStandsInTheMiddleOfItsRow(t *testing.T) {
+	b := &searchBackend{matches: append(fileLines("dir/a.go", 40), fileLines("dir/b.go", 3)...), size: 100}
+	c, r, _ := searchFrames(t, b)
+	typeQuery(t, c, r, "needle", textRead(c, "needle"))
+	// A label's bounds start at its text's top, and a TextXS line is 16.
+	const textLine = 16
+	want := (int(searchFileRow) - textLine) / 2
+	check := func(what string) {
+		row, name := topNode(t, r, "dir/a.go"), topNode(t, r, "a.go")
+		if over := name.Min.Y - row.Min.Y; over != want {
+			t.Errorf("%s: %d over the name in a row of %d, want %d", what, over, row.Dy(), want)
+		}
+	}
+	check("at rest")
+	c.hits.textList.ScrollTo(20)
+	c.version.Add(1)
+	r.settle(t)
+	check("pinned")
+}
+
+// topNode is the bounds of the highest node drawn with label.
+func topNode(t *testing.T, r *frameRig, label string) (best image.Rectangle) {
+	t.Helper()
+	for _, n := range r.nodes() {
+		if n.Desc.Label == label && (best.Empty() || n.Desc.Bounds.Min.Y < best.Min.Y) {
+			best = n.Desc.Bounds
+		}
+	}
+	if best.Empty() {
+		t.Fatalf("nothing drawn as %q:\n%s", label, r.drawn())
+	}
+	return best
+}
+
+// A match ending on the column's last cell, in a line that goes on, has that
+// cell taken by the mark of the cut: the line starts further in instead.
+func TestAMatchEndingExactlyAtTheEdgeIsShownWhole(t *testing.T) {
+	const line, cols = "and the Review dock showing every change", 19
+	runs := lineRuns(line, "dock", cols)
+	if got := joinRuns(runs); !strings.Contains(got, "dock") || cells(got) > cols {
+		t.Fatalf("shown = %q, the match is cut", got)
+	}
+	if !slices.Contains(runs, ui.MarkedSegment{Text: "dock", Marked: true}) {
+		t.Errorf("runs = %+v, want the match marked", runs)
+	}
+}
+
+func TestAMatchWiderThanTheColumnShowsItsStartMarked(t *testing.T) {
+	runs := lineRuns("x := aVeryLongIdentifierName()", "aVeryLongIdentifierName", 10)
+	want := []ui.MarkedSegment{{Text: "…"}, {Text: "aVeryLon", Marked: true}, {Text: "…"}}
+	if !reflect.DeepEqual(runs, want) {
+		t.Errorf("runs = %+v, want %+v", runs, want)
+	}
+}
+
 func TestAFilesNameStaysAtTheTopWhileItsLinesScroll(t *testing.T) {
 	b := &searchBackend{matches: append(fileLines("a.go", 40), fileLines("b.go", 3)...), size: 100}
 	c, r, _ := searchFrames(t, b)

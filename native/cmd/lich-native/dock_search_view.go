@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"image"
+	"image/color"
 	"strconv"
 	"strings"
 
@@ -427,9 +428,9 @@ func (c *codeTab) fileHeader(gtx C, th *ui.Theme, click *ui.Clickable, group int
 			ui.Fill(gtx, on.Surface, ui.RadiusLG)
 		}
 		layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-			// The row's height as a minimum would stand each label at its top.
-			gtx.Constraints.Min.Y = 0
-			return layout.W.Layout(gtx, func(gtx C) D { return c.fileTitle(gtx, on, chevron, g.path, dir, base, count) })
+			// Center, not W: the row's height as a minimum would reach the
+			// labels and stand each at its top.
+			return layout.Center.Layout(gtx, func(gtx C) D { return c.fileTitle(gtx, on, chevron, g.path, dir, base, count) })
 		})
 		return D{Size: size}
 	})
@@ -449,6 +450,28 @@ func (c *codeTab) fileTitle(gtx C, on *ui.Theme, chevron *icons.Icon, path, dir,
 		}),
 		layout.Rigid(on.Text(ui.Text2XS, count).Mono().In(on.Dim()).Layout),
 	)
+}
+
+// lineSlack is what a line may run past its column: each run's width rounds up
+// to a pixel.
+var lineSlack = ui.Space(1)
+
+// matchLine is a line cut to the column, its match whole and marked.
+func matchLine(gtx C, th *ui.Theme, line, query string, run int, ink color.NRGBA) D {
+	label := func(t *ui.Theme, str string) ui.LabelStyle { return t.Text(ui.TextXS, str).Mono().In(ink) }
+	room := gtx.Constraints.Max.X
+	cols := room * monoProbe / run
+	runs := lineRuns(line, query, cols)
+	// A glyph of a fallback face may be wider than the cells counted for it.
+	for ; cols > 1 && naturalWidth(gtx, label(th, joinRuns(runs)).Layout) > room+gtx.Dp(lineSlack); cols-- {
+		runs = lineRuns(line, query, cols-1)
+	}
+	// Already cut, so no run is cut again: a cut run would lose its mark.
+	wide := gtx
+	wide.Constraints.Max.X = maxLineWidth
+	d := markedRun(wide, th, runs, label)
+	d.Size.X = min(d.Size.X, room)
+	return d
 }
 
 // lineRow is one matching line of a well: its number, then the text with the
@@ -495,11 +518,8 @@ func (c *codeTab) lineRow(gtx C, th *ui.Theme, click *ui.Clickable, r textRow, r
 				}),
 				ui.Gap(3),
 				layout.Flexed(1, func(gtx C) D {
-					cols := gtx.Constraints.Max.X * monoProbe / run
-					shown := tailCut(frontCut(strings.ReplaceAll(m.Text, "\t", " "), s.text.query, cols), cols)
-					return markedRun(gtx, on, highlightSegments(shown, s.text.query), func(t *ui.Theme, str string) ui.LabelStyle {
-						return t.Text(ui.TextXS, str).Mono().In(ink)
-					})
+					line := strings.ReplaceAll(m.Text, "\t", " ")
+					return matchLine(gtx, on, line, s.text.query, run, ink)
 				}),
 			)
 		})

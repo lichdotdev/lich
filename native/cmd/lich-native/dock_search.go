@@ -109,10 +109,11 @@ const cutTail = 12
 
 // frontCut is a line as a column of cols cells shows it: from its start, unless
 // the match would fall off the end, where the front is cut at a word before
-// the match, or mid-word when there is none.
+// the match, or mid-word when there is none. A line that goes on past the
+// column gives its last cell to the mark of that cut.
 func frontCut(line, query string, cols int) string {
 	start, end := foldedIndex(line, query, 0)
-	if start < 0 || cells(line[:end]) <= cols {
+	if start < 0 || cells(line) <= cols || cells(line[:end]) < cols {
 		return line
 	}
 	// One cell goes to the mark of the cut.
@@ -148,6 +149,38 @@ func tailCut(line string, cols int) string {
 		}
 	}
 	return line
+}
+
+// lineRuns is a line as a column of cols cells shows it, the matches marked.
+// The cut at the end runs through them, so a match it crosses, one wider than
+// the column, stays marked as far as it shows.
+func lineRuns(line, query string, cols int) []ui.MarkedSegment {
+	whole := frontCut(line, query, cols)
+	runs := highlightSegments(whole, query)
+	shown := tailCut(whole, cols)
+	if shown == whole {
+		return runs
+	}
+	left := len(shown) - len("…")
+	var out []ui.MarkedSegment
+	for _, r := range runs {
+		if left <= 0 {
+			break
+		}
+		r.Text = r.Text[:min(len(r.Text), left)]
+		left -= len(r.Text)
+		out = append(out, r)
+	}
+	return append(out, ui.MarkedSegment{Text: "…"})
+}
+
+// joinRuns is the text the runs draw.
+func joinRuns(runs []ui.MarkedSegment) string {
+	var b strings.Builder
+	for _, r := range runs {
+		b.WriteString(r.Text)
+	}
+	return b.String()
 }
 
 // cells is how many columns of a mono face s takes.

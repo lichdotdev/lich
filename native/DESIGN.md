@@ -792,11 +792,12 @@ no switch.
 - **Files.** Every file whose name matches, rows of 24: the glyph, the name with the query marked, then its folder
   in `th.Dim`. Names that start with the query come first, then names that hold it, then folders that hold it.
 - **Text.** Each file is its name on the island, a row of 28 (chevron, glyph, name in semibold, folder, count),
-  and its lines in a well (`Background`, `RadiusLG`, `Space(1)` above and under them), `Space(2)` between two
+  centred in the row, and right under it its lines in a well (`Background`, `RadiusLG`, `Space(1)` above and under them), `Space(2)` between two
   files and `Space(1)` under a folded one. A line is 22: its number right-aligned in a `Space(7)` column,
   `Space(3)`, the text in mono `TextXS` muted, the match on the `ToneWait` mark in the full ink. The lit line
   takes `Accent` and the full ink. A line shows from its start; only when the match would fall off the end is it
-  cut at a word before it, or mid-word. A click on a name folds its file, and the button at the right of the
+  cut at a word before it, or mid-word. The match is never cut short or left unmarked: it and the closing … fit,
+  or the line starts further on, and a match wider than the column shows its start, marked. A click on a name folds its file, and the button at the right of the
   switch folds or opens them all, the ones still to load too. While a file's lines scroll, its name stays at the
   top. The list runs to the end: the next 500 lines load as the scroll nears it. A page that fails says why at
   the foot, the count and the lines held staying; scrolling to the end again asks once more.
