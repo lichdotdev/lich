@@ -175,6 +175,6 @@ func checkLineOfText(s string, limit int) error {
 // a bidirectional override: what the person reads must be what the agent does.
 func hidesText(s string) bool {
 	return strings.ContainsFunc(s, func(r rune) bool {
-		return r != '\n' && r != '\t' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r))
+		return r != '\n' && r != '\t' && (unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Variation_Selector))
 	})
 }

@@ -3463,6 +3463,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Window, sidebar and settings
 
+- **A role given back finds its home by name, not by who had it** (`internal/bots/home.go`, `pickHome`). Removing a
+  role forgets which folder was the session's, so the role given back takes the first name no bot holds: with two
+  removed bots of one name (`merlin`, `merlin-2`), either session gets `merlin`. A bot being born (`bots.SetUp`,
+  `create_bot`) takes no folder that is on disk, so their left-over folders pile up until you delete them.
+
 - **A bot template is text from the network that becomes a bot's instructions** (`internal/bots/catalog.go`).
   lich checks its shape and sizes and refuses characters the screen would not show; it cannot check what the words
   ask for. What guards that is the review of `lichdotdev/bots` and the person reading the instructions and each

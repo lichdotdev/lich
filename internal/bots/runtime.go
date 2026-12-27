@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -480,7 +479,8 @@ func (s *Service) SetUp(_ context.Context, o api.SetUpBotOptions) (api.None, err
 }
 
 func (s *Service) setUp(id, role, look, instructions string) error {
-	if err := s.setRole(id, role); err != nil {
+	furnish := func(id string) error { return s.furnish(id, role, instructions) }
+	if err := s.giveRole(id, role, furnish); err != nil {
 		return fmt.Errorf("session %q is open but is no bot: %w", id, err)
 	}
 	if look != "" {
@@ -489,13 +489,21 @@ func (s *Service) setUp(id, role, look, instructions string) error {
 		}
 		s.emitBots()
 	}
-	if instructions != "" {
-		text := "# " + role + "\n\n" + strings.TrimSpace(instructions) + "\n"
-		if err := os.WriteFile(filepath.Join(s.homeOf(id), instructionsFile), []byte(text), 0o600); err != nil {
-			return fmt.Errorf("bot %q is open but its instructions were not written: %w", id, err)
-		}
+	// Again for a retry: a bot already, whose first try may have stopped short.
+	if err := furnish(id); err != nil {
+		return fmt.Errorf("bot %q is open but its instructions were not written: %w", id, err)
 	}
 	return nil
+}
+
+// furnish gives the bot id a home of its own, unless it has one, and its
+// instructions, unless that file is there: it overwrites nothing.
+func (s *Service) furnish(id, role, instructions string) error {
+	if err := s.pickNewHome(id); err != nil || instructions == "" {
+		return err
+	}
+	text := "# " + role + "\n\n" + strings.TrimSpace(instructions) + "\n"
+	return writeIfMissing(filepath.Join(s.homeOf(id), instructionsFile), text)
 }
 
 // CheckEvents says before a bot is made what would fail its event routines:

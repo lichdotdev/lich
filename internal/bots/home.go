@@ -20,7 +20,8 @@ import (
 // A bot's home is <root>/<project id>/<its dir>: its instructions, memory,
 // channel notes and skills, kept apart from any session's artifacts so they
 // outlive the session and the role. Removing a role leaves the home on disk,
-// and a role given back under the same name finds it again.
+// and a role given back under the same name finds it again. A bot born by
+// SetUp or CreateOwn takes none that is there already.
 
 const (
 	skillsDir  = "skills"
@@ -63,8 +64,23 @@ func uniqueHome(base string, taken []string) string {
 	return name
 }
 
-// pickHome names a new bot's home after its session's label, once.
+// pickHome names the home of a session given a role: after its label, once.
 func (s *Service) pickHome(sessionID string) error {
+	return s.nameHome(sessionID, func(string) ([]string, error) { return nil, nil })
+}
+
+// pickNewHome is pickHome for a bot being born, which is nobody's heir: a
+// folder left on disk under its name stays whoever's it was.
+func (s *Service) pickNewHome(sessionID string) error {
+	return s.nameHome(sessionID, s.foldersOnDisk)
+}
+
+// nameHome gives the bot sessionID a home no other bot of its project holds
+// and that is not among also's, unless it has one.
+func (s *Service) nameHome(sessionID string, also func(project string) ([]string, error)) error {
+	// Two bots born at once under one name would both find it free.
+	s.homeMu.Lock()
+	defer s.homeMu.Unlock()
 	bot, ok, err := s.store.Bot(sessionID)
 	if err != nil || !ok || bot.Home != "" {
 		return err
@@ -74,7 +90,31 @@ func (s *Service) pickHome(sessionID string) error {
 	if err != nil {
 		return err
 	}
-	return s.store.SetBotHome(sessionID, uniqueHome(homeSlug(s.store.SessionLabel(sessionID)), taken))
+	more, err := also(project)
+	if err != nil {
+		return err
+	}
+	return s.store.SetBotHome(sessionID, uniqueHome(homeSlug(s.store.SessionLabel(sessionID)), append(taken, more...)))
+}
+
+// foldersOnDisk are the names under the project's homes and under the copies
+// last opened of them (seenPath), in lower case: Windows and macOS read Merlin
+// and merlin as one folder.
+func (s *Service) foldersOnDisk(project string) ([]string, error) {
+	if s.root == "" {
+		return nil, nil
+	}
+	var names []string
+	for _, root := range []string{s.root, filepath.Join(filepath.Dir(s.root), seenDir)} {
+		entries, err := os.ReadDir(filepath.Join(root, project))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("read the bots' homes: %w", err)
+		}
+		for _, e := range entries {
+			names = append(names, strings.ToLower(e.Name()))
+		}
+	}
+	return names, nil
 }
 
 // homeOf is the bot sessionID's home, "" for a session that is no bot.

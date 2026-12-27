@@ -224,7 +224,9 @@ type Service struct {
 	library    Library
 	// mcpMu holds a bot's server list from its read to its write (SetMCP).
 	mcpMu sync.Mutex
-	drops Drops
+	// homeMu holds a new home from its choice to its record (nameHome).
+	homeMu sync.Mutex
+	drops  Drops
 	// looks is the last look per checkout and event (lookKey), shared by the
 	// routines that ask the same within eventShare.
 	looks map[string]look

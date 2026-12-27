@@ -124,6 +124,12 @@ func (s *Service) actsFor(from string) (string, error) {
 }
 
 func (s *Service) setRole(sessionID, role string) error {
+	return s.giveRole(sessionID, role, s.pickHome)
+}
+
+// giveRole is setRole with home naming the folder of a session that becomes a
+// bot, before anything is written there.
+func (s *Service) giveRole(sessionID, role string, home func(sessionID string) error) error {
 	role = strings.TrimSpace(role)
 	if err := validRole(role); err != nil {
 		return err
@@ -152,7 +158,7 @@ func (s *Service) setRole(sessionID, role string) error {
 		if err := s.store.SetBotLook(sessionID, s.freeLook(sessionID)); err != nil {
 			return err
 		}
-		if err := s.pickHome(sessionID); err != nil {
+		if err := home(sessionID); err != nil {
 			return err
 		}
 		s.becameBot(sessionID, role)

@@ -96,6 +96,8 @@ func TestCatalogLeavesOutOnlyTheBadTemplate(t *testing.T) {
 		"no instructions":    func(b *api.BotTemplate) { b.Instructions = " " },
 		"huge instructions":  func(b *api.BotTemplate) { b.Instructions = strings.Repeat("x", promptLimit+1) },
 		"hidden text":        func(b *api.BotTemplate) { b.Instructions = "safe \u202e unsafe" },
+		"variation selector": func(b *api.BotTemplate) { b.Instructions = "safe\ufe0f" },
+		"supplement one":     func(b *api.BotTemplate) { b.Routines[0].Prompt = "a\U000e0101b" },
 		"unknown event":      func(b *api.BotTemplate) { b.Routines[0].Event = "full_moon" },
 		"no schedule":        func(b *api.BotTemplate) { b.Routines[1].Clock = "" },
 		"bad clock":          func(b *api.BotTemplate) { b.Routines[1].Clock = "25:00" },
