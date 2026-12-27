@@ -64,8 +64,10 @@ type model struct {
 	// prLinks is each session's pull requests linked or unlinked by hand,
 	// newest first (sessionpr_store.go).
 	prLinks map[string][]backend.SessionPullRequest
-	forges  *forgeStore
-	created createdStore
+	// deliveries is what each channel delivered (delivered_store.go).
+	deliveries deliveryStore
+	forges     *forgeStore
+	created    createdStore
 	// pastMerges is the merged pull request, by URL, each session's person
 	// wrote on after.
 	pastMerges    map[string]string

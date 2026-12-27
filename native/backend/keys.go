@@ -73,7 +73,10 @@ var serverEvents = map[string]keyNames{
 	api.BotsEvent.Name:            sessionIDKeys, api.BotRunEvent.Name: sessionIDKeys,
 	api.BotMemoryEvent.Name: sessionIDKeys, api.BotEnvEvent.Name: sessionIDKeys, api.BotMovedEvent.Name: {"from", "to"},
 	api.ChannelsEvent.Name: channelKeys, api.ChannelMessageEvent.Name: messageKeys,
+	api.ChannelDeliveriesEvent.Name: deliveryKeys,
 }
+
+var deliveryKeys = keyNames{"channelId", "memberId", "sessionId"}
 
 // serverEventFamilies are the messages that carry a session id in their name.
 var serverEventFamilies = []string{api.TerminalExitEvents.Prefix, api.BrowserFrameEvents.Prefix}
@@ -98,6 +101,7 @@ var serverResults = map[string]keyNames{
 	api.ServicesList.Name:               serviceKeys,
 	api.ProjectThreadFixes.Name:         pathKeys,
 	api.ProjectSessionPullRequests.Name: {"session"},
+	api.ProjectChannelDeliveries.Name:   deliveryKeys,
 	api.ProjectShowCode.Name:            sessionIDKeys,
 	api.ProjectCreateWorktree.Name:      pathKeys, api.ProjectCreateWorktreeFromPR.Name: pathKeys,
 	api.ProjectWorktrees.Name: pathKeys, api.ProjectListCheckouts.Name: pathKeys, api.ProjectListBranches.Name: pathKeys,

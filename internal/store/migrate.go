@@ -60,6 +60,28 @@ var migrations = []func(*sql.Tx) error{
 	addChannelReplyTo,
 	addChannelChanges,
 	addChannelWaits,
+	addChannelDeliveries,
+}
+
+// addChannelDeliveries is version 44: the pull requests a channel keeps of the
+// sessions its members opened (deliveries.go). Old merges are not brought in.
+func addChannelDeliveries(tx *sql.Tx) error {
+	_, err := tx.Exec(`CREATE TABLE IF NOT EXISTS channel_deliveries (
+    channel_id    TEXT    NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    url           TEXT    NOT NULL,
+    forge         TEXT    NOT NULL,
+    number        INTEGER NOT NULL,
+    title         TEXT    NOT NULL,
+    base          TEXT    NOT NULL,
+    here          INTEGER NOT NULL,
+    member_id     TEXT    NOT NULL,
+    member_label  TEXT    NOT NULL,
+    session_id    TEXT    NOT NULL,
+    session_title TEXT    NOT NULL,
+    merged_at     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (channel_id, url)
+) WITHOUT ROWID`)
+	return err
 }
 
 // addChannelWaits is version 43: what each member's last post in a channel

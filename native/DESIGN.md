@@ -2868,6 +2868,11 @@ the channel it was opened on.
   and tones, running a `circle-dot` in `ToneWait` instead of its ring, else the state's glyph, which drafts and
   GitLab keep), with the clock in `ToneWait` while it waits, or else its corner while it works and a faint check
   once done. No session is one `Dim` line where the first row would start.
+  **Delivered** closes the panel: the merged pull requests of the sessions no longer open, newest first, a row
+  being the member's look (its initial once neither its bot nor its chat is there), the session's title, the number
+  and the merged glyph in `ToneMerged`. Five, then a "Show N more" row on the titles' column that shows the rest in
+  place. The header counts open sessions alone. Nothing delivered is no group, and with deliveries only, no line
+  says there is no session. A click opens Pulls, another repository's the browser.
 - **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it
   does and for how long, then `Space(3)` apart its seat's context and, from 80%, its account's limit, each as the
   context tooltip draws a block (title and share, `GaugeBar`, the limit's reset muted under it) in the bar's own

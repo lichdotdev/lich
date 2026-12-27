@@ -61,7 +61,10 @@ type channelRail struct {
 	faces     layout.List
 	body      widget.List
 	cardRows  widget.List
-	tips      map[string]*ui.Tooltip
+	// moreClick and allDelivered are Delivered's Show more.
+	moreClick    ui.Clickable
+	allDelivered bool
+	tips         map[string]*ui.Tooltip
 	// workFor, cardFor and addFor are the stage each open floating panel was
 	// hung on, zero for one that has yet to be.
 	workFor, cardFor, addFor image.Point
@@ -168,7 +171,7 @@ func (u *window) railActs(gtx C, c api.Channel) {
 	r := &s.rail
 	floats := workFloats(gtx, gtx.Constraints.Max.X)
 	if r.channel != c.ID {
-		r.channel = c.ID
+		r.channel, r.allDelivered = c.ID, false
 		s.shutPopovers()
 		// a floating Work panel would cover the channel come to
 		if floats {

@@ -198,6 +198,11 @@
     "addMember": "Adicionar membro",
     "work": "Trabalho",
     "noWork": "Nenhuma sessão aberta a partir deste canal",
+    "delivered": "Entregue",
+    "showMore": {
+      "one": "Mostrar mais {count}",
+      "other": "Mostrar mais {count}"
+    },
     "openConversation": "Abrir conversa",
     "answersFirst": "Responde primeiro. Arraste para mudar a ordem.",
     "dragOrder": "Arraste para mudar a ordem.",
