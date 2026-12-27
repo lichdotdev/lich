@@ -86,10 +86,14 @@ func (c *Client) WorktreeDirty(ctx context.Context, path string) (bool, error) {
 	return callMethod(ctx, c, api.ProjectWorktreeDirty, api.PathOptions{Path: path})
 }
 
-// RemoveWorktree removes the checkout at path; git refuses a dirty one
-// without force, and an adopted one is refused without adoptedAck.
-func (c *Client) RemoveWorktree(ctx context.Context, projectPath, path string, force, adoptedAck bool) error {
-	_, err := callMethod(ctx, c, api.ProjectRemoveWorktree, api.RemoveWorktreeOptions{ProjectPath: projectPath, WorktreePath: path, Force: force, AdoptedAck: adoptedAck})
+func (c *Client) UncommittedFiles(ctx context.Context, path string) ([]string, error) {
+	return callMethod(ctx, c, api.ProjectUncommittedFiles, api.PathOptions{Path: path})
+}
+
+// RemoveWorktree removes a checkout; git refuses a dirty one without Force,
+// and an adopted one is refused without AdoptedAck.
+func (c *Client) RemoveWorktree(ctx context.Context, opts api.RemoveWorktreeOptions) error {
+	_, err := callMethod(ctx, c, api.ProjectRemoveWorktree, opts)
 	return err
 }
 

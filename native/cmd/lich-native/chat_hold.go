@@ -126,6 +126,7 @@ func (u *window) holdChat(p *chatPane, id string, m chatMessage) {
 		if !u.model.chat.dispatch(id, h) {
 			return
 		}
+		u.model.passMerge(id)
 		if err := u.client.For(id).ChatPrompt(u.ctx, id, m.text, m.files); err != nil {
 			u.model.chat.dropHeld(id, h)
 			u.chatRefused(p, m, err)
