@@ -221,7 +221,7 @@ type Service struct {
 	catalogMu  sync.Mutex
 	catalog    *api.BotCatalog
 	catalogTag string
-	library Library
+	library    Library
 	// mcpMu holds a bot's server list from its read to its write (SetMCP).
 	mcpMu sync.Mutex
 	drops Drops

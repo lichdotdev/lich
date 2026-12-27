@@ -254,7 +254,7 @@ func (s *settingsScreen) botBody(gtx C, th *ui.Theme, t api.BotTemplate) D {
 func botInstructions(th *ui.Theme, text string) layout.Widget {
 	on := th.On(th.Background)
 	var lines []layout.Widget
-	for _, line := range strings.Split(text, "\n") {
+	for line := range strings.SplitSeq(text, "\n") {
 		if strings.TrimSpace(line) != "" {
 			lines = append(lines, on.Text(ui.TextSM, line).Wrapped().Layout)
 		}
