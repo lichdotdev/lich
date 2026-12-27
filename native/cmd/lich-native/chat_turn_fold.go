@@ -90,6 +90,11 @@ func (f turnFold) turn(rows []chatRow, turn int) []chatRow {
 		}
 		at := len(out)
 		out, edits = foldStretch(out, edits, head, rows[i:j])
+		if carriesOn(rows[j:]) {
+			for k := at; k < len(out); k++ {
+				out[k].foot = false
+			}
+		}
 		if len(out) > at && out[at].kind == chatRowDone {
 			stretch++
 		}
@@ -99,6 +104,16 @@ func (f turnFold) turn(rows []chatRow, turn int) []chatRow {
 		i = j + 1
 	}
 	return append(out, f.files(edits, turn)...)
+}
+
+// carriesOn is whether rest opens on a compaction the agent wrote through: the
+// text before it is on the way to the answer.
+func carriesOn(rest []chatRow) bool {
+	if len(rest) == 0 || !isItemOf(rest[0], api.ItemCompaction) || !rest[0].item.Compaction.Auto {
+		return false
+	}
+	_, last := answerOf(rest)
+	return last >= 0
 }
 
 // foldStretch adds to out the stretch of work rows under head, left out when it

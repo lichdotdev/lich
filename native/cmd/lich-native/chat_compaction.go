@@ -23,10 +23,7 @@ const (
 	chatCompactSquash = 0.45
 )
 
-var (
-	chatCompactBarW  = ui.Space(55)
-	chatCompactGlyph = ui.Space(4)
-)
+var chatCompactBarW = ui.Space(55)
 
 // compactRunning is whether the turn in flight is compacting: the last turn of
 // items holds a compaction still running.
@@ -54,35 +51,41 @@ func chatCompactSquish(now time.Time) float32 {
 	return float32(1 - chatCompactSquash*(1-math.Cos(2*math.Pi*phase))/2)
 }
 
-// chatCompacting is the live line of a turn that compacts: the glyph, the
-// words shimmering with the time it has run, and under them a stretch
-// running along the bar, which never fills: no provider says how far along it is.
+// chatCompacting is the live line of a turn that compacts, set as the marker
+// it becomes: the glyph, the words shimmering with the time it has run, and
+// under them a stretch running along the bar, which never fills: no provider
+// says how far along it is.
 func chatCompacting(gtx C, th *ui.Theme, r chatRow) D {
 	var since time.Time
 	if r.took > 0 {
 		since = gtx.Now.Add(-r.took)
 	}
 	glyph := func(gtx C) D {
-		size := gtx.Dp(chatCompactGlyph)
-		half := float32(size) / 2
+		half := float32(gtx.Dp(shellGlyph)) / 2
 		defer op.Affine(f32.Affine2D{}.Scale(f32.Pt(half, half), f32.Pt(1, chatCompactSquish(gtx.Now)))).Push(gtx.Ops).Pop()
 		th.Loop(gtx)
-		return icCompacting.Layout(gtx, chatCompactGlyph, th.MutedForeground)
+		return icCompacting.Layout(gtx, shellGlyph, th.MutedForeground)
 	}
-	line := layout.Flex{Alignment: layout.Middle}
+	words := func(gtx C) D {
+		title := th.Text(ui.TextSM, i18n.T("chat.compaction.running")).In(th.MutedForeground).Shimmer()
+		row := []layout.FlexChild{layout.Rigid(title.Layout)}
+		if !since.IsZero() {
+			chatTick(gtx, since)
+			row = append(row, ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, chatElapsed(gtx.Now.Sub(since))).Muted().Layout))
+		}
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, row...)
+	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return line.Layout(gtx,
-				layout.Rigid(glyph),
+			return layout.Flex{}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return noticeSlot(gtx, glyph) }),
 				ui.Gap(2),
-				layout.Rigid(func(gtx C) D {
-					return chatLiveLabel(gtx, th, i18n.T("chat.compaction.running"), th.MutedForeground, since)
-				}),
+				layout.Rigid(noticeFirstLine(words)),
 			)
 		}),
-		ui.VGap(2),
+		ui.VGap(0.5),
 		layout.Rigid(func(gtx C) D {
-			return layout.Inset{Left: chatCompactGlyph + ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: shellGlyph + ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(chatCompactBarW))
 				return th.SweepBar(gtx, th.MutedForeground)
 			})

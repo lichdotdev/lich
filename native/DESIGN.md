@@ -1025,15 +1025,15 @@ never makes the Latest pill show.
   the turn in flight is alive: a call an ended turn left running (interrupted) stops with it, its time up to the
   turn's end, or none where nobody saw it.
 - **A compaction** (`chat_compaction.go`). While the turn compacts, the live line says "Compacting the
-  conversation" in place of the verb, shimmering with its clock, and the `fold-vertical` glyph stands in the
-  snake's place, squeezing to 0.55 of its height every 1.4s; under the words, indented to them, a `SweepBar`
+  conversation" in place of the verb, set as the marker it becomes (same row, icon and `TextSM`, muted),
+  shimmering with its clock, and the `fold-vertical` glyph squeezing to 0.55 of its height every 1.4s; under the words, indented to them, a `SweepBar`
   at most 220dp wide, a `MutedForeground` stretch running along its track: it never fills, since no provider
   says how far along a compaction is. Once over, a marker stands where it happened, a notice's row (below) in the
   text's column: the glyph, the title ("Conversation compacted", "Conversation
   compacted automatically" for one the provider ran on its own), then muted "182K → 9K tokens" when both
   counts are known. A failure reads "Couldn't compact" in `Destructive` with the provider's reason muted. The
   person's /compact ends its turn in the marker, with no line of its own and none of the command's output; an
-  automatic one leaves its turn to carry on and close as any other. What the compaction's hooks printed is the
+  automatic one leaves its turn to carry on and close as any other, and the text before it takes no foot. What the compaction's hooks printed is the
   marker's tooltip, and its summary opens under it on a click, on the title's column, in a well (`th.CardWell`,
   `RadiusLG`), a chevron at the row's right edge saying so. A cancelled compaction draws nothing.
 - **What is alive moves.** The text of a live step shimmers: a light band crosses it from left to right once
@@ -1144,7 +1144,9 @@ never makes the Latest pill show.
 - **A notice** (`chat_notice.go`) is one row, 28 tall: an icon (14), what happened in `TextSM` medium, the
   detail muted beside it, or under it on the title's column where it does not fit, and at the right edge what it
   leads to. What happened is lich's words, in the window's language, by the notice's kind (`info`); the detail is
-  the provider's or lich's own English. One of no kind the window knows draws its whole text muted. A failed
+  the provider's or lich's own English. A login refusal
+  on a provider with profiles to log in to reads "Not logged in", in the window's language: the tray's Log in
+  answers it, and the provider's own words stay on the item. One of no kind the window knows draws its whole text muted. A failed
   turn's notice is the line it ends on: `×`, "Failed after 12s" and the icon in `Destructive`, the reason, and a
   ghost `SizeXS` Send again while the backend offers it (the last turn, nothing done in it, nothing running). The
   work it did folds over the row as "Worked for". The turn in flight ends the column with the sidebar's working snake, 11

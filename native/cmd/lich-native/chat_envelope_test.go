@@ -109,7 +109,7 @@ func envelopeRig(t *testing.T, items []backend.ChatItem) (*window, *frameRig) {
 	r.theme.Sans, r.theme.Mono = fonts.Sans, mono[0].Font.Typeface
 	draw := r.draw
 	r.draw = func(gtx C, th *ui.Theme) {
-		paint.Fill(gtx.Ops, th.Background)
+		paint.Fill(gtx.Ops, th.Sidebar) // the island the chat stands on
 		draw(gtx, th)
 	}
 	r.frame()

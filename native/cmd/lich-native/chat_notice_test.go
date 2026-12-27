@@ -91,14 +91,21 @@ func TestTheLoginRowGoesWhenTheProfileLogsIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	u.model.projects[0].Sessions[0].Profile = "work"
-	u.model.chat.history("s1", failedTurn(backend.ChatItem{Notice: api.NoticeNotLoggedIn, Text: "Not logged in", Detail: "Not logged in", Login: true, Again: true}))
+	u.model.chat.history("s1", failedTurn(backend.ChatItem{Notice: api.NoticeNotLoggedIn, Text: "Not logged in · Please run /login", Detail: "Not logged in · Please run /login", Login: true, Again: true}))
 	u.model.chat.turn(api.ChatTurn{SessionID: "s1", StopReason: stopError})
 	r.settle(t)
 	logIn, again := i18n.T("settings.settingsProfilesView.logIn"), i18n.T("chat.notice.sendAgain")
 	title := i18n.T("chat.notice.notLoggedIn", i18n.Args{"provider": "claude"})
-	if !r.showsAll(title, logIn) || r.shows(again) {
+	if !r.showsAll(title, logIn, i18n.T("chat.notice.loginDetail")) || r.shows(again) || r.shows("Not logged in · Please run /login") {
 		t.Fatalf("logged out:\n%s", r.drawn())
 	}
+	// Crush has no profiles to log in to: what it asked for is all there is.
+	u.model.projects[0].Sessions[0].Kind = "crush"
+	r.settle(t)
+	if !r.shows("Not logged in · Please run /login") || r.shows(logIn) {
+		t.Fatalf("with no Log in:\n%s", r.drawn())
+	}
+	u.model.projects[0].Sessions[0].Kind = claudeKind
 	book.signedIn("other")
 	r.settle(t)
 	if !r.shows(logIn) {

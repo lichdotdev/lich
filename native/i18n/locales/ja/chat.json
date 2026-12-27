@@ -673,6 +673,7 @@
     "pluginsNotReloaded": "{provider} はプラグインを再読み込みしませんでした",
     "agentExited": "エージェントのプロセスが終了しました",
     "notLoggedIn": "{provider} にログインしていません",
+    "loginDetail": "ログインしていません",
     "sendAgain": "もう一度送信"
   }
 }

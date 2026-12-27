@@ -712,6 +712,7 @@
     "pluginsNotReloaded": "{provider} did not reload its plugins",
     "agentExited": "The agent's process exited",
     "notLoggedIn": "{provider} is not logged in",
+    "loginDetail": "Not logged in",
     "sendAgain": "Send again"
   }
 }

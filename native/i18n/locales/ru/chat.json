@@ -790,6 +790,7 @@
     "pluginsNotReloaded": "{provider} не перезагрузил плагины",
     "agentExited": "Процесс агента завершился",
     "notLoggedIn": "{provider}: вход не выполнен",
+    "loginDetail": "Вход не выполнен",
     "sendAgain": "Отправить снова"
   }
 }

@@ -673,6 +673,7 @@
     "pluginsNotReloaded": "{provider} 未重新加载插件",
     "agentExited": "智能体进程已退出",
     "notLoggedIn": "{provider} 未登录",
+    "loginDetail": "未登录",
     "sendAgain": "重新发送"
   }
 }

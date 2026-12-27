@@ -72,6 +72,10 @@ func (u *window) chatNotice(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r 
 	case isFailureNotice(it):
 		line.icon, line.ink, line.titleInk = icChatFail, th.Destructive, th.Destructive
 		line.title = chatDoneLabel(stopError, r.took)
+		// the tray's button logs in, so the provider's own way of asking for it is left out
+		if it.Login && u.loginBook(sv) != nil {
+			line.detail = i18n.T("chat.notice.loginDetail")
+		}
 		if it.Notice == api.NoticeAgentExited {
 			line.detail = i18n.T("chat.notice.agentExited")
 			if it.Detail != "" {
@@ -143,33 +147,35 @@ func (n noticeLine) words(gtx C, th *ui.Theme) D {
 	gtx.Constraints.Min = image.Point{}
 	title := th.Text(ui.TextSM, n.title).Weight(font.Medium).In(n.titleInk).Wrapped()
 	detail := th.Text(ui.TextSM, n.detail).Muted().Wrapped()
-	// the line of text stands in the middle of the icon's row
-	top := func(w layout.Widget) layout.Widget {
-		return func(gtx C) D {
-			m := op.Record(gtx.Ops)
-			d := w(gtx)
-			call := m.Stop()
-			line := gtx.Sp(ui.TextSM) * 3 / 2
-			off := op.Offset(image.Pt(0, max(gtx.Dp(chatToolRow)-line, 0)/2)).Push(gtx.Ops)
-			call.Add(gtx.Ops)
-			off.Pop()
-			d.Size.Y = max(d.Size.Y+max(gtx.Dp(chatToolRow)-line, 0)/2, gtx.Dp(chatToolRow))
-			return d
-		}
-	}
 	switch {
 	case n.title == "":
-		return top(detail.Layout)(gtx)
+		return noticeFirstLine(detail.Layout)(gtx)
 	case n.detail == "":
-		return top(title.Layout)(gtx)
+		return noticeFirstLine(title.Layout)(gtx)
 	}
 	width := textWidth(gtx, th.Text(ui.TextSM, n.title).Weight(font.Medium)) + gtx.Dp(ui.Space(2)) + textWidth(gtx, th.Text(ui.TextSM, n.detail))
 	if !strings.Contains(n.detail, "\n") && width <= gtx.Constraints.Max.X {
-		return top(func(gtx C) D {
+		return noticeFirstLine(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Rigid(title.Layout), ui.Gap(2), layout.Rigid(detail.Layout))
 		})(gtx)
 	}
-	return top(func(gtx C) D {
+	return noticeFirstLine(func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(title.Layout), ui.VGap(0.5), layout.Rigid(detail.Layout))
 	})(gtx)
+}
+
+// noticeFirstLine stands w's first line of text in the middle of the icon's row.
+func noticeFirstLine(w layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		m := op.Record(gtx.Ops)
+		d := w(gtx)
+		call := m.Stop()
+		line := gtx.Sp(ui.TextSM) * 3 / 2
+		drop := max(gtx.Dp(chatToolRow)-line, 0) / 2
+		off := op.Offset(image.Pt(0, drop)).Push(gtx.Ops)
+		call.Add(gtx.Ops)
+		off.Pop()
+		d.Size.Y = max(d.Size.Y+drop, gtx.Dp(chatToolRow))
+		return d
+	}
 }

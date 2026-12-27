@@ -673,6 +673,7 @@
     "pluginsNotReloaded": "{provider}에서 플러그인을 다시 불러오지 않았습니다",
     "agentExited": "에이전트 프로세스가 종료되었습니다",
     "notLoggedIn": "{provider}에 로그인되어 있지 않습니다",
+    "loginDetail": "로그인되어 있지 않습니다",
     "sendAgain": "다시 보내기"
   }
 }
