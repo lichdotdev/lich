@@ -380,6 +380,7 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **A scrollbar** (`ui/scrollbar.go`) shows only while there is something to scroll. Its thumb is never shorter than
   `Space(6)`, or than three quarters of a track too short for that, and at least three times as long as it is wide,
   so it never reads as a dot.
+- **A channel's talk keeps the bar's room** whether or not it scrolls, so it does not move when the bar arrives.
 
 ## Controls
 
@@ -1400,7 +1401,8 @@ never makes the Latest pill show.
     row's tooltip, and only then is the title cut with "…"; a button never gives way.
   - **The merged pull request** (`close_merged.go`): `git-merge` and the number in `ToneMerged`, "merged into main" in
     `Soft`, all `TextXS`, and Close and remove worktree, a secondary `SizeSM` that fills the row, `Space(1)` from the
-    tray's edge on every side. A long base is cut with "…", never the button. Writing on takes the line. Its dialog
+    tray's edge on every side. Where "merged into main" does not fit it goes whole, the glyph and the number staying;
+    never the button. Writing on takes the line. Its dialog
     is the `DialogWidthMD` one; what else goes stands under the description in `Foreground` `TextXS`, `Space(3)`
     apart: the agent at work, the other sessions by mark and name, the uncommitted files by icon and path, five of
     each and then "and 3 more", and last one line counting the closed conversations that leave the history.
@@ -1658,8 +1660,11 @@ header's left, and it closes when the person goes to another session or screen.
   the tabs (segmented, at their content's width, as Pulls'); at the end the diff's split or unified and collapse
   all while Changes has files, the branch, and the push or pull it calls for, all 8 apart. Nothing that stays
   moves between one island and two: the way back is cut against the narrower of the two left widths in every
-  state, and the left island is never narrower than the tabs. Out of room the session's name is cut at the left
-  and the branch at the right, never the tabs or the push.
+  state, and the left island is never narrower than the tabs, nor, while the diff keeps its own floor beside it,
+  than the session's whole name asks for (up to the button's 280; the wider column is not stored). Out of room the
+  session's name is cut at the left and the branch at the right, never the tabs or the push. A header button whose
+  words do not fit (Push, Pull, Publish, Create pull request) keeps its icon alone, 28 square, named by the words
+  in its tooltip.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
@@ -2892,7 +2897,7 @@ the channel it was opened on.
   **Delivered** closes the panel: the merged pull requests of the sessions no longer open, newest first, a row
   being the member's look (its initial once neither its bot nor its chat is there), the session's title, the number
   and the merged glyph in `ToneMerged`. Five, then a "Show N more" row on the titles' column that shows the rest in
-  place. The header counts open sessions alone. Nothing delivered is no group, and with deliveries only, no line
+  place. A title a Work or Delivered row cuts is whole in a tooltip. The header counts open sessions alone. Nothing delivered is no group, and with deliveries only, no line
   says there is no session. A click opens Pulls, another repository's the browser.
 - **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it
   does and for how long, then `Space(3)` apart its seat's context and, from 80%, its account's limit, each as the
