@@ -72,13 +72,18 @@ type routineForm struct {
 	base       widget.Editor
 	label      widget.Editor
 	skipDrafts ui.Bool
-	days       [7]ui.Bool
-	back       ui.Clickable
-	run        ui.Clickable
-	remove     ui.Clickable
-	cancel     ui.Clickable
-	save       ui.Clickable
-	more       ui.Clickable
+	// writers and failed are api.RoutineFilter's; gitLab is whether the routine
+	// looks at a GitLab repository, set by the tab each frame. A routine not on an
+	// event yet follows each event's default until writersSet, the person's click.
+	writers, failed    ui.Bool
+	writersSet, gitLab bool
+	days               [7]ui.Bool
+	back               ui.Clickable
+	run                ui.Clickable
+	remove             ui.Clickable
+	cancel             ui.Clickable
+	save               ui.Clickable
+	more               ui.Clickable
 	// checkOpen shows the check command, folded behind its line, and whenOpen
 	// the schedule's fields, folded behind its sentence.
 	checkOpen, whenOpen bool
@@ -126,6 +131,8 @@ func (f *routineForm) fill(r api.Routine) {
 	f.stored = r
 	f.model, f.effort = r.Model, r.Effort
 	f.typed, f.mode = map[string]string{}, ""
+	f.failed.Value = r.Filter.Failed
+	f.writers.Value, f.writersSet = r.Filter.Writers, false
 	for _, e := range []*widget.Editor{&f.name, &f.value, &f.from, &f.to, &f.base, &f.label} {
 		e.SingleLine = true
 	}
@@ -146,7 +153,7 @@ func (f *routineForm) fill(r api.Routine) {
 			f.value.SetText(strconv.Itoa(r.Every))
 		}
 	}
-	f.base.SetText(r.Filter.Base)
+	f.base.SetText(branchWords(r.Filter.Base))
 	f.label.SetText(r.Filter.Label)
 	f.skipDrafts.Value = !r.Filter.Drafts
 	f.prompt.SetText(r.Prompt)
@@ -203,6 +210,9 @@ func wakesOf(mode string) string {
 // it, or as a new one suggests.
 func (f *routineForm) pick(mode string) {
 	was, now := wakesOf(f.mode), wakesOf(mode)
+	if isEvent(mode) && f.stored.Event == "" && !f.writersSet {
+		f.writers.Value = api.WritersByDefault(mode)
+	}
 	f.mode, f.wakes.Value = mode, now
 	if was == now {
 		return
@@ -247,6 +257,7 @@ func (f *routineForm) held() routineFields {
 		name: f.name.Text(), mode: f.mode, value: f.value.Text(), days: f.picked(),
 		from: f.from.Text(), to: f.to.Text(), prompt: f.prompt.Text(), check: f.check.Text(),
 		base: f.base.Text(), label: f.label.Text(), drafts: !f.skipDrafts.Value,
+		writers: f.writers.Value && namesAuthor(f.mode, f.gitLab), failed: f.failed.Value,
 	}
 }
 
@@ -279,6 +290,7 @@ type routineFields struct {
 	prompt, check     string
 	base, label       string
 	drafts            bool
+	writers, failed   bool
 }
 
 // routineFromForm is the routine the form describes, false while it cannot
@@ -314,7 +326,8 @@ func routineFromForm(sessionID, id string, in routineFields) (api.Routine, bool)
 // eventFilter is the filter the form shows for its event: one left from
 // another event would match nothing, unseen.
 func eventFilter(in routineFields) api.RoutineFilter {
-	f := api.RoutineFilter{Base: strings.TrimSpace(in.base), Label: strings.TrimSpace(in.label), Drafts: in.drafts}
+	f := api.RoutineFilter{Base: branchTyped(in.base), Label: strings.TrimSpace(in.label), Drafts: in.drafts,
+		Writers: in.writers, Failed: in.failed && in.mode == api.EventRunFinished}
 	switch in.mode {
 	case api.EventIssueOpened:
 		f.Base, f.Drafts = "", false
@@ -322,6 +335,30 @@ func eventFilter(in routineFields) api.RoutineFilter {
 		f.Drafts = false
 	}
 	return f
+}
+
+// namesAuthor is whether the forge says who an event's items come from, which a
+// GitLab pipeline does not.
+func namesAuthor(mode string, gitLab bool) bool {
+	return mode != api.EventRunFinished || !gitLab
+}
+
+// branchWords is a filter's branch as the form's field holds it, and
+// branchTyped what it means: api.BranchDefault stands there in words.
+func branchWords(base string) string {
+	if base == api.BranchDefault {
+		return i18n.T("bots.kind.defaultBranch")
+	}
+	return base
+}
+
+func branchTyped(text string) string {
+	base := strings.TrimSpace(text)
+	// Any language's: the interface's may change while the form is open.
+	if slices.ContainsFunc(i18n.Locales, func(l i18n.Locale) bool { return strings.EqualFold(base, i18n.In(l, "bots.kind.defaultBranch")) }) {
+		return api.BranchDefault
+	}
+	return base
 }
 
 // clockTyped is what a clock field holds once typed: digits only, at most
@@ -494,7 +531,9 @@ func daysSaid(days []int) string {
 
 func routineFilters(f api.RoutineFilter) []string {
 	var parts []string
-	if f.Base != "" {
+	if f.Base == api.BranchDefault {
+		parts = append(parts, i18n.T("bots.routine.intoDefault"))
+	} else if f.Base != "" {
 		parts = append(parts, i18n.T("bots.routine.into", i18n.Args{"base": f.Base}))
 	}
 	if f.Label != "" {
