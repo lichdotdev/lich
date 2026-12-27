@@ -90,9 +90,10 @@ var disabledAtRest = map[string]bool{
 	// button is 28px, so the track is narrower; then the screen header took
 	// the title and the × column left the pane; then the reading column stopped
 	// being centred and the group gap shrank; then the stepper lost its track
-	// and a row's padding shrank)
-	"settings editor(873,107)-(901,135)": true,
-	"settings editor(873,105)-(901,133)": true, // same button, as CI rounds the text
+	// and a row's padding shrank; then the pane became an island of its own, a
+	// gutter past the nav where a hairline stood)
+	"settings editor(878,107)-(906,135)": true,
+	"settings editor(878,105)-(906,133)": true, // same button, as CI rounds the text
 }
 
 // trackWidth is the widest a scrollbar's track or a resize edge is, in px.

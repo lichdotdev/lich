@@ -156,6 +156,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The system's app menu lists Lich with a capital L, like the apps around it.** The `lich` command keeps its name.
 - **Services have a screen of their own, opened from the app rail.** It lists the project's services with their command and the address each one prints, beside the console of the one you pick; the rail button's color says how they stand. The foot of the sidebar is now the account alone.
 - **A session in the sandbox no longer opens in a project inside lich's own config directory.** Move the project somewhere else, or turn the sandbox off for it.
+- **Settings, the Marketplace and Services stand their menu or list and their content as separate panels.** In Services, New service is over the list, and Start all and Stop all at its foot.
 
 ### Removed
 
