@@ -280,7 +280,7 @@ func (g *gitPanel) openCommit(hash string) {
 }
 
 // logRowText is the subject with the commit's ref right after it, then who,
-// while the row has the room, and when in their columns at the right.
+// while the row has the room, and when in its column at the right.
 func logRowText(gtx C, th *ui.Theme, c backend.GitCommit, selected bool) D {
 	fixed := func(width unit.Dp, w layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
@@ -297,8 +297,12 @@ func logRowText(gtx C, th *ui.Theme, c backend.GitCommit, selected bool) D {
 	kids := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return subjectAndRef(gtx, th, c, selected) }), ui.Gap(2)}
 	if wide {
 		who := th.Text(ui.TextXS, gitCleanLine(c.Author)).Muted().Truncated()
-		who.Align = text.End
-		kids = append(kids, fixed(gitAuthorWidth, who.Layout), ui.Gap(2))
+		// Only what the name takes: the rest is the subject's.
+		kids = append(kids, layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min = image.Point{}
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(gitAuthorWidth))
+			return who.Layout(gtx)
+		}), ui.Gap(2))
 	}
 	kids = append(kids, fixed(gitWhenWidth, when.Layout))
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)

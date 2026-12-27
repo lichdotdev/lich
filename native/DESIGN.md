@@ -1722,8 +1722,8 @@ header's left, and it closes when the person goes to another session or screen.
   it. The commit is one list: its subject, who, when, hash and refs on one muted line with the
   commit's total `DiffStat` at its end, the message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
-  and the name in mono `Dim`: the graph has the color), and who and when in fixed columns at the right, the author
-  left out of a row narrower than 400. The ref is laid out first, so a long subject is cut short of it.
+  and the name in mono `Dim`: the graph has the color), and who and when at the right: when in a fixed column, who
+  as wide as the name, up to 96, so the subject has the rest. The author is left out of a row narrower than 400. The ref is laid out first, so a long subject is cut short of it.
 - **The graph.** Lanes 12dp apart, 2dp lines, a lane changing lanes on an S curve. A commit is a disc of radius 4
   on a 2dp halo of its row's own ground (rest, hover or selection), so a line stops short of it; a merge is a
   hollow ring; HEAD wears a second ring 3dp out. The lanes' colors are the one exception to "color encodes

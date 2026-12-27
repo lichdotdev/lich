@@ -11,6 +11,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -324,5 +325,19 @@ func TestAHeaderButtonWithNoRoomForItsWordsKeepsItsIcon(t *testing.T) {
 				t.Errorf("%q is %v, want its icon alone inside the header", label, b)
 			}
 		})
+	}
+}
+
+// A short author leaves its room to the subject.
+func TestALogRowsSubjectReachesAShortAuthor(t *testing.T) {
+	commit := backend.GitCommit{Subject: strings.Repeat("Keep the hover popup open ", 4), Author: "me"}
+	r := newFrameRig(image.Pt(420, 32), func(gtx C, th *ui.Theme) {
+		gtx.Constraints = layout.Exact(gtx.Constraints.Max)
+		logRowText(gtx, th, commit, false)
+	})
+	r.settle(t)
+	gap := r.glyph(t, "me").X - r.boundsOf(t, commit.Subject).Max.X
+	if gap < 0 || gap > 2*int(ui.Space(2)) {
+		t.Errorf("%dpx between the subject and its author:\n%s", gap, r.drawn())
 	}
 }
