@@ -28,7 +28,7 @@ func TestTouchBot(t *testing.T) {
 	}
 }
 
-// A channel's row reads its newest post or handoff as one short line, with who
+// A channel's row reads the start of its newest post or handoff, with who
 // wrote it, "" for the person.
 func TestAChannelsLastLine(t *testing.T) {
 	svc := botTestStore(t)
@@ -53,13 +53,13 @@ func TestAChannelsLastLine(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	add(api.ChannelMessage{Kind: api.MessagePost, Author: "s1", AuthorLabel: "Atlas", Text: "done\n\n  " + strings.Repeat("é", 400)})
+	add(api.ChannelMessage{Kind: api.MessagePost, Author: "s1", AuthorLabel: "Atlas", Text: "done\n\n  " + strings.Repeat("é", 4000)})
 	add(api.ChannelMessage{Kind: api.MessageWorked, Author: "s1", AuthorLabel: "Atlas"})
-	if c := read(); c.LastAuthor != "Atlas" || !strings.HasPrefix(c.LastText, "done é") || utf8.RuneCountInString(c.LastText) != lastTextRunes {
+	if c := read(); c.LastAuthor != "Atlas" || !strings.HasPrefix(c.LastText, "done\n\n  é") || utf8.RuneCountInString(c.LastText) != previewRunes {
 		t.Errorf("after a long post: %q by %q", c.LastText, c.LastAuthor)
 	}
 	add(api.ChannelMessage{Kind: api.MessagePost, Files: []string{"/drop/plan.md"}})
-	if c := read(); c.LastAuthor != "" || c.LastText != "plan.md" {
+	if c := read(); c.LastAuthor != "" || c.LastText != "`plan.md`" {
 		t.Errorf("the person's file: %q by %q", c.LastText, c.LastAuthor)
 	}
 }
@@ -69,12 +69,12 @@ func TestAChannelsLastLine(t *testing.T) {
 func TestTheLastLineOfAMessageThatQuotes(t *testing.T) {
 	for text, want := range map[string]string{
 		"> it stays 300 ms, so\n> it can be reached.\n\n300 ms feels slow, try 150.": "300 ms feels slow, try 150.",
-		"> one\n\nYes.\n\n> two\n\nNo.\n\n---\n\n@Atlas go on.":                      "Yes. No. @Atlas go on.",
+		"> one\n\nYes.\n\n> two\n\nNo.\n\n---\n\n@Atlas go on.":                      "Yes.\nNo.\n@Atlas go on.",
 		"> one\n\nBoth?":                    "Both?",
-		"> first line\n>\n> third line":     "first line third line",
-		"> one\n\n> two":                    "one two",
-		"plain\nwords":                      "plain words",
-		"I said:\n\n> this\n\n---\n\n5 > 3": "I said: > this --- 5 > 3",
+		"> first line\n>\n> third line":     "first line\n\nthird line",
+		"> one\n\n> two":                    "one\ntwo",
+		"plain\nwords":                      "plain\nwords",
+		"I said:\n\n> this\n\n---\n\n5 > 3": "I said:\n\n> this\n\n---\n\n5 > 3",
 		"":                                  "",
 	} {
 		for _, author := range []string{"", "Atlas"} {

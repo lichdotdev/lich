@@ -36,7 +36,7 @@ func TestReplyAddressesTheMemberItAnswers(t *testing.T) {
 			r.say(t, ada, "the build\nbroke on main")
 			asked := r.lastLine(t, c)
 			r.reply(t, linus, asked.ID, "it was the cache")
-			want := api.ChannelQuote{ID: asked.ID, Author: "ada", AuthorLabel: "ada", Text: "the build broke on main"}
+			want := api.ChannelQuote{ID: asked.ID, Author: "ada", AuthorLabel: "ada", Text: "the build\nbroke on main"}
 			got := r.lastLine(t, c)
 			if got.ReplyTo == nil || *got.ReplyTo != want {
 				t.Fatalf("page quote %+v, want %+v", got.ReplyTo, want)
@@ -261,19 +261,19 @@ func TestWaitOnThePersonOutlastsItsChases(t *testing.T) {
 }
 
 // The quote runs well past what the window draws of it, two lines it ends with
-// its own ellipsis, and past the sidebar's cut.
+// its own ellipsis.
 func TestQuoteOutrunsTwoDrawnLines(t *testing.T) {
 	r, c := waitRig(t, "claude")
 	ada := r.seatOf(t, c, "ada")
-	r.say(t, ada, strings.Repeat("é", 900))
+	r.say(t, ada, strings.Repeat("é", 2500))
 	asked := r.lastLine(t, c)
 	r.reply(t, ada, asked.ID, "and more")
 	page := r.lastLine(t, c).ReplyTo
 	r.f.mu.Lock()
 	sent := r.f.message.ReplyTo
 	r.f.mu.Unlock()
-	if want := strings.Repeat("é", 400); page.Text != want || sent.Text != want {
-		t.Fatalf("quote of %d runes on the page, %d on the event; want 400", len([]rune(page.Text)), len([]rune(sent.Text)))
+	if want := strings.Repeat("é", 1000); page.Text != want || sent.Text != want {
+		t.Fatalf("quote of %d runes on the page, %d on the event; want 1000", len([]rune(page.Text)), len([]rune(sent.Text)))
 	}
 }
 

@@ -1366,6 +1366,9 @@ never makes the Latest pill show.
     bubble its text makes, never what widens it.
   - **In the channel list** a last message that opens with a quote shows what it says of it, or the quote without
     its ">" when it says nothing.
+- **A channel message shown short** (the channel's row, a reply's quote, the bell's row for a waiting post) reads
+  as it does rendered, without its marks: `markdown.PlainLine` for the row and the quote, `FirstLine` for the
+  bell's one line.
 - **New since your last visit** (`channel_news.go`): a `Strong` hairline across the column, broken by the words in
   `TextXS` medium `Foreground` and the time of the first unread message in `Dim`, `Space(1.5)` apart and
   `Space(3)` from the line on each side, `Space(5)` over it and `Space(4)` under. It takes the pause's time line when
