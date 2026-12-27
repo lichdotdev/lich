@@ -2,12 +2,13 @@ package main
 
 import (
 	"context"
+	"image"
 	"slices"
 	"sync"
 	"time"
 
-	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -18,12 +19,12 @@ import (
 )
 
 var (
-	usagePlansW = unit.Dp(280)
-	// usageSplitW is the narrowest body that holds the table beside the Plans
-	// column; a narrower one stacks the plans under the table.
-	usageSplitW     = unit.Dp(860)
-	usageBodyTop    = ui.Space(2)
-	usageBodyBottom = ui.Space(4)
+	usageSideW = unit.Dp(312)
+	// usageSplitW is the narrowest body that holds the chart beside the side
+	// column; a narrower one stacks the islands.
+	usageSplitW = unit.Dp(960)
+	// usageHalfW is the narrowest island By provider and Plans share a line in.
+	usageHalfW = unit.Dp(280)
 	// The gauges' label column grows for a longer language, and stops where the
 	// bar would be too short to read.
 	usageLabelMin = ui.Space(20)
@@ -32,7 +33,7 @@ var (
 
 // usageScreen is the Usage screen, drawn over the stage like Pulls: what the
 // daily usage ledger adds up to over a period, and the live plan readings
-// beside it.
+// beside it, each block an island.
 type usageScreen struct {
 	root       *ui.Root
 	fetch      func(context.Context, api.UsageReportOptions) (api.UsageReport, error)
@@ -43,10 +44,14 @@ type usageScreen struct {
 	period  int    // days, ending today
 	project string // a project id, "" for all of them
 
+	// metric is what the chart counts; metricFor is what it shows.
+	metric usageMetric
+
 	periodClick, projectClick, count ui.Clickable
 	periodMenu, projectMenu          ui.MenuState
-	tabs                             ui.TabsState
+	tabs, metricTabs                 ui.TabsState
 	list                             widget.List
+	chartMemo, ringMemo              ui.Memo
 	dayClicks                        []ui.Clickable
 	dayTips                          []ui.Tooltip
 	cellTips                         map[string]*ui.Tooltip
@@ -58,14 +63,6 @@ type usageScreen struct {
 	read usageRead
 	// pinned holds a -usage shot's sample against the backend's own report.
 	pinned bool
-}
-
-// usageRead is the last report the backend answered, loaded false until the
-// first lands.
-type usageRead struct {
-	report api.UsageReport
-	loaded bool
-	err    error
 }
 
 // usageInput is what the window hands the screen each frame.
@@ -144,10 +141,11 @@ func (s *usageScreen) reload() {
 	opts := api.UsageReportOptions{From: from.Format(time.DateOnly), To: to.Format(time.DateOnly), Project: s.project}
 	s.mu.Unlock()
 	go func() {
-		report, err := s.fetch(s.ctx, opts)
+		read := s.fetchRead(opts, from, to)
 		s.mu.Lock()
 		if seq == s.seq {
-			s.read = usageRead{report: report, loaded: true, err: err}
+			read.seq = seq
+			s.read = read
 		}
 		s.mu.Unlock()
 		s.invalidate()
@@ -165,57 +163,181 @@ func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 	act.close = !th.Overlays.Open() && !in.fieldHeld && escapePressed(gtx)
 	act.countCost = s.count.Clicked(gtx)
 	read := s.current()
-	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return s.header(gtx, th, in.projects) }),
-			layout.Flexed(1, func(gtx C) D {
-				body := layout.Inset{Top: usageBodyTop, Left: ui.Space(4), Right: ui.Space(4), Bottom: usageBodyBottom}
-				return body.Layout(gtx, func(gtx C) D { return s.body(gtx, th, read, in) })
-			}),
-		)
-	})
+	gtx.Constraints.Min = gtx.Constraints.Max
+	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.Y = gtx.Dp(ui.ScreenHeaderHeight) + 2*gtx.Dp(ui.Space(2))
+			return pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.header(gtx, th, in.projects) })
+		}),
+		layout.Rigid(layout.Spacer{Height: gutter}.Layout),
+		layout.Flexed(1, func(gtx C) D { return s.body(gtx, th, read, in) }),
+	)
 	return act
 }
 
-// body is the figures, or what stands in for them, beside the Plans column.
+// usagePart is what one island of the screen holds, drawn on its theme.
+type usagePart func(gtx C, th *ui.Theme) D
+
+// usageParts are the screen's islands under the header, plans nil with no
+// account signed in.
+type usageParts struct {
+	totals                        []usagePart
+	chart, provider, table, plans usagePart
+}
+
+// body is the figures, or what stands in for them, beside or over the Plans.
 func (s *usageScreen) body(gtx C, th *ui.Theme, read usageRead, in usageInput) D {
-	// The first read stacks as the table it stands for does, so nothing moves
-	// when it lands.
-	table := !read.loaded || read.err == nil && !read.empty()
-	if len(in.plans) == 0 || table && gtx.Constraints.Max.X < gtx.Dp(usageSplitW) {
-		return s.figures(gtx, th, read, in)
+	var plans usagePart
+	if len(in.plans) > 0 {
+		plans = usagePlansPart(in.plans)
 	}
-	plans := s.plansColumn(th, in.plans)
-	// The plans the figures are handed are the ones the report draws itself.
-	in.plans = nil
-	return layout.Flex{Alignment: layout.Start}.Layout(gtx,
-		layout.Flexed(1, func(gtx C) D { return s.figures(gtx, th, read, in) }),
-		ui.Gap(6),
-		ui.FixedColumn(usagePlansW, plans),
+	switch {
+	case !read.loaded:
+		parts := s.skeletonParts()
+		parts.plans = plans
+		return s.page(gtx, th, parts)
+	case read.err != nil:
+		return usageNotice(gtx, th, plans, func(gtx C, th *ui.Theme) D {
+			notice := th.Text(ui.TextSM, i18n.T("usage.readFailed", i18n.Args{"error": backend.ErrorText(read.err)})).Muted().Wrapped()
+			size := gtx.Constraints.Min
+			gtx.Constraints.Min = image.Point{}
+			layout.UniformInset(ui.Space(4)).Layout(gtx, notice.Layout)
+			return D{Size: size}
+		})
+	case read.empty():
+		return usageNotice(gtx, th, plans, func(gtx C, th *ui.Theme) D {
+			gtx.Constraints.Max.Y = gtx.Constraints.Min.Y
+			return th.EmptyState(icRailUsage, i18n.T("usage.empty"), "", nil).Layout(gtx)
+		})
+	}
+	if read.to.IsZero() {
+		read.from, read.to = usageRange(time.Now(), s.period)
+	}
+	parts := s.report(read, in)
+	parts.plans = plans
+	return s.page(gtx, th, parts)
+}
+
+// usageNotice is the island that says why there are no figures, with the Plans
+// beside it or under it.
+func usageNotice(gtx C, th *ui.Theme, plans usagePart, notice usagePart) D {
+	height := gtx.Constraints.Max.Y
+	switch {
+	case plans == nil:
+		return usageIslands(gtx, th, height, []int{0}, notice)
+	case gtx.Constraints.Max.X >= gtx.Dp(usageSplitW):
+		return usageIslands(gtx, th, height, []int{0, gtx.Dp(usageSideW)}, notice, plans)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Flexed(1, func(gtx C) D { return usageIslands(gtx, th, gtx.Constraints.Max.Y, []int{0}, notice) }),
+		layout.Rigid(layout.Spacer{Height: gutter}.Layout),
+		layout.Rigid(func(gtx C) D { return usageIslands(gtx, th, 0, []int{0}, plans) }),
 	)
 }
 
-// empty is a read that answered with nothing counted.
-func (r usageRead) empty() bool {
-	return r.loaded && r.err == nil && r.report.Total.Sessions == 0
+// usageLine is a line of islands: widths as usageIslands takes them.
+type usageLine struct {
+	widths []int
+	parts  []usagePart
 }
 
-// figures is the report, its skeleton while the first one is read, or the
-// reason it could not be.
-func (s *usageScreen) figures(gtx C, th *ui.Theme, read usageRead, in usageInput) D {
-	switch {
-	case !read.loaded:
-		return s.skeleton(gtx, th, in)
-	case read.err != nil:
-		notice := th.Text(ui.TextSM, i18n.T("usage.readFailed", i18n.Args{"error": backend.ErrorText(read.err)})).Muted().Wrapped()
-		return layout.Inset{Top: ui.Space(1)}.Layout(gtx, notice.Layout)
-	case read.empty():
-		// The empty screen centres in the island, so it leaves under it what
-		// the header and the body's insets take more over it.
-		under := layout.Inset{Bottom: ui.ScreenHeaderHeight + 2*ui.Space(2) + usageBodyTop - usageBodyBottom}
-		return under.Layout(gtx, th.EmptyState(icRailUsage, i18n.T("usage.empty"), "", nil).Layout)
+// lines are the islands in the order they stack, in a body w wide.
+func (p usageParts) lines(gtx C, w int) []usageLine {
+	var lines []usageLine
+	add := func(widths []int, parts ...usagePart) { lines = append(lines, usageLine{widths, parts}) }
+	wide, side := w >= gtx.Dp(usageSplitW), gtx.Dp(usageSideW)
+	perLine := 2
+	if wide {
+		perLine = len(p.totals)
 	}
-	return s.report(gtx, th, read.report, in)
+	for totals := range slices.Chunk(p.totals, perLine) {
+		add(make([]int, len(totals)), totals...)
+	}
+	switch {
+	case wide:
+		add([]int{0, side}, p.chart, p.provider)
+	case p.plans != nil && w >= 2*gtx.Dp(usageHalfW)+gtx.Dp(gutter):
+		add([]int{0}, p.chart)
+		add([]int{0, 0}, p.provider, p.plans)
+	default:
+		add([]int{0}, p.chart)
+		add([]int{0}, p.provider)
+		if p.plans != nil {
+			add([]int{0}, p.plans)
+		}
+	}
+	if wide && p.plans != nil {
+		add([]int{0, side}, p.table, p.plans)
+	} else {
+		add([]int{0}, p.table)
+	}
+	return lines
+}
+
+// page stacks the islands a gutter apart and scrolls them as one. In a wide
+// body the table's line takes what is left of the window.
+func (s *usageScreen) page(gtx C, th *ui.Theme, p usageParts) D {
+	view := gtx.Constraints.Max.Y
+	lines := p.lines(gtx, gtx.Constraints.Max.X)
+	fill := gtx.Constraints.Max.X >= gtx.Dp(usageSplitW)
+	return th.ThinScrollArea(&s.list).Layout(gtx, 1, func(gtx C, _ int) D {
+		y, gap := 0, gtx.Dp(gutter)
+		for i, line := range lines {
+			minH := 0
+			if fill && i == len(lines)-1 {
+				minH = max(view-y, 0)
+			}
+			at := op.Offset(image.Pt(0, y)).Push(gtx.Ops)
+			y += usageIslands(gtx, th, minH, line.widths, line.parts...).Size.Y
+			at.Pop()
+			if i < len(lines)-1 {
+				y += gap
+			}
+		}
+		return D{Size: image.Pt(gtx.Constraints.Max.X, y)}
+	})
+}
+
+// usageIslands lays islands side by side a gutter apart, each as tall as the
+// tallest and at least minH. A width of 0 shares what the others leave.
+func usageIslands(gtx C, th *ui.Theme, minH int, widths []int, parts ...usagePart) D {
+	gap := gtx.Dp(gutter)
+	left, shares := gtx.Constraints.Max.X-gap*(len(parts)-1), 0
+	for _, w := range widths {
+		if w == 0 {
+			shares++
+		}
+		left -= w
+	}
+	on := th.On(th.Sidebar)
+	calls := make([]op.CallOp, len(parts))
+	widths = slices.Clone(widths)
+	height := minH
+	for i, part := range parts {
+		if widths[i] == 0 {
+			widths[i] = max(left, 0) / shares
+			left -= widths[i]
+			shares--
+		}
+		inner := gtx
+		inner.Constraints = layout.Constraints{Min: image.Pt(widths[i], minH), Max: image.Pt(widths[i], unboundedHeight)}
+		macro := op.Record(gtx.Ops)
+		height = max(height, part(inner, on).Size.Y)
+		calls[i] = macro.Stop()
+	}
+	x := 0
+	for i := range parts {
+		box := gtx
+		box.Constraints = layout.Exact(image.Pt(widths[i], height))
+		at := op.Offset(image.Pt(x, 0)).Push(gtx.Ops)
+		pullsIsland(box, th, th.Sidebar, func(gtx C, _ *ui.Theme) D {
+			calls[i].Add(gtx.Ops)
+			return D{Size: gtx.Constraints.Max}
+		})
+		at.Pop()
+		x += widths[i] + gap
+	}
+	return D{Size: image.Pt(gtx.Constraints.Max.X, height)}
 }
 
 // header is the screen's line: the project and period pickers at its end.
@@ -286,79 +408,4 @@ func (s *usageScreen) dropClosedProject(projects []projectTab) {
 
 func usagePeriodLabel(days int) string {
 	return i18n.T("usage.period.lastDays", i18n.Args{"count": days})
-}
-
-// plansColumn is every logged-in account's plan as it reads now. There is no
-// history of a plan to chart, so it is the reading alone.
-func (s *usageScreen) plansColumn(th *ui.Theme, plans []usageAccount) layout.Widget {
-	heading := th.SectionHeading(i18n.T("usage.plans"))
-	heading.Inset = layout.Inset{Bottom: ui.Space(0.5)}
-	return func(gtx C) D {
-		labelW := usageLabelW(gtx, th, plans)
-		blocks := []layout.Widget{heading.Layout}
-		for _, p := range plans {
-			blocks = append(blocks, usagePlanCard(th, p, labelW))
-		}
-		return ui.Stack(2, blocks...)(gtx)
-	}
-}
-
-// usageLabelW is the gauges' label column, the same on every card: the widest
-// window name they list, between usageLabelMin and usageLabelMax.
-func usageLabelW(gtx C, th *ui.Theme, plans []usageAccount) unit.Dp {
-	w := gtx.Dp(usageLabelMin)
-	for _, p := range plans {
-		for _, g := range quotaGauges(p.plan, gtx.Now) {
-			w = max(w, textWidth(gtx, th.Text(ui.TextXS, g.Label)))
-		}
-	}
-	return min(gtx.Metric.PxToDp(w), usageLabelMax)
-}
-
-// usagePlanCard is one account: its provider's mark, name and plan, then a
-// gauge per window.
-func usagePlanCard(th *ui.Theme, p usageAccount, labelW unit.Dp) layout.Widget {
-	fill := th.Over(th.Card)
-	th = th.On(fill)
-	head := func(gtx C) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return providerGlyph(gtx, th, p.plan.Provider, ui.Space(3.5), markPixel) }),
-			ui.Gap(2),
-			layout.Rigid(th.Text(ui.TextSM, joinNonEmpty(" · ", p.plan.Name, p.profile)).Weight(font.SemiBold).Layout),
-			ui.Gap(2),
-			layout.Flexed(1, th.Text(ui.TextXS, p.plan.Plan).Muted().Truncated().Layout),
-		)
-	}
-	return func(gtx C) D {
-		lines := []layout.Widget{head}
-		for _, g := range quotaGauges(rankedWindows(p.plan), gtx.Now) {
-			lines = append(lines, usageGaugeRow(th, g, labelW))
-		}
-		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, fill, ui.RadiusXL) },
-			func(gtx C) D { return layout.UniformInset(ui.Space(3)).Layout(gtx, ui.Stack(3, lines...)) },
-		)
-	}
-}
-
-// usageGaugeRow is a window on one line: its name, the bar and share in the
-// tone of how full it is, and when it resets; a locked one in Destructive.
-func usageGaugeRow(th *ui.Theme, g quotaGauge, labelW unit.Dp) layout.Widget {
-	bar := contextBarColor(th, g.Percent)
-	ink := bar
-	if bar == th.Foreground {
-		ink = th.Soft()
-	}
-	if g.Locked != "" {
-		bar, ink = th.Destructive, th.Destructive
-	}
-	return ui.GaugeRowStyle{
-		// The reading holds "locked" as well as a share.
-		LabelW: labelW, ReadingW: ui.Space(10), LeftW: ui.Space(12),
-		Label:   th.Text(ui.TextXS, g.Label).Muted().Truncated().Layout,
-		Bar:     func(gtx C) D { return th.GaugeBar(gtx, g.Percent, bar) },
-		Reading: th.Text(ui.Text2XS, g.Reading).Mono().In(ink).Layout,
-		Left:    th.Text(ui.Text2XS, g.Left).Mono().In(th.Dim()).Layout,
-	}.Layout
 }

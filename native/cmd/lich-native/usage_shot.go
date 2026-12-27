@@ -1,9 +1,12 @@
 package main
 
 import (
+	"cmp"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
@@ -11,12 +14,14 @@ import (
 )
 
 var (
-	flagUsage    = flag.String("usage", "", "open the Usage screen at start, for -shot: live (the backend's report), sample (a month of made-up spend), cost-off, unpriced (the cost on, nothing priced), empty, error or loading")
-	flagUsageTab = flag.Int("usage-tab", 0, "the table's tab -usage opens on (0 Provider, 1 Project, 2 Model, 3 Bot)")
+	flagUsage       = flag.String("usage", "", "open the Usage screen at start, for -shot: live (the backend's report), sample (months of made-up spend), partial (the record starts inside the period before), norecord (no record before), solo (one provider), cost-off, unpriced (the cost on, nothing priced), empty, error or loading")
+	flagUsageTab    = flag.Int("usage-tab", 0, "the table's tab -usage opens on (0 Project, 1 Model, 2 Bot, 3 Provider)")
+	flagUsageDays   = flag.Int("usage-days", usageDefaultPeriod, "the period -usage opens on, in days")
+	flagUsageMetric = flag.Int("usage-metric", 0, "what -usage's chart counts (0 Cost, 1 Tokens, 2 Sessions, 3 Hands-on)")
 )
 
-// usageShot opens the screen as -usage asks, a sample pinned against the
-// backend's own report and plans.
+// usageShot opens the screen as -usage asks, a sample standing in for the
+// backend's report and the plans.
 func (u *window) usageShot() error {
 	pinPlans := func() {
 		u.model.quota.pin("", []backend.QuotaPlan{shotUsagePlan(claudeKind), shotUsagePlan(codexKind)})
@@ -32,20 +37,96 @@ func (u *window) usageShot() error {
 		}
 		u.usageView.pinned, u.usageView.read = true, read
 		pinPlans()
-	case "sample", "cost-off", "unpriced":
-		report := usageSample()
-		if *flagUsage == "unpriced" {
-			report = usageUnpricedSample()
-		}
-		report.Readout = *flagUsage != "cost-off"
-		u.usageView.pinned, u.usageView.read = true, usageRead{report: report, loaded: true}
+	case "sample", "partial", "norecord", "solo", "cost-off", "unpriced":
+		u.usageView.fetch = usageSampleFetch(*flagUsage, time.Now())
 		pinPlans()
 	default:
 		return fmt.Errorf("-usage: no state %q", *flagUsage)
 	}
+	u.usageView.period = *flagUsageDays
 	u.usageView.tabs.Selected = *flagUsageTab
+	u.usageView.metric = usageMetric(*flagUsageMetric)
 	u.toggleUsage()
 	return nil
+}
+
+// usageSampleRecords is how many days back each sample's record starts.
+var usageSampleRecords = map[string]int{"partial": 44, "norecord": 29}
+
+// usageSampleHistory is the record of a sample that has all of it.
+const usageSampleHistory = 400
+
+// usageSampleFetch answers a period as the backend would, from a made-up
+// record ending on today whose last 30 days are usageSample's.
+func usageSampleFetch(state string, today time.Time) func(context.Context, api.UsageReportOptions) (api.UsageReport, error) {
+	_, last := usageRange(today, 1)
+	record, ok := usageSampleRecords[state]
+	if !ok {
+		record = usageSampleHistory
+	}
+	month := usageSample().Days
+	day := func(back int) api.UsageGroup {
+		g := month[len(month)-1-back%len(month)]
+		if back >= len(month) {
+			g = month[(back*7+back/len(month))%len(month)]
+			g.CostUSD *= 0.85
+			g.CacheReadTokens = g.CacheReadTokens * 9 / 10
+		}
+		g.Key = last.AddDate(0, 0, -back).Format(time.DateOnly)
+		g.HandsOnSeconds = int64(g.Sessions) * 900
+		return g
+	}
+	return func(_ context.Context, opts api.UsageReportOptions) (api.UsageReport, error) {
+		from, to := last.AddDate(0, 0, -record).Format(time.DateOnly), last.Format(time.DateOnly)
+		from, to = max(from, opts.From), min(to, cmp.Or(opts.To, to))
+		var days []api.UsageGroup
+		spent := 0.0
+		for back := record; back >= 0; back-- {
+			if g := day(back); g.Key >= from && g.Key <= to {
+				days = append(days, g)
+				spent += g.CostUSD
+			}
+		}
+		whole := 0.0
+		for back := range month {
+			whole += day(back).CostUSD
+		}
+		r := usageSampleScaled(spent / whole)
+		r.Days = days
+		return usageSampleState(state, r), nil
+	}
+}
+
+// usageSampleScaled is usageSample's breakdowns at share of a month.
+func usageSampleScaled(share float64) api.UsageReport {
+	r := usageSample()
+	scale := func(f *api.UsageFigures) {
+		n := func(v int64) int64 { return int64(math.Round(float64(v) * share)) }
+		f.CostUSD *= share
+		f.InputTokens, f.OutputTokens, f.CacheReadTokens = n(f.InputTokens), n(f.OutputTokens), n(f.CacheReadTokens)
+		f.Sessions, f.HandsOnSeconds = int(n(int64(f.Sessions))), n(f.HandsOnSeconds)
+	}
+	scale(&r.Total)
+	for _, groups := range [][]api.UsageGroup{r.Providers, r.Projects, r.Models, r.Bots} {
+		for i := range groups {
+			scale(&groups[i].UsageFigures)
+		}
+	}
+	return r
+}
+
+func usageSampleState(state string, r api.UsageReport) api.UsageReport {
+	if len(r.Days) == 0 {
+		return api.UsageReport{Readout: state != "cost-off"}
+	}
+	switch state {
+	case "solo":
+		r.Providers = []api.UsageGroup{{Key: claudeKind, UsageFigures: r.Total}}
+	case "unpriced":
+		usageUnprice(&r)
+	}
+	r.Readout = state != "cost-off"
+	return r
 }
 
 // usageSample is a month of spend with each kind of gap a provider leaves:
@@ -99,11 +180,15 @@ func usageSample() api.UsageReport {
 // usageUnpricedSample is usageSample with no session priced.
 func usageUnpricedSample() api.UsageReport {
 	r := usageSample()
+	usageUnprice(&r)
+	return r
+}
+
+func usageUnprice(r *api.UsageReport) {
 	r.Total.CostUSD = 0
 	for _, groups := range [][]api.UsageGroup{r.Providers, r.Projects, r.Models, r.Bots, r.Days} {
 		for i := range groups {
 			groups[i].CostUSD = 0
 		}
 	}
-	return r
 }
