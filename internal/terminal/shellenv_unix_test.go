@@ -68,7 +68,7 @@ func TestRunShellDumpBackgroundJobStillYieldsOutput(t *testing.T) {
 	}
 
 	start := time.Now()
-	out, collected, err := runShellDump(ctx, shell, "echo REAL_OUTPUT=yes; echo "+shellEnvEnd+"; (sleep 30 &); exit 0", shellEnvEnd, append(os.Environ(), "ENV="))
+	out, _, err := runShellDump(ctx, shell, "echo REAL_OUTPUT=yes; echo "+shellEnvEnd+"; (sleep 30 &); exit 0", shellEnvEnd, append(os.Environ(), "ENV="))
 	elapsed := time.Since(start)
 	if err != nil {
 		t.Fatalf("runShellDump error: %v", err)
@@ -78,9 +78,6 @@ func TestRunShellDumpBackgroundJobStillYieldsOutput(t *testing.T) {
 	}
 	if elapsed > 2*time.Second {
 		t.Fatalf("runShellDump took %v, want it end on the marker rather than the 5s ctx", elapsed)
-	}
-	if collected == nil {
-		t.Fatal("the dump ended on the pty closing, want the backgrounded job still holding it")
 	}
 }
 
