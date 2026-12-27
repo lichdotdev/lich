@@ -222,6 +222,9 @@ func (s *Service) SaveOwnRoutine(_ context.Context, o api.SaveOwnRoutineOptions)
 	if old, ok := s.runsIn(o.Routine.ID, o.From); ok && (old.Model != o.Routine.Model || old.Effort != o.Routine.Effort) {
 		return api.Routine{}, errFromRoutineSeat
 	}
+	if o.Routine.Filter, err = s.ownFilter(o, bot); err != nil {
+		return api.Routine{}, err
+	}
 	return s.saveRoutine(o.Routine, api.ScheduledByAgent)
 }
 
@@ -248,6 +251,11 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 	if r.Event != "" && s.forge != nil {
 		if err := s.forge.EventSupported(s.sessionDir(r.SessionID), r.Event); err != nil {
 			return api.Routine{}, err
+		}
+		if r.Filter.Writers {
+			if err := s.forge.WritersSupported(s.sessionDir(r.SessionID), r.Event); err != nil {
+				return api.Routine{}, err
+			}
 		}
 	}
 	r.By = by

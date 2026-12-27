@@ -170,6 +170,7 @@ exit 1 skips the run quietly, anything else is a failure. It runs for at most 60
 environment. A check that asks `gh` whether anything new came in costs no turn of the agent when nothing did.
 
 The bot adds, lists and removes its own routines with `schedule_routine`, `list_routines` and `delete_routine`.
+An edit of its own that does not name `writers` or `failed` keeps what the routine has.
 It can also change a routine you wrote, so asking it to keep one working (a new prompt, a fixed check, other
 hours) is enough; the routine still reads "added by" you. Only you can delete it. All of it works from the bot's
 channel conversations too, and a routine added there is the bot's.
@@ -226,9 +227,19 @@ finds something it did not see on the last one. The first look only learns what 
 | `run_finished`: a workflow run (GitLab: a pipeline) ends, whatever its conclusion | yes | yes |
 
 A filter narrows it: the base branch and a label match exactly, and draft pull requests wake it only when asked.
+The base `:default` (in the form, "Default branch") is the repository's default branch, whatever it is called; a
+fork's branch of the same name is not it.
+**Only from people with write access** (`writers`) wakes the bot only on what somebody who can push to the repository
+wrote: the author of the pull request, issue, comment or review itself, and for a run who started it, or the owner of
+the fork it runs on. It is on in a new routine, except when a pull request or an issue opens. A bot account is not one
+of them. GitHub shows who can push only to an account that can push itself; when lich cannot tell, nothing wakes the
+bot, the look fails saying why and the item is not marked as seen. A GitLab pipeline names nobody, so `run_finished`
+has no such filter there.
+**Only failed runs** (`failed`) wakes it on a run that ended in `failure`, `timed_out` or `startup_failure`, or on a
+GitLab pipeline that `failed`; a cancelled or skipped one does not.
 On `run_finished` the label matches the workflow's `name:` or its file (`release` or `release.yml`), never the
 conclusion; on GitLab, the pipeline's `workflow:name`. The branch matches the run's own branch (GitLab: the
-pipeline's ref), and a run on a tag by the tag's name. Every conclusion wakes the bot, which decides what to do with it.
+pipeline's ref), and a run on a tag by the tag's name. Without Only failed runs every conclusion wakes the bot, which decides what to do with it.
 What is new reaches the bot in the notice's `<news>`, a line each: number, title, author, link, and the failed
 check, the comment's first line, the review's verdict or the run's `branch@sha`, workflow and conclusion; a run that did not
 succeed also lists its jobs that did not, skipped ones included, grouped by their own conclusion (`failure:

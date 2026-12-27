@@ -61,6 +61,19 @@ var migrations = []func(*sql.Tx) error{
 	addChannelChanges,
 	addChannelWaits,
 	addChannelDeliveries,
+	addRoutineWho,
+}
+
+// addRoutineWho is version 45: whose news wakes an event routine, and whether
+// only a failed run does (api.RoutineFilter). Every routine there was keeps
+// waking on what it did.
+func addRoutineWho(tx *sql.Tx) error {
+	for _, column := range []string{"filter_writers", "filter_failed"} {
+		if _, err := tx.Exec(`ALTER TABLE routines ADD COLUMN ` + column + ` INTEGER NOT NULL DEFAULT 0`); err != nil && !migrationApplied(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 // addChannelDeliveries is version 44: the pull requests a channel keeps of the

@@ -202,7 +202,29 @@ type ghRun struct {
 	URL        string `json:"html_url"`
 	HeadBranch string `json:"head_branch"`
 	HeadSHA    string `json:"head_sha"`
+	// Actor is who the run is for; a re-run names who asked for it apart
+	// (triggering_actor), which says nothing of whose code it runs.
+	Actor    ghLogin `json:"actor"`
+	Repo     ghRepo  `json:"repository"`
+	HeadRepo ghRepo  `json:"head_repository"`
 }
+
+// ghRepo is null, so empty, for a fork deleted since.
+type ghRepo struct {
+	FullName string  `json:"full_name"`
+	Owner    ghLogin `json:"owner"`
+}
+
+// starter is the fork's owner for a run on a fork: its actor is whoever caused
+// the run, a maintainer who labelled a stranger's pull request included.
+func (r ghRun) starter() string {
+	if r.fork() {
+		return r.HeadRepo.Owner.Login
+	}
+	return r.Actor.Login
+}
+
+func (r ghRun) fork() bool { return r.HeadRepo.FullName != r.Repo.FullName }
 
 // finishedRuns keys a run by its id and attempt, so a re-run that finishes
 // is news again.
@@ -221,7 +243,7 @@ func (g githubForge) finishedRuns(path string) ([]api.ForgeNews, error) {
 	for _, r := range page.Runs {
 		n := runNews(fmt.Sprintf("%d:%d", r.ID, r.Attempt), r.Number, r.Title, r.URL, r.Conclusion,
 			r.Name, r.Path[strings.LastIndex(r.Path, "/")+1:])
-		n.HeadBranch, n.HeadSHA = r.HeadBranch, r.HeadSHA
+		n.HeadBranch, n.HeadSHA, n.Starter, n.Fork = r.HeadBranch, r.HeadSHA, r.starter(), r.fork()
 		events = append(events, n)
 	}
 	return events, nil

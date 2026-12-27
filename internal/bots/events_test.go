@@ -22,6 +22,39 @@ type fakeForge struct {
 	err      error
 	looks    int
 	detailed int
+
+	writers   []string
+	branch    string
+	accessErr error
+	unnamed   error
+	asked     int
+}
+
+func (f *fakeForge) WritersSupported(_, event string) error {
+	if event == api.EventRunFinished {
+		return f.unnamed
+	}
+	return nil
+}
+
+func (f *fakeForge) Writers(string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked++
+	return f.writers, f.accessErr
+}
+
+func (f *fakeForge) DefaultBranch(string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked++
+	return f.branch, f.accessErr
+}
+
+func (f *fakeForge) access(err error, writers ...string) {
+	f.mu.Lock()
+	f.accessErr, f.writers = err, writers
+	f.mu.Unlock()
 }
 
 func (f *fakeForge) Events(string, string) ([]api.ForgeNews, error) {

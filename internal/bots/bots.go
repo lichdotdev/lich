@@ -222,6 +222,8 @@ type Service struct {
 	// looks is the last look per checkout and event (lookKey), shared by the
 	// routines that ask the same within eventShare.
 	looks map[string]look
+	// facts is what was last read of each checkout's repository (factFor).
+	facts map[string]fact
 	// wakes is the channel wake in flight per channel and member (wakeKey).
 	wakes map[string]*wake
 	// states is the last state each session reported (noteActive).
@@ -283,7 +285,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 	s := &Service{
 		store: st, relay: rl, term: term, window: window, notify: notify, root: root, files: files, env: env, envPending: map[string]bool{},
 		check: runCheck, now: time.Now, after: time.After, quit: make(chan struct{}),
-		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
+		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{}, facts: map[string]fact{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
 		briefed: map[string]bool{}, followAfterTurn: map[string]string{}, retuneAfterTurn: map[string]bool{}, waits: map[string]*channelWait{},
 		refs: checkoutRefs{}, releases: map[string]string{}, memory: map[string]string{}, states: map[string]string{},

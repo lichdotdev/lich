@@ -68,7 +68,7 @@ func TestRoutineRoundTripKeepsGridOnEdit(t *testing.T) {
 func TestEventRoutineKeepsWhatItSaw(t *testing.T) {
 	svc := botTestStore(t)
 	r := StoredRoutine{ID: "r1", SessionID: "s1", Name: "prs", Every: 2, Prompt: "p",
-		Event: api.EventPROpened, Filter: api.RoutineFilter{Base: "main", Label: "bug", Drafts: true}, Anchor: 1}
+		Event: api.EventPROpened, Filter: api.RoutineFilter{Base: "main", Label: "bug", Drafts: true, Writers: true, Failed: true}, Anchor: 1}
 	if err := svc.SaveRoutine(r); err != nil {
 		t.Fatal(err)
 	}
@@ -84,11 +84,11 @@ func TestEventRoutineKeepsWhatItSaw(t *testing.T) {
 	if err := svc.SetRoutineSeen("r1", []string{"7"}); err != nil {
 		t.Fatal(err)
 	}
-	r.Filter.Label = ""
+	r.Filter.Label, r.Filter.Writers, r.Filter.Failed = "", false, false
 	if err := svc.SaveRoutine(r); err != nil {
 		t.Fatal(err)
 	}
-	if got, _, _ := svc.Routine("r1"); !slices.Equal(got.Seen, []string{"7"}) || got.Filter.Label != "" {
+	if got, _, _ := svc.Routine("r1"); !slices.Equal(got.Seen, []string{"7"}) || got.Filter != r.Filter {
 		t.Fatalf("after a filter edit = %+v, want the seen keys kept", got)
 	}
 	r.Event = api.EventIssueOpened
@@ -355,6 +355,32 @@ PRAGMA user_version = `+strconv.Itoa(versionBefore(t, addRoutineOff)))
 		if !on && (r.LastDue != 9 || !r.Looked) {
 			t.Errorf("off: due %d, looked %v, want nothing else to change", r.LastDue, r.Looked)
 		}
+	}
+}
+
+// A routine saved before a filter could say who wakes it keeps waking on what it
+// did, and on what it had seen.
+func TestAnOlderEventRoutineWakesForEveryone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "lich.db")
+	svc, err := open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = svc.Close()
+	seedDB(t, path, `
+ALTER TABLE routines DROP COLUMN filter_writers; ALTER TABLE routines DROP COLUMN filter_failed;
+INSERT INTO projects (id, name, path) VALUES ('p1', 'alpha', '/src/alpha');
+INSERT INTO sessions (id, project_id, label, kind) VALUES ('atlas', 'p1', 'atlas', 'claude');
+INSERT INTO bots (session_id, role, daily_limit) VALUES ('atlas', 'Lead', 7);
+INSERT INTO routines (id, session_id, name, every_min, event, filter_base, prompt, anchor, seen) VALUES ('r1', 'atlas', 'CI', 2, 'run_finished', 'main', 'look', 5, '["a"]');
+PRAGMA user_version = `+strconv.Itoa(versionBefore(t, addRoutineWho)))
+	if svc, err = open(path); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = svc.Close() })
+	r, ok, err := svc.Routine("r1")
+	if err != nil || !ok || r.Filter != (api.RoutineFilter{Base: "main"}) || !slices.Equal(r.Seen, []string{"a"}) {
+		t.Fatalf("routine = %+v %v %v, want its filter as it was", r, ok, err)
 	}
 }
 
