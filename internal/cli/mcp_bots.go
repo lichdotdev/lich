@@ -94,9 +94,12 @@ var botTools = []mcpTool{
 			"check":         property("string", "A shell command run first; see the description."),
 			"event": property("string", "Wake on a forge event instead of a schedule: "+strings.Join(api.RoutineEvents, ", ")+
 				". GitLab answers pr_opened, pr_merged, review_requested, issue_opened and run_finished."),
-			"base":   property("string", "With event: only pull requests into this branch; for run_finished, only runs on this branch, or on this tag."),
-			"label":  property("string", "With event: only pull requests or issues with this label; for run_finished, only runs of this workflow, by name or file (release.yml). Every conclusion wakes you; it is in the news."),
+			"base":   property("string", "With event: only pull requests into this branch; for run_finished, only runs on this branch, or on this tag. "+api.BranchDefault+" is the repository's default branch, whatever its name."),
+			"label":  property("string", "With event: only pull requests or issues with this label; for run_finished, only runs of this workflow, by name or file (release.yml). Every conclusion wakes you unless failed is set; it is in the news."),
 			"drafts": property("boolean", "With event: let draft pull requests wake you too."),
+			"writers": property("boolean", "With event: wake only on what people with write access to the repository wrote (for run_finished, on runs they started). "+
+				"Omit to keep what the routine has; a new one starts with it on, except on pr_opened, issue_opened and a GitLab run_finished, which names nobody. Turn it off only when the person asked for strangers' items."),
+			"failed": property("boolean", "With event run_finished: only runs that failed, timed out or could not start; a cancelled one is not. Omit to keep what the routine has, off on a new one."),
 			"model":  property("string", "The model it runs on, in your provider's own spelling. Omit for yours."),
 			"effort": property("string", "The reasoning effort it runs on, in your provider's own spelling. Omit for yours."),
 		}, "name", "prompt"),
@@ -115,7 +118,7 @@ var botTools = []mcpTool{
 				Event:  args.text("event"),
 				Filter: api.RoutineFilter{Base: args.text("base"), Label: args.text("label"), Drafts: args.flag("drafts")},
 				Model:  args.text("model"), Effort: args.text("effort"),
-			}}, shortCall)
+			}, Writers: args.optionalFlag("writers"), Failed: args.optionalFlag("failed")}, shortCall)
 			if err != nil {
 				return "", err
 			}

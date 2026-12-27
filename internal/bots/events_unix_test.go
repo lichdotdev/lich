@@ -60,6 +60,35 @@ func TestPullRequestFiltersHoldOnEveryEvent(t *testing.T) {
 	}
 }
 
+// What a refused save says, on the real forge reader with gh faked on PATH in
+// its own words: the cause, then what to do. Another account is the way out only
+// when GitHub refused this one.
+func TestARefusedSaveNamesItsCause(t *testing.T) {
+	const off = `turn off "Only from people with write access".`
+	for name, c := range map[string]struct{ said, want string }{
+		"403": {"gh: Must have push access to view repository collaborators. (HTTP 403)",
+			"lich cannot see who has write access: the account it uses here cannot push to this repository. Use one that can, or " + off},
+		"offline": {`Get "https://api.github.com/repos/o/r/collaborators": dial tcp 4.228.31.149:443: connect: network is unreachable`,
+			"lich cannot see who has write access: lich could not reach GitHub. Check the connection. Try again, or " + off},
+		"login": {"gh: Bad credentials (HTTP 401)",
+			"lich cannot see who has write access: GitHub refused gh's login. Run `gh auth login` in a terminal. Try again, or " + off},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			write(t, filepath.Join(dir, "gh"), "#!/bin/sh\necho '"+c.said+"' >&2\nexit 1\n", 0o700)
+			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			r := newRig(t, "ada")
+			r.bot(t, "ada")
+			r.SetForge(project.New(nil))
+			_, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: api.Routine{SessionID: "ada", Name: "n", Prompt: "p",
+				Event: api.EventPRComment, Every: 2, Filter: api.RoutineFilter{Writers: true}}})
+			if err == nil || err.Error() != c.want {
+				t.Fatalf("%v\nwant %s", err, c.want)
+			}
+		})
+	}
+}
+
 func write(t *testing.T, path, text string, mode os.FileMode) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(text), mode); err != nil {

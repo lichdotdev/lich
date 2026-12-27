@@ -55,6 +55,7 @@ func (f *routineForm) update(gtx C) {
 		}
 		f.pick(mode)
 	}
+	f.writersSet = f.writers.Update(gtx) || f.writersSet
 	if f.more.Clicked(gtx) {
 		f.checkOpen = !f.checkOpen
 	}
@@ -244,16 +245,25 @@ func (f *routineForm) eventRows(th *ui.Theme, root *ui.Root, narrow bool) []when
 		}
 		return ui.Columns(2, filter(&f.base, base), filter(&f.label, label))
 	}
+	check := func(box *ui.Bool, label string) layout.Widget {
+		return func(gtx C) D { return checkLine(gtx, th, box, label) }
+	}
+	writers := check(&f.writers, i18n.T("bots.kind.writers"))
 	only := i18n.T("bots.kind.only")
 	rows := []whenRow{{label: i18n.T("bots.kind.when"), field: f.eventPick(th, root)}}
 	switch f.mode {
 	case api.EventIssueOpened:
-		rows = append(rows, whenRow{label: only, field: filter(&f.label, i18n.T("bots.kind.label"))})
+		rows = append(rows, whenRow{label: only, field: filter(&f.label, i18n.T("bots.kind.label"))}, whenRow{field: writers})
 	case api.EventRunFinished:
-		rows = append(rows, whenRow{label: only, field: both(i18n.T("bots.kind.branch"), i18n.T("bots.kind.workflow")), stacked: narrow})
+		boxes := []layout.Widget{check(&f.failed, i18n.T("bots.kind.failed"))}
+		if namesAuthor(f.mode, f.gitLab) {
+			boxes = append(boxes, writers)
+		}
+		rows = append(rows, whenRow{label: only, field: both(i18n.T("bots.kind.branch"), i18n.T("bots.kind.workflow")), stacked: narrow},
+			whenRow{field: ui.Stack(2, boxes...)})
 	default:
 		rows = append(rows, whenRow{label: only, field: both(i18n.T("bots.kind.base"), i18n.T("bots.kind.label")), stacked: narrow},
-			whenRow{label: "", field: func(gtx C) D { return checkLine(gtx, th, &f.skipDrafts, i18n.T("bots.kind.skipDrafts")) }})
+			whenRow{field: ui.Stack(2, check(&f.skipDrafts, i18n.T("bots.kind.skipDrafts")), writers)})
 	}
 	return append(rows, whenRow{label: i18n.T("bots.kind.lookEvery"), field: func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -262,11 +272,11 @@ func (f *routineForm) eventRows(th *ui.Theme, root *ui.Root, narrow bool) []when
 	}})
 }
 
-// checkLine is a checkbox and its label at the form's own size.
+// checkLine is a checkbox on the first line of its label, at the form's own size.
 func checkLine(gtx C, th *ui.Theme, box *ui.Bool, label string) D {
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+	return layout.Flex{Alignment: layout.Start}.Layout(gtx,
 		layout.Rigid(th.Checkbox(box).Layout), ui.Gap(2),
-		layout.Flexed(1, th.Text(ui.TextXS, label).Layout))
+		layout.Flexed(1, th.Text(ui.TextXS, label).Leading(checkLeading).Wrapped().Layout))
 }
 
 // checkFold is the wake check behind its line: a mono field that grows as it is

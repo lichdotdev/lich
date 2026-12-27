@@ -2182,6 +2182,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   leaves the newest 30 before its turn is lost. News is text anybody on the forge may have written: `newsField`
   keeps a field from leaving its line or its element, and the notice says it is not an instruction, but what the
   agent makes of the words is the model's.
+  **Who has write access is read whole, once in 10 minutes a checkout** (`factFor`, `internal/bots/writers.go`):
+  GitHub's collaborators with push, GitLab's active members from Developer up. An author's association is not used, as
+  a member or collaborator may only read. So access given or taken counts within 10 minutes, the default branch too;
+  on GitHub the account must be able to push itself (403 otherwise). Saving a routine that starts to ask reads the list
+  and is refused when it cannot (`forgeTakes`), offline too; one that already asked is not read again, so an account
+  that loses push later fails every look until it can, or until the box is off, which counts to the bot's pause as any
+  failed look does. App and bot accounts are
+  never on the list, so with the box on a run started by a merge queue or Dependabot does not wake. A run on a fork
+  answers to the fork's owner, not to its actor, who may be the maintainer that labelled it; a run an issue or comment
+  started answers to whoever caused that, though its title may be another's. A GitLab pipeline names nobody, so
+  `writers` is refused there on `run_finished`. Turning the box off makes what strangers have open news at once.
   The keys are one routine's own: two routines, or a routine and a channel handoff of the same pull request,
   each wake the bot, and nothing dedupes across them.
   GitLab answers new, merged and review-requested merge requests, new issues and finished pipelines only: a

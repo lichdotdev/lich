@@ -232,7 +232,7 @@ func (s *Service) SetBotLimit(sessionID string, limit int) error {
 }
 
 const routineColumns = `id, session_id, name, every_min, clock, days, active_from, active_to, prompt, check_cmd, by, anchor, last_due,
-	event, filter_base, filter_label, filter_drafts, seen, model, effort, seat, off`
+	event, filter_base, filter_label, filter_drafts, seen, model, effort, seat, off, filter_writers, filter_failed`
 
 func scanRoutine(row interface{ Scan(...any) error }) (StoredRoutine, error) {
 	var r StoredRoutine
@@ -240,7 +240,8 @@ func scanRoutine(row interface{ Scan(...any) error }) (StoredRoutine, error) {
 	var seen string
 	err := row.Scan(&r.ID, &r.SessionID, &r.Name, &r.Every, &r.Clock, &days, &r.ActiveFrom, &r.ActiveTo,
 		&r.Prompt, &r.Check, &r.By, &r.Anchor, &r.LastDue,
-		&r.Event, &r.Filter.Base, &r.Filter.Label, &r.Filter.Drafts, &seen, &r.Model, &r.Effort, &r.Seat, &r.Off)
+		&r.Event, &r.Filter.Base, &r.Filter.Label, &r.Filter.Drafts, &seen, &r.Model, &r.Effort, &r.Seat, &r.Off,
+		&r.Filter.Writers, &r.Filter.Failed)
 	r.Days = daysOf(days)
 	if err == nil && seen != "" {
 		r.Looked = true
@@ -286,18 +287,19 @@ func (s *Service) Routine(id string) (StoredRoutine, bool, error) {
 // handled: the schedule it moves to starts from where the old one was.
 func (s *Service) SaveRoutine(r StoredRoutine) error {
 	_, err := s.db.Exec(
-		`INSERT INTO routines (`+routineColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', 0)
+		`INSERT INTO routines (`+routineColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, '', 0, ?, ?)
 		 ON CONFLICT (id) DO UPDATE SET name = excluded.name, every_min = excluded.every_min,
 		     clock = excluded.clock, days = excluded.days, active_from = excluded.active_from,
 		     active_to = excluded.active_to, prompt = excluded.prompt, check_cmd = excluded.check_cmd,
 		     filter_base = excluded.filter_base, filter_label = excluded.filter_label,
-		     filter_drafts = excluded.filter_drafts, model = excluded.model, effort = excluded.effort,
+		     filter_drafts = excluded.filter_drafts, filter_writers = excluded.filter_writers,
+		     filter_failed = excluded.filter_failed, model = excluded.model, effort = excluded.effort,
 		     seat = CASE WHEN routines.model = excluded.model AND routines.effort = excluded.effort THEN routines.seat ELSE '' END,
 		     seen = CASE WHEN routines.event = excluded.event THEN routines.seen ELSE '' END,
 		     event = excluded.event`,
 		r.ID, r.SessionID, r.Name, r.Every, r.Clock, daysMask(r.Days), r.ActiveFrom, r.ActiveTo,
 		r.Prompt, r.Check, r.By, r.Anchor, r.LastDue,
-		r.Event, r.Filter.Base, r.Filter.Label, r.Filter.Drafts, r.Model, r.Effort)
+		r.Event, r.Filter.Base, r.Filter.Label, r.Filter.Drafts, r.Model, r.Effort, r.Filter.Writers, r.Filter.Failed)
 	if err != nil {
 		return fmt.Errorf("save routine %q: %w", r.Name, err)
 	}

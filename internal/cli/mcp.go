@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -500,6 +501,16 @@ func (a mcpArgs) flag(key string) bool {
 	default:
 		return false
 	}
+}
+
+// optionalFlag is nil for a boolean not given, or given as something that does
+// not spell one: what nil keeps must not change on a guess.
+func (a mcpArgs) optionalFlag(key string) *bool {
+	b, err := strconv.ParseBool(a.text(key))
+	if err != nil {
+		return nil
+	}
+	return &b
 }
 
 // list reads a list of names: an array, or one string of comma-separated

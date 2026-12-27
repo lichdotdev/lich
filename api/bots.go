@@ -383,6 +383,11 @@ type ForgeNews struct {
 	Conclusion string `json:"conclusion"`
 	HeadBranch string `json:"headBranch"`
 	HeadSHA    string `json:"headSha"`
+	// Starter is who a run answers to: who started it, or the owner of the fork
+	// its code comes from. "" for anything but a run and where the forge does not
+	// say. Fork is whether HeadBranch is a fork's.
+	Starter string `json:"starter"`
+	Fork    bool   `json:"fork"`
 }
 
 // RoutineRun is one time a routine came due.

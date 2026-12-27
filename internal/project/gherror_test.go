@@ -54,6 +54,12 @@ func TestGHMessage(t *testing.T) {
 			"gh is not signed in to GitHub. Run `gh auth login` in a terminal.",
 		},
 		{
+			"an account that cannot see who can push",
+			"gh: Must have push access to view repository collaborators. (HTTP 403)",
+			errTest, nil,
+			"The account lich is using here cannot push to this repository.",
+		},
+		{
 			"rate limited",
 			"HTTP 403: API rate limit exceeded for user ID 42.",
 			errTest, nil,

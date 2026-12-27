@@ -69,6 +69,7 @@ func newRoutineFrames(t *testing.T, width int, runs ...api.RoutineRun) *routineF
 		channels: func(string) []api.Channel { return nil }, seatOf: func(string) (api.Channel, api.ChannelMember, bool) {
 			return api.Channel{}, api.ChannelMember{}, false
 		},
+		gitLab: func(string) bool { return false },
 		rename: func(_, name string) { f.renamed = name }, newBot: func() {}, nextLook: func() string { return "king" },
 	}
 	var root ui.Root
