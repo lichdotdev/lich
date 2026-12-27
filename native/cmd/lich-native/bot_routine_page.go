@@ -90,11 +90,15 @@ func (t *botTab) routineSwitch(gtx C, th *ui.Theme, bot api.Bot, r api.Routine) 
 	})
 }
 
-// nextWords is routineStands as the page says it: "next run in 12m".
+// nextWords is routineStands as the page says it: "next run in 12m", or, on
+// an event, "next look": the bot runs only if lich finds something new then.
 func nextWords(bot api.Bot, r api.Routine, now time.Time) string {
 	stands := routineStands(bot, r, now)
 	if stands == "" || stands != routineNext(r, now) {
 		return stands
+	}
+	if r.Event != "" {
+		return i18n.T("bots.tab.nextLook", i18n.Args{"when": stands})
 	}
 	return i18n.T("bots.tab.nextRun", i18n.Args{"when": stands})
 }

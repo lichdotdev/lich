@@ -134,6 +134,7 @@
     "routineOn": "켜짐",
     "routineOff": "꺼짐",
     "nextRun": "다음 실행 {when}",
+    "nextLook": "다음 확인 {when}",
     "whenRuns": "실행 시점",
     "interval": "간격",
     "time": "시각",

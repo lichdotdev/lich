@@ -138,6 +138,7 @@
     "routineOn": "On",
     "routineOff": "Off",
     "nextRun": "next run {when}",
+    "nextLook": "next look {when}",
     "whenRuns": "When it runs",
     "interval": "Interval",
     "time": "Time",

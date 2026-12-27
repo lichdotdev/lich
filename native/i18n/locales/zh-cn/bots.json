@@ -134,6 +134,7 @@
     "routineOn": "已开启",
     "routineOff": "已关闭",
     "nextRun": "下次运行 {when}",
+    "nextLook": "下次查看 {when}",
     "whenRuns": "何时运行",
     "interval": "间隔",
     "time": "时间",
