@@ -24,6 +24,7 @@ func reviewRig(t *testing.T, in footerInput) (*reviewPanel, *frameRig, *sidebarB
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(review.hidden)
 	read := dockInput{sessionID: in.sessionID, checkout: in.path, git: in.git, isGit: in.isGit}
 	r.draw = func(gtx C, th *ui.Theme) {
 		root.Layout(gtx, func(gtx C) D {
@@ -57,6 +58,16 @@ func (f *sidebarBackend) setDiff(text string) {
 }
 
 var repoInput = footerInput{path: "/repo", checkout: "/repo", isGit: true}
+
+// A feed left polling outlives its server, and the port it asks goes to a
+// later test's fake, which refuses the call.
+func TestTheReviewRigStopsReadingTheDiffWithItsTest(t *testing.T) {
+	var p *reviewPanel
+	t.Run("rig", func(t *testing.T) { p, _ = diffRig(t, repoInput) })
+	if p.feed.stop != nil {
+		t.Error("the diff is still polled after the rig's test ended")
+	}
+}
 
 // The review body replays while nothing changes; a diff read off the UI
 // goroutine meanwhile still reaches the screen.
