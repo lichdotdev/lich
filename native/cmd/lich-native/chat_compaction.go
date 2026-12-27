@@ -62,8 +62,10 @@ func chatCompacting(gtx C, th *ui.Theme, r chatRow) D {
 	}
 	glyph := func(gtx C) D {
 		half := float32(gtx.Dp(shellGlyph)) / 2
-		defer op.Affine(f32.Affine2D{}.Scale(f32.Pt(half, half), f32.Pt(1, chatCompactSquish(gtx.Now)))).Push(gtx.Ops).Pop()
-		th.Loop(gtx)
+		if !ui.ReduceMotion {
+			defer op.Affine(f32.Affine2D{}.Scale(f32.Pt(half, half), f32.Pt(1, chatCompactSquish(gtx.Now)))).Push(gtx.Ops).Pop()
+			th.Loop(gtx)
+		}
 		return icCompacting.Layout(gtx, shellGlyph, th.MutedForeground)
 	}
 	words := func(gtx C) D {

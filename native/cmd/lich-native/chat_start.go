@@ -81,7 +81,7 @@ func (s *chatStart) shows(now time.Time, empty bool) bool {
 		s.left = now
 	}
 	s.empty = empty
-	return empty || (!s.left.IsZero() && now.Sub(s.left) < chatStartRun)
+	return empty || (!s.left.IsZero() && now.Sub(s.left) < ui.MotionSpan(chatStartRun))
 }
 
 // emptyNow is whether session sv's chat has nothing in it: read and empty,

@@ -240,6 +240,14 @@
       }
     }
   },
+  "reduceMotionSetting": {
+    "title": "Reduce motion",
+    "searchWords": "reduce motion animations accessibility still transitions effects",
+    "system": "System",
+    "on": "On",
+    "off": "Off",
+    "notReported": "Your system doesn't share this setting, so animations stay on."
+  },
   "chatWidthSetting": {
     "title": "Chat width",
     "searchWords": "chat width wide narrow full column messages composer reading",

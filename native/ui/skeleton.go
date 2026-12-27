@@ -66,14 +66,18 @@ func (s SkeletonStyle) Layout(gtx C) D {
 	// An explicit size wins over Min, as w-* and h-* do on a block.
 	size := image.Pt(w, min(gtx.Dp(s.Height), gtx.Constraints.Max.Y))
 	gtx.Constraints.Min = size
-	phase := float64(gtx.Now.UnixNano()%int64(tabsPulsePeriod)) / float64(tabsPulsePeriod)
+	// Under ReduceMotion the bone holds the pulse's first, full, tone.
+	phase := 0.0
+	if !ReduceMotion {
+		phase = float64(gtx.Now.UnixNano()%int64(tabsPulsePeriod)) / float64(tabsPulsePeriod)
+		gtx.Execute(op.InvalidateCmd{})
+	}
 	tone := s.tone
 	if tone.A == 0 {
 		tone = Alpha(s.theme.Foreground, 0.2)
 	}
 	fill := Alpha(tone, float32(tabsPulseOpacity(phase)))
 	Fill(gtx, s.theme.Over(fill), s.radius)
-	gtx.Execute(op.InvalidateCmd{})
 	return layout.Dimensions{Size: size}
 }
 

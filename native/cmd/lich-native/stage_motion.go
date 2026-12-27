@@ -58,6 +58,9 @@ func (m *paneMotion) begin(now time.Time, zoomed bool, ids []string) {
 		m.from, m.start, m.leaving = m.last, now, !entered
 	}
 	m.zoomed = zoomed
+	if ui.ReduceMotion {
+		m.from = nil
+	}
 }
 
 // progress is how far the run has come, 1 at rest.

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Turn animations off with Reduce motion.** It is in Settings › Appearance › Interface as System, On or Off; System follows your computer's accessibility setting.
 - **Start a session by writing its first message.** A project with no session shows the message box, with the agent to pick and your recent conversations; Send opens the session. Where new sessions open in the terminal, a New session button stands there instead.
 - **Send a failed message again with one click.** A turn that failed before the agent did anything has Send again on its line. Not after a restart of lich, nor once anything else is sent.
 - **A new chat lists your recent conversations.** Up to three closed conversations of the same agent, profile and folder stand under the message box, and a click opens one there.

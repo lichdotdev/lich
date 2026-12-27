@@ -187,7 +187,7 @@ func (c *agentCursor) alpha(now time.Time) float32 {
 	case c.busy:
 		return 1
 	}
-	return 1 - progress(now.Sub(c.last)-agentHold, cursorFade)
+	return 1 - progress(now.Sub(c.last)-agentHold, ui.MotionSpan(cursorFade))
 }
 
 // landed is how long ago the glide reached the point, negative while it
@@ -198,6 +198,7 @@ func (c *agentCursor) landed(now time.Time) time.Duration {
 
 // span is d at the pace the action playing goes at.
 func (c *agentCursor) span(d time.Duration) time.Duration {
+	d = ui.MotionSpan(d)
 	if c.pace <= 0 {
 		return d
 	}
@@ -225,7 +226,7 @@ func (c *agentCursor) badgeAlpha(now time.Time) float32 {
 	if c.clipped {
 		return 0
 	}
-	return 1 - progress(now.Sub(c.played())-cursorBadgeHold, cursorBadgeFade)
+	return 1 - progress(now.Sub(c.played())-cursorBadgeHold, ui.MotionSpan(cursorBadgeFade))
 }
 
 // cursorVerb is what the badge says while the cursor plays action, empty for
@@ -277,6 +278,13 @@ func (c *agentCursor) settled() time.Time {
 }
 
 func progress(d, span time.Duration) float32 {
+	if span <= 0 {
+		// reduced motion: done the moment it starts
+		if d >= 0 {
+			return 1
+		}
+		return 0
+	}
 	return float32(min(max(float64(d)/float64(span), 0), 1))
 }
 
@@ -367,7 +375,7 @@ func (c *agentCursor) askFrames(gtx C) {
 	switch {
 	case now.Before(c.settled()) || len(c.pending) > 0 || !c.busy && fades.Before(now):
 		gtx.Execute(op.InvalidateCmd{})
-	case !now.Before(badgeFades) && now.Before(badgeFades.Add(cursorBadgeFade)):
+	case !now.Before(badgeFades) && now.Before(badgeFades.Add(ui.MotionSpan(cursorBadgeFade))):
 		gtx.Execute(op.InvalidateCmd{})
 	case now.Before(badgeFades) && (c.busy || badgeFades.Before(fades)):
 		gtx.Execute(op.InvalidateCmd{At: badgeFades})

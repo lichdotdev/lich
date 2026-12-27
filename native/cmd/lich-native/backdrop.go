@@ -555,6 +555,7 @@ func backdropNext(now time.Time, moved time.Duration, moving, still bool) (time.
 // asks for none.
 func (b *backdrops) layout(gtx C, th *ui.Theme, id string, size image.Point, ground color.NRGBA, cover, strength float32, mark backdropMark, moving bool) {
 	e := b.entry(gtx, id, size, ground)
+	moving = moving && !ui.ReduceMotion
 	e.clock.advance(gtx.Now, moving)
 	tick := int64(e.clock.moved / backdropStep)
 	if next, ok := backdropNext(gtx.Now, e.clock.moved, moving, th.Still); ok {

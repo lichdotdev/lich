@@ -156,6 +156,7 @@ func (e *pictureEntry) frame(gtx C, src *pictureFrames, moving bool) int {
 	if len(src.frames) == 1 {
 		return 0
 	}
+	moving = moving && !ui.ReduceMotion
 	e.clock.advance(gtx.Now, moving)
 	i, left := src.frameAt(e.clock.moved)
 	if moving {

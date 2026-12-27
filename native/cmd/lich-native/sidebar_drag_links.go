@@ -61,8 +61,15 @@ func (d *dragLine) update(now time.Time, dragging string) {
 	switch {
 	case dragging != "" && dragging != d.key:
 		*d = dragLine{key: dragging, lifted: now}
+		if ui.ReduceMotion {
+			// lifted long enough ago to be drawn as it ends up
+			d.lifted = now.Add(-dragLetGo - dragSlotIn)
+		}
 	case dragging == "" && d.key != "" && d.landed.IsZero():
 		d.landed = now
+		if ui.ReduceMotion {
+			*d = dragLine{}
+		}
 	case d.key != "" && !d.landed.IsZero() && now.Sub(d.landed) >= dragSettle+dragJoin:
 		*d = dragLine{}
 	}
@@ -126,6 +133,10 @@ type slotGlide struct {
 }
 
 func (g *slotGlide) y(now time.Time, to float32) float32 {
+	if ui.ReduceMotion {
+		*g = slotGlide{}
+		return to
+	}
 	if !g.seen {
 		*g = slotGlide{from: to, to: to, at: now, seen: true}
 	}

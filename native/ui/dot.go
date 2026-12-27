@@ -61,6 +61,9 @@ func (th *Theme) BeatingDot(gtx C, c color.NRGBA) D {
 // PulseRing is that beat around center: a ring from radius to radius+reach
 // that fades as it grows, and the next frame it needs.
 func (th *Theme) PulseRing(gtx C, center f32.Point, radius, reach float32, c color.NRGBA) {
+	if ReduceMotion {
+		return
+	}
 	at := time.Duration(gtx.Now.UnixMilli()%pulseEvery.Milliseconds()) * time.Millisecond
 	if at >= pulseLength {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(pulseEvery - at)})

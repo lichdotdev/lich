@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // themeSettingKey is a global setting: "system" (the default), "light", "dark",
@@ -34,7 +35,10 @@ type appearance struct {
 	selected     string
 	followSystem bool
 	systemDark   bool
-	changed      bool
+	// systemReduce is the OS asking for less motion, systemMotionKnown
+	// whether it says either way.
+	systemReduce, systemMotionKnown bool
+	changed                         bool
 	// trial is a theme worn on approval (Try), drawn in place of the
 	// selection until it is kept or let go; nothing stores it.
 	trial *themeEntry
@@ -200,6 +204,24 @@ func (a *appearance) setSystemDark(dark bool) {
 	})
 }
 
+func (a *appearance) setSystemReduce(reduce bool) {
+	a.update(func() { a.systemReduce = reduce })
+}
+
+// systemMotion is what the OS says of motion, and whether it says anything.
+func (a *appearance) systemMotion() (reduce, reported bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.systemReduce, a.systemMotionKnown
+}
+
+// takeMotion sets whether this frame draws without motion, from the setting
+// and what the OS asks for.
+func (u *window) takeMotion() {
+	system, _ := u.appearance.systemMotion()
+	ui.ReduceMotion = reducesMotion(u.reduceMotion, system)
+}
+
 // reload rereads the themes, after an install, an update or a removal.
 func (a *appearance) reload() error {
 	defs, err := a.client.Themes(a.ctx)
@@ -228,6 +250,7 @@ func (a *appearance) load() error {
 	}
 	a.selected, a.followSystem = stored.Theme, stored.FollowSystem
 	a.systemDark = watchSystemDark(a.ctx, a.setSystemDark)
+	a.systemReduce, a.systemMotionKnown = watchSystemMotion(a.ctx, a.setSystemReduce)
 	return a.reload()
 }
 

@@ -130,7 +130,7 @@ func (c *corner) walk(at time.Time) {
 		return
 	case c.egg >= 0:
 		c.egg, c.i = -1, pathIndex(c.trail[0])
-	case c.mode == cornerWork && c.i == len(spinnerPath)-1 && eggStarts(at):
+	case c.mode == cornerWork && c.i == len(spinnerPath)-1 && !ui.ReduceMotion && eggStarts(at):
 		c.egg = 0
 		c.push(eggSteps[0].head)
 		return
@@ -317,8 +317,13 @@ func (s *sidebar) cornerAt(gtx C, th *ui.Theme, sv *sessionView) (*corner, bool)
 		return nil, false
 	}
 	c := s.corners[sv.ID]
-	if c == nil {
-		c = newCorner(want, gtx.Now)
+	// Under reduced motion a status is shown as it is, not played into.
+	if c == nil || ui.ReduceMotion && c.mode != want {
+		at := gtx.Now
+		if ui.ReduceMotion && want == cornerDone {
+			at = at.Add(-cornerSettle)
+		}
+		c = newCorner(want, at)
 		s.corners[sv.ID] = c
 	}
 	c.advance(gtx.Now, want)

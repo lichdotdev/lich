@@ -216,11 +216,16 @@ func welcomeTitle(gtx C, th *ui.Theme) D {
 // welcomeLogo is the logo's flames at the frame of gtx.Now, centered in what
 // the column leaves it, at the largest whole pixel that fits.
 func welcomeLogo(gtx C, th *ui.Theme) D {
-	frame, next := grimoire.LogoFrame(gtx.Now)
-	if th.Still {
-		next = gtx.Now.Add(ui.StillFrame)
+	// Under reduced motion the flames hold their first frame.
+	frame := 0
+	if !ui.ReduceMotion {
+		var next time.Time
+		frame, next = grimoire.LogoFrame(gtx.Now)
+		if th.Still {
+			next = gtx.Now.Add(ui.StillFrame)
+		}
+		gtx.Execute(op.InvalidateCmd{At: next})
 	}
-	gtx.Execute(op.InvalidateCmd{At: next})
 	room := gtx.Constraints.Max
 	px := max(1, min(gtx.Dp(welcomeLogoPixel), room.Y/grimoire.LogoRows, room.X/grimoire.LogoCols))
 	size := image.Pt(grimoire.LogoCols*px, grimoire.LogoRows*px)

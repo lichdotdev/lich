@@ -241,7 +241,7 @@ func (s *toastStack) advance(now time.Time) time.Time {
 			e.removedAt = now
 		}
 		if e.removed() {
-			gone := e.removedAt.Add(toastUnmountDelay)
+			gone := e.removedAt.Add(MotionSpan(toastUnmountDelay))
 			if !now.Before(gone) {
 				continue
 			}

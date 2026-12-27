@@ -6,6 +6,20 @@ import (
 	"gioui.org/op"
 )
 
+// ReduceMotion makes every animation draw its final state in the frame it
+// changes (DESIGN.md, Reduced motion). One fact for the whole window, set by
+// the window each frame and read on the frame's goroutine only.
+var ReduceMotion bool
+
+// MotionSpan is how long an animation of d runs: none under ReduceMotion, so
+// whatever waits for its end happens at once.
+func MotionSpan(d time.Duration) time.Duration {
+	if ReduceMotion {
+		return 0
+	}
+	return d
+}
+
 // Timing functions by their CSS names.
 var (
 	easeOut = CubicBezier(0, 0, 0.2, 1) // Tailwind ease-out
@@ -46,8 +60,8 @@ type tween struct {
 // frame while it moves. The first call lands on target without moving: a
 // widget drawn for the first time is not a change.
 func (t *tween) at(gtx C, target float32, duration time.Duration, curve func(float32) float32) float32 {
-	if !t.seeded {
-		t.seeded, t.from, t.to = true, target, target
+	if !t.seeded || ReduceMotion {
+		t.seed(target)
 	}
 	if target != t.to {
 		t.from, t.to = t.value(gtx.Now), target

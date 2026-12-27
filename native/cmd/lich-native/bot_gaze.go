@@ -4,6 +4,8 @@ import (
 	"hash/fnv"
 	"math/rand/v2"
 	"time"
+
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // The variant rows a bot's row plays its eyes on (lookSheet.Variants).
@@ -76,7 +78,7 @@ func gazePose(s *lookSheet, g gaze, h lookHover, now time.Time) botPose {
 	}
 	elapsed := now.Sub(h.at)
 	if !h.on {
-		if elapsed < span(s, g.row, g.held+1) {
+		if elapsed < ui.MotionSpan(span(s, g.row, g.held+1)) {
 			return botPose{name: g.row, since: h.at}
 		}
 		return held
@@ -88,7 +90,7 @@ func gazePose(s *lookSheet, g gaze, h lookHover, now time.Time) botPose {
 	case settleWink:
 		in = botPose{name: poseWink, since: h.at}
 	}
-	if p, ok := s.pose(in.name); ok && elapsed < span(s, in.name, p.Frames-in.from) {
+	if p, ok := s.pose(in.name); ok && elapsed < ui.MotionSpan(span(s, in.name, p.Frames-in.from)) {
 		return in
 	}
 	return botPose{name: poseIdle, still: true}

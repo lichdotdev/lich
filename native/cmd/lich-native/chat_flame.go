@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"image/color"
+	"time"
 
 	"gioui.org/unit"
 
@@ -49,10 +50,14 @@ func chatFlameColor(th *ui.Theme, symbol byte) (color.NRGBA, bool) {
 
 // chatSpinner draws the sidebar's working snake, over the chat's surface,
 // at gtx.Now and asks for its next frame. Only a live turn draws it, so
-// nothing is asked for once the turn is over.
+// nothing is asked for once the turn is over. Under reduced motion it holds
+// one frame: the clock beside it says the turn runs.
 func chatSpinner(gtx C, th *ui.Theme) D {
-	a, next := spinnerAt(gtx.Now)
-	nextFrame(gtx, th, next.Sub(gtx.Now))
+	a, next := spinnerAt(time.Unix(0, 0))
+	if !ui.ReduceMotion {
+		a, next = spinnerAt(gtx.Now)
+		nextFrame(gtx, th, next.Sub(gtx.Now))
+	}
 	side := max(spriteCells, gtx.Dp(chatSpinnerSize))
 	drawCells(gtx, side, th.Surface, th.Primary, a)
 	return D{Size: image.Pt(side, side)}

@@ -199,7 +199,7 @@ func welcomeRow(gtx C, th *ui.Theme, g grimoire.Grid, labels layout.Widget) D {
 // welcomeFlame is the default's book at the flame's frame of now, asking for
 // the next; a shot holds the first frame.
 func welcomeFlame(gtx C, th *ui.Theme, id string, still bool) grimoire.Grid {
-	if still {
+	if still || ui.ReduceMotion {
 		return grimoire.Flame(id, 0)
 	}
 	tick, next := flameTick(gtx.Now)

@@ -216,7 +216,7 @@ func (n *browserNotes) setHover(el api.BrowserElement, now time.Time) {
 // hoverBox is where the outline of the element under the pointer stands at
 // now, on its glide from the element before.
 func (n *browserNotes) hoverBox(now time.Time) api.BrowserRect {
-	f := easeInOutQuad(progress(now.Sub(n.hoverAt), noteHoverGlide))
+	f := easeInOutQuad(progress(now.Sub(n.hoverAt), ui.MotionSpan(noteHoverGlide)))
 	at := func(from, to int) int { return from + int(math.Round(float64(f)*float64(to-from))) }
 	a, b := n.hoverFrom, n.hover.Box
 	return api.BrowserRect{X: at(a.X, b.X), Y: at(a.Y, b.Y), W: at(a.W, b.W), H: at(a.H, b.H)}
@@ -224,7 +224,7 @@ func (n *browserNotes) hoverBox(now time.Time) api.BrowserRect {
 
 // gliding is whether the outline is still on its way at now.
 func (n *browserNotes) gliding(now time.Time) bool {
-	return now.Before(n.hoverAt.Add(noteHoverGlide))
+	return now.Before(n.hoverAt.Add(ui.MotionSpan(noteHoverGlide)))
 }
 
 func easeInOutQuad(t float32) float32 {

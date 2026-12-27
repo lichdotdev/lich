@@ -238,6 +238,14 @@
       }
     }
   },
+  "reduceMotionSetting": {
+    "title": "동작 줄이기",
+    "searchWords": "동작 줄이기 애니메이션 접근성 움직임 전환 효과",
+    "system": "시스템",
+    "on": "켬",
+    "off": "끔",
+    "notReported": "시스템에서 이 설정을 알려주지 않아 애니메이션이 켜진 상태로 유지됩니다."
+  },
   "chatWidthSetting": {
     "title": "채팅 너비",
     "searchWords": "채팅 너비 넓게 좁게 전체 열 메시지 입력란",

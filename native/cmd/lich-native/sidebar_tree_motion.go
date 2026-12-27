@@ -187,6 +187,9 @@ func (m *treeMotion) update(now time.Time, live []sessionRow) bool {
 		}
 	}
 	m.prev, m.seen = live, true
+	if ui.ReduceMotion {
+		m.runs = nil
+	}
 	return len(m.runs) > 0
 }
 

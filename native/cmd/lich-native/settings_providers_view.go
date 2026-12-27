@@ -8,7 +8,6 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/op"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -63,8 +62,7 @@ func (s *settingsScreen) providerRow(gtx C, e settingEntry, values scopedValues)
 		s.refresh()
 	}
 	if s.lit == e.titleText() && gtx.Now.Before(s.litUntil) {
-		r.lit = min(1, float32(s.litUntil.Sub(gtx.Now))/float32(settingsLitFadingFor))
-		gtx.Execute(op.InvalidateCmd{})
+		r.lit = s.litShare(gtx)
 	}
 	return r
 }

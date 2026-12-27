@@ -448,7 +448,10 @@ func (s ToasterStyle) paint(gtx C, e *toastEntry) (f32.Affine2D, bool) {
 	v := &e.view
 	swipe, opacity := v.swipe, v.alpha
 	if v.swipedOut {
-		p := min(float32(gtx.Now.Sub(e.removedAt))/float32(toastSwipeOut), 1)
+		p := float32(1)
+		if elapsed := gtx.Now.Sub(e.removedAt); elapsed < MotionSpan(toastSwipeOut) {
+			p = float32(elapsed) / float32(toastSwipeOut)
+		}
 		eased := cssEaseOut(p)
 		extent := f32.Pt(float32(v.boxSize.X), float32(v.boxSize.Y))
 		swipe = v.outFrom.Add(f32.Pt(v.outDir.X*extent.X, v.outDir.Y*extent.Y).Mul(eased))

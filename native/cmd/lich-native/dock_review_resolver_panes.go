@@ -74,7 +74,11 @@ func (r *conflictResolver) panes(gtx C, th *ui.Theme, p *reviewPanel) D {
 			resolverPane(th, ours, i18n.T("git.resolve.thisCheckout"), true, r.accept(th, &r.all[0], ours, left),
 				func(gtx C) D { return r.side(gtx, well, r.ours, true, doc) }),
 			resolverPane(th, i18n.T("git.resolve.result"), "", false, takeChanges,
-				func(gtx C) D { dims, _ := r.result.Layout(gtx); return dims }),
+				func(gtx C) D {
+					r.result.ReduceMotion = ui.ReduceMotion
+					dims, _ := r.result.Layout(gtx)
+					return dims
+				}),
 			resolverPane(th, theirs, i18n.T("git.resolve.incoming"), true, r.accept(th, &r.all[1], theirs, left),
 				func(gtx C) D { return r.side(gtx, well, r.theirs, false, doc) }),
 			gutter(true), gutter(false))
@@ -120,6 +124,7 @@ func (r *conflictResolver) side(gtx C, th *ui.Theme, v *godemirror.View, ours bo
 		r.sideKey[ours] = key.String()
 		r.setSide(v, ours, r.sideDecorations(th, ours, doc), shown)
 	}
+	v.ReduceMotion = ui.ReduceMotion
 	dims, _ := v.Layout(gtx)
 	return dims
 }

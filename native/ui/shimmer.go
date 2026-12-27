@@ -28,8 +28,8 @@ const (
 // Shimmer sweeps a light band over the text from left to right, once every
 // ShimmerLap, for as long as it is drawn: a text that is alive. It asks for
 // the looping frame itself, so a caller draws it only while the thing it
-// names is alive.
-func (l LabelStyle) Shimmer() LabelStyle { l.shimmer = true; return l }
+// names is alive. Under ReduceMotion it is plain text.
+func (l LabelStyle) Shimmer() LabelStyle { l.shimmer = !ReduceMotion; return l }
 
 // shimmerAt is where the highlight's centre stands at now over a text width
 // wide, and how wide the band is: it enters from the left of the text, crosses

@@ -16,6 +16,8 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
+
+	"github.com/lichdotdev/lich/native/ui"
 )
 
 // A bot's look is a pixel-art character (api.Looks), one sprite sheet per
@@ -132,9 +134,9 @@ func poseOf(status string, age time.Duration, paused bool, idle time.Duration, i
 		// A pause lasts hours: its pose holds still rather than redraw the
 		// window all that time.
 		return botPose{name: posePaused, still: true}
-	case !quietAt.IsZero() && now.Sub(quietAt) < posePlay:
+	case !quietAt.IsZero() && now.Sub(quietAt) < ui.MotionSpan(posePlay):
 		return botPose{name: poseQuiet, since: quietAt}
-	case status == statusDone && idled && idle < posePlay:
+	case status == statusDone && idled && idle < ui.MotionSpan(posePlay):
 		return botPose{name: poseDone, since: now.Add(-idle)}
 	}
 	return botPose{name: poseIdle, still: true}
@@ -147,7 +149,7 @@ const posePlay = 2 * time.Second
 // pickedPose is rest, or the done hop from at while a pick made at at still
 // plays: a look answers the click that chose it.
 func pickedPose(at, now time.Time, rest botPose) botPose {
-	if !at.IsZero() && now.Sub(at) >= 0 && now.Sub(at) < posePlay {
+	if !at.IsZero() && now.Sub(at) >= 0 && now.Sub(at) < ui.MotionSpan(posePlay) {
 		return botPose{name: poseDone, since: at}
 	}
 	return rest
@@ -156,7 +158,7 @@ func pickedPose(at, now time.Time, rest botPose) botPose {
 // lookFrame is the frame of pose p at now, and when the next one is due; a
 // zero next is a frame held.
 func lookFrame(pose lookPose, p botPose, now time.Time) (frame int, next time.Time) {
-	if p.still || pose.Frames < 2 || pose.MS <= 0 {
+	if p.still || ui.ReduceMotion || pose.Frames < 2 || pose.MS <= 0 {
 		return p.from, time.Time{}
 	}
 	step := time.Duration(pose.MS) * time.Millisecond

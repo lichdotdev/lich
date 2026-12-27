@@ -545,6 +545,7 @@ func (f *fileEditor) well(gtx C, th *ui.Theme) (D, error) {
 			f.env.backdrop(gtx, size, ground)
 		}
 		var d D
+		f.ed.ReduceMotion = ui.ReduceMotion
 		if d, err = f.ed.Layout(gtx); err == nil {
 			paint.FillShape(gtx.Ops, th.On(ground).Over(th.Border), clip.Rect(gutterRule(f.ed.Geometry(), d.Size.Y)).Op())
 			f.paintVimCursor(gtx)

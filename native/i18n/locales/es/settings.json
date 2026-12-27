@@ -240,6 +240,14 @@
       }
     }
   },
+  "reduceMotionSetting": {
+    "title": "Reducir movimiento",
+    "searchWords": "reducir movimiento animaciones accesibilidad quieto transiciones efectos",
+    "system": "Sistema",
+    "on": "Sí",
+    "off": "No",
+    "notReported": "Tu sistema no informa esta preferencia, así que las animaciones siguen activadas."
+  },
   "chatWidthSetting": {
     "title": "Ancho del chat",
     "searchWords": "chat ancho estrecho completo columna mensajes cuadro de texto lectura",

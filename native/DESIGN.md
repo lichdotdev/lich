@@ -2375,7 +2375,8 @@ pointer again, every frame, and the cursor flickers with no click landing.
   and only then does the row carry a description, saying which variant is missing.
 - **Interface** then holds Zoom, the interface font and Chat width, a segmented control of Comfortable (the chat's
   960px column), Wide (1280px) and Full (the pane less its edges), which the chat's messages, its composer and
-  its start screen follow (`chatColumnWidth`).
+  its start screen follow (`chatColumnWidth`). Reduce motion is a segmented control of System, On and Off, System at
+  first; only on System, and only where the system does not report the setting, a line under it says so (see Motion).
 - **Version Control.** A tool is a row of 52 (`settings_vcs_setup.go`): its brand mark on a `Muted` square of 36px
   at `RadiusMD`, the name in semibold with its version in muted mono, and one detail line: who commits land as,
   or the account the CLI is signed in as, muted; what is left to set up (no account, no name or email) in
@@ -3137,6 +3138,21 @@ at once, whatever its row is still doing.
   that layout, as `actGit` does for Changes, whose stage comes before the balloon that opens it.
   A control that opens, closes or resizes something laid out elsewhere gets a `frameRig.click` test
   (`stale_*_test.go`), which fails on exactly this.
+
+### Reduced motion
+
+On when Settings › Interface says On, or says System and the system asks for less motion. Everything then draws its
+final state in the frame it changes:
+
+- Rows, folds, panels, menus, dialogs and toasts come and go at once: no slide, scale or fade. What follows the hand, a
+  dragged card or a scroll, still moves with it.
+- What only says "running" by moving stands still: a shimmering verb is plain text and the flame holds one frame. The
+  clock beside them keeps counting, so work still reads as going on. A spinner with no clock beside it keeps turning:
+  a status corner, a ring, an indeterminate download bar and the address's loading line.
+- What moves on its own stands still too: a skeleton's pulse, a dot's beat, a bot's pose, the backdrop's field, the
+  Welcome's flames and the agent cursor's glide.
+- Nothing waits for a motion that is not drawn: what an animation's end sets off happens at once.
+- A new animation says what it draws here before it ships.
 
 ## Fixed by decision: do not "fix" these
 

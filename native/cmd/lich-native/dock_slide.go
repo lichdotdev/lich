@@ -36,14 +36,14 @@ func (s *dockSlide) at(gtx C, open bool) float32 {
 	if open {
 		target = 1
 	}
-	t := float32(gtx.Now.Sub(s.start)) / float32(slideDuration)
-	if t >= 1 {
+	elapsed := gtx.Now.Sub(s.start)
+	if elapsed >= ui.MotionSpan(slideDuration) {
 		s.landed = s.shown != target
 		s.shown = target
 		return s.shown
 	}
 	s.landed = false
-	s.shown = s.from + (target-s.from)*slideCurve(max(t, 0))
+	s.shown = s.from + (target-s.from)*slideCurve(max(float32(elapsed)/float32(slideDuration), 0))
 	gtx.Execute(op.InvalidateCmd{})
 	return s.shown
 }

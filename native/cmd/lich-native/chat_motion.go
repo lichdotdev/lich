@@ -26,7 +26,7 @@ const (
 // frame until then.
 func chatPhase(gtx C, start time.Time, from, to time.Duration, curve func(float32) float32) float32 {
 	e := gtx.Now.Sub(start)
-	if e >= to {
+	if e >= ui.MotionSpan(to) {
 		return 1
 	}
 	gtx.Execute(op.InvalidateCmd{})

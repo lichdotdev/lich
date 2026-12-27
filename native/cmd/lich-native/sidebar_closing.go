@@ -88,6 +88,9 @@ func (c *closingCards) shown(live []sessionView, now time.Time) ([]sessionView, 
 	if next, changed := holdDeparted(c.held, c.previous, live); changed {
 		c.held, c.since = next, now
 	}
+	if ui.ReduceMotion {
+		c.held = nil
+	}
 	c.previous = live
 	closing := map[string]bool{}
 	var still []closingCard
@@ -194,6 +197,6 @@ func (p *blockPresence) move(now time.Time, live []blockView) {
 			p.moving[key] = blockMove{start: now, leaving: true, rows: len(blockRows(last, last.sessions))}
 		}
 	}
-	maps.DeleteFunc(p.moving, func(_ string, m blockMove) bool { return !now.Before(m.end()) })
+	maps.DeleteFunc(p.moving, func(_ string, m blockMove) bool { return ui.ReduceMotion || !now.Before(m.end()) })
 	p.live = still
 }
