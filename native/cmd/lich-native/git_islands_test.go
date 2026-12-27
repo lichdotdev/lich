@@ -7,6 +7,9 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -274,6 +277,30 @@ func TestOutOfRoomTheBranchIsCutBeforeThePush(t *testing.T) {
 		b := buttonOf(t, r, label)
 		if b.Max.X > r.size.X-int(ui.Space(2)) || b.Dx() < 60 {
 			t.Errorf("%q is cut: %v", label, b)
+		}
+	}
+}
+
+// A name the header can show at all stands whole wherever the diff has room
+// to spare for it, and the tabs still hold their place.
+func TestTheWayBackIsWholeWhereTheWindowHasRoomForIt(t *testing.T) {
+	const name = "Fix the flaky relay ticket"
+	r, _, in := islandsRig(t, islandsWide)
+	in.back = name
+	r.settle(t)
+	gtx := C{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(r.size)}
+	b := r.theme.Button(new(ui.Clickable), name)
+	b.Variant, b.Icon = ui.VariantSecondary, icGitBack
+	whole := naturalWidth(gtx, b.Layout)
+	tabs := r.glyph(t, i18n.T("git.commit.changes")).X
+	for _, tab := range []string{i18n.T("git.commit.changes"), "History"} {
+		r.clickLabel(t, tab)
+		r.settle(t)
+		if got := buttonOf(t, r, name).Dx(); got != whole {
+			t.Errorf("on %s the way back is %dpx, its whole name takes %d", tab, got, whole)
+		}
+		if got := r.glyph(t, i18n.T("git.commit.changes")).X; got != tabs {
+			t.Errorf("on %s the tabs moved to %d from %d", tab, got, tabs)
 		}
 	}
 }
