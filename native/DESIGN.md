@@ -501,6 +501,7 @@ the current tool reads as a button that can switch tools.
   the lifted fill, `RadiusSM`, 16 tall, no border. Inside a filled button it takes a wash of the button's ink,
   and on `VariantPrimary`, `VariantDefault` and `VariantSecondary` its letters are the button's text
   color, not faded; in a ghost button it is the standalone cap.
+- **Keyboard shortcuts** scrolls its lines with the bar in an 8 margin past the keys (`scrolled`), never on them.
 - **A dialog** (`th.Dialog`) is 448 or 576 wide (`DialogWidthMD`, `DialogWidthXL`), no width of its own, over the
   one scrim. Title `TextSM` semibold, description `TextXS` muted `Space(1)` under it, `Space(4)` before the body
   and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields
@@ -2267,7 +2268,8 @@ gives up the room. Extra usage is one more such line, with no share and its mone
 name is muted on the title's line, and Reset credits puts its value in the reset's column. A lock takes the reset's
 place in `Destructive`, a pace that empties the
 window first in `ToneWait`. The resets are one line, "Resets" then,
-from the bars' column, the grants joined by " · " (`resetsLine`).
+from the bars' column, the grants joined by " · " (`resetsLine`). Every line is 24; one that wraps grows
+downwards, its first line on the others' step.
 The account is on the profile's row, never repeated under the bars.
 
 In a project's scope, Profile has no list of profiles to log in from: when the profile its new sessions are born
@@ -2387,6 +2389,8 @@ listing is found by the search, and the listed ones come newest first.
   button of a detail's head take `VariantDefault`. Removing what the catalog took down stays `Destructive`.
 - **A narrow page** stands 16 from its island's left edge and 8 from the right, where the scrollbar takes its width
   off the page, having no margin to hold it.
+- **A heading's action** (Check for updates) is a ghost whose words end on the cards' edge, its hover fill past it;
+  a card's state in a button's place ("In use") ends on the buttons' edge.
 - **Search** is a field on `Raised()` with what narrows or adds after it: the All, Dark and Light group on
   Themes, and Install from… (a `DropdownPanel`). Under `marketNarrow` they wrap below the field.
 - **States.** Skeleton rows, their cover and lines pulsing in `ListBone`, while the catalog is read; a failed read says so with Try again and leaves
@@ -2581,7 +2585,8 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
   look (`botFaceSize`) in place of the ring, children or not. A session under a bot stands under its name: its
   mark (`underBotMark`, 14) starts where the name does, 52 from the row's edge, and its own name 22 after
   (`underBotInset`, `underBotGap`); one it opened goes `sessionTreeIndent` further. A browser or an editor row
-  there keeps to its own session's name. Nothing folds in the Bots list, or in a layout's sidebar: a bot's
+  there keeps to its own session's name; the bot's own stands its glyph in the mark's column, so its name is in the
+  sessions' names' (`childMark`). Nothing folds in the Bots list, or in a layout's sidebar: a bot's
   sessions and the ones those opened are always shown, a fold stored for one is not read, and neither the face nor
   a mark turns into a chevron, a click on it being the row's. The bots it opened are not its descendants: Close
   child sessions, a folder's count (`sessionView.treeMother`), the chat's group of sessions it opened and the layout's delegates
@@ -2630,7 +2635,8 @@ the row: its actions are its menu; a click shows it. The list scrolls.
 
 The service's head stands on the island: the name, the dot (beating while it runs) and the state's words over
 the command in mono, one line, cut at the end and whole in its tooltip. The buttons at the right are never cut:
-the state's words are left out first, then the command and the name are cut. Running: the address it printed,
+the state's words are left out first; where the name still does not fit, the address keeps its icon alone, 28
+square, the address its tooltip; then the command and the name are cut. Running: the address it printed,
 raised (secondary) with `external-link`, which opens the browser, then Edit, Restart and Stop, ghost, Stop's
 tooltip saying Ctrl+C. Down or failed: Edit and Start, Start raised. Stopping: Edit and Force stop in red ghost.
 
