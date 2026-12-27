@@ -124,7 +124,7 @@ func tooltipDrawn(t *testing.T, m *model, id string) (*frameRig, *int) {
 
 func TestAFinishedTurnShowsWhatItSaidForEveryProvider(t *testing.T) {
 	const said = "## Done\n\nThe **docs** open on `hover`."
-	const plain = "Done The docs open on hover."
+	const plain = "The docs open on hover."
 	for _, kind := range bellKinds {
 		t.Run(kind, func(t *testing.T) {
 			// Cursor CLI has no conversation lich reads: the backend says nothing.
@@ -183,7 +183,7 @@ func TestALongAnswerTakesTwoLinesAtMost(t *testing.T) {
 	for name, said := range map[string]string{
 		"prose":     strings.Repeat("many words here ", 200),
 		"long word": strings.Repeat("x", 900),
-		"table":     "| file | what |\n|---|---|\n| " + strings.Repeat("y", 200) + " | changed |",
+		"report":    "## Report\n\n| file | what |\n|---|---|\n| a | changed |\n\n" + strings.Repeat("y", 200),
 		"code":      "```go\n" + strings.Repeat("func a() {}\n", 40) + "```",
 		"link":      "[" + strings.Repeat("a link ", 40) + "](https://example.com/" + strings.Repeat("p", 300) + ")",
 	} {
