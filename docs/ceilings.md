@@ -681,8 +681,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   (the session's display first), `osascript` or PowerShell. A tool still up after 3s is taken to be holding the
   clipboard, so one that fails later than that says nothing. A picture that is not a PNG is copied as one, a GIF as
   its first frame. Linux only is tested; the macOS and Windows commands are compiled and never run.
-- **The picture screen reads a whole file for 100%, up to 40 megapixels** (`picture_load.go`): cut into 2048 px
-  textures, about 200 MB of GPU memory at that bound, held until the screen moves on.
+- **The picture screen reads a whole file past what its preview holds, up to 40 megapixels** (`picture_load.go`):
+  cut into 2048 px textures, about 200 MB of GPU memory at that bound, held until the screen moves on. Past the
+  bound, and while the file is being read, the 2048 px preview is stretched.
+- **A settled picture under 100% is read again for each drawn size** (`picture_sharp.go`): a resize or a zoom
+  that stops somewhere new decodes the file and reduces it, about 70 ms for 1440x900 and 200 ms for 3440x1440
+  (measured on the author's machine), and a server's file is downloaded again. One reduction is held, 64 MB at
+  most; a drawn size over that is left to the GPU, which softens it.
+- **A touchpad pinch does not zoom a picture** (`native/cmd/lich-native/picture_zoom.go`): the Gio fork has no
+  pinch event, so the wheel with Ctrl (Command on macOS) and the keys are the ways. Read in the fork's source,
+  not measured on a touchpad: on Linux it takes neither Wayland's `zwp_pointer_gestures` nor X11's XI 2.4
+  gestures; on macOS it has no `magnifyWithEvent:`; on Windows a precision touchpad's pinch is a wheel flagged
+  `MK_CONTROL` with no key down, and the fork reads Ctrl from the keyboard, so there a pinch scrolls the picture.
 - **The cards' pictures hold 64 MB together, and one let go is read again when it comes back**
   (`native/cmd/lich-native/picture_held.go`): a card keeps a picture at the size it is drawn, half a MB for a
   screenshot at 1x, and the picture screen reads its own copy at 2048 px while it is up. Past the bound the one longest
