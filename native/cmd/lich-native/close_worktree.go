@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gioui.org/layout"
@@ -64,9 +65,14 @@ type closeWorktreeConfirm struct {
 	// picked are the worktrees of Settings' list the question is about, nil
 	// for the closed toast's one.
 	picked []worktreeRemoval
+	// merged is the question about a session whose pull request merged, nil
+	// for the others.
+	merged *mergedClose
 	// waiting puts up, in order, the questions asked while another was on
 	// screen.
 	waiting []func()
+	// reading is a read running for the question about a merged session.
+	reading atomic.Bool
 	// cancel and confirm are this question's alone, so a press begun on the one
 	// before it answers nothing here; shown is when it was first drawn.
 	cancel, confirm *ui.Clickable
@@ -81,6 +87,7 @@ func (c *closeWorktreeConfirm) ask(project backend.Project, path string, adopted
 	c.mu.Lock()
 	c.waiting = append(c.waiting, func() {
 		c.project, c.path, c.adopted, c.dirty, c.picked = project, path, adopted, dirty, nil
+		c.merged = nil
 	})
 	c.mu.Unlock()
 }
@@ -88,7 +95,7 @@ func (c *closeWorktreeConfirm) ask(project backend.Project, path string, adopted
 // askPicked is the question about the worktrees picked in Settings.
 func (c *closeWorktreeConfirm) askPicked(picked []worktreeRemoval) {
 	c.mu.Lock()
-	c.waiting = append(c.waiting, func() { c.picked = picked })
+	c.waiting = append(c.waiting, func() { c.picked, c.merged = picked, nil })
 	c.mu.Unlock()
 }
 
@@ -124,6 +131,9 @@ func (c *closeWorktreeConfirm) clicked(gtx C, b *ui.Clickable) bool {
 // holds. A dirty one is removed with force, and the adopted sentence leads
 // when both apply, so the directory is named as the user's before it goes.
 func (c *closeWorktreeConfirm) copy() (title, desc, action string) {
+	if c.merged != nil {
+		return c.merged.copy()
+	}
 	if len(c.picked) > 0 {
 		return pickedCopy(c.picked)
 	}
@@ -149,9 +159,12 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	}
 	if c.clicked(gtx, c.confirm) {
 		c.open = false
-		if project, path, force := c.project, c.path, c.dirty; len(c.picked) == 0 {
-			go u.removeCheckout(project, path, force, true)
-		} else {
+		switch {
+		case c.merged != nil:
+			go u.closeMerged(*c.merged)
+		case len(c.picked) == 0:
+			go u.removeCheckout(c.project, c.path, c.dirty, true)
+		default:
 			go u.takeWorktrees(c.picked)
 		}
 	}
@@ -166,6 +179,9 @@ func (u *window) layoutCloseWorktreeConfirm(gtx C, th *ui.Theme) {
 	remove.Variant = ui.VariantDestructive
 	d := th.Dialog(&c.dialog, c.open, title, desc)
 	d.Actions = []layout.Widget{cancel.Layout, remove.Layout}
+	if c.merged != nil {
+		d.Body = c.merged.body(on)
+	}
 	if d.Layout(gtx) && gtx.Now.Sub(c.shown) >= unreadAnswer {
 		c.open = false
 	}

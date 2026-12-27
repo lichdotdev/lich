@@ -1584,6 +1584,9 @@ func (u *window) apply(act sidebarAction) {
 	if act.close != "" {
 		u.closeSession(act.close)
 	}
+	if act.closeMerged != "" {
+		u.askCloseMerged(act.closeMerged)
+	}
 	if len(act.closeAll) > 0 {
 		u.closeAll(act.closeAll)
 	}
