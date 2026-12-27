@@ -13,7 +13,10 @@ Give it a role from the card's menu, or let the agent do it: the `set_bot_role` 
 in a bot. lich gives it a home of its own, `<data dir>/lich/bots/<project id>/<name>/`, where `<data dir>` is
 `$XDG_DATA_HOME` or else `~/.local/share` on every system, the base `worktrees/` sits on, and `<name>` is the card's
 label when it became a bot, in lowercase letters, digits and dashes, with `-2`, `-3`… for a second bot of the same
-name in the project. Renaming the card never moves it. lich writes two files there the first time:
+name in the project. A bot made by New › Bot, a Marketplace template or `create_bot` is a new one: it also skips a
+folder already on disk under that name, in any case, such as one a removed role left behind, even on the session that
+had it. Giving a session its role back from the card's menu or with `set_bot_role` finds the folder by name instead.
+Renaming the card never moves it. lich writes two files there the first time, and overwrites neither:
 
 - `INSTRUCTIONS.md`: who the bot is. It starts as a heading with the role; the bot or you fill it.
 - `MEMORY.md`: the facts it keeps, as short lines, not a work log.

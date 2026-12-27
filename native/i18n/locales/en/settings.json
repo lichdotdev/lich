@@ -995,6 +995,31 @@
   "serversSettings": {
     "searchWords": "servers remote ssh host machine connect disconnect stop"
   },
+  "botsPage": {
+    "title": "Bots",
+    "search": "Search bots",
+    "use": "Use",
+    "catalogRow": "Bot catalog",
+    "catalogSearchWords": "browse template ready agent routine",
+    "readFailed": "Couldn't read the bot catalog.",
+    "noMatch": "No bot matches.",
+    "instructions": "Instructions",
+    "routines": "Routines",
+    "whenAsked": "When you ask",
+    "onPullRequest": "On a pull request",
+    "onIssue": "On a new issue",
+    "onFailedRun": "On a failed run",
+    "everyDay": "Every day",
+    "everyWeekday": "Every weekday",
+    "everyOn": "Every Sunday,Every Monday,Every Tuesday,Every Wednesday,Every Thursday,Every Friday,Every Saturday",
+    "atTime": "{when}, {time}",
+    "label": "label {label}",
+    "defaultBranch": "default branch",
+    "writers": "people with write access only",
+    "drafts": "drafts too",
+    "cannotRun": "Event routines can't run here: {reason}",
+    "routineFailed": "The routine “{routine}” was not saved on {bot}"
+  },
   "market": {
     "title": "Marketplace",
     "installed": "Installed",

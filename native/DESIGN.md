@@ -2450,10 +2450,11 @@ skeleton that only looks close: compare it with a shot of the loaded screen at t
 ### The Marketplace
 
 The rail's store button opens the Marketplace (`market.go`): a menu of its own, as wide as Settings' nav, with
-Extensions and Themes, a red 6px dot (`MarkDot`) on the page with an update or something broken, then the page, each
-its own island as Settings' two are. No × closes it.
+Extensions, Themes and Bots, a red 6px dot (`MarkDot`) on the page with an update or something broken, then the page,
+each its own island as Settings' two are. No × closes it.
 One page a kind: the title, the search, Installed, then Available. No tabs, categories, sorting or stars; a
-listing is found by the search, and the listed ones come newest first.
+listing is found by the search, and the listed ones come newest first. Bots is the exception: a template is never
+installed, so the page is the catalog's own headings in its order, and no dot.
 
 - **A row, not a card.** 78px on `ListFill` at `RadiusMenu`: an 88×54 cover, the name in medium with the check
   for an official one, up to two lines of description and a line of facts, then its buttons. Two to a line from
@@ -2488,6 +2489,17 @@ listing is found by the search, and the listed ones come newest first.
   updates an extension without it.
 - **An extension's cover** is the publisher's picture, else its icon in the same space; one that fails to load
   falls back to the icon.
+
+#### Bots
+
+- **A row is a template**: its look at New bot's `lookLarge` standing on the row with no well (the frame's clear margin hangs past the
+  cover, so the row keeps its height), its name, what it does, then "role · what
+  wakes its first routine", and Use.
+- **Its page** is the head, then the whole instructions in a `Background` box, one paragraph a line, with the
+  routines in a `Space(86)` column beside it (under it below 880px). A routine says its schedule or everything that
+  narrows its event; a click unfolds its prompt. None says "When you ask".
+- **Use** is New bot filled in, with one row and switch a routine under Look. Why an event routine cannot run here
+  stands under them in `Destructive` while one is on. With no project open there is no Use.
 
 #### Themes
 

@@ -158,7 +158,10 @@ func (s *settingsScreen) coverWithMarket(section string) {
 		s.behindSection, s.behindPage = s.section, s.page
 	}
 	s.section, s.page = section, ""
-	s.extensions.page.detail = ""
+	s.extensions.page.detail, s.bots.detail = "", ""
+	if section == sectionBots && s.bots.catalog != nil {
+		s.bots.catalog.refresh()
+	}
 	if s.theme != nil {
 		s.theme.page.detail = ""
 	}

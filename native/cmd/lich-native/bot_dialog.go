@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"image"
+	"slices"
 	"strings"
 	"sync"
 
@@ -36,6 +37,10 @@ type botDialog struct {
 	// last clicked.
 	opened, picked time.Time
 	cancel, save   ui.Clickable
+	// template is the catalog's bot New bot was filled from, nil for an empty
+	// one, and switches its routines, those left on saved with the bot.
+	template *api.BotTemplate
+	switches []ui.SwitchState
 
 	// Fields under mu are written by the creation it starts: busy while it
 	// runs, created the session it opened (a retry after a failed role does
@@ -44,6 +49,10 @@ type botDialog struct {
 	busy    bool
 	created string
 	done    string
+	// cannotRun is why the event routines of checking, the template shown,
+	// would fail, "" when they would not.
+	checking  *api.BotTemplate
+	cannotRun string
 }
 
 func (d *botDialog) show(projectID string, kinds []launchProvider, look string) {
@@ -53,6 +62,7 @@ func (d *botDialog) show(projectID string, kinds []launchProvider, look string) 
 		d.tiles = map[string]*ui.Clickable{}
 	}
 	d.name.SingleLine, d.role.SingleLine = true, true
+	d.template, d.switches = nil, nil
 	d.name.SetText("")
 	d.role.SetText("")
 	d.kind = ""
@@ -60,7 +70,7 @@ func (d *botDialog) show(projectID string, kinds []launchProvider, look string) 
 		d.kind = kinds[0].id
 	}
 	d.mu.Lock()
-	d.busy, d.created, d.done = false, "", ""
+	d.busy, d.created, d.done, d.checking, d.cannotRun = false, "", "", nil, ""
 	d.mu.Unlock()
 }
 
@@ -124,6 +134,52 @@ func (u *window) nextLook() string {
 	return defaultLook(taken)
 }
 
+// newBotFrom opens New bot filled from a catalog template, on the person's
+// default agent.
+func (u *window) newBotFrom(t api.BotTemplate) {
+	p, ok := u.model.project()
+	if !ok {
+		return
+	}
+	kinds := u.model.launchProviders()
+	d := &u.newBot
+	d.show(p.ID, kinds, t.Look)
+	if kind := u.model.newSessionKind(); slices.ContainsFunc(kinds, func(k launchProvider) bool { return k.id == kind }) {
+		d.kind = kind
+	}
+	d.name.SetText(t.Name)
+	d.role.SetText(t.Role)
+	d.template, d.switches = &t, make([]ui.SwitchState, len(t.Routines))
+	d.mu.Lock()
+	d.checking = &t
+	d.mu.Unlock()
+	var events []string
+	for i, r := range t.Routines {
+		d.switches[i].Value = true
+		if r.Event != "" {
+			events = append(events, r.Event)
+		}
+	}
+	if len(events) > 0 {
+		go u.checkBotEvents(d, &t, p, events)
+	}
+}
+
+// checkBotEvents tells the open dialog why its event routines would fail.
+func (u *window) checkBotEvents(d *botDialog, t *api.BotTemplate, p backend.Project, events []string) {
+	err := u.client.For(p.ID).CheckBotEvents(u.ctx, p.Path, events)
+	if err == nil {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	// The dialog may have been opened on another template since.
+	if d.checking == t {
+		d.cannotRun = backend.ErrorText(err)
+	}
+	u.model.invalidate()
+}
+
 // layoutBotDialog draws New bot over everything.
 func (u *window) layoutBotDialog(gtx C, th *ui.Theme) {
 	d := &u.newBot
@@ -172,6 +228,7 @@ func (u *window) createBot(name, role, kind, look string) {
 	d.busy = true
 	id := d.created
 	d.mu.Unlock()
+	instructions, routines := d.chosen()
 	go func() {
 		defer func() {
 			d.mu.Lock()
@@ -184,10 +241,11 @@ func (u *window) createBot(name, role, kind, look string) {
 			d.mu.Lock()
 			d.created = id
 			d.mu.Unlock()
-			if err := c.SetBotRole(u.ctx, id, role); err != nil {
+			if err := c.SetUpBot(u.ctx, api.SetUpBotOptions{SessionID: id, Role: role, Look: look, Instructions: instructions}); err != nil {
 				return err
 			}
-			return c.SetBotLook(u.ctx, id, look)
+			u.saveTemplateRoutines(c, name, id, routines)
+			return nil
 		}
 		if id == "" {
 			var ok bool
@@ -206,6 +264,31 @@ func (u *window) createBot(name, role, kind, look string) {
 		d.done = id
 		d.mu.Unlock()
 	}()
+}
+
+// chosen is the template's instructions and the routines left on, nothing for
+// an empty New bot.
+func (d *botDialog) chosen() (instructions string, routines []api.TemplateRoutine) {
+	if d.template == nil {
+		return "", nil
+	}
+	for i, r := range d.template.Routines {
+		if d.switches[i].Value {
+			routines = append(routines, r)
+		}
+	}
+	return d.template.Instructions, routines
+}
+
+// saveTemplateRoutines saves each routine on the bot; one the backend refuses
+// is named, and the rest and the bot stay.
+func (u *window) saveTemplateRoutines(c *backend.Client, bot, id string, routines []api.TemplateRoutine) {
+	for _, r := range routines {
+		if _, err := c.SaveRoutine(u.ctx, r.Routine(id)); err != nil {
+			title := i18n.T("settings.botsPage.routineFailed", i18n.Args{"routine": r.Name, "bot": bot})
+			u.showToast(ui.Toast{ID: "bots.routine:" + id + r.Name, Variant: ui.ToastError, Title: title, Description: backend.ErrorText(err)})
+		}
+	}
 }
 
 func (u *window) botDialogBody(gtx C, th *ui.Theme) D {
@@ -234,6 +317,45 @@ func (u *window) botDialogBody(gtx C, th *ui.Theme) D {
 		layout.Rigid(func(gtx C) D { return u.botKindSelect(gtx, th) }), ui.VGap(3),
 		layout.Rigid(th.Label(i18n.T("bots.tab.look")).Layout), ui.VGap(1.5),
 		layout.Rigid(func(gtx C) D { return d.lookRow(gtx, th) }),
+		layout.Rigid(func(gtx C) D { return d.routineRows(gtx, th) }),
+	)
+}
+
+// routineRows is a template's routines, each with its switch, and why the
+// event ones cannot run here; nothing without any.
+func (d *botDialog) routineRows(gtx C, th *ui.Theme) D {
+	if d.template == nil || len(d.template.Routines) == 0 {
+		return D{}
+	}
+	d.mu.Lock()
+	cannotRun := d.cannotRun
+	d.mu.Unlock()
+	rows := []layout.Widget{th.Label(i18n.T("settings.botsPage.routines")).Layout}
+	eventOn := false
+	for i, r := range d.template.Routines {
+		eventOn = eventOn || r.Event != "" && d.switches[i].Value
+		rows = append(rows, func(gtx C) D { return d.routineRow(gtx, th, i, r) })
+	}
+	if eventOn && cannotRun != "" {
+		why := i18n.T("settings.botsPage.cannotRun", i18n.Args{"reason": cannotRun})
+		rows = append(rows, th.Text(ui.TextXS, why).In(th.Destructive).Wrapped().Layout)
+	}
+	return layout.Inset{Top: ui.Space(3)}.Layout(gtx, ui.Stack(2, rows...))
+}
+
+func (d *botDialog) routineRow(gtx C, th *ui.Theme, i int, r api.TemplateRoutine) D {
+	sw := th.Switch(&d.switches[i])
+	sw.Size = ui.SwitchSizeSM
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(iconGlyph(routineGlyph(r.Routine("")), th.MutedForeground)), ui.Gap(2),
+		layout.Flexed(1, th.Text(ui.TextSM, r.Name).Wrapped().Layout), ui.Gap(2),
+		layout.Rigid(func(gtx C) D {
+			// Half the row at most, so a long schedule wraps beside the name.
+			gtx.Constraints.Min.X = 0
+			gtx.Constraints.Max.X /= 2
+			return th.Text(ui.TextXS, templateWhenFull(r)).Muted().Wrapped().Layout(gtx)
+		}),
+		ui.Gap(2), layout.Rigid(sw.Layout),
 	)
 }
 

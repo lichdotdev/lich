@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Get a ready-made bot from the Marketplace.** Marketplace › Bots lists bots with their instructions and routines; read them, press Use, change what you like and Create.
 - **Choose whose activity wakes a bot, and wake it only on failed runs.** A routine on an event has Only from people with write access, on in a new one unless it waits for a pull request or an issue to open, and Only failed runs for workflow runs. Routines you already have stay as they are; GitLab pipelines have only the second.
 - **Turn animations off with Reduce motion.** It is in Settings › Appearance › Interface as System, On or Off; System follows your computer's accessibility setting.
 - **Start a session by writing its first message.** A project with no session shows the message box, with the agent to pick and your recent conversations; Send opens the session. Where new sessions open in the terminal, a New session button stands there instead.
@@ -177,6 +178,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A new bot no longer takes over a removed bot's folder.** It starts with its own instructions and memory, in a folder with a number after the name; the old one stays on disk as you left it.
 - **Short of room, lich keeps the words that matter and everything stays in line.** A header button that does not fit shows its icon and a cut title shows whole where there is room or on hover. Changes, a channel, Services, Settings, the Marketplace and the sidebar lose their small jumps and misalignments.
 - **A provider installed on a server no longer goes back to looking missing.** A slower, older read of that server's providers could replace the newer one after the install. It happened when Settings was opened on the server shortly before.
 - **Settings saves a change where you asked for it, even if you move on before it finishes.** A binary picked, a Move in all or a confirmation left open while you switch project or server no longer lands on the one you switched to, and loosening one project's sandbox can no longer loosen every project's. If the project was closed or the server left, nothing is saved and a notice says so.

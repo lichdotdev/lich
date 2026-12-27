@@ -12,6 +12,8 @@ artifact.Attach(AttachArtifactOptions) DropAttachment
 artifact.Folder(SessionIDOptions) ArtifactDir
 artifact.List(None) []SessionArtifacts
 artifact.Open(AttachArtifactOptions) None
+bots.Catalog(None) BotCatalog
+bots.CheckEvents(CheckBotEventsOptions) None
 bots.CreateOwn(CreateBotOptions) CreatedBot
 bots.DeleteEnv(BotEnvNameOptions) None
 bots.DeleteOwnRoutine(OwnRoutineIDOptions) None
@@ -38,6 +40,7 @@ bots.SetOwnRole(SetOwnRoleOptions) None
 bots.SetRole(SetBotRoleOptions) None
 bots.SetRuntime(SetBotRuntimeOptions) None
 bots.SetSpendLimit(SetBotSpendLimitOptions) None
+bots.SetUp(SetUpBotOptions) None
 bots.SwitchRoutine(SwitchRoutineOptions) None
 browser.Answer(BrowserDialogOptions) None
 browser.AnswerDialog(BrowserDialogOptions) BrowserPageInfo
@@ -638,6 +641,16 @@ SessionArtifacts {
 	files []Artifact
 }
 
+BotCatalog {
+	formatVersion int
+	bots []BotTemplate
+}
+
+CheckBotEventsOptions {
+	path string
+	events []string
+}
+
 CreateBotOptions {
 	from string
 	name string
@@ -818,6 +831,13 @@ SetBotSpendLimitOptions {
 	sessionId string
 	limit float64
 	unit string
+}
+
+SetUpBotOptions {
+	sessionId string
+	role string
+	look string
+	instructions string
 }
 
 SwitchRoutineOptions {
@@ -3534,6 +3554,17 @@ Artifact {
 	modified int64
 }
 
+BotTemplate {
+	id string
+	name string
+	role string
+	category string
+	line string
+	look string
+	instructions string
+	routines,omitempty []TemplateRoutine
+}
+
 BotEnvVar {
 	name string
 	description string
@@ -4233,6 +4264,16 @@ SessionCache {
 	read int
 	write int
 	uncached int
+}
+
+TemplateRoutine {
+	name string
+	prompt string
+	event,omitempty string
+	filter RoutineFilter
+	every,omitempty int
+	clock,omitempty string
+	days,omitempty []int
 }
 
 ChatFileChange {

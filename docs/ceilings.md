@@ -3474,6 +3474,18 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Window, sidebar and settings
 
+- **A role given back finds its home by name, not by who had it** (`internal/bots/home.go`, `pickHome`). Removing a
+  role forgets which folder was the session's, so the role given back takes the first name no bot holds: with two
+  removed bots of one name (`merlin`, `merlin-2`), either session gets `merlin`. A bot being born (`bots.SetUp`,
+  `create_bot`) takes no folder that is on disk, so their left-over folders pile up until you delete them.
+
+- **A bot template is text from the network that becomes a bot's instructions** (`internal/bots/catalog.go`).
+  lich checks its shape and sizes and refuses characters the screen would not show; it cannot check what the words
+  ask for. What guards that is the review of `lichdotdev/bots` and the person reading the instructions and each
+  prompt before Create. The last good copy is held in memory only, so a lich started offline has no catalog. Making
+  the bot is several calls (the session, `bots.SetUp`, one `bots.SaveRoutine` each): a refused routine is named in
+  a toast and left out. The check before Create (`bots.CheckEvents`) is one look at the forge and holds no Create.
+
 - **The Code tab's Text list is a read of one moment** (`native/cmd/lich-native/dock_search_pages.go`,
   `internal/project/search.go`). It is read again on a change of the tree only while nobody has scrolled it, and
   its pages are asked for by place, so a file written meanwhile can leave the count a few lines off the list until

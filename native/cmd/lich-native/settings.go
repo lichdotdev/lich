@@ -126,6 +126,7 @@ type settingsScreen struct {
 	subagents   subagentSettings
 	extensions  extensionsSettings
 	market      marketState
+	bots        botsMarket
 	browser     browserSettings
 }
 

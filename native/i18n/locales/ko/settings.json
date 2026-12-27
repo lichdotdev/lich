@@ -988,6 +988,31 @@
   "serversSettings": {
     "searchWords": "서버 원격 ssh 호스트 머신 연결 끊기 중지"
   },
+  "botsPage": {
+    "title": "봇",
+    "search": "봇 검색",
+    "use": "사용",
+    "catalogRow": "봇 카탈로그",
+    "catalogSearchWords": "둘러보기 템플릿 바로 쓰는 에이전트 루틴",
+    "readFailed": "봇 카탈로그를 읽지 못했습니다.",
+    "noMatch": "일치하는 봇이 없습니다.",
+    "instructions": "지침",
+    "routines": "루틴",
+    "whenAsked": "요청할 때",
+    "onPullRequest": "풀 리퀘스트가 열리면",
+    "onIssue": "새 이슈가 열리면",
+    "onFailedRun": "실행이 실패하면",
+    "everyDay": "매일",
+    "everyWeekday": "평일",
+    "everyOn": "매주 일요일,매주 월요일,매주 화요일,매주 수요일,매주 목요일,매주 금요일,매주 토요일",
+    "atTime": "{when} {time}",
+    "label": "레이블 {label}",
+    "defaultBranch": "기본 브랜치",
+    "writers": "쓰기 권한이 있는 사람만",
+    "drafts": "초안 포함",
+    "cannotRun": "여기서는 이벤트 루틴을 실행할 수 없습니다: {reason}",
+    "routineFailed": "{bot}에 루틴 “{routine}”을(를) 저장하지 못했습니다"
+  },
   "market": {
     "title": "마켓플레이스",
     "installed": "설치됨",
