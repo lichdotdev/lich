@@ -23,6 +23,8 @@ type notification struct {
 	// ask is what waits, "" when nobody said; look is the bot's face, "" for
 	// a session that is no bot.
 	ask, look string
+	// line is a post's first line as it reads, for the row's second line.
+	line string
 	// channelID is the channel a click opens, at message post or with seat's
 	// request over the composer; "" opens the session.
 	channelID, seat string
@@ -32,7 +34,10 @@ type notification struct {
 // under is the row's second line: the project, then the first line of what it
 // asks, which the tooltip has whole.
 func (n notification) under() string {
-	line, _, _ := strings.Cut(n.ask, "\n")
+	line := n.line
+	if line == "" {
+		line, _, _ = strings.Cut(n.ask, "\n")
+	}
 	if line == "" {
 		return n.projectName
 	}
@@ -116,6 +121,7 @@ func (m *model) notifications() []notification {
 			n := m.bellRow(m.projects[i], pendingStatus{ID: id, Status: statusWaiting})
 			n.sessionLabel = i18n.T("tabs.notificationsButton.inChannel", i18n.Args{"name": member.Label, "channel": c.Name})
 			n.ask, n.look = markdownMarks.Replace(member.WaitText), m.lookOf(member.SessionID)
+			n.line = m.channels.askedLine(member.WaitText)
 			n.channelID, n.post = c.ID, member.WaitPost
 			place(n, member.Seat)
 		}

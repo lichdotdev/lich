@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/ui/markdown"
 )
 
 // botsStore is every bot as the backend last announced them (api.BotsEvent),
@@ -309,6 +311,9 @@ type channelsStore struct {
 	threads map[string][]api.ChannelMessage
 	// lost are the quoted messages no page of their thread holds any more.
 	lost map[int64]bool
+	// quoted and asked are what the quotes and the waiting posts read as, by
+	// their markdown: screens ask while drawing.
+	quoted, asked map[string]string
 	// heard is what arrived in a thread while its first read ran, failed the
 	// threads whose first read failed, true once asked again, and paging each
 	// thread's reading back.
@@ -317,10 +322,52 @@ type channelsStore struct {
 	paging map[string]*channelPaging
 }
 
+// set keeps list with each last message as its row reads it.
 func (s *channelsStore) set(server string, list []api.Channel) {
+	for i := range list {
+		list[i].LastText = plainPreview(list[i].LastText)
+	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.list = fromServer(s.list, server, list, func(c api.Channel) string { return c.ID })
-	s.mu.Unlock()
+	asked := map[string]string{}
+	for _, c := range s.list {
+		for _, m := range c.Members {
+			if m.WaitingOnPerson {
+				asked[m.WaitText] = cmp.Or(s.asked[m.WaitText], markdown.FirstLine(m.WaitText))
+			}
+		}
+	}
+	s.asked = asked
+}
+
+// askedLine is the first line of a waiting post's text as it reads.
+func (s *channelsStore) askedLine(text string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.asked[text]
+}
+
+// quoteText is a quote's markdown as it reads, parsed once.
+func (s *channelsStore) quoteText(src string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	line, ok := s.quoted[src]
+	if !ok {
+		if s.quoted == nil {
+			s.quoted = map[string]string{}
+		}
+		line = plainPreview(src)
+		s.quoted[src] = line
+	}
+	return line
+}
+
+// plainPreview is a message's markdown on one line without its marks. One with
+// nothing to read, as a rule or bare HTML, stays as written: empty, its channel
+// would read as having no message.
+func plainPreview(src string) string {
+	return cmp.Or(markdown.PlainLine(src), markdown.FirstLine(src), src)
 }
 
 func (s *channelsStore) load(ctx context.Context, client *backend.Client) error {
