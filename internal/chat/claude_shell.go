@@ -103,7 +103,7 @@ func (d *claudeDriver) shellEnded(command string, out []string) {
 			{"type": "text", "text": "<bash-stdout>" + shortenTo(out[2], claudeShellToModel) + "</bash-stdout><bash-stderr>" + shortenTo(out[3], claudeShellToModel) + "</bash-stderr>"},
 		}
 		if err := d.sendTurn(lines); err != nil {
-			d.c.conv.notice(err.Error())
+			d.c.conv.notice(api.NoticeCommandFailed, "", err.Error())
 			d.c.endTurn(stopError)
 		}
 	}

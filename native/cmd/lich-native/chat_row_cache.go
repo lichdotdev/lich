@@ -95,6 +95,7 @@ func lastTurnStart(items []backend.ChatItem) int {
 func sameItem(a, b backend.ChatItem) bool {
 	return a.ID == b.ID && a.Kind == b.Kind && a.Turn == b.Turn && a.Text == b.Text && a.At == b.At &&
 		a.Model == b.Model && a.Effort == b.Effort && a.Login == b.Login &&
+		a.Notice == b.Notice && a.Detail == b.Detail && a.Again == b.Again &&
 		a.Tool == b.Tool && a.Permission == b.Permission && a.Question == b.Question && a.Plan == b.Plan && a.Compaction == b.Compaction &&
 		len(a.Files) == len(b.Files) && unsafe.SliceData(a.Files) == unsafe.SliceData(b.Files)
 }

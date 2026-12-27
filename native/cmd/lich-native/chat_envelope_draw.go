@@ -26,7 +26,7 @@ import (
 // tags. Note rows
 // carry no such line: one under each would space them unevenly against the
 // rows of the same message.
-func (u *window) chatEnvelopes(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem, envs []envelope) D {
+func (u *window) chatEnvelopes(gtx C, th *ui.Theme, p *chatPane, sv sessionView, it backend.ChatItem, envs []envelope) D {
 	rows := func(gtx C) D {
 		children := make([]layout.FlexChild, 0, 2*len(envs))
 		for i, env := range envs {
@@ -34,7 +34,7 @@ func (u *window) chatEnvelopes(gtx C, th *ui.Theme, p *chatPane, it backend.Chat
 				children = append(children, ui.VGap(3))
 			}
 			key := it.ID + "#" + strconv.Itoa(i)
-			children = append(children, layout.Rigid(func(gtx C) D { return u.chatEnvelope(gtx, th, p, key, env) }))
+			children = append(children, layout.Rigid(func(gtx C) D { return u.chatEnvelope(gtx, th, p, sv, key, env) }))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 	}
@@ -101,14 +101,14 @@ func envelopesText(envs []envelope) string {
 	return strings.Join(parts, "\n\n")
 }
 
-func (u *window) chatEnvelope(gtx C, th *ui.Theme, p *chatPane, key string, env envelope) D {
+func (u *window) chatEnvelope(gtx C, th *ui.Theme, p *chatPane, sv sessionView, key string, env envelope) D {
 	switch env.kind {
 	case "task":
 		return u.chatTask(gtx, th, p, key, env)
 	case "worker-finished", "worker-failed", "worker-stopped", "worker-waiting", "expired":
 		return u.chatWorkerNote(gtx, th, p, key, env)
 	case "request":
-		return u.chatRequest(gtx, th, p, key, env)
+		return u.chatRequest(gtx, th, p, sv, key, env)
 	}
 	line := layout.Rigid(th.Text(ui.TextSM, env.text["summary"]).Muted().Wrapped().Layout)
 	if env.text["prompt"] == "" {

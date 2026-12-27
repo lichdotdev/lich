@@ -324,6 +324,9 @@ func (c *fakeCodex) turn(turn, text string) (status, message string) {
 		}
 	case "fail":
 		return "failed", "The model is not supported"
+	case "said-fail":
+		c.say("sf", "started on it")
+		return "failed", "overloaded"
 	case "noauth":
 		// What codex app-server reports with no login (measured on 0.144.5):
 		// retries refused with 401, then a failed turn whose error says only

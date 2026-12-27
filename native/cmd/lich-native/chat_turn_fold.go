@@ -66,6 +66,10 @@ func (f turnFold) turn(rows []chatRow, turn int) []chatRow {
 	if slices.ContainsFunc(rows, func(r chatRow) bool { return isItemOf(r, api.ItemNotice) && r.item.Login }) {
 		reason = stopError
 	}
+	// The notice that says why is the line the failed turn ends on.
+	if failedRows(rows) {
+		reason = ""
+	}
 	out := make([]chatRow, 0, len(rows)+2)
 	var edits []backend.ChatItem
 	stretch := 0

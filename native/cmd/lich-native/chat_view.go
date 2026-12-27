@@ -78,6 +78,8 @@ type chatView struct {
 	editor           widget.Editor
 	send, stop       ui.Clickable
 	sendTip, stopTip ui.Tooltip
+	// recent is the closed conversations a new chat offers.
+	recent chatRecent
 	// limit is the usage limit notice in the composer's head.
 	limit  chatLimit
 	merged ui.Clickable // Close and remove worktree, on the merged line
@@ -406,7 +408,7 @@ func (v *chatView) rowFocused(gtx C) bool {
 			return true
 		}
 	}
-	return false
+	return v.recent.focused(gtx)
 }
 
 func (v *chatView) fold(key string) *chatFold {

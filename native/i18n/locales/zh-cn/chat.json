@@ -659,5 +659,20 @@
     "copyPath": "复制路径",
     "openInBrowser": "在浏览器中打开",
     "copyLink": "复制链接"
+  },
+  "notice": {
+    "notStarted": "智能体未能启动",
+    "notResumed": "对话未能恢复",
+    "resumedEmpty": "恢复的对话是空的",
+    "notReadBack": "未能重新读取对话",
+    "settingNotSet": "聊天设置未生效",
+    "noModel": "{provider} 未告知正在使用的模型",
+    "noModels": "{provider} 未列出模型",
+    "commandFailed": "命令未能运行",
+    "questionUnread": "无法读取智能体的提问",
+    "pluginsNotReloaded": "{provider} 未重新加载插件",
+    "agentExited": "智能体进程已退出",
+    "notLoggedIn": "{provider} 未登录",
+    "sendAgain": "重新发送"
   }
 }

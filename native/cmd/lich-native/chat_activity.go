@@ -83,6 +83,7 @@ func (u *window) trayRows(gtx C, th *ui.Theme, p *chatPane, sv sessionView, work
 		})
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D { return u.composerLogin(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D { return u.composerMerged(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D {

@@ -112,7 +112,7 @@ func (d *acpDriver) openCodeQuestion(t acpToolCall) {
 func (d *acpDriver) serveOpenCodeQuestion(callID string) {
 	req, err := d.findOpenCodeRequest(callID)
 	if err != nil {
-		d.c.conv.notice("The agent asked a question lich could not read from opencode: " + err.Error())
+		d.c.conv.notice(api.NoticeQuestionUnread, "The agent asked a question lich could not read from opencode: ", err.Error())
 		return
 	}
 	d.c.question("opencode-"+req.ID, req.question(), func(r api.ChatQReplied) error {

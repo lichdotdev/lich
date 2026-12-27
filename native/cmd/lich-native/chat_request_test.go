@@ -79,13 +79,13 @@ func TestARequestIsDrawnAsThePersonsBox(t *testing.T) {
 		shows []string
 	}{
 		{"requests-conflicts-checks.png", []string{"request: resolve conflicts", "request: fix the failing checks"},
-			[]string{"Resolve the conflicts", "#1210 · fix-412-handshake → main", "internal/relay/conn.go", "internal/relay/relay.go",
+			[]string{"Resolve the conflicts", "#1210", "conn.go", "relay.go", "internal/relay",
 				"Fix the failing checks", "test (ubuntu-latest)", "lint"}},
 		{"requests-threads-comments.png", []string{"request: review threads", "request: review comments"},
-			[]string{"Address 2 review threads", "internal/relay/conn.go:88-94", "outdated · \"Name the flag.\"",
-				"2 review comments", "internal/relay/envelope.go:42", "\"Name this constant.\""}},
+			[]string{"Address 2 review threads", "conn.go:88-94", "outdated · Name the flag.",
+				"2 review comments", "envelope.go:42", "Name this constant."}},
 		{"request-notes.png", []string{"request: browser notes with a sketch"},
-			[]string{"2 notes on the page", "http://localhost:5173/settings", "button \"Save\"", "\"Too close to the edge.\""}},
+			[]string{"2 notes on the page", "http://localhost:5173/settings", "button \"Save\"", "Too close to the edge."}},
 		{"request-issue.png", []string{"request: start on an issue"},
 			[]string{"Issue #1173", "Relay handshake races on reconnect", "https://github.com/lichdotdev/lich/issues/1173"}},
 	} {

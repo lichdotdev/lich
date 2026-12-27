@@ -322,7 +322,8 @@ func revealed(gtx C, shown bool, w layout.Widget) D {
 // the text alone when nothing is queued, or as a message when none runs, ↑ on an empty box takes the queue back to edit, and otherwise the
 // arrows walk the messages sent. Shift+Tab cycles the mode, as in Claude
 // Code's prompt; held here, it never moves the focus off the box. Tab takes
-// the suggestion the idle box shows, and is held only while it shows one.
+// the suggestion the idle box shows, or goes to a new chat's recent list, and
+// is held only while one of the two is on screen.
 func (u *window) composerKeys(gtx C, p *chatPane, id string, sent []string, keys bool) {
 	if !keys {
 		return
@@ -332,7 +333,8 @@ func (u *window) composerKeys(gtx C, p *chatPane, id string, sent []string, keys
 		key.Filter{Focus: &p.editor, Name: key.NameEnter, Required: key.ModShortcut},
 		key.Filter{Focus: &p.editor, Name: key.NameTab, Required: key.ModShift},
 	}
-	if u.shownSuggestion(p, id) != "" {
+	suggested := u.shownSuggestion(p, id) != ""
+	if suggested || p.recent.visible {
 		filters = append(filters, key.Filter{Focus: &p.editor, Name: key.NameTab})
 	}
 	queue := p.boxEmpty() && len(u.model.chat.queued(id)) > 0
@@ -357,6 +359,10 @@ func (u *window) composerKeys(gtx C, p *chatPane, id string, sent []string, keys
 			p.history.forward(&p.editor, sent)
 			continue
 		case e.Name == key.NameTab && !e.Modifiers.Contain(key.ModShift):
+			if !suggested {
+				gtx.Execute(key.FocusCmd{Tag: &p.recent.clicks[0].Clickable})
+				continue
+			}
 			u.takeSuggestion(p, id)
 			continue
 		case e.Name == key.NameTab:

@@ -145,7 +145,7 @@ const compactSummary = "This session is being continued from a previous conversa
 func TestTheMarkerOpensTheSummary(t *testing.T) {
 	r := compactRig(t, typedCompact(api.ChatCompaction{State: api.CompactionDone, Before: 182000, After: 9000,
 		Summary: compactSummary, Hooks: "PreCompact [hook-a] completed successfully"}), false, false)
-	if !r.showsAll("Conversation compacted", "· 182K → 9K tokens") {
+	if !r.showsAll("Conversation compacted", "182K → 9K tokens") {
 		t.Fatalf("the marker is not drawn:\n%s", r.drawn())
 	}
 	if r.shows(compactSummary) || r.shows("Done") || r.shows("PreCompact [hook-a] completed successfully") {

@@ -227,7 +227,7 @@ func (d *claudeDriver) open(ctx context.Context, resume string) (string, error) 
 	// the ids Claude Code wrote.
 	d.c.conv.renameModels(d.modelName)
 	if err := d.readApplied(ctx); err != nil {
-		d.c.conv.notice("Claude Code did not say which model it runs: " + err.Error())
+		d.c.conv.notice(api.NoticeNoModel, "Claude Code did not say which model it runs: ", err.Error())
 	}
 	d.publish()
 	// Claude Code names the conversation in system/init, which it writes only

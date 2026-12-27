@@ -297,7 +297,7 @@ func (d *claudeDriver) pluginChange(ctx context.Context, args []string) (claudeP
 func (d *claudeDriver) reloadPlugins(ctx context.Context) {
 	r, err := d.control(ctx, map[string]any{"subtype": "reload_plugins"})
 	if err != nil {
-		d.c.conv.notice("Claude Code did not reload its plugins, a restart of the chat applies the change: " + err.Error())
+		d.c.conv.notice(api.NoticePluginsNotReloaded, "Claude Code did not reload its plugins, a restart of the chat applies the change: ", err.Error())
 		return
 	}
 	var body struct {

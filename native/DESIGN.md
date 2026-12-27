@@ -1008,14 +1008,14 @@ never makes the Latest pill show.
   conversation" in place of the verb, shimmering with its clock, and the `fold-vertical` glyph stands in the
   snake's place, squeezing to 0.55 of its height every 1.4s; under the words, indented to them, a `SweepBar`
   at most 220dp wide, a `MutedForeground` stretch running along its track: it never fills, since no provider
-  says how far along a compaction is. Once over, a marker stands where it happened, alone in the column's middle
-  and set apart by the turn's space: the glyph, the title in `TextSM` medium `Foreground` ("Conversation compacted", "Conversation
-  compacted automatically" for one the provider ran on its own), then muted "· 182K → 9K tokens" when both
+  says how far along a compaction is. Once over, a marker stands where it happened, a notice's row (below) in the
+  text's column: the glyph, the title ("Conversation compacted", "Conversation
+  compacted automatically" for one the provider ran on its own), then muted "182K → 9K tokens" when both
   counts are known. A failure reads "Couldn't compact" in `Destructive` with the provider's reason muted. The
   person's /compact ends its turn in the marker, with no line of its own and none of the command's output; an
   automatic one leaves its turn to carry on and close as any other. What the compaction's hooks printed is the
-  marker's tooltip, and its summary opens under it on a click, a chevron at the marker's end saying so. A cancelled
-  compaction draws nothing.
+  marker's tooltip, and its summary opens under it on a click, on the title's column, in a well (`th.CardWell`,
+  `RadiusLG`), a chevron at the row's right edge saying so. A cancelled compaction draws nothing.
 - **What is alive moves.** The text of a live step shimmers: a light band crosses it from left to right once
   every 1.6s (`Label.Shimmer`, looping frames only while it is drawn), and the time it has run counts beside
   it, "6s", "1m 12s", redrawn each second and not each frame. That is "Thinking" for the thought being
@@ -1121,7 +1121,13 @@ never makes the Latest pill show.
   conversation. Answered, it is the person's own message at the column's right, the bubble of what they type:
   a `TextSM` line per ask, the header muted and the answer, their own words in quotes; declined, a muted
   "Not answered" at the right.
-- **A notice** is a muted line; one saying the provider refused the turn for want of a login has an outline `SizeSM` Log in under it, the same button a profile's row offers, which opens Settings on the session's project at its provider and logs in the profile the session runs in (`chat_login.go`); a provider with no profiles has none. Its turn reads Failed whether or not the window heard it end. The turn in flight ends the column with the sidebar's working snake, 11
+- **A notice** (`chat_notice.go`) is one row, 28 tall: an icon (14), what happened in `TextSM` medium, the
+  detail muted beside it, or under it on the title's column where it does not fit, and at the right edge what it
+  leads to. What happened is lich's words, in the window's language, by the notice's kind (`info`); the detail is
+  the provider's or lich's own English. One of no kind the window knows draws its whole text muted. A failed
+  turn's notice is the line it ends on: `×`, "Failed after 12s" and the icon in `Destructive`, the reason, and a
+  ghost `SizeXS` Send again while the backend offers it (the last turn, nothing done in it, nothing running). The
+  work it did folds over the row as "Worked for". The turn in flight ends the column with the sidebar's working snake, 11
   across and `Space(1.5)` in (`chat_flame.go`), and, at `Space(5.5)`, the calls' column, a verb of the turn, shimmering like "Thinking" with the time it has run beside it; the verb is picked from the language's own list (`chat.view.verbs`, `|`-separated, each language writes its own length) by the session and the turn, so it holds for the whole turn; left out
   while a permission or a question waits: its box already says so.
   The Welcome screen's pixel flame takes its colors (`chatFlameColor`) from tokens, never a fixed hue: the core is `Primary` halfway to the lighter of `Foreground` and
@@ -1152,6 +1158,11 @@ never makes the Latest pill show.
   The right side is the person's alone, so a message they send the worker mid-task reads as theirs. The task
   stays open: it is what the turn answers. Its time and copy button stand under the box at its left edge.
   A session that is gone has no arrow.
+- **What the person asked for with a button** (`chat_request.go`: conflicts, checks, review, page notes, an
+  issue) is their own balloon, 360 wide, `Accent`, `RadiusXL`: a line with the topic's glyph, the title in
+  `TextSM` medium, the pull request's number in its state's color (muted where the session's own is another) and
+  a chevron at the right edge, then 24px rows, a file with its icon, name and folder. The chevron opens the whole
+  text the agent read. Only an envelope lich wrote looks like this.
 - **An empty chat** (its conversation read and holding nothing: a new session, or after `/new`) draws its start
   screen (`chat_start.go`): lich's mark in pixel art, the Welcome screen's still frame (48x68, pixels of 1.5dp,
   its five tones from the tokens: `Foreground`, a mix of it and `MutedForeground`, `MutedForeground`, and two
@@ -1161,6 +1172,12 @@ never makes the Latest pill show.
   picked by the session as the turn's verb is, so it holds while the screen is up. The first item fades the mark
   and the question (120ms ease-in) and runs the composer down to the foot (220ms ease-out) while the
   conversation grows over it. A pane too low for the block keeps the composer at its foot, with neither.
+  Under the box's line, `Space(4)` down and on the box's width, the card of "Recent" with no project open holds
+  up to three closed conversations of this agent, profile and folder (`chat_recent.go`): `history`, the session's
+  name on one line (whole in the tooltip when cut), when it closed. A click opens it here; Tab goes from the box
+  to the list, which takes neither the focus, the arrows nor Enter on its own. It never moves the box: it comes
+  when read, leaves while the box holds anything, and is not drawn in a pane too low for it or a column under
+  360. A bot's chat, a channel seat's and a session another opened have none. The backdrop hushes behind it.
 - **The composer** stands at the column's foot: a textarea (Enter sends, Shift+Enter breaks the line) in a
   `RadiusXL` box on the raised fill with no edge, 96 tall at rest, growing with the text to a ceiling and
   scrolling past it. The channel's composer is the same box (`composerField`, `drawComposerBox`). Its
@@ -1394,10 +1411,15 @@ never makes the Latest pill show.
   counted in a pill like Latest's (`pillBox`), `Space(3)` from the list's top, with `arrow-up`.
 - **The tray** (`chat_activity.go`) is what runs or waits for this chat, over the box in the box's column: one
   raised fill, `RadiusXL` with a `Border` hairline, its rows `ui.RowHeight` (28) and `Space(1)` from its edge,
-  `Space(2)` from the box; no tray while nothing is in it. One order: the usage limit, the merged pull request, the
+  `Space(2)` from the box; no tray while nothing is in it. One order: the login, the usage limit, the merged pull request, the
   tasks, the native subagents, the shells, the sessions this one opened, and the queue, next to the box. A row lights on `Accent`
   under the pointer (`trayRow`). A `/`, `@` or `#` list and a panel open over the tray. While the turn waits on
   other sessions, the line saying on whom stands for the tasks, subagents and sessions.
+  - **The login** (`chat_login.go`), under a turn the provider refused for want of one: `circle-alert` in
+    `Destructive`, "{provider} is not logged in" in `TextSM` medium, the profile muted `TextXS`, and a secondary
+    `SizeXS` Log in, which opens Settings on the session's project at its provider and logs in the profile the
+    session runs in. It goes once that profile logs in on that machine, and Send again then stands on the failed
+    row. A provider with no profiles has no row.
   - **The usage limit** (`chat_limit.go`): `circle-alert` in the step's tone, the title in `TextSM` medium, when it
     resets in muted `TextXS`, then the buttons, `SizeXS`: near the limit Plan usage (secondary) and ×; reached, Plan
     usage and Use reset (ghost) and Continue in (secondary), with no ×. Short of room the reset time goes to the

@@ -251,7 +251,7 @@ func (s *Service) launch(id, projectID, kind, cwd string, carry map[string]strin
 		c.drv = newACPDriver(c, launch.Server)
 	}
 	if lost {
-		c.conv.notice("The conversation did not come back: the agent no longer has it, so a new one starts.")
+		c.conv.notice(api.NoticeNotResumed, "The conversation did not come back: ", "the agent no longer has it, so a new one starts.")
 	}
 	if kind == providers.Claude && resume != "" {
 		readClaudeHistory(c, resume)
@@ -349,7 +349,7 @@ func (s *Service) begin(ctx context.Context, id string) (*chatSession, error) {
 		release()
 		c.settle(err)
 		if err != nil {
-			c.conv.notice(err.Error())
+			c.conv.notice(api.NoticeNotStarted, "", err.Error())
 		}
 	}
 	// Refused once Shutdown began: quit is done, so the handshake fails at once
@@ -395,7 +395,7 @@ func (s *Service) transcriptOf(ctx context.Context, id string, why error) []api.
 	if len(read.snapshot()) == 0 {
 		return nil
 	}
-	read.notice(why.Error())
+	read.notice(api.NoticeNotStarted, "", why.Error())
 	return read.snapshot()
 }
 
@@ -424,6 +424,7 @@ func (s *Service) Prompt(ctx context.Context, opts api.ChatPromptOptions) (api.N
 		return api.None{}, err
 	}
 	c.conv.userMessage(opts.Text, filePaths(opts.Attachments))
+	c.keepAgain(opts)
 	return api.None{}, c.send(m)
 }
 

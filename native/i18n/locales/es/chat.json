@@ -698,5 +698,20 @@
     "copyPath": "Copiar ruta",
     "openInBrowser": "Abrir en el navegador",
     "copyLink": "Copiar enlace"
+  },
+  "notice": {
+    "notStarted": "El agente no arrancó",
+    "notResumed": "La conversación no volvió",
+    "resumedEmpty": "La conversación volvió vacía",
+    "notReadBack": "No se pudo releer la conversación",
+    "settingNotSet": "No se aplicó un ajuste del chat",
+    "noModel": "{provider} no dijo qué modelo usa",
+    "noModels": "{provider} no listó sus modelos",
+    "commandFailed": "El comando no se ejecutó",
+    "questionUnread": "No se pudo leer una pregunta del agente",
+    "pluginsNotReloaded": "{provider} no recargó sus plugins",
+    "agentExited": "El proceso del agente terminó",
+    "notLoggedIn": "{provider} no tiene la sesión iniciada",
+    "sendAgain": "Enviar de nuevo"
   }
 }

@@ -1,0 +1,51 @@
+//go:build !windows
+
+package chat
+
+import (
+	"testing"
+
+	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/providers"
+)
+
+// Only a conversation of this agent, profile and folder that still resumes is
+// offered: one from another worktree would open on the wrong files.
+func TestRecentListsOnlyWhatResumesHere(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	park := func(session, kind, path, conversation string) {
+		t.Helper()
+		ctx := t.Context()
+		if _, err := r.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: session, Label: "label " + session, Kind: kind, Path: path, NextSeq: 3}); err != nil {
+			t.Fatalf("AddSession: %v", err)
+		}
+		if err := r.db.SetProviderSession(session, conversation); err != nil {
+			t.Fatalf("SetProviderSession: %v", err)
+		}
+		if _, err := r.db.CloseSession(ctx, api.ParkSessionOptions{ProjectID: "p1", SessionID: session}); err != nil {
+			t.Fatalf("CloseSession: %v", err)
+		}
+	}
+	for _, id := range []string{"here", "elsewhere", "other-agent", "open-elsewhere"} {
+		r.writeClaudeTranscript(id, `{"type":"user","message":{"content":"hi"},"timestamp":"2026-12-02T13:26:20Z"}`)
+	}
+	park("a", providers.Claude, "", "here")
+	park("b", providers.Claude, t.TempDir(), "elsewhere")
+	park("c", providers.Codex, "", "other-agent")
+	park("d", providers.Claude, "", "pruned")
+	park("e", providers.Claude, "", "open-elsewhere")
+	if _, err := r.db.AddSession(t.Context(), api.AddSessionOptions{ProjectID: "p1", SessionID: "f", Label: "F", Kind: providers.Claude, NextSeq: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.db.SetProviderSession("f", "open-elsewhere"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := r.svc.Recent(t.Context(), api.SessionIDOptions{ID: "s1"})
+	if err != nil {
+		t.Fatalf("Recent: %v", err)
+	}
+	if len(got) != 1 || got[0].Conversation != "here" || got[0].Label != "label a" || got[0].ClosedAt == 0 {
+		t.Errorf("Recent = %+v, want the one conversation of this folder", got)
+	}
+}

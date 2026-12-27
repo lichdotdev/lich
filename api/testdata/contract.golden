@@ -120,6 +120,7 @@ chat.Permissions(SessionIDOptions) ChatPermissionList
 chat.PluginAct(ChatPluginActOptions) ChatPluginActResult
 chat.Plugins(SessionIDOptions) ChatPluginList
 chat.Prompt(ChatPromptOptions) None
+chat.Recent(SessionIDOptions) []ChatRecentConversation
 chat.Reply(ChatReplyOptions) None
 chat.Resume(ChatResumeOptions) None
 chat.Rewind(ChatRewindOptions) ChatRewound
@@ -127,6 +128,7 @@ chat.RewindFiles(ChatRewindOptions) ChatRewindPreview
 chat.RewindKinds(None) []string
 chat.RunShell(ChatRunShellOptions) None
 chat.Running(None) []string
+chat.SendAgain(SessionIDOptions) None
 chat.SetMemory(ChatSetMemoryOptions) None
 chat.SetOption(ChatSetOptionOptions) None
 chat.SetSkill(ChatSetSkillOptions) None
@@ -1216,6 +1218,9 @@ ChatItem {
 	model,omitempty string
 	effort,omitempty string
 	login,omitempty bool
+	notice,omitempty string
+	detail,omitempty string
+	again,omitempty bool
 }
 
 ChatHookActOptions {
@@ -1322,6 +1327,12 @@ ChatPromptOptions {
 	id string
 	text string
 	attachments,omitempty []DropAttachment
+}
+
+ChatRecentConversation {
+	conversation string
+	label string
+	closedAt int64
 }
 
 ChatReplyOptions {

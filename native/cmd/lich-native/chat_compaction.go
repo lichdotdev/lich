@@ -1,13 +1,11 @@
 package main
 
 import (
-	"image"
 	"math"
 	"slices"
 	"time"
 
 	"gioui.org/f32"
-	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
 
@@ -111,63 +109,67 @@ func chatCompactTitle(cc *api.ChatCompaction) (title, detail string) {
 	return title, detail
 }
 
-// chatCompaction is a finished compaction's marker, set in the conversation
-// where it happened, alone in the column's middle: the hook
-// output in its tooltip, and the summary opening under it on a click.
+// chatCompaction is a finished compaction's marker, a row of the text's column
+// where it happened: the hook output in its tooltip, and the summary opening in
+// a well under it on a click.
 func (u *window) chatCompaction(gtx C, th *ui.Theme, p *chatPane, it backend.ChatItem) D {
 	cc := it.Compaction
 	title, detail := chatCompactTitle(cc)
 	f := p.fold("compact:" + it.ID)
 	f.update(gtx)
 	opens := cc.Summary != ""
-	label := func(gtx C) D {
-		fg := th.MutedForeground
-		if opens && f.click.Hovered() {
-			fg = th.Foreground
-		}
-		head := th.Text(ui.TextSM, title).Weight(font.Medium)
-		if cc.State == api.CompactionFailed {
-			head = head.In(th.Destructive)
-		}
-		row := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return icCompacting.Layout(gtx, ui.Space(3.5), fg) }),
-			ui.Gap(1.5),
-			layout.Rigid(head.Layout),
-		}
-		if detail != "" {
-			row = append(row, ui.Gap(1.5), layout.Rigid(th.Text(ui.TextSM, "· "+detail).In(fg).Layout))
-		}
-		if opens {
-			ic := icChatClosed
+	line := noticeLine{icon: icCompacting, ink: th.MutedForeground, titleInk: th.Foreground, title: title, detail: detail}
+	if cc.State == api.CompactionFailed {
+		line.ink, line.titleInk = th.Destructive, th.Destructive
+	}
+	if opens {
+		line.end = func(gtx C) D {
+			ic, fg := icChatClosed, th.MutedForeground
 			if f.open {
 				ic = icChatOpen
 			}
-			row = append(row, ui.Gap(1), layout.Rigid(func(gtx C) D { return ic.Layout(gtx, ui.Space(3.5), fg) }))
+			if f.click.Hovered() {
+				fg = th.Foreground
+			}
+			return ic.Layout(gtx, ui.Space(3.5), fg)
 		}
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 	}
-	mark := label
+	mark := func(gtx C) D { return line.layout(gtx, th) }
 	if opens {
-		mark = func(gtx C) D { return f.click.Layout(gtx, label) }
+		closed := mark
+		mark = func(gtx C) D { return f.click.Layout(gtx, closed) }
 	}
 	if cc.Hooks != "" {
 		inner := mark
 		mark = func(gtx C) D { return th.Tooltip(&u.root, p.stamp("compact:"+it.ID), cc.Hooks).Layout(gtx, inner) }
 	}
-	// the mark stands alone in the column's middle, set apart by the turn's space
-	rule := func(gtx C) D { return D{Size: image.Pt(gtx.Constraints.Min.X, 0)} }
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, rule), ui.Gap(3), layout.Rigid(mark), ui.Gap(3), layout.Flexed(1, rule))
-		}),
+		layout.Rigid(mark),
 		layout.Rigid(func(gtx C) D {
 			if !opens || f.shut(gtx.Now) {
 				return f.body.Layout(gtx, false, chatNothing)
 			}
-			return f.body.Layout(gtx, f.open, func(gtx C) D {
-				return layout.Inset{Top: ui.Space(2)}.Layout(gtx, th.Text(ui.TextSM, expandTabs(cc.Summary)).Muted().Wrapped().Layout)
-			})
+			return f.body.Layout(gtx, f.open, func(gtx C) D { return compactSummaryWell(gtx, th, cc.Summary) })
 		}),
 	)
+}
+
+// compactSummaryWell is the summary under its marker, on the title's column.
+func compactSummaryWell(gtx C, th *ui.Theme, summary string) D {
+	fill, edge := th.CardWell()
+	return layout.Inset{Top: ui.Space(1), Left: shellGlyph + ui.Space(2)}.Layout(gtx, func(gtx C) D {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Background{}.Layout(gtx,
+			func(gtx C) D {
+				size := gtx.Constraints.Min
+				ui.Fill(gtx, fill, ui.RadiusLG)
+				ui.InsetBorder(gtx, size, gtx.Dp(ui.RadiusLG), edge)
+				return D{Size: size}
+			},
+			func(gtx C) D {
+				return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(2), Left: ui.Space(3), Right: ui.Space(3)}.Layout(gtx,
+					th.Text(ui.TextSM, expandTabs(summary)).Muted().Wrapped().Layout)
+			},
+		)
+	})
 }

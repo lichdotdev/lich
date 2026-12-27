@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"path"
 	"strconv"
 	"strings"
 
@@ -15,11 +16,10 @@ import (
 )
 
 // A request (kind="request") is what the person asked for with a button: drawn
-// as their own message, a box holding the action's title, its facts, its rows
-// and, folded, the whole text the agent read.
+// as their own message, a balloon holding the action's title, its rows and,
+// folded, the whole text the agent read. Only an envelope lich wrote is one.
 
 var (
-	icRequestChevronUp = icons.Lucide("chevron-up")
 	// requestGlyphs mark each topic's box.
 	requestGlyphs = map[string]*icons.Icon{
 		api.RequestConflicts:      icons.Lucide("git-merge"),
@@ -30,61 +30,51 @@ var (
 		api.RequestIssue:          icons.Lucide("circle-dot"),
 		api.RequestResume:         icMenuResume,
 	}
-	icRequestFailed = icons.Lucide("circle-x")
 )
 
 // requestGlyphSize is the topic glyph and the chevron, on the summary's line.
 var requestGlyphSize = unit.Dp(14)
 
-func (u *window) chatRequest(gtx C, th *ui.Theme, p *chatPane, key string, env envelope) D {
+var (
+	// requestRowH is a line of the balloon, and requestWidth the balloon's own
+	// width, where the column has it.
+	requestRowH  = ui.Space(6)
+	requestWidth = unit.Dp(360)
+)
+
+func (u *window) chatRequest(gtx C, th *ui.Theme, p *chatPane, sv sessionView, key string, env envelope) D {
 	f := p.fold("request:" + key)
 	f.update(gtx)
-	maxW := int(float32(gtx.Constraints.Max.X) * chatUserShare)
+	width := min(gtx.Dp(requestWidth), int(float32(gtx.Constraints.Max.X)*chatUserShare))
 	on := th.On(th.Accent)
 	return layout.E.Layout(gtx, func(gtx C) D {
-		gtx.Constraints.Min = image.Point{}
-		gtx.Constraints.Max.X = maxW
+		gtx.Constraints.Min = image.Pt(width, 0)
+		gtx.Constraints.Max.X = width
 		return layout.Background{}.Layout(gtx,
-			func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusLG) },
+			func(gtx C) D { return ui.Fill(gtx, th.Accent, ui.RadiusXL) },
 			func(gtx C) D {
+				gtx.Constraints.Min.X = width
 				return layout.Inset{Top: ui.Space(2), Bottom: ui.Space(2), Left: ui.Space(3), Right: ui.Space(3)}.Layout(gtx, func(gtx C) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, u.requestRows(gtx, on, p, key, f, env)...)
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, u.requestRows(gtx, on, p, sv, key, f, env)...)
 				})
 			})
 	})
 }
 
-// requestRows are the box's lines: the summary with the topic's glyph and the
-// chevron, the facts, the rows, the sketch, and the text when unfolded.
-func (u *window) requestRows(gtx C, th *ui.Theme, p *chatPane, key string, f *chatFold, env envelope) []layout.FlexChild {
-	chevron := icChatOpen
-	if f.open {
-		chevron = icRequestChevronUp
+// requestRows are the balloon's lines: the summary with the topic's glyph, what
+// it is about and the chevron, the rows, the sketch, and the text when
+// unfolded.
+func (u *window) requestRows(gtx C, th *ui.Theme, p *chatPane, sv sessionView, key string, f *chatFold, env envelope) []layout.FlexChild {
+	rows := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+		return f.click.Layout(gtx, func(gtx C) D { return u.requestHead(gtx, th, sv, f, env) })
+	})}
+	if env.topic == api.RequestIssue {
+		for _, fact := range nonEmpty(env.attrs["title"], env.attrs["url"]) {
+			rows = append(rows, layout.Rigid(func(gtx C) D { return requestRow(gtx, requestMuted(th, fact)) }))
+		}
 	}
-	glyph := requestGlyphs[env.topic]
-	head := func(gtx C) D {
-		return f.click.Layout(gtx, func(gtx C) D {
-			row := []layout.FlexChild{}
-			if glyph != nil {
-				row = append(row, layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, requestGlyphSize, th.Foreground) }), ui.Gap(1.5))
-			}
-			row = append(row,
-				layout.Rigid(th.Text(ui.TextSM, env.text["summary"]).Weight(font.Medium).Layout),
-				ui.Gap(3),
-				layout.Rigid(func(gtx C) D { return chevron.Layout(gtx, requestGlyphSize, th.MutedForeground) }),
-			)
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
-		})
-	}
-	rows := []layout.FlexChild{layout.Rigid(head)}
-	for _, fact := range requestFacts(env) {
-		rows = append(rows, ui.VGap(0.5), layout.Rigid(th.Text(ui.TextXS, fact).Mono().Muted().Layout))
-	}
-	if len(env.items) > 0 {
-		rows = append(rows, ui.VGap(1))
-	}
-	for i, it := range env.items {
-		rows = append(rows, ui.VGap(0.5), layout.Rigid(func(gtx C) D { return requestItemRow(gtx, th, env.topic, i, it) }))
+	for _, it := range env.items {
+		rows = append(rows, layout.Rigid(func(gtx C) D { return requestRow(gtx, requestItemCells(th, env.topic, it)...) }))
 	}
 	if img := env.attrs["image"]; img != "" {
 		rows = append(rows, ui.VGap(1.5), layout.Rigid(func(gtx C) D {
@@ -98,23 +88,96 @@ func (u *window) requestRows(gtx C, th *ui.Theme, p *chatPane, key string, f *ch
 	return rows
 }
 
-// requestFacts are the muted lines under the summary: the pull request and
-// its branches, the page, or the issue.
-func requestFacts(env envelope) []string {
-	a := env.attrs
-	switch env.topic {
-	case api.RequestConflicts, api.RequestChecks, api.RequestReviewThread:
-		fact := "#" + a["pr"] + " · " + a["branch"]
-		if a["base"] != "" {
-			fact += " → " + a["base"]
-		}
-		return []string{fact}
-	case api.RequestBrowserNotes:
-		return nonEmpty(a["url"])
-	case api.RequestIssue:
-		return nonEmpty(a["title"], a["url"])
+// requestHead is the balloon's first line. A pull request's number is in its
+// state's color where the session's own says which it is.
+func (u *window) requestHead(gtx C, th *ui.Theme, sv sessionView, f *chatFold, env envelope) D {
+	chevron := icChatClosed
+	if f.open {
+		chevron = icChatOpen
 	}
-	return nil
+	var about []layout.FlexChild
+	if n, err := strconv.Atoi(env.attrs["pr"]); err == nil {
+		tone, forge := th.MutedForeground, sv.prForge()
+		if sv.pr != nil && sv.pr.Number == n {
+			tone = prLookOf(th, sv.pr, forge).tone
+		}
+		about = []layout.FlexChild{ui.Gap(2), layout.Rigid(th.Text(ui.TextXS, changeRef(forge, n)).Weight(font.Medium).In(tone).Layout)}
+	} else if env.topic == api.RequestBrowserNotes && env.attrs["url"] != "" {
+		about = []layout.FlexChild{ui.Gap(2), requestMuted(th, env.attrs["url"])}
+	}
+	row := []layout.FlexChild{}
+	if glyph := requestGlyphs[env.topic]; glyph != nil {
+		row = append(row, layout.Rigid(func(gtx C) D { return glyph.Layout(gtx, requestGlyphSize, th.MutedForeground) }), ui.Gap(2))
+	}
+	row = append(row, layout.Flexed(1, func(gtx C) D {
+		gtx.Constraints.Min = image.Point{}
+		title := layout.Rigid(th.Text(ui.TextSM, env.text["summary"]).Weight(font.Medium).Truncated().Layout)
+		d := layout.Flex{Alignment: layout.Middle}.Layout(gtx, append([]layout.FlexChild{title}, about...)...)
+		d.Size.X = gtx.Constraints.Max.X // the chevron stands at the edge
+		return d
+	}), ui.Gap(2), layout.Rigid(func(gtx C) D { return chevron.Layout(gtx, requestGlyphSize, th.MutedForeground) }))
+	return requestRow(gtx, row...)
+}
+
+// requestRow is cells on one line of the balloon.
+func requestRow(gtx C, cells ...layout.FlexChild) D {
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(requestRowH))
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, cells...)
+}
+
+func requestMuted(th *ui.Theme, s string) layout.FlexChild {
+	return layout.Flexed(1, th.Text(ui.TextXS, s).Muted().Truncated().Layout)
+}
+
+// requestFile is a file's row: its icon and name, as in an answer.
+func requestFile(th *ui.Theme, file, suffix string) []layout.FlexChild {
+	return []layout.FlexChild{
+		layout.Rigid(th.FileIcon(file, requestGlyphSize).Layout),
+		ui.Gap(2),
+		layout.Rigid(th.Text(ui.TextXS, path.Base(file)+suffix).Weight(font.Medium).Truncated().Layout),
+		ui.Gap(2),
+	}
+}
+
+// requestItemCells are one row of the balloon's list, in the words of its
+// topic.
+func requestItemCells(th *ui.Theme, topic string, it envelopeItem) []layout.FlexChild {
+	a := it.attrs
+	quote := strings.ReplaceAll(strings.TrimSpace(it.text), "\n", " ")
+	name := func(s string) []layout.FlexChild {
+		return []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, s).Weight(font.Medium).Truncated().Layout), ui.Gap(2)}
+	}
+	switch topic {
+	case api.RequestConflicts:
+		dir := path.Dir(a["path"])
+		if dir == "." {
+			dir = ""
+		}
+		return append(requestFile(th, a["path"], ""), requestMuted(th, dir))
+	case api.RequestChecks:
+		return append([]layout.FlexChild{
+			layout.Rigid(func(gtx C) D { return icChatFail.Layout(gtx, requestGlyphSize, th.Destructive) }),
+			ui.Gap(2),
+		}, name(a["check"])...)
+	case api.RequestReviewThread:
+		if a["outdated"] == "true" {
+			quote = "outdated · " + quote
+		}
+		return append(requestFile(th, a["path"], ":"+a["lines"]), requestMuted(th, quote))
+	case api.RequestReviewComments:
+		if a["path"] == "" {
+			return []layout.FlexChild{requestMuted(th, quote)}
+		}
+		line := ""
+		if a["line"] != "" {
+			line = ":" + a["line"]
+		}
+		return append(requestFile(th, a["path"], line), requestMuted(th, quote))
+	case api.RequestBrowserNotes:
+		cells := []layout.FlexChild{layout.Rigid(th.Text(ui.TextXS, a["label"]).Mono().Muted().Truncated().Layout), ui.Gap(2)}
+		return append(cells, layout.Flexed(1, th.Text(ui.TextXS, quote).Truncated().Layout))
+	}
+	return []layout.FlexChild{requestMuted(th, quote)}
 }
 
 func nonEmpty(values ...string) []string {
@@ -125,44 +188,4 @@ func nonEmpty(values ...string) []string {
 		}
 	}
 	return out
-}
-
-// requestItemRow is one row of the box's list, in the words of its topic.
-func requestItemRow(gtx C, th *ui.Theme, topic string, i int, it envelopeItem) D {
-	a := it.attrs
-	quote := func(s string) string { return "\"" + strings.ReplaceAll(strings.TrimSpace(s), "\n", " ") + "\"" }
-	var row []layout.FlexChild
-	mono := func(s string) layout.FlexChild { return layout.Rigid(th.Text(ui.TextXS, s).Mono().Layout) }
-	muted := func(s string) layout.FlexChild { return layout.Rigid(th.Text(ui.TextXS, s).Muted().Layout) }
-	switch topic {
-	case api.RequestConflicts:
-		row = append(row, mono(a["path"]))
-	case api.RequestChecks:
-		row = append(row, layout.Rigid(func(gtx C) D { return icRequestFailed.Layout(gtx, unit.Dp(12), th.Destructive) }), ui.Gap(1.5),
-			layout.Rigid(th.Text(ui.TextXS, a["check"]).Layout))
-	case api.RequestReviewThread:
-		where := a["path"] + ":" + a["lines"]
-		said := quote(it.text)
-		if a["outdated"] == "true" {
-			said = "outdated · " + said
-		}
-		row = append(row, mono(where), ui.Gap(2), muted(said))
-	case api.RequestReviewComments:
-		where := a["path"]
-		if a["line"] != "" {
-			where += ":" + a["line"]
-		}
-		if where != "" {
-			row = append(row, mono(where), ui.Gap(2))
-		}
-		row = append(row, muted(quote(it.text)))
-	case api.RequestBrowserNotes:
-		row = append(row, layout.Rigid(th.Text(ui.TextXS, strconv.Itoa(i+1)+".").Muted().Layout), ui.Gap(1.5), mono(a["label"]))
-		if it.text != "" {
-			row = append(row, ui.Gap(2), muted(quote(it.text)))
-		}
-	default:
-		row = append(row, muted(it.text))
-	}
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 }
