@@ -182,5 +182,30 @@
     "pullTitle": "{branch} にプルしますか?",
     "pullBody": "{session} がこのチェックアウトで作業中です。プルすると作業中のファイルが変わります。",
     "pullConfirm": "プル"
+  },
+
+  "pr": {
+    "create": "プルリクエストを作成",
+    "createGitLab": "マージリクエストを作成",
+    "heading": "新しいプルリクエスト",
+    "headingGitLab": "新しいマージリクエスト",
+    "into": "マージ先",
+    "titleField": "タイトル",
+    "description": "説明",
+    "draft": "下書き",
+    "submit": "作成",
+    "write": "タイトルと説明を書いてもらう",
+    "cancelWrite": "作成を中止",
+    "writing": {
+      "other": "{count}件のコミットから作成中"
+    },
+    "writeTitle": "タイトルを入力してください",
+    "pushFirst": "先にプッシュしてください。このブランチのコミットが origin にありません。",
+    "pullFirst": "先にプルしてください。ブランチが origin より遅れています。",
+    "noBase": "origin にマージ先にできる別のブランチがありません。",
+    "noCommits": "{base} にマージするコミットがありません。",
+    "writeFailed": "作成できませんでした: {error}",
+    "formFailed": "ブランチを読み込めませんでした: {error}",
+    "filterBases": "ブランチを絞り込む"
   }
 }

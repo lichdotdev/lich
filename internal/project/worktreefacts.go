@@ -273,7 +273,7 @@ func readWorktreeFacts(ctx context.Context, wt *api.WorktreeFacts, base string) 
 	}
 	// The other way round: what the worktree has and the base does not.
 	var ok bool
-	if wt.Ahead, ok = commitsBehind(wt.Path, wt.Head, base); !ok {
+	if wt.Ahead, _, ok = commitsBehind(wt.Path, wt.Head, base); !ok {
 		wt.Error = errWorktreeUnread.Error()
 	}
 }

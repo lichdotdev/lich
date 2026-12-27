@@ -183,5 +183,31 @@
     "pullTitle": "¿Hacer pull en {branch}?",
     "pullBody": "{session} está trabajando en este checkout. El pull cambia archivos debajo de ella.",
     "pullConfirm": "Pull"
+  },
+
+  "pr": {
+    "create": "Crear pull request",
+    "createGitLab": "Crear merge request",
+    "heading": "Nueva pull request",
+    "headingGitLab": "Nueva merge request",
+    "into": "hacia",
+    "titleField": "Título",
+    "description": "Descripción",
+    "draft": "Borrador",
+    "submit": "Crear",
+    "write": "Escribir el título y la descripción",
+    "cancelWrite": "Dejar de escribir",
+    "writing": {
+      "one": "Escribiendo a partir de {count} commit",
+      "other": "Escribiendo a partir de {count} commits"
+    },
+    "writeTitle": "Escribe un título",
+    "pushFirst": "Haz push primero: origin no tiene los commits de esta rama.",
+    "pullFirst": "Haz pull primero: la rama va por detrás de origin.",
+    "noBase": "origin no tiene otra rama en la que fusionar.",
+    "noCommits": "No hay commits que fusionar en {base}.",
+    "writeFailed": "No se pudo escribir: {error}",
+    "formFailed": "No se pudo leer la rama: {error}",
+    "filterBases": "Filtrar ramas"
   }
 }
