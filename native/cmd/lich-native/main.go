@@ -1078,6 +1078,10 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 		defer u.drawBalloons(gtx, v, 0)
 		return u.layoutPanes(gtx, v)
 	}
+	// Services' list and console are islands of their own too.
+	if v.hasConsole && !u.model.channelsShown() && u.servicesSplit(gtx) {
+		return u.servicesIsland(gtx, v)
+	}
 	r := gtx.Dp(ui.RadiusIsland)
 	defer clip.UniformRRect(image.Rectangle{Max: size}, r).Push(gtx.Ops).Pop()
 	fill := u.islandColor(v)

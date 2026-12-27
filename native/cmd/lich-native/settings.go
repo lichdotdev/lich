@@ -13,6 +13,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -39,8 +40,8 @@ var (
 	settingsPanePadY = ui.Space(4) // under the last row
 )
 
-// settingsScreen is the Settings screen: one island, its nav and its pane,
-// over the stage, the sessions sidebar left beside it. It owns its backend
+// settingsScreen is the Settings screen: two islands, its nav and its pane,
+// in place of the stage. It owns its backend
 // reads and writes, as the footer does.
 type settingsScreen struct {
 	ctx        context.Context
@@ -263,7 +264,7 @@ func (s *settingsScreen) useGlobal(key, projectID string) {
 	}()
 }
 
-// layout draws the island across gtx; th is on the window's canvas.
+// layout draws the islands across gtx; th is on the window's canvas.
 func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject) {
 	s.resolveMachine(projects)
 	s.leaveHiddenPage()
@@ -285,25 +286,25 @@ func (s *settingsScreen) layout(gtx C, th *ui.Theme, projects []settingsProject)
 	gtx.Constraints.Min = gtx.Constraints.Max
 	// The Marketplace is a screen of the app rail, with a menu of its own.
 	if s.onMarket() {
-		s.island(gtx, th, th.Sidebar, s.marketLayout)
+		s.islands(gtx, th, s.marketMenu, s.marketPage)
 		return
 	}
-	s.island(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
-		return layout.Flex{}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(settingsNavWidth), gtx.Constraints.Max.Y))
-				return s.navLayout(gtx, th, values)
-			}),
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(1), gtx.Constraints.Max.Y))
-				return ui.Fill(gtx, th.Over(th.Border), 0)
-			}),
-			layout.Flexed(1, func(gtx C) D {
-				gtx.Constraints.Min = gtx.Constraints.Max
-				return s.paneLayout(gtx, th, values)
-			}),
-		)
-	})
+	s.islands(gtx, th,
+		func(gtx C, th *ui.Theme) D { return s.navLayout(gtx, th, values) },
+		func(gtx C, th *ui.Theme) D { return s.paneLayout(gtx, th, values) },
+	)
+}
+
+// islands draws the screen's menu and its page as islands, a gutter apart.
+func (s *settingsScreen) islands(gtx C, th *ui.Theme, menu, page func(gtx C, th *ui.Theme) D) D {
+	return layout.Flex{}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(settingsNavWidth), gtx.Constraints.Max.Y))
+			return s.island(gtx, th, th.Sidebar, menu)
+		}),
+		layout.Rigid(layout.Spacer{Width: gutter}.Layout),
+		layout.Flexed(1, func(gtx C) D { return s.island(gtx, th, th.Sidebar, page) }),
+	)
 }
 
 // escapeTaken is whether an Escape is another's to take: a dialog's or a
@@ -325,6 +326,8 @@ func (s *settingsScreen) escapeTaken(th *ui.Theme) bool {
 // island is an island of bg the size of gtx.
 func (s *settingsScreen) island(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx C, th *ui.Theme) D) D {
 	gtx.Constraints.Min = gtx.Constraints.Max
+	r := gtx.Dp(ui.RadiusIsland)
+	defer clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, r).Push(gtx.Ops).Pop()
 	ui.Fill(gtx, bg, ui.RadiusIsland)
 	on := th.On(bg)
 	defer on.IslandEdge(gtx, gtx.Constraints.Max, bg)
