@@ -180,6 +180,30 @@
     "unreachableRemote": "원격에 연결할 수 없음 · 로컬 {branch}에서 시작",
     "keepsChanges": "변경 사항을 유지하려고 로컬 {branch}에서 시작"
   },
+  "closeMerged": {
+    "mergedInto": "{base}에 병합됨",
+    "action": "닫고 worktree 삭제",
+    "menu": "닫고 worktree 삭제…",
+    "title": "닫고 worktree를 삭제할까요?",
+    "description": "이 대화는 {name} 폴더와 함께 삭제되며 다시 이어갈 수 없습니다. {branch} 브랜치는 남습니다.",
+    "working": "에이전트가 아직 작업 중입니다. 닫으면 중단됩니다.",
+    "workingHere": {
+      "one": "이 폴더에서 에이전트 {count}개가 아직 작업 중입니다. 닫으면 중단됩니다.",
+      "other": "이 폴더에서 에이전트 {count}개가 아직 작업 중입니다. 닫으면 중단됩니다."
+    },
+    "sessions": {
+      "one": "이 폴더에 열려 있는 다른 세션도 함께 닫힙니다:",
+      "other": "이 폴더에 열려 있는 다른 세션 {count}개도 함께 닫힙니다:"
+    },
+    "files": {
+      "one": "한 번도 커밋하지 않은 파일 {count}개도 함께 삭제됩니다:",
+      "other": "한 번도 커밋하지 않은 파일 {count}개도 함께 삭제됩니다:"
+    },
+    "more": "외 {count}개",
+    "confirm": "닫고 삭제",
+    "done": "{name} worktree를 닫고 삭제했습니다",
+    "inUse": "이 worktree에서 다른 항목이 열려 있습니다"
+  },
   "closeWorktree": {
     "adopted": "{path}의 worktree는 lich가 만든 것이 아닙니다. 삭제하면 그 디렉터리는 지워지지만 브랜치는 남습니다."
   },

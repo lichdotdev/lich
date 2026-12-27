@@ -17,9 +17,9 @@ import (
 )
 
 // What runs for a chat stands in one tray over the composer's box, only what
-// is there, in one order: the usage limit, the tasks, the native subagents,
-// the shells, the sessions this one opened and the queue, which stays next to
-// the box. A turn blocked on other sessions' answers says on whom in place of
+// is there, in one order: the usage limit, the merged pull request, the tasks,
+// the native subagents, the shells, the sessions this one opened and the queue,
+// which stays next to the box. A turn blocked on other sessions' answers says on whom in place of
 // the tasks, subagents and sessions (chat_awaiting.go).
 
 // outsideReach is how far past the panel a press is read: the whole window.
@@ -84,6 +84,7 @@ func (u *window) trayRows(gtx C, th *ui.Theme, p *chatPane, sv sessionView, work
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return u.composerLimit(gtx, th, p, sv) }),
+		layout.Rigid(func(gtx C) D { return u.composerMerged(gtx, th, p, sv) }),
 		layout.Rigid(func(gtx C) D {
 			if len(awaited) == 0 {
 				return D{}

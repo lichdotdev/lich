@@ -99,6 +99,9 @@ func closeItems(sv *sessionView, act *sidebarAction) []ui.MenuEntry {
 	if !sv.Pinned {
 		closes = append(closes, ui.MenuEntry{Label: i18n.T("sidebar.sessionCard.closeSession"), Icon: icMenuClose, Variant: ui.VariantDestructive, OnClick: func() { act.close = sv.ID }})
 	}
+	if sv.closesMerged {
+		closes = append(closes, ui.MenuEntry{Label: i18n.T("sidebar.closeMerged.menu"), Icon: icTrash, Variant: ui.VariantDestructive, OnClick: func() { act.closeMerged = sv.ID }})
+	}
 	return closes
 }
 

@@ -184,6 +184,30 @@
     "unreachableRemote": "Sem acesso ao remoto · começa da {branch} local",
     "keepsChanges": "Começa da {branch} local para manter suas alterações"
   },
+  "closeMerged": {
+    "mergedInto": "mergeado em {base}",
+    "action": "Fechar e remover worktree",
+    "menu": "Fechar e remover worktree…",
+    "title": "Fechar e remover a worktree?",
+    "description": "Esta conversa é apagada junto com a pasta {name} e não pode ser retomada. A branch {branch} fica.",
+    "working": "O agente ainda está trabalhando. Fechar interrompe o trabalho.",
+    "workingHere": {
+      "one": "{count} agente nesta pasta ainda está trabalhando. Fechar interrompe o trabalho.",
+      "other": "{count} agentes nesta pasta ainda estão trabalhando. Fechar interrompe o trabalho deles."
+    },
+    "sessions": {
+      "one": "Outra sessão está aberta nesta pasta e também fecha:",
+      "other": "{count} outras sessões estão abertas nesta pasta e também fecham:"
+    },
+    "files": {
+      "one": "{count} arquivo nunca foi commitado e também é apagado:",
+      "other": "{count} arquivos nunca foram commitados e também são apagados:"
+    },
+    "more": "e mais {count}",
+    "confirm": "Fechar e remover",
+    "done": "{name}: sessão fechada e worktree removida",
+    "inUse": "há outra coisa aberta nesta worktree"
+  },
   "closeWorktree": {
     "adopted": "O lich não criou a worktree em {path}. Remover apaga esse diretório, mas mantém a branch."
   },
