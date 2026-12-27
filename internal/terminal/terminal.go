@@ -318,6 +318,12 @@ type Service struct {
 	// nothing else about a report needs mu, and a hook must never queue behind a
 	// PTY spawn.
 	turns turnLog
+	// chatAnswers is the final message of each chat's last turn to end in this
+	// run, "" for one that wrote none (ReportChatAnswer). It outlives the
+	// chat's process.
+	chatAnswers sync.Map
+	// flushWait waits out what is left of turnEndFlushLag.
+	flushWait func(ctx context.Context, d time.Duration) error
 	// turnRows is which sessions' rows say a turn is open (markTurn): busy is
 	// reported once per tool, and only the first of a turn is a write.
 	turnRows struct {
@@ -444,11 +450,12 @@ func (s *Service) SetPluginEnsure(fn func(kind string)) {
 // several bursts.
 const readySettle = 600 * time.Millisecond
 
-// turnEndFlushLag is how long after `done` the transcript is read a second
-// time. Claude Code writes a turn's last assistant line 85–110ms after its Stop
-// hook fires (measured on 2.1.306), so the read taken at `done` still finds the
-// previous turn's line, and its model and count stay on the footer until the
-// next hook. Five times the measured lag, still short enough to read as instant.
+// turnEndFlushLag is how long after `done` a transcript may still be missing
+// the turn's end: the readouts are read a second time past it, and
+// LastTurnSaid waits it out. Claude Code writes a turn's last assistant line
+// after its Stop hook fires (85–110ms measured on 2.1.306, 73–133ms on
+// 2.1.358), so a read taken at `done` still finds the previous turn's line.
+// Several times the measured lag, still short enough to read as instant.
 const turnEndFlushLag = 500 * time.Millisecond
 
 // The size a session is started at when nothing has ever measured a terminal —
@@ -491,11 +498,12 @@ func (s *Service) sizeFor(cols, rows int) (int, int) {
 // hub receives every app event the service pushes to the UI.
 func New(store Store, env []string, hub *events.Hub) *Service {
 	s := &Service{
-		sessions: make(map[string]*session),
-		store:    store,
-		hub:      hub,
-		env:      sessionBaseEnv(env),
-		prices:   pricing.New(),
+		flushWait: sleepCtx,
+		sessions:  make(map[string]*session),
+		store:     store,
+		hub:       hub,
+		env:       sessionBaseEnv(env),
+		prices:    pricing.New(),
 	}
 	// While any turn is open the machine is kept from idling into sleep, the
 	// way a playing media player keeps it: a locked screen no longer pauses

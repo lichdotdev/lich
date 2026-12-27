@@ -476,6 +476,7 @@ func (s *Service) Cancel(_ context.Context, opts api.SessionIDOptions) (api.None
 		// A card left busy with no turn behind it offers Stop: closing it is
 		// what Stop means there.
 		if s.term.TurnOpen(opts.ID) {
+			s.term.ReportChatAnswer(opts.ID, "")
 			s.term.ReportChatState(opts.ID, stateDone, "", "")
 			return api.None{}, nil
 		}
