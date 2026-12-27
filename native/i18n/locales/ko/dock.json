@@ -10,8 +10,7 @@
   },
   "searchResults": {
     "files": "파일",
-    "inContent": "내용에서",
-    "searching": "검색 중…",
+    "text": "텍스트",
     "noMatch": "“{query}” 텍스트가 들어 있는 파일이 없습니다"
   },
   "filesPanel": {
