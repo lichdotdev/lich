@@ -969,6 +969,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	var err error
 	u.toastFloor, u.toastRight = gtx.Dp(gutter), 0
 	u.footer.frame(gtx, v.in)
+	u.chats.sweepThumbs(gtx.Metric)
 	// Before the sidebar: Changes opening takes a full screen down.
 	u.actGit(gtx, v)
 	u.actPicture(gtx, v)
@@ -1082,6 +1083,10 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 		defer u.drawBalloons(gtx, v, 0)
 		return u.layoutPanes(gtx, v)
+	}
+	// Services' list and console are islands of their own too.
+	if v.hasConsole && !u.model.channelsShown() && u.servicesSplit(gtx) {
+		return u.servicesIsland(gtx, v)
 	}
 	r := gtx.Dp(ui.RadiusIsland)
 	defer clip.UniformRRect(image.Rectangle{Max: size}, r).Push(gtx.Ops).Pop()

@@ -59,6 +59,10 @@ func (s *TabsState) Changed() bool {
 	return c
 }
 
+// Update takes this frame's picks ahead of Layout, for a screen whose
+// arrangement hangs on the tab.
+func (s *TabsState) Update(gtx C) { s.tabsUpdate(gtx, len(s.clicks)) }
+
 func (s *TabsState) tabsUpdate(gtx C, n int) {
 	for len(s.clicks) < n {
 		s.clicks = append(s.clicks, Clickable{})

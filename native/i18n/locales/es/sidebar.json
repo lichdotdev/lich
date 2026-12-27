@@ -200,10 +200,14 @@
       "other": "Hay otras {count} sesiones abiertas en esta carpeta y también se cierran:"
     },
     "files": {
-      "one": "{count} archivo nunca se confirmó y también se borra:",
-      "other": "{count} archivos nunca se confirmaron y también se borran:"
+      "one": "Los cambios sin confirmar de {count} archivo también se pierden:",
+      "other": "Los cambios sin confirmar de {count} archivos también se pierden:"
     },
     "more": "y {count} más",
+    "closed": {
+      "one": "{count} conversación cerrada de esta carpeta también sale del historial.",
+      "other": "{count} conversaciones cerradas de esta carpeta también salen del historial."
+    },
     "confirm": "Cerrar y eliminar",
     "done": "Se cerró y eliminó {name}",
     "inUse": "hay algo más abierto en esta worktree"

@@ -30,8 +30,22 @@ type gitWorkBackend struct {
 	diff string
 	// otherDiff is what it answers for /other instead, when set.
 	otherDiff string
+	// committed leaves GitChanges with no file.
+	committed bool
 	mu        sync.Mutex
 	calls     map[string][]json.RawMessage
+}
+
+func (b *gitWorkBackend) clean(committed bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.committed = committed
+}
+
+func (b *gitWorkBackend) isClean() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.committed
 }
 
 // gitHeadMessage is the message of the HEAD commit the fake answers with,
@@ -54,7 +68,13 @@ func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
 				{Name: "main", Kind: backend.GitRefLocal, Head: true}, {Name: "feature", Kind: backend.GitRefLocal}}}
 		case "project.GitLog":
 			out = backend.GitLogPage{Commits: []backend.GitCommit{{Hash: "aaaaaaaaaaaa", Author: "me", Subject: "first", Head: true}}}
+		case "project.GitCommitDiff":
+			out = b.diff
 		case "project.GitChanges":
+			if b.isClean() {
+				out = backend.GitChanges{}
+				break
+			}
 			out = backend.GitChanges{Files: []backend.GitChange{
 				{Path: "a.go", State: api.FileModified, Staged: api.GitStagedAll, Added: 3},
 				{Path: "pkg/b.go", State: api.FileUntracked, Added: 7},

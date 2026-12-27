@@ -21,8 +21,9 @@ Elements are defined by space, hover and islands, not by enclosure.
   (6px, `cmd/lich-native/main.go`) instead of a rule between them, the stage and the dock running down to the
   window's foot as the sidebar does. The sidebar and the dock are resized from the gutter between them and the
   stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
-  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). A screen is one island: the rail's entry swaps the stage for it, and its
-  nav and content are split by a hairline, not by a gutter (see Full screens). Only a layout's
+  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). The rail's entry swaps the stage for a screen.
+  Pulls, Settings, the Marketplace and Services stand as two islands, list and content, a gutter apart and with no
+  header across both; any other screen is one island (see Full screens). A layout's
   panes, and a panel beside the stage (the browser, the dock, a channel's rail and Work panel), are islands of their own. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar and the app rail sit on the
   canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active (with a
@@ -38,7 +39,7 @@ Elements are defined by space, hover and islands, not by enclosure.
   groups, a title bar's groups (`CaptionDivider`), a panel's foot, two comments, two settings rows: each stands
   apart by the gap between them. The window keeps three lines: a floating surface's edge, an input's edge, since
   a field needs one to read as editable, and the line between a menu's groups; the code editor's gutter
-  rule and the split between Settings' nav and content are the lines inside a view (see The editor). An edge of
+  rule is the line inside a view (see The editor). An edge of
   a field or a floating surface is `ui.InsetBorder`, which extensions draw with too.
 - **Group labels and heads count in the states' tones.** A group's title is sentence case, `TextXS`, semibold and
   muted (`th.SectionHeading`, the size and gray of the composer panels' `panelHeading`; a panel's Running); what it counts follows it, each part in its state's tone and
@@ -1389,7 +1390,7 @@ never makes the Latest pill show.
     tray's edge on every side. A long base is cut with "…", never the button. Writing on takes the line. Its dialog
     is the `DialogWidthMD` one; what else goes stands under the description in `Foreground` `TextXS`, `Space(3)`
     apart: the agent at work, the other sessions by mark and name, the uncommitted files by icon and path, five of
-    each and then "and 3 more".
+    each and then "and 3 more", and last one line counting the closed conversations that leave the history.
   - **A channel's usage limit** (`channel_limit.go`): the same tray and row over the channel's box, one row an
     account its members' seats spend, the fullest first, with the faces of those members (18, `Space(0.5)` apart,
     their names in the tooltip) before the buttons, `Space(2)` from Plan usage. The lines stand over the box of a
@@ -1632,12 +1633,20 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
 The screen that takes the stage for the active session's checkout (`git_panel.go`), the dock and the footer under
 it. Its line counts open it on **Changes**, its branch on Changes when there is something to commit and on
 **History** when there is not; Ctrl+G toggles it. It has no ×: the way back is the button naming the session at the
-header's left, and it closes when the person goes to another session or screen. Two columns at most stand in it, a
-`gutter` apart with no rule between them, and the left one's resize handle takes the gap.
+header's left, and it closes when the person goes to another session or screen.
 
-- **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), then the tabs
-  (segmented, at their content's width, as Pulls'); at the right the diff's split or unified and collapse all while
-  Changes has files, the branch, and the push or pull it calls for.
+- **Two islands** (`git_islands.go`), a `gutter` apart, no rule between them and no header across the two: the way
+  back, the tabs, the files and the commit at the left; the diff's actions, the branch, the push or pull, the merge
+  strip and the diff at the right. History splits the same way around an open commit: the log at the left, the
+  commit in a code well at the right. With nothing to pick from (nothing to commit, no commit open) it is one
+  island holding the same header, as is a narrow one. The left island is resized from the gutter as the sidebar
+  is, its width kept (312 for the files, 500 for the log).
+- **One header line** on each island. The way back (`VariantSecondary`, `arrow-left` and the session's name), then
+  the tabs (segmented, at their content's width, as Pulls'); at the end the diff's split or unified and collapse
+  all while Changes has files, the branch, and the push or pull it calls for, all 8 apart. Nothing that stays
+  moves between one island and two: the way back is cut against the narrower of the two left widths in every
+  state, and the left island is never narrower than the tabs. Out of room the session's name is cut at the left
+  and the branch at the right, never the tabs or the push.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
@@ -1648,8 +1657,8 @@ header's left, and it closes when the person goes to another session or screen. 
   under a session asks first, naming it, in the dialog a checkout under a session uses; a push changes no file
   and asks nothing. A failure is a toast with git's own words. There is no Fetch button: the counts come from the
   status read, and lich already fetches origin for the base status.
-- **Changes** (`git_commit.go`) is the files over the message at the left and the Review of all of them at the
-  right. The first row is **All files**, whose box checks every file and shows a dash while only some are checked,
+- **Changes** (`git_commit.go`) is the files over the message and the Review of all of them. The first row is
+  **All files**, whose box checks every file and shows a dash while only some are checked,
   then the files under their folders, each folder's name `TextXS` muted (the root's is the repository's), a folder
   holding a conflict first and whole, its conflicted files first in it, and the Review stands in the same order; a row is its box, its file icon, its name, what
   became of it and its `DiffStat`, a zero left out. Only New, Deleted, Renamed and In conflict are said, a modified
@@ -1662,7 +1671,8 @@ header's left, and it closes when the person goes to another session or screen. 
   keys after the text; disabled, it says why in its tooltip. While the agent writes, the field is read only and the
   sparkle is the kit's spinner, which cancels.
 - **A merge in progress** takes the commit's card away, since Commit merge ends it, and keeps a message already
-  typed for after. Its strip is over list and diff: raised at `RadiusLG`, a dot in `ToneWait` (`TonePass` once
+  typed for after. Its strip is over the diff, on the diff's island:
+  raised at `RadiusLG`, a dot in `ToneWait` (`TonePass` once
   nothing is left), "Merging x into y" in semibold and the files in conflict in `ToneWait`, both at the buttons' `TextXS`, then Abort
   merge (ghost)
   and Commit merge. While it asks before aborting, the strip is tinted `Destructive`.
@@ -1683,10 +1693,11 @@ header's left, and it closes when the person goes to another session or screen. 
 - **The conflict's amber** is `Theme.ConflictFill`: the `ToneWait` mixed into the ground on dark, a pale yellow
   derived from it on light, where the same mix reads as peach. An open conflict's lines take `ConflictShare`,
   past the other chunks.
-- **History** (`git_log.go`) is the log on the whole width, under a search field (raised fill, no edge, 28). Author, Date and Path are a
+- **History** (`git_log.go`) is the log, the whole width with no commit open, under a search field (raised
+  fill, no edge, 28). Author, Date and Path are a
   line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
-  click clears them. A click on a commit opens it beside the log (`git_detail.go`) in a code well; a click on the
-  same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one muted line with the
+  click clears them. A click on a commit opens it beside the log (`git_detail.go`); a click on the same commit shuts
+  it. The commit is one list: its subject, who, when, hash and refs on one muted line with the
   commit's total `DiffStat` at its end, the message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
   and the name in mono `Dim`: the graph has the color), and who and when in fixed columns at the right, the author
@@ -1703,10 +1714,13 @@ header's left, and it closes when the person goes to another session or screen. 
 
 ### Pulls
 
-One island split by a hairline: the list (320) at the left, the pull request being read at its right. Under 860
-the island shows one at a time, the list, then the pull request behind a back button. The screen opens on the pull
+Two islands a `gutter` apart (`pullsPane`): the list (320) at the left, the pull request being read at its right.
+The gutter is canvas, with no rule, hover or click in it; each island clips its own content and wears its own
+`IslandEdge`. Under 860 it is one island, one at a time, the list, then the pull request behind a back button. The
+account gate has no list, so it is one island over the whole screen; the screen still being read keeps both.
+The screen opens on the pull
 request of the session's branch, else the last one read in this project, else the first of the list; filtering
-never closes the one being read, and with none to read the right side is blank.
+never closes the one being read, and with none to read the right island is there and blank.
 
 Every tab is one list in that pane, a 28 line a row (`pullsLine`): the state's glyph in the node column (18), the
 text after it (`pullsTextX`), the facts in muted `TextXS`, who and when in columns at the right, the age mono `Dim`.
@@ -2096,7 +2110,7 @@ the front one from the keyboard brings the next forward with the focus on its ×
 
 ### Body
 
-Settings is one island: the nav (232px), a hairline, the pane. The nav's scrollbar stands in the 8 beside its
+Settings is two islands: the nav (232px) and the pane, a gutter apart (`settingsScreen.islands`). The nav's scrollbar stands in the 8 beside its
 rows, never on them. Every screen body follows its rows (see the
 island's edge), Settings included: the pane insets `settingsPanePadX` (8px) and a row, a heading, a note or a
 card another `rowPadX` (8px, `bodyInset`), so the header's title, every label and every provider mark start at
@@ -2339,7 +2353,8 @@ skeleton that only looks close: compare it with a shot of the loaded screen at t
 ### The Marketplace
 
 The rail's store button opens the Marketplace (`market.go`): a menu of its own, as wide as Settings' nav, with
-Extensions and Themes, a red 6px dot (`MarkDot`) on the page with an update or something broken, then the page. No × closes it.
+Extensions and Themes, a red 6px dot (`MarkDot`) on the page with an update or something broken, then the page, each
+its own island as Settings' two are. No × closes it.
 One page a kind: the title, the search, Installed, then Available. No tabs, categories, sorting or stars; a
 listing is found by the search, and the listed ones come newest first.
 
@@ -2351,7 +2366,7 @@ listing is found by the search, and the listed ones come newest first.
   Foreground over the island rather than `Card`, which a published theme may give the island's own color.
 - **One strong button.** A row's and a variant's buttons are `VariantSecondary`; only Install from… and the main
   button of a detail's head take `VariantDefault`. Removing what the catalog took down stays `Destructive`.
-- **A narrow page** stands 16 from the menu's line and 8 from the right, where the scrollbar takes its width
+- **A narrow page** stands 16 from its island's left edge and 8 from the right, where the scrollbar takes its width
   off the page, having no margin to hold it.
 - **Search** is a field on `Raised()` with what narrows or adds after it: the All, Dark and Light group on
   Themes, and Install from… (a `DropdownPanel`). Under `marketNarrow` they wrap below the field.
@@ -2574,14 +2589,18 @@ layout's sidebar has the same foot.
 The Services screen (`services_screen.go`) opens from the app rail's `server` button while a
 project is on screen, and closes from it, from Sessions or Bots or with Esc (a focused console keeps Esc). The button's
 glyph is in the services' state (`servicesInk`): `Destructive` once one failed, `TonePass` while any runs, muted
-with none up; its tooltip counts them. That glyph is the quick look: there is no panel. The screen is the
-stage's: the header has Services, then Start all and Stop all as ghost buttons while each has something to do and
-New service, with a plus, as the secondary one. No counts: the rows say it. Under it, a 240dp list (never over
-two fifths of the body), a hairline the height of the body, and the service picked. It opens on the first failed
+with none up; its tooltip counts them. That glyph is the quick look: there is no panel. The screen stands
+in the stage's place as two islands, a gutter apart (`services_islands.go`). The left one, 240 wide, has the
+`ScreenHeader` with Services and New service (plus, secondary; a long language cuts the title, never the button),
+the scrolling list, and at its foot, 8 from the edges and in sight however long the list is, Start all and Stop
+all as ghost buttons `Space(1)` apart, each while it has something to do. No counts: the rows say it. The right
+one is the service picked, its head 8 from the top. Under 600dp of stage, where the list would be squeezed, the
+screen is one island: the header across it with Start all, Stop all and New service, then the list (two fifths of
+the body) and the service, a hairline between them. It opens on the first failed
 service when one has failed, else on the one it showed last when that service is the project's, else on the
 first; a service that fails while the screen is up takes nothing from the one being read.
 
-A project with none shows the empty state with New service, centred in the island, and the header drops its own.
+A project with none shows one island: the header, and the empty state with New service centred in it.
 
 A service is a list row (`ui.RowHeight`), `Space(0.5)` from the next: its glyph in its state's tone (`TonePass`
 while it runs, `ToneWait` while it stops, `Destructive` once it failed, `th.Dim` while it is down), the name
@@ -2596,7 +2615,7 @@ the state's words are left out first, then the command and the name are cut. Run
 raised (secondary) with `external-link`, which opens the browser, then Edit, Restart and Stop, ghost, Stop's
 tooltip saying Ctrl+C. Down or failed: Edit and Start, Start raised. Stopping: Edit and Force stop in red ghost.
 
-Under it the output alone, on a `RadiusLG` well with no edge, `Space(2)` from the hairline, the island's edge and
+Under it the output alone, on a `RadiusLG` well with no edge, `Space(2)` from the island's edges and
 the head: its terminal's background, or the theme's `Background` where that is the island's own color. Its text
 starts `Space(2)` in, on the name's column. A service that never ran has one muted line there instead.
 

@@ -42,9 +42,9 @@ func newServicesScreen() servicesScreen {
 	return s
 }
 
-// servicesIsland is the Services screen on the stage: its header, then the
-// project's services beside the console of the one picked, or the empty
-// notice while the project has none.
+// servicesIsland is the Services screen on the stage: the project's services
+// and the console of the one picked as two islands, or on one island where
+// both do not fit and while the project has none.
 func (u *window) servicesIsland(gtx C, v stageView) error {
 	p, ok := u.model.project()
 	if !ok {
@@ -61,6 +61,11 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 		v.console, v.hasService = list[0], true
 	}
 	var act sidebarAction
+	if u.servicesSplit(gtx) {
+		err := u.servicesIslands(gtx, p.ID, list, v.console, &act)
+		u.applyService(act.service)
+		return err
+	}
 	var err error
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D { return u.services.header(gtx, th, p.ID, tallyServices(list), &act) }),
@@ -96,9 +101,24 @@ func (u *window) servicesIsland(gtx C, v stageView) error {
 	return err
 }
 
-// header is the screen's first line: its title, then what can be done to all
-// the services and New service.
+// header is the first line of the screen on one island: its title, then what
+// can be done to all the services and New service.
 func (s *servicesScreen) header(gtx C, th *ui.Theme, projectID string, t servicesTally, act *sidebarAction) D {
+	s.headerClicks(gtx, projectID, act)
+	children := []layout.FlexChild{
+		ui.FlexSpace(),
+	}
+	for _, b := range s.allButtons(th, t) {
+		children = append(children, b, ui.Gap(2))
+	}
+	// With no service, New service is the empty screen's.
+	if t.total > 0 {
+		children = append(children, s.newButton(th))
+	}
+	return th.ScreenHeader(gtx, i18n.T("sidebar.services.title"), children...)
+}
+
+func (s *servicesScreen) headerClicks(gtx C, projectID string, act *sidebarAction) {
 	switch {
 	case s.startAll.Clicked(gtx):
 		act.service = serviceRequest{op: serviceStartAll, project: projectID}
@@ -107,28 +127,31 @@ func (s *servicesScreen) header(gtx C, th *ui.Theme, projectID string, t service
 	case s.add.Clicked(gtx):
 		act.service = serviceRequest{op: serviceAdd, project: projectID}
 	}
-	button := func(click *ui.Clickable, text string, icon *icons.Icon, variant ui.Variant) layout.FlexChild {
-		return layout.Rigid(func(gtx C) D {
-			b := th.Button(click, text)
-			b.Icon, b.Variant, b.Size = icon, variant, ui.SizeSM
-			return b.Layout(gtx)
-		})
-	}
-	children := []layout.FlexChild{
-		ui.FlexSpace(),
-	}
+}
+
+// allButtons are Start all and Stop all, each while it has something to do.
+func (s *servicesScreen) allButtons(th *ui.Theme, t servicesTally) []layout.FlexChild {
+	var buttons []layout.FlexChild
 	for _, op := range allServicesOps(t) {
 		click, text := &s.startAll, i18n.T("sidebar.services.startAll")
 		if op == serviceStopAll {
 			click, text = &s.stopAll, i18n.T("sidebar.services.stopAll")
 		}
-		children = append(children, button(click, text, nil, ui.VariantGhost), ui.Gap(2))
+		buttons = append(buttons, serviceHeaderButton(th, click, text, nil, ui.VariantGhost))
 	}
-	// With no service, New service is the empty screen's.
-	if t.total > 0 {
-		children = append(children, button(&s.add, i18n.T("sidebar.services.newService"), icPlus, ui.VariantSecondary))
-	}
-	return th.ScreenHeader(gtx, i18n.T("sidebar.services.title"), children...)
+	return buttons
+}
+
+func (s *servicesScreen) newButton(th *ui.Theme) layout.FlexChild {
+	return serviceHeaderButton(th, &s.add, i18n.T("sidebar.services.newService"), icPlus, ui.VariantSecondary)
+}
+
+func serviceHeaderButton(th *ui.Theme, click *ui.Clickable, text string, icon *icons.Icon, variant ui.Variant) layout.FlexChild {
+	return layout.Rigid(func(gtx C) D {
+		b := th.Button(click, text)
+		b.Icon, b.Variant, b.Size = icon, variant, ui.SizeSM
+		return b.Layout(gtx)
+	})
 }
 
 // empty is the screen of a project with no service: what one is, and New

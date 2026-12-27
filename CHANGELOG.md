@@ -76,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Changes stands in two islands, like the rest of the window.** The files and the commit are at the left, the diff with the branch and Push at the right, and History splits the same way once a commit is open.
 - **Scrolling is smoother on integrated graphics and slower cards.** The window has far less to paint for its rounded panels and for the dots behind a conversation, which look the same. Nothing to turn on.
 - **lich uses less of your machine while an agent works.** The backdrop now moves on frames the window already draws for its other animations. Nothing to turn on.
 - **What a bot is doing in a channel now stands outside its messages.** Its face, name, step and time take one line, and a terminal command reads "Running a command". Point at those words for the whole command.
@@ -157,6 +158,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The system's app menu lists Lich with a capital L, like the apps around it.** The `lich` command keeps its name.
 - **Services have a screen of their own, opened from the app rail.** It lists the project's services with their command and the address each one prints, beside the console of the one you pick; the rail button's color says how they stand. The foot of the sidebar is now the account alone.
 - **A session in the sandbox no longer opens in a project inside lich's own config directory.** Move the project somewhere else, or turn the sandbox off for it.
+- **Pulls, Settings, the Marketplace and Services stand their menu or list and their content as separate panels.** In Services, New service is over the list, and Start all and Stop all at its foot.
 
 ### Removed
 
@@ -165,6 +167,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **The desktop notification no longer shows the previous answer.** Claude Code in its terminal files a turn's last words just after the turn ends, and lich now waits for them.
+- **Pictures in a chat no longer fill the memory.** Every screenshot and attachment a conversation had shown stayed in memory at close to full size until lich was closed. Now a card keeps a small copy, the large one is read when you open the picture, and the ones you left behind are let go.
 - **Resizing the window on Linux can no longer trip the NVIDIA driver.** Under X11 or XWayland, a frame drawn in the middle of a resize could be larger than the surface under it, which the driver answers with an error.
 - **The window gives memory back after a busy moment.** It kept the drawing data of the largest screen it had shown for as long as it stayed open.
 - **A Crush bot gets the MCP servers you turned on for it, on Crush older than 1.2 too.** They were left out without a word. Start the bot again to pick them up.
