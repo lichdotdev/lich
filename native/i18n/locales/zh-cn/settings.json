@@ -1015,7 +1015,7 @@
     "defaultBranch": "默认分支",
     "writers": "仅限有写入权限的人",
     "drafts": "含草稿",
-    "cannotRun": "这些例行任务无法在此运行：{reason}",
+    "cannotRun": "事件类例行任务无法在此运行：{reason}",
     "routineFailed": "例行任务“{routine}”未能保存到 {bot}"
   },
   "market": {

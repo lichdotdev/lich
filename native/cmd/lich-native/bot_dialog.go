@@ -241,7 +241,11 @@ func (u *window) createBot(name, role, kind, look string) {
 			d.mu.Lock()
 			d.created = id
 			d.mu.Unlock()
-			return c.SetUpBot(u.ctx, api.SetUpBotOptions{SessionID: id, Role: role, Look: look, Instructions: instructions})
+			if err := c.SetUpBot(u.ctx, api.SetUpBotOptions{SessionID: id, Role: role, Look: look, Instructions: instructions}); err != nil {
+				return err
+			}
+			u.saveTemplateRoutines(c, name, id, routines)
+			return nil
 		}
 		if id == "" {
 			var ok bool
@@ -256,7 +260,6 @@ func (u *window) createBot(name, role, kind, look string) {
 			u.uncover.Store(true)
 			u.logErr("set active session", c.SetActiveSession(u.ctx, d.projectID, id))
 		}
-		u.saveTemplateRoutines(c, name, id, routines)
 		d.mu.Lock()
 		d.done = id
 		d.mu.Unlock()

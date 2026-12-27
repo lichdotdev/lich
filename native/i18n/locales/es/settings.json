@@ -1017,7 +1017,7 @@
     "defaultBranch": "rama predeterminada",
     "writers": "solo personas con permiso de escritura",
     "drafts": "también borradores",
-    "cannotRun": "Estas rutinas no pueden funcionar aquí: {reason}",
+    "cannotRun": "Las rutinas de evento no pueden funcionar aquí: {reason}",
     "routineFailed": "La rutina «{routine}» no se guardó en {bot}"
   },
   "market": {

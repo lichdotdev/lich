@@ -1017,7 +1017,7 @@
     "defaultBranch": "default branch",
     "writers": "people with write access only",
     "drafts": "drafts too",
-    "cannotRun": "These routines can't run here: {reason}",
+    "cannotRun": "Event routines can't run here: {reason}",
     "routineFailed": "The routine “{routine}” was not saved on {bot}"
   },
   "market": {

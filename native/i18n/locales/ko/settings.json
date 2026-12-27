@@ -1010,7 +1010,7 @@
     "defaultBranch": "기본 브랜치",
     "writers": "쓰기 권한이 있는 사람만",
     "drafts": "초안 포함",
-    "cannotRun": "여기서는 이 루틴을 실행할 수 없습니다: {reason}",
+    "cannotRun": "여기서는 이벤트 루틴을 실행할 수 없습니다: {reason}",
     "routineFailed": "{bot}에 루틴 “{routine}”을(를) 저장하지 못했습니다"
   },
   "market": {

@@ -1016,7 +1016,7 @@
     "defaultBranch": "デフォルトブランチ",
     "writers": "書き込み権限のある人のみ",
     "drafts": "ドラフトも含む",
-    "cannotRun": "ここではこれらのルーチンを実行できません: {reason}",
+    "cannotRun": "ここではイベントのルーチンを実行できません: {reason}",
     "routineFailed": "ルーチン「{routine}」を {bot} に保存できませんでした"
   },
   "market": {

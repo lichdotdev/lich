@@ -309,7 +309,9 @@ func (s *settingsScreen) botRoutine(gtx C, th *ui.Theme, i int, r api.TemplateRo
 				return ui.Stack(1, lines...)(gtx)
 			}),
 			ui.Gap(2),
-			layout.Rigid(iconGlyph(chevron, th.Dim())),
+			layout.Rigid(func(gtx C) D {
+				return layout.Inset{Top: ui.Space(0.5)}.Layout(gtx, iconGlyph(chevron, th.Dim()))
+			}),
 		)
 	})
 }
