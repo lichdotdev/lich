@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Zoom into a picture with Ctrl and the scroll wheel.** On the picture screen it zooms toward the pointer up to 800% (Command on macOS), and Ctrl with +, − and 0 does it from the keyboard. A click on the picture no longer jumps to 100%: the percentage does that.
 - **A channel's Work panel keeps what it delivered.** The merged pull requests of the sessions its bots opened stay under Delivered after those sessions close, newest first. A click opens one in Pulls.
 - **The bell and the sidebar show what each agent said when it finished.** A finished turn's row in the bell, and its session's tooltip, preview the start of the agent's last message in two lines at most. Not for Cursor CLI in its terminal.
 - **Close a session together with its worktree once its pull request is merged.** A line over the message box says so, whoever merged it, and Close and remove worktree is there and in the session's menu. It always asks first and lists what else would go, and the branch stays.

@@ -1,8 +1,7 @@
 package main
 
-// The picture screen's well and small pictures: the picture fitted or at 100%,
-// dragged and scrolled where it does not fit, and what a file with no picture
-// offers instead.
+// The picture screen's well and small pictures: the picture fitted or zoomed
+// (picture_zoom.go), and what a file with no picture offers instead.
 
 import (
 	"context"
@@ -49,87 +48,8 @@ var (
 // pictureSmallRing is the edge of the small picture on screen.
 const pictureSmallRing = unit.Dp(2)
 
-// pictureSlop is how far a press moves before it drags rather than clicks.
+// pictureSlop is how far a press moves before it drags.
 const pictureSlop = unit.Dp(3)
-
-// pictureView is how the picture on screen is shown: fitted or at 100%, and,
-// where that does not fit, how far into it pan is.
-type pictureView struct {
-	actual, zoomable bool
-	// scale is the drawn size over the file's, what the percentage says.
-	scale    float32
-	pan      image.Point
-	recentre bool
-
-	down, dragged bool
-	from          f32.Point
-	panFrom       image.Point
-
-	zoom    ui.Clickable
-	zoomTip ui.Tooltip
-}
-
-func (v *pictureView) reset() {
-	v.actual, v.pan, v.down, v.dragged = false, image.Point{}, false, false
-}
-
-func (v *pictureView) toggle() {
-	v.actual, v.recentre = !v.actual, true
-}
-
-// size is the picture as drawn in room, and how far it can be panned there.
-func (v *pictureView) size(dp, room image.Point, fit float32) (size, maxPan image.Point) {
-	v.scale = fit
-	if v.actual {
-		v.scale = 1
-	}
-	size = image.Pt(max(1, int(float32(dp.X)*v.scale)), max(1, int(float32(dp.Y)*v.scale)))
-	return size, image.Pt(max(0, size.X-room.X), max(0, size.Y-room.Y))
-}
-
-func clampPan(p, most image.Point) image.Point {
-	return image.Pt(min(max(p.X, 0), most.X), min(max(p.Y, 0), most.Y))
-}
-
-// events runs the pointer on the picture: a drag and the wheel pan it, a
-// click goes between fitted and 100%, which it reports.
-func (v *pictureView) events(gtx C, maxPan image.Point) (clicked bool) {
-	for {
-		ev, ok := gtx.Event(pointer.Filter{
-			Target:  v,
-			Kinds:   pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel | pointer.Scroll,
-			ScrollX: pointer.ScrollRange{Min: -v.pan.X, Max: maxPan.X - v.pan.X},
-			ScrollY: pointer.ScrollRange{Min: -v.pan.Y, Max: maxPan.Y - v.pan.Y},
-		})
-		if !ok {
-			return clicked
-		}
-		e, isPointer := ev.(pointer.Event)
-		if !isPointer {
-			continue
-		}
-		switch e.Kind {
-		case pointer.Press:
-			if e.Source != pointer.Mouse || e.Buttons == pointer.ButtonPrimary {
-				v.down, v.dragged, v.from, v.panFrom = true, false, e.Position, v.pan
-			}
-		case pointer.Drag:
-			d := e.Position.Sub(v.from)
-			slop := float64(gtx.Dp(pictureSlop))
-			v.dragged = v.dragged || v.down && math.Hypot(float64(d.X), float64(d.Y)) > slop
-			if v.dragged {
-				v.pan = clampPan(v.panFrom.Sub(d.Round()), maxPan)
-			}
-		case pointer.Release:
-			clicked = clicked || v.down && !v.dragged
-			v.down = false
-		case pointer.Cancel:
-			v.down = false
-		case pointer.Scroll:
-			v.pan = clampPan(v.pan.Add(e.Scroll.Round()), maxPan)
-		}
-	}
-}
 
 // offsetBy lays w out at at.
 func offsetBy(gtx C, at image.Point, w layout.Widget) D {
@@ -242,63 +162,66 @@ func (u *window) pictureNone(gtx C, th *ui.Theme) D {
 	)
 }
 
-// pictureDrawn is the picture fitted in room, or at 100% on the whole well,
-// under the arrows: centred on an axis it fits, panned on one it does not.
+// pictureDrawn is the picture on the well, under the arrows, fitted to room
+// until it is zoomed: centred on an axis it fits, panned on one it does not.
 func (u *window) pictureDrawn(gtx C, th *ui.Theme, st pictureState, well, room image.Rectangle) {
 	v := &u.viewer.view
 	dp := st.img.dpSize(gtx)
 	fit := viewerScale(dp, room.Size(), gtx.Dp(viewerMinEdge))
-	v.zoomable = st.isImage && fit != 1 && fit > 0
-	v.actual = v.actual && v.zoomable
+	v.zoomable = st.isImage && fit > 0
+	if !v.zoomable {
+		v.chosen = 0
+	}
+	v.settle(dp, well.Size(), fit)
 	if v.zoom.Clicked(gtx) && v.zoomable {
-		v.toggle()
-		gtx.Execute(op.InvalidateCmd{})
-	}
-	place := func() (view image.Rectangle, size, maxPan image.Point) {
-		view = room
-		if v.actual {
-			view = well
+		switch {
+		case v.scale != fit:
+			v.chosen, v.scale = 0, fit
+		case fit != 1:
+			v.chosen, v.scale, v.recentre = 1, 1, true
 		}
-		size, maxPan = v.size(dp, view.Size(), fit)
-		return view, size, maxPan
-	}
-	view, size, maxPan := place()
-	if v.events(gtx, maxPan) && v.zoomable {
-		v.toggle()
-		view, size, maxPan = place()
 		gtx.Execute(op.InvalidateCmd{})
 	}
+	v.keys(dp)
+	v.events(gtx, dp)
 	if v.recentre {
-		v.recentre, v.pan = false, image.Pt(maxPan.X/2, 0)
+		v.recentre, v.pan = false, f32.Pt(v.most(dp, well.Size()).X/2, 0)
 	}
-	v.pan = clampPan(v.pan, maxPan)
-	shown := image.Pt(min(size.X, view.Dx()), min(size.Y, view.Dy()))
-	at := view.Min.Add(view.Size().Sub(shown).Div(2))
+	v.clamp(dp, well.Size())
+	size, pan := v.size(dp), v.pan.Round()
+	shown := image.Pt(min(size.X, well.Dx()), min(size.Y, well.Dy()))
+	at := well.Min.Add(well.Size().Sub(shown).Div(2))
 	defer clip.UniformRRect(well, gtx.Dp(ui.RadiusLG)).Push(gtx.Ops).Pop()
 	offsetBy(gtx, at, func(gtx C) D {
 		defer clip.Rect{Max: shown}.Push(gtx.Ops).Pop()
 		switch {
-		case maxPan != (image.Point{}) && v.dragged && v.down:
+		case size == shown:
+		case v.dragged && v.down:
 			pointer.CursorGrabbing.Add(gtx.Ops)
-		case maxPan != (image.Point{}):
+		default:
 			pointer.CursorGrab.Add(gtx.Ops)
-		case v.zoomable:
-			pointer.CursorPointer.Add(gtx.Ops)
 		}
-		event.Op(gtx.Ops, v)
 		semantic.LabelOp(u.viewer.current().name()).Add(gtx.Ops)
 		th.Checker(gtx, shown, ui.Space(checkerCell))
-		u.pictureDraw(gtx, th, st.img, size, shown, v.pan)
+		u.pictureDraw(gtx, th, st.img, size, shown, pan)
 		return D{Size: shown}
 	})
+	// The whole well listens, for a zoom with the pointer off the picture:
+	// over the picture and passing through, or its cursor would be lost.
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	defer clip.Rect(well).Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, v)
 }
 
 // pictureDraw draws img at size, panned, from its preview, or from the whole
-// file once that is read for 100%.
+// file once that is read for a zoom past the preview's pixels.
 func (u *window) pictureDraw(gtx C, th *ui.Theme, img *previewImage, size, shown, pan image.Point) {
 	draw := func(src *ui.ImageData, r image.Rectangle) {
 		if !r.Overlaps(image.Rectangle{Max: shown}) {
 			return
+		}
+		if u.viewer.view.scale > 1 {
+			src = src.Nearest()
 		}
 		offsetBy(gtx, r.Min, func(gtx C) D {
 			gtx.Constraints = layout.Exact(r.Size())
@@ -307,7 +230,7 @@ func (u *window) pictureDraw(gtx C, th *ui.Theme, img *previewImage, size, shown
 			return pic.Layout(gtx)
 		})
 	}
-	if full := u.pictureFull(img); full != nil {
+	if full := u.pictureFull(img, size); full != nil {
 		sx, sy := float64(size.X)/float64(img.width), float64(size.Y)/float64(img.height)
 		scaled := func(p image.Point) image.Point {
 			return image.Pt(int(math.Round(float64(p.X)*sx)), int(math.Round(float64(p.Y)*sy))).Sub(pan)
@@ -317,18 +240,14 @@ func (u *window) pictureDraw(gtx C, th *ui.Theme, img *previewImage, size, shown
 		}
 		return
 	}
-	src := img.src
-	if u.viewer.view.scale > 1 {
-		src = src.Nearest()
-	}
-	draw(src, image.Rectangle{Max: size}.Sub(pan))
+	draw(img.src, image.Rectangle{Max: size}.Sub(pan))
 }
 
-// pictureFull is every pixel of the picture on screen, asked for at 100% when
-// the preview shrank it; nil until then.
-func (u *window) pictureFull(img *previewImage) *fullPicture {
+// pictureFull is every pixel of the picture on screen, asked for once it is
+// zoomed to more pixels than the preview holds; nil until then.
+func (u *window) pictureFull(img *previewImage, size image.Point) *fullPicture {
 	s := &u.viewer
-	if !s.view.actual || max(img.width, img.height) <= maxPreviewEdge {
+	if s.view.scale <= s.view.fit || max(size.X, size.Y) <= maxPreviewEdge || max(img.width, img.height) <= maxPreviewEdge {
 		return nil
 	}
 	if s.full == nil {

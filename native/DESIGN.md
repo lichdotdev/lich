@@ -564,11 +564,16 @@ goes away).
   the arrows take (`Space(14)` each side, there for one alone too) and `Space(4)` above and below, on the checker
   so a transparent one reads.
 - **Size:** fitted to that room, never past its own size, but for one whose longest side is under `Space(48)`,
-  scaled up by the smallest whole factor that reaches it, nearest pixel. The percentage and a click on the picture
-  go between fitted and 100%; a picture with no other size has the number as plain text. At 100% the picture has the
-  whole well, to its four edges and clipped to its radius, with the arrows over it: centred on an axis it fits, and
-  on one it does not, dragged under the grab cursor or scrolled by the wheel to its far edges. 100% reads the whole
-  file.
+  scaled up by the smallest whole factor that reaches it, nearest pixel.
+- **Zoom** (`picture_zoom.go`): the wheel with Ctrl (Command on macOS) zooms any picture from fitted to 800% (or
+  fitted, where that is more), the point under the pointer standing still; off the picture, its nearest point does.
+  1.25 a notch, a small delta a small step, stopping at fitted and at 100% when it would cross them. Mod with +
+  (or =) and − zooms around the centre, Mod+0 fits. Past 100% pixels are drawn nearest. A click on the picture
+  does nothing. The percentage goes back to fitted, and from fitted to 100% where that is another size; else it is
+  plain text. Another picture opens fitted; a resize keeps fitted, else the scale and the centre.
+- **Past its room** the picture has the whole well, to its four edges and clipped to its radius, with the arrows
+  over it: centred on an axis it fits, and on one it does not, dragged under the grab cursor or scrolled by the
+  wheel to its far edges. A zoom past the preview's pixels reads the whole file, once.
 - **Arrows, small pictures and the count** go through the pictures of the same message, one per file, in reading
   order, and are not there for one alone. Left and Right do it too, round from the ends. A picture still loading
   keeps its place, blank; one that cannot be read leaves all three. The arrows are secondary `SizeIcon` buttons
