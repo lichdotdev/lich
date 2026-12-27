@@ -56,11 +56,14 @@ func planBody(gtx C, th *ui.Theme, plan backend.QuotaPlan) D {
 	return ui.Stack(0, lines...)(gtx)
 }
 
-// planRow is one line of a plan's reading, at least planLineH tall.
+// planRow is one line of a plan's reading, planLineH tall. One that wraps
+// grows downwards, its first line keeping the step of the others.
 func planRow(line layout.Widget) layout.Widget {
 	return func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, line),
+			layout.Flexed(1, func(gtx C) D {
+				return layout.Inset{Top: planLinePad, Bottom: planLinePad}.Layout(gtx, line)
+			}),
 			layout.Rigid(func(gtx C) D { return D{Size: image.Pt(0, gtx.Dp(planLineH))} }),
 		)
 	}
@@ -75,6 +78,8 @@ var (
 	planWhenGap  = ui.Space(4)
 	planBarMinW  = ui.Space(16)
 	planLineH    = ui.Space(6)
+	// planLinePad is what a line of text leaves of planLineH on either side.
+	planLinePad = ui.Space(1)
 )
 
 // planColumns are the widths, in pixels, of the name's and the reset's

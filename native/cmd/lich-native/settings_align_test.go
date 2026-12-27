@@ -70,6 +70,25 @@ func TestExtraUsageAndResetsStandInTheWindowsColumns(t *testing.T) {
 	t.Fatalf("no grants line:\n%s", r.drawn())
 }
 
+// A grants line that wraps grows downwards: its name keeps the step of the
+// lines above it.
+func TestAWrappedResetsLineKeepsTheStep(t *testing.T) {
+	plan := planReading()
+	plan.ResetCredits, plan.Extra = 0, nil
+	for range 8 {
+		plan.Resets = append(plan.Resets, plan.Resets[0])
+	}
+	r := newFrameRig(image.Pt(narrowPlanW, 200), func(gtx C, th *ui.Theme) {
+		gtx.Now = planNow
+		planBody(gtx, th, plan)
+	})
+	r.frame()
+	above := r.glyph(t, quotaGauges(rankedWindows(plan), planNow)[0].Label)
+	if got := r.glyph(t, i18n.T("shell.planQuota.resets")).Y - above.Y; got != drawnPlanLineH {
+		t.Errorf("the wrapped line starts %d under the one above, want %d:\n%s", got, drawnPlanLineH, r.drawn())
+	}
+}
+
 func TestAProfileRowsNameAndStateAreCentredInIt(t *testing.T) {
 	s, r := chatPrefFrames(t)
 	s.providers.claude.book.list[1].LoggedIn = false
