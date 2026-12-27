@@ -299,9 +299,9 @@ func TestChannelSaysWhoJoinedAndLeft(t *testing.T) {
 	writeShot(t, r, "channel-joined-left.png")
 }
 
-// A long thread takes a column for its scrollbar instead of laying it over
-// the person's balloons, which end at the right. Drawn for a look
-// (LICH_SHOT_DIR).
+// A thread keeps a column for its scrollbar, bar or no bar: the person's
+// balloons, which end at the right, are never under it and stay where they
+// were when the talk outgrows the screen. Drawn for a look (LICH_SHOT_DIR).
 func TestChannelThreadBarLeavesTheBalloonsVisible(t *testing.T) {
 	at := time.Date(2026, 12, 9, 14, 23, 0, 0, time.Local).Unix()
 	edgeOf := func(n int) (int, *frameRig) {
@@ -316,8 +316,8 @@ func TestChannelThreadBarLeavesTheBalloonsVisible(t *testing.T) {
 	}
 	short, _ := edgeOf(1)
 	long, r := edgeOf(60)
-	if long >= short {
-		t.Fatalf("a long thread's balloons end at %d, want left of %d, where a short one's do: the bar covers them", long, short)
+	if long != short {
+		t.Fatalf("a long thread's balloons end at %d, want %d, where a short one's do", long, short)
 	}
 	writeShot(t, r, "channel-thread-bar.png")
 }
