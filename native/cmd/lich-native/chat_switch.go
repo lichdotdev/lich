@@ -9,6 +9,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -149,8 +150,11 @@ type chatScreens struct {
 	// landing is the sessions a drop is resolving for: their ghost card stays
 	// until the files take its place.
 	landing map[string]bool
-	// thumbs are the images the cards draw, by path, read once.
-	thumbs map[string]*remote[*previewImage]
+	// thumbs are the images the cards draw, by path, thumbFrame the frame now
+	// drawing them and thumbMetric its display's (sweepThumbs).
+	thumbs      map[string]*heldPicture
+	thumbFrame  uint64
+	thumbMetric unit.Metric
 	// readImage reads the clipboard's image for a paste, nil for no read;
 	// toolWarned is whether this window said it has no tool to.
 	readImage  func(context.Context) (clipImage, error)

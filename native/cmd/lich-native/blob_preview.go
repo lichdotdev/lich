@@ -72,7 +72,7 @@ func previewKindOf(rel string) blobKind {
 	return blobNone
 }
 
-// previewImage is a decoded image, scaled to maxPreviewEdge, and what its
+// previewImage is a decoded image, scaled to a pictureEdge, and what its
 // caption says about the file.
 type previewImage struct {
 	src           *ui.ImageData
@@ -82,6 +82,8 @@ type previewImage struct {
 	// thumb is the OS's picture of the file, whose dimensions and format are
 	// not the file's own.
 	thumb bool
+	// standIn is the image at standInEdge.
+	standIn *previewImage
 }
 
 func (p *previewImage) caption() string {
@@ -108,17 +110,22 @@ func decodeBounded(data []byte) (image.Image, string, error) {
 }
 
 func decodePreview(data []byte) (*previewImage, error) {
+	return decodeAt(data, func(int, int) int { return maxPreviewEdge })
+}
+
+// decodeAt is data's image with its longest side at most edge's.
+func decodeAt(data []byte, edge pictureEdge) (*previewImage, error) {
 	img, format, err := decodeBounded(data)
 	if err != nil {
 		return nil, err
 	}
-	return &previewImage{
-		src:    ui.NewImageData(fitEdge(img, maxPreviewEdge)),
-		width:  img.Bounds().Dx(),
-		height: img.Bounds().Dy(),
-		format: strings.ToUpper(format),
-		bytes:  len(data),
-	}, nil
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	kept := fitEdge(img, edge(w, h))
+	p := previewImage{width: w, height: h, format: strings.ToUpper(format), bytes: len(data)}
+	left := p
+	p.src, left.src = ui.NewImageData(kept), ui.NewImageData(fitEdge(kept, standInEdge))
+	p.standIn = &left
+	return &p, nil
 }
 
 // fitEdge scales img down so its longest side is at most edge.

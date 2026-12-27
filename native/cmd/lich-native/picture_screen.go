@@ -40,6 +40,8 @@ type pictureScreen struct {
 	size   int64
 	sizeOK bool
 	view   pictureView
+	// large is the picture on screen where the card's is smaller than its file.
+	large *remote[*previewImage]
 	// full is every pixel of the picture on screen, read while it is at 100%.
 	full *remote[*fullPicture]
 
@@ -77,7 +79,7 @@ func (s *pictureScreen) show(list messagePictures, key string) {
 func (s *pictureScreen) moveTo(i int) {
 	s.at = i
 	s.view.reset()
-	s.dropFull()
+	s.dropRead()
 	s.copiedAt = time.Time{}
 	s.copied.Store(nil)
 	s.sizeOK = false
@@ -95,7 +97,11 @@ func (s *pictureScreen) step(by int) {
 	}
 }
 
-func (s *pictureScreen) dropFull() {
+func (s *pictureScreen) dropRead() {
+	if s.large != nil {
+		s.large.stop()
+		s.large = nil
+	}
 	if s.full != nil {
 		s.full.stop()
 		s.full = nil
@@ -107,7 +113,7 @@ func (s *pictureScreen) close() {
 		return
 	}
 	s.open, s.list, s.view = false, nil, pictureView{}
-	s.dropFull()
+	s.dropRead()
 }
 
 func (u *window) pictureUnder(v stageView) pictureUnder {
@@ -196,6 +202,9 @@ func (s *pictureScreen) prune(u *window) {
 		if p.key == cur || previewKindOf(p.key) != blobImage {
 			return false
 		}
+		if h, ok := u.chats.thumbs[p.key]; ok && h.known() {
+			return false
+		}
 		_, _, err := u.pictureImage(p)
 		return err != nil
 	})
@@ -253,13 +262,40 @@ func (u *window) pictureState() pictureState {
 	p := u.viewer.current()
 	if previewKindOf(p.key) == blobImage {
 		img, loading, err := u.pictureImage(p)
-		return pictureState{img: img, loading: loading, err: err, isImage: true}
+		return pictureState{img: u.pictureLarge(p, img), loading: loading, err: err, isImage: true}
 	}
-	st := pictureState{img: u.thumb(p.key)}
+	st := pictureState{img: u.pictureLarge(p, u.thumb(p.key))}
 	if r, ok := u.chats.thumbs[p.key]; ok {
 		_, st.loading, _ = r.get()
 	}
 	return st
+}
+
+// pictureLarge is p, the picture on screen, at maxPreviewEdge: the card's until
+// that is read, and for good where the card's is the whole file.
+func (u *window) pictureLarge(p picture, card *previewImage) *previewImage {
+	s := &u.viewer
+	if card == nil || card.whole() {
+		return card
+	}
+	if s.large == nil {
+		s.large = &remote[*previewImage]{invalidate: u.model.invalidate}
+		read, thumb := u.pictureRead(p), card.thumb
+		s.large.want(p.key, "", func(ctx context.Context) (*previewImage, error) {
+			if thumb {
+				return readThumb(ctx, p.key)
+			}
+			data, err := read(ctx)
+			if err != nil {
+				return nil, err
+			}
+			return decodePreview(data)
+		})
+	}
+	if large, _, _ := s.large.get(); large != nil {
+		return large
+	}
+	return card
 }
 
 // facts is the line beside the name: a picture's dimensions, format and size,
