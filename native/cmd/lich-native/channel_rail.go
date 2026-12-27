@@ -9,7 +9,6 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -153,15 +152,14 @@ func (u *window) railAndPanels(gtx C, c api.Channel) {
 	u.addMemberPanel(gtx, c, image.Pt(right, facesTop+facesHeight+gtx.Dp(channelRailGap)))
 }
 
-// sideIsland draws body on an island of width at x of the stage.
+// sideIsland puts body on an island of width at x of the stage.
 func (u *window) sideIsland(gtx C, x int, width unit.Dp, body func(gtx C, th *ui.Theme)) {
 	defer op.Offset(image.Pt(x, 0)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(width), gtx.Constraints.Max.Y))
-	defer clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
-	ui.Fill(gtx, u.theme.Sidebar, 0)
-	on := u.theme.On(u.theme.Sidebar)
-	defer on.IslandEdge(gtx, gtx.Constraints.Max, u.theme.Sidebar)
-	body(gtx, on)
+	u.theme.Island(gtx, func(gtx C, th *ui.Theme) D {
+		body(gtx, th)
+		return D{Size: gtx.Constraints.Max}
+	})
 }
 
 // railActs reads the Work button and the faces, before anything they open is

@@ -5,7 +5,6 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
-	"gioui.org/op/clip"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -27,22 +26,17 @@ func (u *window) servicesSplit(gtx C) bool {
 // servicesIslands is the list and the picked service's console, a gutter
 // apart.
 func (u *window) servicesIslands(gtx C, projectID string, list []backend.Service, picked backend.Service, act *sidebarAction) error {
-	island := func(gtx C, w func(gtx C, th *ui.Theme) D) D {
-		r := gtx.Dp(ui.RadiusIsland)
-		defer clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, r).Push(gtx.Ops).Pop()
-		return pullsIsland(gtx, u.theme, u.theme.Sidebar, w)
-	}
 	var err error
 	layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(servicesListWidth), gtx.Constraints.Max.Y))
-			return island(gtx, func(gtx C, th *ui.Theme) D {
+			return u.theme.Island(gtx, func(gtx C, th *ui.Theme) D {
 				return u.services.side(gtx, th, &u.root, projectID, list, picked.ID, act)
 			})
 		}),
 		layout.Rigid(layout.Spacer{Width: gutter}.Layout),
 		layout.Flexed(1, func(gtx C) D {
-			return island(gtx, func(gtx C, _ *ui.Theme) D {
+			return u.theme.Island(gtx, func(gtx C, _ *ui.Theme) D {
 				layout.Inset{Top: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 					err = u.consolePanel(gtx, picked)
 					return D{Size: gtx.Constraints.Max}

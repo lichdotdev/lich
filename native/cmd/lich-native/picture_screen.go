@@ -344,7 +344,7 @@ var pictureHeaderHeight = ui.ScreenHeaderHeight + 2*ui.Space(2)
 
 // layoutPicture is the screen on its island.
 func (u *window) layoutPicture(gtx C, th *ui.Theme) {
-	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
+	th.Island(gtx, func(gtx C, th *ui.Theme) D {
 		size := gtx.Constraints.Max
 		head := gtx.Dp(pictureHeaderHeight)
 		st := u.pictureState()

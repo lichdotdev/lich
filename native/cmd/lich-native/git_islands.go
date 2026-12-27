@@ -10,7 +10,6 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
 	"gioui.org/unit"
 
 	"github.com/lichdotdev/lich/native/backend"
@@ -21,17 +20,6 @@ import (
 // gitBackFloor is what the way back keeps of itself in the narrowest column:
 // its arrow and the start of the session's name.
 var gitBackFloor = ui.Space(12)
-
-// gitIsland lays w on an island of its own, size big at at.
-func gitIsland(gtx C, th *ui.Theme, at, size image.Point, w func(C, *ui.Theme)) {
-	defer op.Offset(at).Push(gtx.Ops).Pop()
-	gtx.Constraints = layout.Exact(size)
-	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
-	ui.Fill(gtx, th.Sidebar, 0)
-	on := th.On(th.Sidebar)
-	defer on.IslandEdge(gtx, size, th.Sidebar)
-	w(gtx, on)
-}
 
 // underHeader is one line of header controls over body.
 func underHeader(gtx C, th *ui.Theme, header []layout.FlexChild, body layout.Widget) D {
@@ -57,8 +45,10 @@ func (g *gitPanel) twoIslands(gtx C, th *ui.Theme, view gitLogView, in gitPanelI
 	}
 	gap := gtx.Dp(gutter)
 	left := image.Pt(width, size.Y)
-	gitIsland(gtx, th, image.Point{}, left, func(gtx C, th *ui.Theme) {
-		underHeader(gtx, th, g.leadingControls(th, in), func(gtx C) D {
+	pane := gtx
+	pane.Constraints = layout.Exact(left)
+	th.Island(pane, func(gtx C, th *ui.Theme) D {
+		return underHeader(gtx, th, g.leadingControls(th, in), func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			if g.tab() == gitTabHistory {
 				return g.history(gtx, th, view)
@@ -67,8 +57,11 @@ func (g *gitPanel) twoIslands(gtx C, th *ui.Theme, view gitLogView, in gitPanelI
 		})
 	})
 	right := image.Pt(max(size.X-width-gap, 0), size.Y)
-	gitIsland(gtx, th, image.Pt(width+gap, 0), right, func(gtx C, th *ui.Theme) {
-		underHeader(gtx, th, g.endControls(th, view, in), func(gtx C) D {
+	at := op.Offset(image.Pt(width+gap, 0)).Push(gtx.Ops)
+	end := gtx
+	end.Constraints = layout.Exact(right)
+	th.Island(end, func(gtx C, th *ui.Theme) D {
+		return underHeader(gtx, th, g.endControls(th, view, in), func(gtx C) D {
 			if g.tab() == gitTabHistory {
 				g.hideReview()
 				return layout.Inset{Left: ui.Space(2), Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx,
@@ -77,9 +70,8 @@ func (g *gitPanel) twoIslands(gtx C, th *ui.Theme, view gitLogView, in gitPanelI
 			return g.underMergeStrip(gtx, th, in, func(gtx C) D { return g.reviewBody(gtx, th, in) })
 		})
 	})
+	at.Pop()
 	// Outside the island's clip: the handle is the gutter itself.
-	pane := gtx
-	pane.Constraints = layout.Exact(left)
 	c.resize.LayoutGap(pane, gap)
 }
 

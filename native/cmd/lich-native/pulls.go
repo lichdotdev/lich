@@ -1,16 +1,12 @@
 package main
 
 import (
-	"image"
-	"image/color"
 	"slices"
 	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -291,7 +287,7 @@ func (p *pullsScreen) islands(gtx C, th *ui.Theme, rows pullsRead[[]backend.PRSu
 	}
 	// With no list to show, the gate has the whole screen.
 	if accountGateOf(account.val) != gateNone {
-		return pullsPane(gtx, th, func(gtx C, th *ui.Theme) D {
+		return th.Island(gtx, func(gtx C, th *ui.Theme) D {
 			d, _ := p.accountGateLayout(gtx, th, account.val)
 			return d
 		})
@@ -363,16 +359,6 @@ func (p *pullsScreen) backToIndex() {
 	p.selectPR(0)
 	p.view.log.close()
 	p.store.invalidate()
-}
-
-// pullsIsland is an island of bg the size of gtx.
-func pullsIsland(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx C, th *ui.Theme) D) D {
-	gtx.Constraints.Min = gtx.Constraints.Max
-	r := gtx.Dp(ui.RadiusIsland)
-	paint.FillShape(gtx.Ops, bg, clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, r).Op(gtx.Ops))
-	on := th.On(bg)
-	defer on.IslandEdge(gtx, gtx.Constraints.Max, bg)
-	return w(gtx, on)
 }
 
 // forge is the project's forge, "" while it is read.
