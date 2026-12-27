@@ -28,12 +28,8 @@ func recentChat(t *testing.T, size image.Point) (*window, *frameRig, *chatBacken
 // The list stands under the box without moving it, and leaves while something
 // is typed.
 func TestANewConversationOffersTheRecentOnes(t *testing.T) {
-	u, r, f := recentChat(t, rigWindow)
-	f.waitCall(t, api.ChatRecent.Name)
-	r.settle(t)
-	if !r.shows(recentLabel) {
-		t.Fatalf("no recent conversation:\n%s", r.drawn())
-	}
+	u, r, _ := recentChat(t, rigWindow)
+	r.waitFor(t, recentLabel)
 	p := u.chats.pane("s1")
 	with := p.start.top
 	r.typed("a")
@@ -54,7 +50,7 @@ func TestANewConversationOffersTheRecentOnes(t *testing.T) {
 // Two clicks resume once.
 func TestARecentConversationResumesOnce(t *testing.T) {
 	_, r, f := recentChat(t, rigWindow)
-	r.settle(t)
+	r.waitFor(t, recentLabel)
 	// the click starts a read, which may land before the next frame
 	at := r.at(t, recentLabel)
 	for range 2 {
@@ -73,7 +69,7 @@ func TestARecentConversationResumesOnce(t *testing.T) {
 // One taken meanwhile is not opened twice.
 func TestARecentConversationNoLongerListedIsNotResumed(t *testing.T) {
 	_, r, f := recentChat(t, rigWindow)
-	r.settle(t)
+	r.waitFor(t, recentLabel)
 	at := r.at(t, recentLabel)
 	f.mu.Lock()
 	f.answers = map[string]any{api.ChatRecent.Name: []api.ChatRecentConversation{}}
@@ -89,7 +85,7 @@ func TestARecentConversationNoLongerListedIsNotResumed(t *testing.T) {
 // the keyboard.
 func TestARecentConversationOpensByKeyboard(t *testing.T) {
 	u, r, f := recentChat(t, rigWindow)
-	r.settle(t)
+	r.waitFor(t, recentLabel)
 	p := u.chats.pane("s1")
 	r.press(key.NameDownArrow)
 	r.press(key.NameReturn)
@@ -108,7 +104,8 @@ func TestARecentConversationOpensByKeyboard(t *testing.T) {
 // A low pane drops the list before anything else, and a session another one
 // opened has none.
 func TestTheRecentListGoesFirstWhereThereIsNoRoom(t *testing.T) {
-	_, r, _ := recentChat(t, image.Pt(rigWindow.X, 420))
+	low, r, _ := recentChat(t, image.Pt(rigWindow.X, 420))
+	r.frameUntil(t, "the list read", func() bool { return len(low.chats.pane("s1").recent.shown()) > 0 })
 	r.settle(t)
 	if r.shows(recentLabel) {
 		t.Errorf("a low pane draws the list:\n%s", r.drawn())
