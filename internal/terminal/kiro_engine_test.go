@@ -129,7 +129,11 @@ func TestOnlyKiroIsPinnedToAnEngine(t *testing.T) {
 				t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "claude"))
 				t.Setenv("CODEX_HOME", filepath.Join(home, "codex"))
 				bin, argv := fakeVersionedBin(t, "echo 3.10.2")
-				spawnAs(t, New(stubBins{bin: bin}, nil, events.New()), chat, api.StartOptions{ID: "s1", Cwd: t.TempDir(), Kind: p.ID, Cols: 80, Rows: 24})
+				svc := New(stubBins{bin: bin}, nil, events.New())
+				// Already checked, so a Codex terminal's hook check does not run
+				// this binary too and leave its own argv in place of the session's.
+				svc.ReportCodexHook("s0", "")
+				spawnAs(t, svc, chat, api.StartOptions{ID: "s1", Cwd: t.TempDir(), Kind: p.ID, Cols: 80, Rows: 24})
 				got := spawnedArgv(t, argv)
 				if slices.Contains(got, "--v2") || slices.Contains(got, "--agent-engine") {
 					t.Errorf("argv = %v, want no engine flag", got)

@@ -65,6 +65,11 @@ func LichTrust(list List) string {
 // probeLimit bounds a short-lived app-server's whole read.
 const probeLimit = 10 * time.Second
 
+// endGrace is how long an app-server whose stdin closed has to leave before it
+// is killed. The npm Codex 0.144.5 took 170 ms at most, asked while still
+// starting (Linux, 2026-12-27).
+const endGrace = 2 * time.Second
+
 // Probe reads hooks/list for cwd through cmd, a `codex app-server` not yet
 // started, and ends it: the app-server's stdio JSON-RPC, initialize then
 // hooks/list, nothing written to Codex's config.
@@ -127,10 +132,22 @@ func session(ctx context.Context, cmd *exec.Cmd, cwd string, then func(*json.Enc
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	defer func() { _ = stdin.Close(); _ = cmd.Process.Kill(); _ = cmd.Wait() }()
-	// Closing stdout too: a child of the app-server (an npm shim's binary) can
-	// hold it open past the kill, and the read would never end.
-	go func() { <-ctx.Done(); _ = cmd.Process.Kill(); _ = stdout.Close() }()
+	exited := make(chan struct{})
+	defer func() { cancel(); _ = cmd.Wait(); close(exited) }()
+	go func() {
+		<-ctx.Done()
+		// Asked before it is killed: the npm Codex is a shim over the real
+		// binary, and killing the shim leaves that one running on its own.
+		_ = stdin.Close()
+		select {
+		case <-exited:
+		case <-time.After(endGrace):
+		}
+		_ = cmd.Process.Kill()
+		// A child of the app-server can hold stdout open past the kill, and the
+		// read would never end.
+		_ = stdout.Close()
+	}()
 	in := json.NewEncoder(stdin)
 	for _, m := range []any{
 		map[string]any{"id": 1, "method": "initialize", "params": map[string]any{"clientInfo": map[string]any{"name": "lich", "version": "1"}}},

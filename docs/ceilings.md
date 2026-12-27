@@ -1712,7 +1712,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   directory and `CODEX_HOME`, under a second (measured on 0.170.0), which only reads. When lich-plugin's PreToolUse
   entry is `modified` or `untrusted` a toast says so and opens that session's chat `/hooks` panel, switching a
   terminal session to its chat first; the person trusts the hook there, lich never does. One check per run: a hook
-  changed while lich runs is told on the next start.
+  changed while lich runs is told on the next start. lich ends that app-server by closing its stdin and kills it after
+  2 seconds (`endGrace`): the kill reaches only the process lich started, so a binary under an npm shim that ignores
+  its stdin that long outlives the session.
 - **A disabled lich plugin is turned back on, or never read, wherever lich can do it** (`internal/agentplugin`,
   `internal/terminal/plugin.go`): Claude Code, Cursor CLI, opencode and oh-my-pi sessions load lich's own copy of
   the plugin on their command line or inline config (Plugin install and upgrades), so a plugin the person turned off
