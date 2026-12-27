@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -556,7 +557,7 @@ func (s *Service) RemoveWorktree(ctx context.Context, opts api.RemoveWorktreeOpt
 
 // refuseLoss fails when the removal would delete work git does not stop it at:
 // another worktree inside this one, which no answer allows, and without
-// opts.Force uncommitted files.
+// opts.Force uncommitted files; with it, those opts.Listed does not name.
 func (s *Service) refuseLoss(opts api.RemoveWorktreeOptions) error {
 	nested, err := s.NestedWorktree(context.Background(), api.PathOptions{Path: opts.WorktreePath})
 	if err != nil {
@@ -564,6 +565,9 @@ func (s *Service) refuseLoss(opts api.RemoveWorktreeOptions) error {
 	}
 	if nested != "" {
 		return fmt.Errorf("The worktree at %s has another worktree inside it, at %s. Remove that one first.", opts.WorktreePath, nested)
+	}
+	if opts.Force && len(opts.Listed) > 0 {
+		return refuseUnlisted(opts)
 	}
 	if opts.Force {
 		return nil
@@ -574,6 +578,19 @@ func (s *Service) refuseLoss(opts api.RemoveWorktreeOptions) error {
 	}
 	if changes > 0 {
 		return fmt.Errorf("The worktree at %s has uncommitted files, so lich will not delete it.", opts.WorktreePath)
+	}
+	return nil
+}
+
+func refuseUnlisted(opts api.RemoveWorktreeOptions) error {
+	files, err := uncommittedFiles(opts.WorktreePath)
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		if !slices.Contains(opts.Listed, file) {
+			return fmt.Errorf("The worktree at %s has another uncommitted file now, %s, so lich will not delete it.", opts.WorktreePath, file)
+		}
 	}
 	return nil
 }
@@ -597,6 +614,12 @@ func (s *Service) NestedWorktree(_ context.Context, opts api.PathOptions) (strin
 func (s *Service) WorktreeDirty(_ context.Context, opts api.PathOptions) (bool, error) {
 	n, err := uncommitted(opts.Path)
 	return n > 0, err
+}
+
+// UncommittedFiles is every file with uncommitted work in the worktree at
+// opts.Path, relative to it.
+func (s *Service) UncommittedFiles(_ context.Context, opts api.PathOptions) ([]string, error) {
+	return uncommittedFiles(opts.Path)
 }
 
 // branchExists reports whether refs/heads/<name> exists in the repository. A

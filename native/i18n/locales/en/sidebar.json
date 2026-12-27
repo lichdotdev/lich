@@ -184,6 +184,30 @@
     "unreachableRemote": "Couldn't reach the remote · starts from local {branch}",
     "keepsChanges": "Starts from local {branch} to keep your changes"
   },
+  "closeMerged": {
+    "mergedInto": "merged into {base}",
+    "action": "Close and remove worktree",
+    "menu": "Close and remove worktree…",
+    "title": "Close and remove worktree?",
+    "description": "This conversation is deleted with the {name} folder and cannot be resumed. The branch {branch} stays.",
+    "working": "The agent is still working. Closing stops it.",
+    "workingHere": {
+      "one": "{count} agent in this folder is still working. Closing stops it.",
+      "other": "{count} agents in this folder are still working. Closing stops them."
+    },
+    "sessions": {
+      "one": "Another session is open in this folder and closes too:",
+      "other": "{count} other sessions are open in this folder and close too:"
+    },
+    "files": {
+      "one": "{count} file was never committed and is deleted too:",
+      "other": "{count} files were never committed and are deleted too:"
+    },
+    "more": "and {count} more",
+    "confirm": "Close and remove",
+    "done": "Closed and removed {name}",
+    "inUse": "something else is open in this worktree"
+  },
   "closeWorktree": {
     "adopted": "lich did not create the worktree at {path}. Removing deletes that directory but keeps its branch."
   },

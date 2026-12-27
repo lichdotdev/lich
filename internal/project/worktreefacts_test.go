@@ -529,3 +529,67 @@ func TestAWorktreeWhoseDirectoryIsGoneIsStillRemoved(t *testing.T) {
 		t.Errorf("still registered: %s", list)
 	}
 }
+
+// What the person was shown bounds what a forced removal discards: a file that
+// came after, inside a folder they saw included, keeps the worktree.
+func TestAForcedRemovalTakesOnlyTheFilesItWasShown(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	repo, git := initRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, "old name.txt"), []byte("kept as it was, only renamed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("add", ".")
+	git("commit", "-m", "a file to rename")
+	s := New(nil)
+	wt, err := s.CreateWorktree(t.Context(), api.CreateWorktreeOptions{ProjectPath: repo, ProjectID: "pid", Name: "one", Base: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string) {
+		t.Helper()
+		path := filepath.Join(wt.Path, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := func() []string {
+		t.Helper()
+		got, err := s.UncommittedFiles(t.Context(), api.PathOptions{Path: wt.Path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.Sort(got)
+		return got
+	}
+	if got := files(); len(got) != 0 {
+		t.Fatalf("a clean worktree has %v", got)
+	}
+	gitIn(t, wt.Path)("mv", "old name.txt", "new name.txt")
+	write("notes/ação.md")
+	shown := files()
+	if want := []string{"new name.txt", "notes/ação.md"}; !slices.Equal(shown, want) {
+		t.Fatalf("uncommitted = %q, want %q", shown, want)
+	}
+
+	write("notes/later.md")
+	remove := api.RemoveWorktreeOptions{ProjectPath: repo, WorktreePath: wt.Path, Force: true, Listed: shown}
+	if _, err := s.RemoveWorktree(t.Context(), remove); err == nil || !strings.Contains(err.Error(), "notes/later.md") {
+		t.Fatalf("RemoveWorktree = %v, want the file nobody was shown named", err)
+	}
+	if got := files(); len(got) != 3 {
+		t.Fatalf("the refused removal left %v", got)
+	}
+	remove.Listed = files()
+	if _, err := s.RemoveWorktree(t.Context(), remove); err != nil {
+		t.Fatal(err)
+	}
+	if !branchExists(repo, "one") {
+		t.Error("the removal took the branch")
+	}
+	if _, err := s.UncommittedFiles(t.Context(), api.PathOptions{Path: wt.Path}); err == nil {
+		t.Error("a worktree that is gone read as clean")
+	}
+}

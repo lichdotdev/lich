@@ -184,6 +184,30 @@
     "unreachableRemote": "无法连接远程 · 从本地 {branch} 开始",
     "keepsChanges": "从本地 {branch} 开始，以保留你的更改"
   },
+  "closeMerged": {
+    "mergedInto": "已合并到 {base}",
+    "action": "关闭并删除工作树",
+    "menu": "关闭并删除工作树…",
+    "title": "关闭并删除工作树？",
+    "description": "此对话会随 {name} 文件夹一起删除，无法恢复。分支 {branch} 会保留。",
+    "working": "智能体仍在工作，关闭会使其停止。",
+    "workingHere": {
+      "one": "此文件夹中有 {count} 个智能体仍在工作，关闭会使其停止。",
+      "other": "此文件夹中有 {count} 个智能体仍在工作，关闭会使其停止。"
+    },
+    "sessions": {
+      "one": "此文件夹中打开的另一个会话也会关闭：",
+      "other": "此文件夹中打开的另外 {count} 个会话也会关闭："
+    },
+    "files": {
+      "one": "{count} 个从未提交的文件也会被删除：",
+      "other": "{count} 个从未提交的文件也会被删除："
+    },
+    "more": "还有 {count} 个",
+    "confirm": "关闭并删除",
+    "done": "已关闭并删除 {name}",
+    "inUse": "此工作树中还有其他内容处于打开状态"
+  },
   "closeWorktree": {
     "adopted": "位于 {path} 的工作树不是 lich 创建的。删除会移除该目录，但保留其分支。"
   },

@@ -80,6 +80,7 @@ type chatView struct {
 	sendTip, stopTip ui.Tooltip
 	// limit is the usage limit notice in the composer's head.
 	limit  chatLimit
+	merged ui.Clickable // Close and remove worktree, on the merged line
 	picker modelPicker
 	// rows brings the conversation's rows in, and seen is the row each key
 	// last was, for one that is playing its exit.
@@ -816,6 +817,7 @@ func (u *window) sendChat(p *chatPane, id string) bool {
 	// A message sent while the agent's questions wait declines them, and goes
 	// at once: Esc there is the questions'.
 	if u.model.chat.isRunning(id) {
+		u.model.passMerge(id)
 		go func() {
 			if err := u.client.For(id).ChatPrompt(u.ctx, id, m.text, m.files); err != nil {
 				u.chatRefused(p, m, err)
