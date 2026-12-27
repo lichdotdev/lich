@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"image"
-	"image/color"
 	"log"
 	"maps"
 	"sync"
@@ -13,7 +12,6 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -300,10 +298,10 @@ func (s *settingsScreen) islands(gtx C, th *ui.Theme, menu, page func(gtx C, th 
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(settingsNavWidth), gtx.Constraints.Max.Y))
-			return s.island(gtx, th, th.Sidebar, menu)
+			return th.Island(gtx, menu)
 		}),
 		layout.Rigid(layout.Spacer{Width: gutter}.Layout),
-		layout.Flexed(1, func(gtx C) D { return s.island(gtx, th, th.Sidebar, page) }),
+		layout.Flexed(1, func(gtx C) D { return th.Island(gtx, page) }),
 	)
 }
 
@@ -321,17 +319,6 @@ func (s *settingsScreen) escapeTaken(th *ui.Theme) bool {
 	}
 	_, trying := s.theme.look.trying()
 	return trying
-}
-
-// island is an island of bg the size of gtx.
-func (s *settingsScreen) island(gtx C, th *ui.Theme, bg color.NRGBA, w func(gtx C, th *ui.Theme) D) D {
-	gtx.Constraints.Min = gtx.Constraints.Max
-	r := gtx.Dp(ui.RadiusIsland)
-	defer clip.UniformRRect(image.Rectangle{Max: gtx.Constraints.Max}, r).Push(gtx.Ops).Pop()
-	ui.Fill(gtx, bg, ui.RadiusIsland)
-	on := th.On(bg)
-	defer on.IslandEdge(gtx, gtx.Constraints.Max, bg)
-	return w(gtx, on)
 }
 
 // paneLayout is the open section: its header, fixed, over the project pill in

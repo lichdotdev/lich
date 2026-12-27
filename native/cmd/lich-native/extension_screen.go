@@ -330,7 +330,7 @@ func (s *extensionScreen) layout(gtx C, th *ui.Theme, typing bool) extensionActi
 	// lich's own states stand on its island; a tree, dimmed or not, draws the
 	// extension's.
 	if view == extensionStarting || view == extensionFailed {
-		pullsIsland(gtx, th, th.Sidebar, draw)
+		th.Island(gtx, draw)
 	} else {
 		draw(gtx, th)
 	}

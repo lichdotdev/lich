@@ -131,7 +131,7 @@ func (u *window) welcomeScreen(gtx C, th *ui.Theme, area image.Rectangle) bool {
 		books = island.Dx()
 	}
 	signing := false
-	pullsIsland(gtx, th, th.Sidebar, func(gtx C, on *ui.Theme) D {
+	th.Island(gtx, func(gtx C, on *ui.Theme) D {
 		var children []layout.FlexChild
 		if books < island.Dx() {
 			children = append(children,

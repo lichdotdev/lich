@@ -21,7 +21,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   (6px, `cmd/lich-native/main.go`) instead of a rule between them, the stage and the dock running down to the
   window's foot as the sidebar does. The sidebar and the dock are resized from the gutter between them and the
   stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
-  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). The rail's entry swaps the stage for a screen.
+  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). `th.Island` draws one: the `Sidebar` fill, the clip to its corners and that
+  line; a screen only places it. The rail's entry swaps the stage for a screen.
   Pulls, Settings, the Marketplace and Services stand as two islands, list and content, a gutter apart and with no
   header across both; Usage is an island a block (see Usage), and any other screen is one island (see Full
   screens). A layout's
@@ -1715,9 +1716,8 @@ header's left, and it closes when the person goes to another session or screen.
 
 ### Pulls
 
-Two islands a `gutter` apart (`pullsPane`): the list (320) at the left, the pull request being read at its right.
-The gutter is canvas, with no rule, hover or click in it; each island clips its own content and wears its own
-`IslandEdge`. Under 860 it is one island, one at a time, the list, then the pull request behind a back button. The
+Two islands a `gutter` apart: the list (320) at the left, the pull request being read at its right.
+The gutter is canvas, with no rule, hover or click in it; each island is a `th.Island`. Under 860 it is one island, one at a time, the list, then the pull request behind a back button. The
 account gate has no list, so it is one island over the whole screen; the screen still being read keeps both.
 The screen opens on the pull
 request of the session's branch, else the last one read in this project, else the first of the list; filtering

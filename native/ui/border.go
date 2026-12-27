@@ -41,6 +41,19 @@ func (th *Theme) IslandEdge(gtx C, size image.Point, ground color.NRGBA) {
 	IslandBorder(gtx, size, gtx.Dp(RadiusIsland), Over(ground, th.Border))
 }
 
+// Island fills gtx with an island in the sidebar's tone and lays w out on it,
+// the edge over what w drew. Nothing w draws reaches the gutter; what it
+// defers, a menu or a tooltip, is not cut.
+func (th *Theme) Island(gtx C, w func(C, *Theme) D) D {
+	size := gtx.Constraints.Max
+	gtx.Constraints.Min = size
+	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(RadiusIsland)).Push(gtx.Ops).Pop()
+	paint.Fill(gtx.Ops, th.Sidebar)
+	on := th.On(th.Sidebar)
+	defer on.IslandEdge(gtx, size, th.Sidebar)
+	return w(gtx, on)
+}
+
 // IslandBorder strokes a 1px line just inside size, its corners of radius r.
 func IslandBorder(gtx C, size image.Point, r int, c color.NRGBA) {
 	w := float32(gtx.Dp(1))

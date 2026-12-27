@@ -170,7 +170,7 @@ func (s *usageScreen) layout(gtx C, th *ui.Theme, in usageInput) usageAction {
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			gtx.Constraints.Max.Y = gtx.Dp(ui.ScreenHeaderHeight) + 2*gtx.Dp(ui.Space(2))
-			return pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D { return s.header(gtx, th, in.projects) })
+			return th.Island(gtx, func(gtx C, th *ui.Theme) D { return s.header(gtx, th, in.projects) })
 		}),
 		layout.Rigid(layout.Spacer{Height: gutter}.Layout),
 		layout.Flexed(1, func(gtx C) D { return s.body(gtx, th, read, in) }),
@@ -334,7 +334,7 @@ func usageIslands(gtx C, th *ui.Theme, minH int, widths []int, parts ...usagePar
 		box := gtx
 		box.Constraints = layout.Exact(image.Pt(widths[i], height))
 		at := op.Offset(image.Pt(x, 0)).Push(gtx.Ops)
-		pullsIsland(box, th, th.Sidebar, func(gtx C, _ *ui.Theme) D {
+		th.Island(box, func(gtx C, _ *ui.Theme) D {
 			calls[i].Add(gtx.Ops)
 			return D{Size: gtx.Constraints.Max}
 		})

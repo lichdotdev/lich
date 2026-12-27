@@ -1016,7 +1016,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 						return D{Size: gtx.Constraints.Max}
 					}
 					if t, ok := detachedTab(v.tabs, v.project); ok {
-						return pullsIsland(gtx, u.theme, u.theme.Sidebar, func(gtx C, th *ui.Theme) D { return serverCover(gtx, th, t.host) })
+						return u.theme.Island(gtx, func(gtx C, th *ui.Theme) D { return serverCover(gtx, th, t.host) })
 					}
 					err = u.stageRow(gtx, v)
 					return D{Size: gtx.Constraints.Max}

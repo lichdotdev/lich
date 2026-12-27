@@ -266,13 +266,13 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	}
 	switch {
 	case conflict:
-		gitIsland(gtx, th, image.Point{}, size, func(gtx C, th *ui.Theme) { g.reviewBody(gtx, th, in) })
+		th.Island(gtx, func(gtx C, th *ui.Theme) D { return g.reviewBody(gtx, th, in) })
 	case !g.single && !noRepository && (g.tab() == gitTabHistory && g.selected != "" || read.err == "" && len(read.val.Files) > 0):
 		g.twoIslands(gtx, th, view, in, read.val.Files)
 	default:
-		gitIsland(gtx, th, image.Point{}, size, func(gtx C, th *ui.Theme) {
+		th.Island(gtx, func(gtx C, th *ui.Theme) D {
 			header := append(g.leadingControls(th, in), g.endControls(th, view, in)...)
-			underHeader(gtx, th, header, func(gtx C) D {
+			return underHeader(gtx, th, header, func(gtx C) D {
 				gtx.Constraints.Min = gtx.Constraints.Max
 				switch {
 				case noRepository:
