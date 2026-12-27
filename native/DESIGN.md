@@ -1633,12 +1633,20 @@ Zoom row, Reset, Open DevTools, then Zoom this pane, Minimize and Close the brow
 The screen that takes the stage for the active session's checkout (`git_panel.go`), the dock and the footer under
 it. Its line counts open it on **Changes**, its branch on Changes when there is something to commit and on
 **History** when there is not; Ctrl+G toggles it. It has no ×: the way back is the button naming the session at the
-header's left, and it closes when the person goes to another session or screen. Two columns at most stand in it, a
-`gutter` apart with no rule between them, and the left one's resize handle takes the gap.
+header's left, and it closes when the person goes to another session or screen.
 
-- **One header line.** The way back (`VariantSecondary`, `arrow-left` and the session's name), then the tabs
-  (segmented, at their content's width, as Pulls'); at the right the diff's split or unified and collapse all while
-  Changes has files, the branch, and the push or pull it calls for.
+- **Two islands** (`git_islands.go`), a `gutter` apart, no rule between them and no header across the two: the way
+  back, the tabs, the files and the commit at the left; the diff's actions, the branch, the push or pull, the merge
+  strip and the diff at the right. History splits the same way around an open commit: the log at the left, the
+  commit in a code well at the right. With nothing to pick from (nothing to commit, no commit open) it is one
+  island holding the same header, as is a narrow one. The left island is resized from the gutter as the sidebar
+  is, its width kept (312 for the files, 500 for the log).
+- **One header line** on each island. The way back (`VariantSecondary`, `arrow-left` and the session's name), then
+  the tabs (segmented, at their content's width, as Pulls'); at the end the diff's split or unified and collapse
+  all while Changes has files, the branch, and the push or pull it calls for, all 8 apart. Nothing that stays
+  moves between one island and two: the way back is cut against the narrower of the two left widths in every
+  state, and the left island is never narrower than the tabs. Out of room the session's name is cut at the left
+  and the branch at the right, never the tabs or the push.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
@@ -1649,8 +1657,8 @@ header's left, and it closes when the person goes to another session or screen. 
   under a session asks first, naming it, in the dialog a checkout under a session uses; a push changes no file
   and asks nothing. A failure is a toast with git's own words. There is no Fetch button: the counts come from the
   status read, and lich already fetches origin for the base status.
-- **Changes** (`git_commit.go`) is the files over the message at the left and the Review of all of them at the
-  right. The first row is **All files**, whose box checks every file and shows a dash while only some are checked,
+- **Changes** (`git_commit.go`) is the files over the message and the Review of all of them. The first row is
+  **All files**, whose box checks every file and shows a dash while only some are checked,
   then the files under their folders, each folder's name `TextXS` muted (the root's is the repository's), a folder
   holding a conflict first and whole, its conflicted files first in it, and the Review stands in the same order; a row is its box, its file icon, its name, what
   became of it and its `DiffStat`, a zero left out. Only New, Deleted, Renamed and In conflict are said, a modified
@@ -1663,7 +1671,8 @@ header's left, and it closes when the person goes to another session or screen. 
   keys after the text; disabled, it says why in its tooltip. While the agent writes, the field is read only and the
   sparkle is the kit's spinner, which cancels.
 - **A merge in progress** takes the commit's card away, since Commit merge ends it, and keeps a message already
-  typed for after. Its strip is over list and diff: raised at `RadiusLG`, a dot in `ToneWait` (`TonePass` once
+  typed for after. Its strip is over the diff, on the diff's island:
+  raised at `RadiusLG`, a dot in `ToneWait` (`TonePass` once
   nothing is left), "Merging x into y" in semibold and the files in conflict in `ToneWait`, both at the buttons' `TextXS`, then Abort
   merge (ghost)
   and Commit merge. While it asks before aborting, the strip is tinted `Destructive`.
@@ -1684,10 +1693,11 @@ header's left, and it closes when the person goes to another session or screen. 
 - **The conflict's amber** is `Theme.ConflictFill`: the `ToneWait` mixed into the ground on dark, a pale yellow
   derived from it on light, where the same mix reads as peach. An open conflict's lines take `ConflictShare`,
   past the other chunks.
-- **History** (`git_log.go`) is the log on the whole width, under a search field (raised fill, no edge, 28). Author, Date and Path are a
+- **History** (`git_log.go`) is the log, the whole width with no commit open, under a search field (raised
+  fill, no edge, 28). Author, Date and Path are a
   line of their own under it, shown by the filter icon and while one of them is set; the icon is then lit, and a
-  click clears them. A click on a commit opens it beside the log (`git_detail.go`) in a code well; a click on the
-  same commit shuts it. The commit is one list: its subject, who, when, hash and refs on one muted line with the
+  click clears them. A click on a commit opens it beside the log (`git_detail.go`); a click on the same commit shuts
+  it. The commit is one list: its subject, who, when, hash and refs on one muted line with the
   commit's total `DiffStat` at its end, the message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
   and the name in mono `Dim`: the graph has the color), and who and when in fixed columns at the right, the author
