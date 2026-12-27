@@ -134,14 +134,10 @@ func (f *gitCommitForm) openFile(files []backend.GitChange) backend.GitChange {
 	return files[0]
 }
 
-// changesTab is the files and the commit message at the left, and at the right
-// the Review of every one of them, under the strip of a merge in progress. On
-// an island too narrow for both it is one or the other. With nothing to commit
-// the Review has the whole screen, since it says so itself.
-func (g *gitPanel) changesTab(gtx C, th *ui.Theme, in gitPanelInput) D {
-	f := &g.form
-	f.settle(gtx)
-	read := g.store.changesOf(in.path, in.cur)
+// changesTab is Changes in one island: the Review alone with nothing to
+// commit, since it says so itself, and on a narrow one the files or their
+// diffs, under the strip of a merge in progress.
+func (g *gitPanel) changesTab(gtx C, th *ui.Theme, in gitPanelInput, read gitLoaded[backend.GitChanges]) D {
 	switch {
 	case !read.loaded && !read.prev:
 		g.hideReview()
@@ -150,33 +146,17 @@ func (g *gitPanel) changesTab(gtx C, th *ui.Theme, in gitPanelInput) D {
 		g.hideReview()
 		return gitNotice(gtx, th, i18n.T("git.commit.readFailed", i18n.Args{"error": read.err}))
 	}
-	files, st := read.val.Files, f.state()
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			if g.review == nil {
-				return D{}
-			}
-			return g.review.layoutStrip(gtx, th, in.review)
-		}),
-		layout.Flexed(1, func(gtx C) D {
-			gtx.Constraints.Min = gtx.Constraints.Max
-			switch {
-			case len(files) == 0:
-				return g.reviewBody(gtx, th, in)
-			case g.single && g.diffOpen:
-				return g.singleDiff(gtx, th, in)
-			case g.single:
-				g.hideReview()
-				gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-gtx.Dp(botMargin), 0)
-				gtx.Constraints.Min = gtx.Constraints.Max
-				return g.filesColumn(gtx, th, in, files, st)
-			}
-			// The cards' own margin parts them from the list.
-			return g.columns(gtx, &g.changesCol, 0,
-				func(gtx C) D { return g.filesColumn(gtx, th, in, files, st) },
-				func(gtx C) D { return g.reviewBody(gtx, th, in) })
-		}),
-	)
+	files := read.val.Files
+	return g.underMergeStrip(gtx, th, in, func(gtx C) D {
+		switch {
+		case len(files) == 0:
+			return g.reviewBody(gtx, th, in)
+		case g.diffOpen:
+			return g.singleDiff(gtx, th, in)
+		}
+		g.hideReview()
+		return g.filesColumn(gtx, th, in, files, g.form.state())
+	})
 }
 
 // singleDiff is the Review alone on a narrow island, under the way back to
@@ -213,7 +193,7 @@ func (g *gitPanel) filesColumn(gtx C, th *ui.Theme, in gitPanelInput, files []ba
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
-			return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, func(gtx C) D {
 				return scrolled(gtx, th, &g.form.list, g.fileRows(th, in.path, files, st))
 			})
 		}),
@@ -222,7 +202,7 @@ func (g *gitPanel) filesColumn(gtx C, th *ui.Theme, in gitPanelInput, files []ba
 				return D{}
 			}
 			gtx.Constraints.Max.Y = max(gtx.Constraints.Max.Y-gtx.Dp(unit.Dp(gitFilesFloorRem*remDp)), 0)
-			return layout.Inset{Left: ui.Space(2), Top: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+			return layout.UniformInset(ui.Space(2)).Layout(gtx, func(gtx C) D {
 				return g.messageBox(gtx, th, in, files, st)
 			})
 		}),

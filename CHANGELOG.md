@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Changes stands in two islands, like the rest of the window.** The files and the commit are at the left, the diff with the branch and Push at the right, and History splits the same way once a commit is open.
 - **Scrolling is smoother on integrated graphics and slower cards.** The window has far less to paint for its rounded panels and for the dots behind a conversation, which look the same. Nothing to turn on.
 - **lich uses less of your machine while an agent works.** The backdrop now moves on frames the window already draws for its other animations. Nothing to turn on.
 - **What a bot is doing in a channel now stands outside its messages.** Its face, name, step and time take one line, and a terminal command reads "Running a command". Point at those words for the whole command.

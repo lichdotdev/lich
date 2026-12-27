@@ -38,8 +38,7 @@ const (
 	gitDiffFloorRem = 18
 )
 
-// gitColumnGap is the space between the panel's two columns, the window's
-// gutter between islands.
+// gitColumnGap is the space between a narrow island's two columns.
 const gitColumnGap = gutter
 
 // gitBranchMax is how much of the branch's name the header shows.
@@ -57,22 +56,26 @@ const (
 type gitColumn struct {
 	key                 string
 	rem, minRem, maxRem float64
-	resize              ui.ResizeHandle
+	// floor is what the column's header needs, over minRem.
+	floor  unit.Dp
+	resize ui.ResizeHandle
 }
 
 // width is the column's width in a body with room to spare for it, reading the
 // frame's drag; released says the drag ended.
 func (c *gitColumn) width(gtx C, room unit.Dp) (px int, released bool) {
-	ceiling := max(min(float64(room), c.maxRem*remDp), c.minRem*remDp)
-	got, released := c.resize.Update(gtx, unit.Dp(c.rem*remDp), unit.Dp(c.minRem*remDp), unit.Dp(ceiling))
-	c.rem = min(float64(got), ceiling) / remDp
-	return gtx.Dp(unit.Dp(c.rem * remDp)), released
+	lo := max(unit.Dp(c.minRem*remDp), c.floor)
+	ceiling := max(min(room, unit.Dp(c.maxRem*remDp)), lo)
+	got, released := c.resize.Update(gtx, unit.Dp(c.rem*remDp), lo, ceiling)
+	got = min(max(got, lo), ceiling)
+	c.rem = float64(got) / remDp
+	return gtx.Dp(got), released
 }
 
 // reviewTab is the Review as the Changes tab holds it:
 //
 //	layoutBody(gtx, th, in)  the diff of every changed file
-//	layoutStrip(gtx, th, in) the merge in progress, over list and diff
+//	layoutStrip(gtx, th, in) the merge in progress, over the diff
 //	reading()                which file the diff's top stands in, of how many
 //	layoutActions(gtx, th)   split or unified, collapse all, for the header
 //	reveal(path)             bring path's card up, open
@@ -147,8 +150,8 @@ type gitPanel struct {
 	// changesCol is the files of Changes; logCol the log once a commit is open
 	// beside it.
 	changesCol, logCol gitColumn
-	// single is an island that holds the files or their diffs, not both, and
-	// diffOpen which of them it is on then.
+	// single is a screen too narrow for two islands: its one holds the files or
+	// their diffs, not both, and diffOpen which of them it is on then.
 	single, diffOpen bool
 	filesBack        ui.Clickable
 
@@ -251,18 +254,36 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	size := gtx.Constraints.Max
 	g.single = size.X < gtx.Dp(pullsSingleWidth)
 	gtx.Constraints = layout.Exact(size)
-	defer clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(ui.RadiusIsland)).Push(gtx.Ops).Pop()
-	ui.Fill(gtx, th.Sidebar, 0)
-	on := th.On(th.Sidebar)
-	defer on.IslandEdge(gtx, size, th.Sidebar)
+	// Ahead of the layout: how many islands there are hangs on the tab.
+	g.tabs.Update(gtx)
 	conflict := g.conflictShown(in)
-	if conflict {
-		g.reviewBody(gtx, on, in)
-	} else {
-		layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return g.header(gtx, on, view, in) }),
-			layout.Flexed(1, func(gtx C) D { return g.body(gtx, on, view, in) }),
-		)
+	// The status answers a folder with no repository in it with nothing.
+	noRepository := in.review.isGit && in.review.git.Branch == "" && in.review.git.Head == ""
+	var read gitLoaded[backend.GitChanges]
+	if !conflict && !noRepository && g.tab() == gitTabChanges {
+		g.form.settle(gtx)
+		read = g.store.changesOf(in.path, in.cur)
+	}
+	switch {
+	case conflict:
+		gitIsland(gtx, th, image.Point{}, size, func(gtx C, th *ui.Theme) { g.reviewBody(gtx, th, in) })
+	case !g.single && !noRepository && (g.tab() == gitTabHistory && g.selected != "" || read.err == "" && len(read.val.Files) > 0):
+		g.twoIslands(gtx, th, view, in, read.val.Files)
+	default:
+		gitIsland(gtx, th, image.Point{}, size, func(gtx C, th *ui.Theme) {
+			header := append(g.leadingControls(th, in), g.endControls(th, view, in)...)
+			underHeader(gtx, th, header, func(gtx C) D {
+				gtx.Constraints.Min = gtx.Constraints.Max
+				switch {
+				case noRepository:
+					g.hideReview()
+					return gitNotice(gtx, th, i18n.T("diff.reviewPanel.notRepository"))
+				case g.tab() == gitTabChanges:
+					return g.changesTab(gtx, th, in, read)
+				}
+				return g.historyTab(gtx, th, view, in)
+			})
+		})
 	}
 	// A click inside this frame opens or closes a conflict after the screen
 	// was chosen.
@@ -293,82 +314,40 @@ func (g *gitPanel) tab() gitTab { return gitTab(g.tabs.Selected) }
 
 func (g *gitPanel) show(t gitTab) { g.tabs.Selected = int(t) }
 
-// header is the screen's one line: the way back to the session and the tabs,
-// then the Review's actions, the branch and the push or pull it calls for.
-func (g *gitPanel) header(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
-	return th.ScreenHeader(gtx, "",
-		layout.Rigid(func(gtx C) D { return g.backButton(gtx, th, in.back) }),
-		ui.Gap(2),
-		layout.Rigid(func(gtx C) D { return g.tabStrip(gtx, th, in) }),
-		ui.FlexSpace(),
-		layout.Rigid(func(gtx C) D {
-			if g.single || g.tab() != gitTabChanges || in.cur.Files == 0 || g.review == nil {
-				return D{}
-			}
-			return layout.Inset{Right: ui.Space(2)}.Layout(gtx, func(gtx C) D { return g.review.layoutActions(gtx, th) })
-		}),
-		layout.Rigid(func(gtx C) D {
-			if g.single {
-				return D{}
-			}
-			return g.branchButton(gtx, th, view, in)
-		}),
-		ui.Gap(2),
-		layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
-	)
-}
-
-func (g *gitPanel) backButton(gtx C, th *ui.Theme, name string) D {
+func (g *gitPanel) backButton(gtx C, th *ui.Theme, in gitPanelInput) D {
 	gtx.Constraints.Min = image.Point{}
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(gitBranchMax))
-	b := th.Button(&g.back, gitCleanLine(name))
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, g.backMax(gtx, th, in.cur.Files))
+	b := th.Button(&g.back, gitCleanLine(in.back))
 	b.Variant, b.Icon = ui.VariantSecondary, icGitBack
 	return b.Layout(gtx)
 }
 
 func (g *gitPanel) tabStrip(gtx C, th *ui.Theme, in gitPanelInput) D {
 	gtx.Constraints.Min = image.Point{}
-	changes := ui.TabsTrigger{Text: i18n.T("git.commit.changes")}
-	if n := in.cur.Files; n > 0 {
-		changes.Trailing = th.Text(ui.TextXS, strconv.Itoa(n)).Muted().Layout
-	}
-	tabs := th.Tabs(&g.tabs, changes, ui.TabsTrigger{Text: i18n.T("git.panel.history")})
+	tabs := g.tabsOf(th, in.cur.Files)
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, tabs.NaturalWidth(gtx))
 	return tabs.Layout(gtx)
 }
 
-func (g *gitPanel) body(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
-	gtx.Constraints.Min = gtx.Constraints.Max
-	// The status answers a folder with no repository in it with nothing.
-	noRepository := in.review.isGit && in.review.git.Branch == "" && in.review.git.Head == ""
-	switch {
-	case noRepository:
-		g.hideReview()
-		return gitNotice(gtx, th, i18n.T("diff.reviewPanel.notRepository"))
-	case g.tab() == gitTabChanges:
-		return g.changesTab(gtx, th, in)
-	}
+// historyTab is the log in one island. Only a narrow one holds the open commit
+// beside it.
+func (g *gitPanel) historyTab(gtx C, th *ui.Theme, view gitLogView, in gitPanelInput) D {
 	g.hideReview()
 	if g.selected == "" {
 		return g.history(gtx, th, view)
 	}
-	return g.columns(gtx, &g.logCol, gtx.Dp(gitColumnGap),
+	return g.columns(gtx, &g.logCol,
 		func(gtx C) D { return g.history(gtx, th, view) },
 		func(gtx C) D {
-			return layout.Inset{Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D {
-				return codeWell(gtx, th, func(gtx C, th *ui.Theme) D {
-					gtx.Constraints.Min = gtx.Constraints.Max
-					g.commitPane(gtx, th, in)
-					return D{Size: gtx.Constraints.Max}
-				})
-			})
+			return layout.Inset{Right: ui.Space(2), Bottom: ui.Space(2)}.Layout(gtx, func(gtx C) D { return g.commitWell(gtx, th, in) })
 		})
 }
 
-// columns lays left, as wide as it was dragged, and right, space apart with
-// no rule; the handle is a gutter's width past left.
-func (g *gitPanel) columns(gtx C, c *gitColumn, space int, left, right layout.Widget) D {
+// columns lays left, as wide as it was dragged, and right, a gutter apart with
+// no rule; the handle is that gutter.
+func (g *gitPanel) columns(gtx C, c *gitColumn, left, right layout.Widget) D {
 	size := gtx.Constraints.Max
+	space := gtx.Dp(gitColumnGap)
 	width, released := c.width(gtx, gtx.Metric.PxToDp(size.X)-unit.Dp(gitDiffFloorRem*remDp))
 	if released {
 		g.saveColumn(*c)
@@ -380,11 +359,10 @@ func (g *gitPanel) columns(gtx C, c *gitColumn, space int, left, right layout.Wi
 		defer clip.Rect{Max: pane.Constraints.Max}.Push(gtx.Ops).Pop()
 		right(pane)
 	}()
-	// Left is drawn last: its scrollbar stands past its rows.
 	pane := gtx
 	pane.Constraints = layout.Exact(image.Pt(width, size.Y))
 	left(pane)
-	c.resize.LayoutGap(pane, gtx.Dp(gitColumnGap))
+	c.resize.LayoutGap(pane, space)
 	return D{Size: size}
 }
 
