@@ -16,10 +16,11 @@ import (
 const startKeptToast = "start.kept:"
 
 // startFailure is a message whose session the backend refused to open, with
-// the id it was to have.
+// the id it was to have and why.
 type startFailure struct {
-	msg chatMessage
-	id  string
+	msg    chatMessage
+	id     string
+	reason string
 }
 
 // sendStart opens the session d's box asks for and sends it the box's message.
@@ -46,7 +47,7 @@ func (u *window) startBirth(p backend.Project, d *startDraft, next *chatPane, l 
 	if _, err := u.bear(p, l); err != nil {
 		log.Printf("new session: %v", err)
 		d.mu.Lock()
-		d.born, d.reason, d.failed = "", backend.ErrorText(err), &startFailure{m, l.id}
+		d.born, d.failed = "", &startFailure{m, l.id, backend.ErrorText(err)}
 		d.mu.Unlock()
 		u.model.invalidate()
 		return
@@ -146,6 +147,10 @@ func (u *window) takeStart(d *startDraft, from *chatPane) {
 	d.mu.Lock()
 	failed, taken := d.failed, d.taken
 	d.failed, d.taken = nil, false
+	if failed != nil {
+		// not in startBirth: it may end mid-frame, and the note would be drawn over a box still empty
+		d.reason = failed.reason
+	}
 	d.mu.Unlock()
 	if taken {
 		d.kind, d.model, d.effort = "", "", ""
