@@ -121,7 +121,7 @@ func (u *window) composerMerged(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 		u.askCloseMerged(sv.ID)
 	}
 	number := th.Text(ui.TextXS, changeRef(sv.prForge(), sv.pr.Number)).Weight(font.Medium).In(th.ToneMerged)
-	into := th.Text(ui.TextXS, i18n.T("sidebar.closeMerged.mergedInto", i18n.Args{"base": sv.pr.BaseRefName})).In(th.Soft()).Truncated()
+	into := th.Text(ui.TextXS, i18n.T("sidebar.closeMerged.mergedInto", i18n.Args{"base": sv.pr.BaseRefName})).In(th.Soft())
 	action := th.Button(&p.merged, i18n.T("sidebar.closeMerged.action"))
 	action.Variant = ui.VariantSecondary
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
@@ -131,7 +131,13 @@ func (u *window) composerMerged(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 			ui.Gap(2),
 			layout.Rigid(number.Layout),
 			ui.Gap(2),
-			layout.Flexed(1, into.Layout),
+			// Out of room the words go whole: the icon and the number stay.
+			layout.Flexed(1, func(gtx C) D {
+				if naturalWidth(gtx, into.Layout) > gtx.Constraints.Max.X {
+					return D{Size: image.Pt(gtx.Constraints.Max.X, 0)}
+				}
+				return into.Layout(gtx)
+			}),
 			ui.Gap(2),
 			layout.Rigid(action.Layout),
 		)

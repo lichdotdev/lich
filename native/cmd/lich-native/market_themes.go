@@ -267,7 +267,7 @@ func (s *settingsScreen) packActions(th *ui.Theme, v appearanceView, m marketPac
 	}
 	if m.inUse(v) {
 		out = append(out, func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("settings.themesPage.inUse")).Muted().Layout)
+			return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, i18n.T("settings.themesPage.inUse")).Muted().Layout)
 		})
 	} else {
 		b := th.Button(&r.use, i18n.T("settings.themesPage.use"))

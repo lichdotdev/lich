@@ -528,3 +528,15 @@ func TestWhatTheQuestionCountsInRussian(t *testing.T) {
 		}
 	}
 }
+
+// A line without room for what it merged into keeps the number whole and
+// says nothing of the base, rather than a piece of it.
+func TestANarrowMergedLineLeavesItsBaseOutWhole(t *testing.T) {
+	_, r, _, _ := mergedFrames(t, "claude")
+	r.until(t, "the line", func() bool { return r.showsAll("#1274", "merged into develop", mergedAction) })
+	r.size.X = 260
+	r.frames(2)
+	if !r.showsAll("#1274", mergedAction) || r.shows("merged into develop") {
+		t.Errorf("at %dpx:\n%s", r.size.X, r.drawn())
+	}
+}

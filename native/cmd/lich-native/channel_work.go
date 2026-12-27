@@ -142,7 +142,9 @@ func (u *window) workRow(gtx C, th *ui.Theme, key string, w channelSession) D {
 		row := []layout.FlexChild{
 			layout.Rigid(func(gtx C) D { return smallFace(gtx, th, owner) }),
 			ui.Gap(2),
-			layout.Flexed(1, th.Text(ui.TextSM, k.Label).In(th.Soft()).Truncated().Layout),
+			layout.Flexed(1, func(gtx C) D {
+				return cutTip(gtx, th, &u.root, mapItem(u.channels.tips, key+k.ID), k.Label, th.Text(ui.TextSM, k.Label).In(th.Soft()))
+			}),
 		}
 		var glyph layout.Widget
 		if k.pr != nil {

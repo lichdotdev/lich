@@ -266,6 +266,16 @@ func childLead(p treePlace) layout.FlexChild {
 	})
 }
 
+// childMark is a browser's or a file's mark. A bot's own stands in the column
+// of its sessions' marks, so their names line up.
+func childMark(gtx C, p treePlace, mark layout.Widget) D {
+	if p.inset != botChildInset {
+		return mark(gtx)
+	}
+	gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(underBotMark), gtx.Dp(childIcon)))
+	return layout.Center.Layout(gtx, mark)
+}
+
 // editorFileNode is an editor's node: its file's icon, as the Files tree draws
 // it, in a side-wide box, faded while it comes in.
 func editorFileNode(gtx C, th *ui.Theme, rel string, side unit.Dp, entry treeEntry) D {

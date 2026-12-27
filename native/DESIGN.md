@@ -380,6 +380,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **A scrollbar** (`ui/scrollbar.go`) shows only while there is something to scroll. Its thumb is never shorter than
   `Space(6)`, or than three quarters of a track too short for that, and at least three times as long as it is wide,
   so it never reads as a dot.
+- **A channel's talk and its message field share their edges**, scrolling or not: its bar is the thin one, which lies
+  in the column's margin and takes no lane from it.
 
 ## Controls
 
@@ -500,6 +502,7 @@ the current tool reads as a button that can switch tools.
   the lifted fill, `RadiusSM`, 16 tall, no border. Inside a filled button it takes a wash of the button's ink,
   and on `VariantPrimary`, `VariantDefault` and `VariantSecondary` its letters are the button's text
   color, not faded; in a ghost button it is the standalone cap.
+- **Keyboard shortcuts** scrolls its lines with the bar in an 8 margin past the keys (`scrolled`), never on them.
 - **A dialog** (`th.Dialog`) is 448 or 576 wide (`DialogWidthMD`, `DialogWidthXL`), no width of its own, over the
   one scrim. Title `TextSM` semibold, description `TextXS` muted `Space(1)` under it, `Space(4)` before the body
   and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields
@@ -1400,7 +1403,8 @@ never makes the Latest pill show.
     row's tooltip, and only then is the title cut with "…"; a button never gives way.
   - **The merged pull request** (`close_merged.go`): `git-merge` and the number in `ToneMerged`, "merged into main" in
     `Soft`, all `TextXS`, and Close and remove worktree, a secondary `SizeSM` that fills the row, `Space(1)` from the
-    tray's edge on every side. A long base is cut with "…", never the button. Writing on takes the line. Its dialog
+    tray's edge on every side. Where "merged into main" does not fit it goes whole, the glyph and the number staying;
+    never the button. Writing on takes the line. Its dialog
     is the `DialogWidthMD` one; what else goes stands under the description in `Foreground` `TextXS`, `Space(3)`
     apart: the agent at work, the other sessions by mark and name, the uncommitted files by icon and path, five of
     each and then "and 3 more", and last one line counting the closed conversations that leave the history.
@@ -1658,8 +1662,11 @@ header's left, and it closes when the person goes to another session or screen.
   the tabs (segmented, at their content's width, as Pulls'); at the end the diff's split or unified and collapse
   all while Changes has files, the branch, and the push or pull it calls for, all 8 apart. Nothing that stays
   moves between one island and two: the way back is cut against the narrower of the two left widths in every
-  state, and the left island is never narrower than the tabs. Out of room the session's name is cut at the left
-  and the branch at the right, never the tabs or the push.
+  state, and the left island is never narrower than the tabs, nor, while the diff keeps its own floor beside it,
+  than the session's whole name asks for (up to the button's 280; the wider column is not stored). Out of room the
+  session's name is cut at the left and the branch at the right, never the tabs or the push. A header button whose
+  words do not fit (Push, Pull, Publish, Create pull request) keeps its icon alone, 28 square, named by the words
+  in its tooltip, over the reason it waits where it has one.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
@@ -1722,8 +1729,8 @@ header's left, and it closes when the person goes to another session or screen.
   it. The commit is one list: its subject, who, when, hash and refs on one muted line with the
   commit's total `DiffStat` at its end, the message, the files. A file's diff takes that list's place, a back arrow before its name.
 - **A log row** is the graph, the subject, then the commit's one ref right after it (Lucide `git-branch` or `tag`
-  and the name in mono `Dim`: the graph has the color), and who and when in fixed columns at the right, the author
-  left out of a row narrower than 400. The ref is laid out first, so a long subject is cut short of it.
+  and the name in mono `Dim`: the graph has the color), and who and when at the right: when in a fixed column, who
+  as wide as the name, up to 96, so the subject has the rest. The author is left out of a row narrower than 400. The ref is laid out first, so a long subject is cut short of it.
 - **The graph.** Lanes 12dp apart, 2dp lines, a lane changing lanes on an S curve. A commit is a disc of radius 4
   on a 2dp halo of its row's own ground (rest, hover or selection), so a line stops short of it; a merge is a
   hollow ring; HEAD wears a second ring 3dp out. The lanes' colors are the one exception to "color encodes
@@ -2262,7 +2269,8 @@ gives up the room. Extra usage is one more such line, with no share and its mone
 name is muted on the title's line, and Reset credits puts its value in the reset's column. A lock takes the reset's
 place in `Destructive`, a pace that empties the
 window first in `ToneWait`. The resets are one line, "Resets" then,
-from the bars' column, the grants joined by " · " (`resetsLine`).
+from the bars' column, the grants joined by " · " (`resetsLine`). Every line is 24; one that wraps grows
+downwards, its first line on the others' step.
 The account is on the profile's row, never repeated under the bars.
 
 In a project's scope, Profile has no list of profiles to log in from: when the profile its new sessions are born
@@ -2382,6 +2390,8 @@ listing is found by the search, and the listed ones come newest first.
   button of a detail's head take `VariantDefault`. Removing what the catalog took down stays `Destructive`.
 - **A narrow page** stands 16 from its island's left edge and 8 from the right, where the scrollbar takes its width
   off the page, having no margin to hold it.
+- **A heading's action** (Check for updates) is a ghost whose words end on the cards' edge, its hover fill past it;
+  a card's state in a button's place ("In use") ends on the buttons' edge.
 - **Search** is a field on `Raised()` with what narrows or adds after it: the All, Dark and Light group on
   Themes, and Install from… (a `DropdownPanel`). Under `marketNarrow` they wrap below the field.
 - **States.** Skeleton rows, their cover and lines pulsing in `ListBone`, while the catalog is read; a failed read says so with Try again and leaves
@@ -2576,7 +2586,8 @@ one read at startup is drawn at once. Idle shows nothing. Opening a session in t
   look (`botFaceSize`) in place of the ring, children or not. A session under a bot stands under its name: its
   mark (`underBotMark`, 14) starts where the name does, 52 from the row's edge, and its own name 22 after
   (`underBotInset`, `underBotGap`); one it opened goes `sessionTreeIndent` further. A browser or an editor row
-  there keeps to its own session's name. Nothing folds in the Bots list, or in a layout's sidebar: a bot's
+  there keeps to its own session's name; the bot's own stands its glyph in the mark's column, so its name is in the
+  sessions' names' (`childMark`). Nothing folds in the Bots list, or in a layout's sidebar: a bot's
   sessions and the ones those opened are always shown, a fold stored for one is not read, and neither the face nor
   a mark turns into a chevron, a click on it being the row's. The bots it opened are not its descendants: Close
   child sessions, a folder's count (`sessionView.treeMother`), the chat's group of sessions it opened and the layout's delegates
@@ -2625,7 +2636,8 @@ the row: its actions are its menu; a click shows it. The list scrolls.
 
 The service's head stands on the island: the name, the dot (beating while it runs) and the state's words over
 the command in mono, one line, cut at the end and whole in its tooltip. The buttons at the right are never cut:
-the state's words are left out first, then the command and the name are cut. Running: the address it printed,
+the state's words are left out first; where the name still does not fit, the address keeps its icon alone, 28
+square, the address its tooltip; then the command and the name are cut. Running: the address it printed,
 raised (secondary) with `external-link`, which opens the browser, then Edit, Restart and Stop, ghost, Stop's
 tooltip saying Ctrl+C. Down or failed: Edit and Start, Start raised. Stopping: Edit and Force stop in red ghost.
 
@@ -2892,7 +2904,7 @@ the channel it was opened on.
   **Delivered** closes the panel: the merged pull requests of the sessions no longer open, newest first, a row
   being the member's look (its initial once neither its bot nor its chat is there), the session's title, the number
   and the merged glyph in `ToneMerged`. Five, then a "Show N more" row on the titles' column that shows the rest in
-  place. The header counts open sessions alone. Nothing delivered is no group, and with deliveries only, no line
+  place. A title a Work or Delivered row cuts is whole in a tooltip. The header counts open sessions alone. Nothing delivered is no group, and with deliveries only, no line
   says there is no session. A click opens Pulls, another repository's the browser.
 - **A member's card**, 280dp, its top 8 over its face: the look at 32dp, name `SemiBold`, role `Dim`, what it
   does and for how long, then `Space(3)` apart its seat's context and, from 80%, its account's limit, each as the

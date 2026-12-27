@@ -20,7 +20,6 @@ import (
 	"github.com/lichdotdev/lich/native/gioterm"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
-	"github.com/lichdotdev/lich/native/ui/icons"
 )
 
 // serviceConsole is the state behind a service's console: its head's buttons,
@@ -28,7 +27,7 @@ import (
 // that stopped before this window saw it run.
 type serviceConsole struct {
 	start, stop, restart, force, edit, address ui.Clickable
-	stopTip, commandTip                        ui.Tooltip
+	stopTip, commandTip, addressTip            ui.Tooltip
 
 	mu sync.Mutex
 	// runs is the StartedAt of the run each service's terminal holds.
@@ -295,9 +294,11 @@ func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 	children := []layout.FlexChild{
 		layout.Flexed(1, func(gtx C) D { return u.consoleHeading(gtx, th, v) }),
 	}
-	add := func(click *ui.Clickable, text string, variant ui.Variant, icon *icons.Icon, tip *ui.Tooltip, hint string) {
+	var buttons []ui.ButtonStyle
+	add := func(click *ui.Clickable, text string, variant ui.Variant, tip *ui.Tooltip, hint string) {
 		b := th.Button(click, text)
-		b.Variant, b.Size, b.Icon = variant, ui.SizeSM, icon
+		b.Variant, b.Size = variant, ui.SizeSM
+		buttons = append(buttons, b)
 		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
 			if tip == nil {
 				return b.Layout(gtx)
@@ -306,16 +307,23 @@ func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 		}))
 	}
 	button := func(click *ui.Clickable, key string, variant ui.Variant) {
-		add(click, i18n.T(key), variant, nil, nil, "")
+		add(click, i18n.T(key), variant, nil, "")
 	}
+	// room is what the name and the other buttons leave the address.
+	room := 0
 	if v.State == api.ServiceRunning && v.URL != "" {
-		add(&c.address, serviceAddress(v.URL), ui.VariantSecondary, icServiceOpen, nil, "")
+		b := th.Button(&c.address, serviceAddress(v.URL))
+		b.Variant, b.Size, b.Icon = ui.VariantSecondary, ui.SizeSM, icServiceOpen
+		children = append(children, ui.Gap(1), layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.X = max(room, 0)
+			return fittedButton(gtx, th, &u.root, &c.addressTip, b, "")
+		}))
 	}
 	button(&c.edit, "sidebar.services.editShort", ui.VariantGhost)
 	switch v.State {
 	case api.ServiceRunning:
 		button(&c.restart, "sidebar.services.restart", ui.VariantGhost)
-		add(&c.stop, i18n.T("sidebar.services.stop"), ui.VariantGhost, nil, &c.stopTip, i18n.T("sidebar.services.console.ctrlC"))
+		add(&c.stop, i18n.T("sidebar.services.stop"), ui.VariantGhost, &c.stopTip, i18n.T("sidebar.services.console.ctrlC"))
 	case api.ServiceStopping:
 		button(&c.force, "sidebar.services.forceStop", ui.VariantDestructiveGhost)
 	default:
@@ -323,8 +331,24 @@ func (u *window) consoleBar(gtx C, th *ui.Theme, v backend.Service) D {
 	}
 	inset := layout.Inset{Left: ui.Space(2) + consolePadX, Right: ui.Space(2)}
 	return inset.Layout(gtx, func(gtx C) D {
+		room = gtx.Constraints.Max.X - naturalWidth(gtx, consoleName(th, v).Layout) - consoleDotRoom(gtx) - gtx.Dp(ui.Space(1))
+		for _, b := range buttons {
+			// Measured only: a live button would take its events here.
+			b.Disabled = true
+			room -= naturalWidth(gtx, b.Layout) + gtx.Dp(ui.Space(1))
+		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
 	})
+}
+
+func consoleName(th *ui.Theme, v backend.Service) ui.LabelStyle {
+	return th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Truncated()
+}
+
+// consoleDotRoom is the state's dot and the gaps around it after the name,
+// which keep their room: the buttons would be drawn over it.
+func consoleDotRoom(gtx C) int {
+	return gtx.Dp(ui.Space(2)) + gtx.Dp(ui.StatusDotBox) + gtx.Dp(ui.Space(1))
 }
 
 // consoleHeading is the head's words. The state's give way first, then the
@@ -334,11 +358,8 @@ func (u *window) consoleHeading(gtx C, th *ui.Theme, v backend.Service) D {
 		layout.Rigid(func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
-					// The dot and the gaps around it keep their room: the
-					// buttons would be drawn over it.
-					keep := gtx.Dp(ui.Space(2)) + gtx.Dp(ui.StatusDotBox) + gtx.Dp(ui.Space(1))
-					gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-keep, 0)
-					return th.Text(ui.TextSM, v.Name).Weight(font.SemiBold).Truncated().Layout(gtx)
+					gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-consoleDotRoom(gtx), 0)
+					return consoleName(th, v).Layout(gtx)
 				}),
 				ui.Gap(1),
 				layout.Flexed(1, func(gtx C) D { return consolePill(gtx, th, v) }),

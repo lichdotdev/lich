@@ -165,14 +165,31 @@ func (g *gitPanel) columnFloor(gtx C, th *ui.Theme, files int) unit.Dp {
 	return gtx.Metric.PxToDp(g.headerFixed(gtx, th, files) + gtx.Dp(gitBackFloor))
 }
 
+// backFit is the left column that holds the way back's name whole beside the
+// tabs, 0 where the window has no room for it beside the diff or the name is
+// longer than the header ever shows.
+func (g *gitPanel) backFit(gtx C, th *ui.Theme, in gitPanelInput, room unit.Dp) unit.Dp {
+	b := g.backStyle(th, in)
+	// Measured: a live button would take its events here.
+	b.Disabled = true
+	name := naturalWidth(gtx, b.Layout)
+	need := g.headerFixed(gtx, th, in.cur.Files) + name
+	if name > gtx.Dp(gitBranchMax) || need > gtx.Dp(room) {
+		return 0
+	}
+	return gtx.Metric.PxToDp(need)
+}
+
 // backMax is the way back's room. Wide, it is cut against the narrower of the
 // two columns in every state, so the tabs hold their place from one island to
 // two and from one tab to the other.
 func (g *gitPanel) backMax(gtx C, th *ui.Theme, files int) int {
 	most := gtx.Dp(gitBranchMax)
 	if g.single {
-		return most
+		// The header's end keeps room for its button's icon at least.
+		end := gtx.Dp(ui.Space(2)) + gtx.Dp(ui.RowHeight)
+		return min(most, max(g.width-g.headerFixed(gtx, th, files)-end, gtx.Dp(gitBackFloor)))
 	}
-	column := gtx.Dp(unit.Dp(min(g.changesCol.rem, g.logCol.rem) * remDp))
+	column := max(gtx.Dp(unit.Dp(min(g.changesCol.rem, g.logCol.rem)*remDp)), gtx.Dp(g.changesCol.fit))
 	return min(most, max(column-g.headerFixed(gtx, th, files), gtx.Dp(gitBackFloor)))
 }

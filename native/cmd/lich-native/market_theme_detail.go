@@ -128,7 +128,7 @@ func (s *settingsScreen) variantAction(gtx C, th *ui.Theme, v appearanceView, m 
 	}
 	state := func(word string) layout.Widget {
 		return func(gtx C) D {
-			return layout.Inset{Left: ui.Space(2), Right: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, word).Muted().Layout)
+			return layout.Inset{Left: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, word).Muted().Layout)
 		}
 	}
 	button := func(key string) layout.Widget {

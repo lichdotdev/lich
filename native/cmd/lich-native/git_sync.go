@@ -32,8 +32,8 @@ const (
 
 // gitSync is the header's buttons and the operation running, if any.
 type gitSync struct {
-	push, pull, publish ui.Clickable
-	pushTip             ui.Tooltip
+	push, pull, publish          ui.Clickable
+	publishTip, pushTip, pullTip ui.Tooltip
 	// running is written by the goroutine the op runs on; read under
 	// branchOps.mu.
 	running gitSyncOp
@@ -76,25 +76,23 @@ func (g *gitPanel) syncActions(gtx C, th *ui.Theme, in gitPanelInput) D {
 	}
 	if publish {
 		b := button(&g.sync.publish, icGitPublish, i18n.T("git.sync.publish"), gitSyncPublish, true)
-		kids = append(kids, layout.Rigid(b.Layout))
+		kids = append(kids, layout.Rigid(func(gtx C) D { return fittedButton(gtx, th, g.root, &g.sync.publishTip, b, "") }))
 	}
 	if push {
 		b := button(&g.sync.push, icGitPush, i18n.T("git.sync.push", i18n.Args{"count": in.cur.Ahead}), gitSyncPush, !diverged)
 		b.Disabled = b.Disabled || diverged
-		kids = append(kids, layout.Rigid(func(gtx C) D {
-			if !diverged {
-				return b.Layout(gtx)
-			}
-			why := i18n.T("git.sync.pullFirst", i18n.Args{"upstream": in.cur.Upstream, "count": in.cur.Behind})
-			return th.Tooltip(g.root, &g.sync.pushTip, why).Layout(gtx, b.Layout)
-		}))
+		why := ""
+		if diverged {
+			why = i18n.T("git.sync.pullFirst", i18n.Args{"upstream": in.cur.Upstream, "count": in.cur.Behind})
+		}
+		kids = append(kids, layout.Rigid(func(gtx C) D { return fittedButton(gtx, th, g.root, &g.sync.pushTip, b, why) }))
 	}
 	if push && pull {
 		kids = append(kids, ui.Gap(1))
 	}
 	if pull {
 		b := button(&g.sync.pull, icGitPull, i18n.T("git.sync.pull", i18n.Args{"count": in.cur.Behind}), gitSyncPull, true)
-		kids = append(kids, layout.Rigid(b.Layout))
+		kids = append(kids, layout.Rigid(func(gtx C) D { return fittedButton(gtx, th, g.root, &g.sync.pullTip, b, "") }))
 	}
 	if len(kids) == 0 {
 		return D{}

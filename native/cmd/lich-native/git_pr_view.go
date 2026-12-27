@@ -66,7 +66,7 @@ func (g *gitPanel) prControl(gtx C, th *ui.Theme, in gitPanelInput) D {
 					// Commit is the view's filled button while there is something to commit.
 					b.Variant = ui.VariantOutline
 				}
-				return layout.Inset{Left: ui.Space(2)}.Layout(gtx, b.Layout)
+				return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D { return fittedButton(gtx, th, g.root, &p.createTip, b, "") })
 			})
 		}))
 	}

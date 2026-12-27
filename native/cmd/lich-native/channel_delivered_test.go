@@ -4,6 +4,7 @@ import (
 	"image"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/i18n"
@@ -89,5 +90,20 @@ func TestADeliveredRowOpensItsPullRequest(t *testing.T) {
 	r.frames(2)
 	if !u.pulls.open {
 		t.Errorf("Pulls did not open:\n%s", r.drawn())
+	}
+}
+
+// A title the row cuts is whole in a tooltip; one it holds has none.
+func TestACutTitleInWorkShowsWholeOnHover(t *testing.T) {
+	long, short := delivery(2), delivery(1)
+	long.SessionTitle = "A title long enough to run past the end of a row in the Work panel"
+	_, r := deliveredFrames(t, []api.ChannelDelivery{long, short})
+	for title, drawn := range map[string]int{long.SessionTitle: 2, short.SessionTitle: 1} {
+		r.hover(r.at(t, title))
+		r.now = r.now.Add(time.Second)
+		r.frames(2)
+		if got := r.count(title); got != drawn {
+			t.Errorf("%q drawn %d times under the pointer, want %d:\n%s", title, got, drawn, r.drawn())
+		}
 	}
 }

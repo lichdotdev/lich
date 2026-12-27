@@ -136,7 +136,7 @@ func (s *sidebar) browserRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act
 			childLead(p),
 			layout.Rigid(func(gtx C) D {
 				defer paint.PushOpacity(gtx.Ops, 1-p.entry.glyph).Pop()
-				return icBrowser.Layout(gtx, childIcon, th.MutedForeground)
+				return childMark(gtx, p, func(gtx C) D { return icBrowser.Layout(gtx, childIcon, th.MutedForeground) })
 			}),
 			ui.Gap(2),
 			layout.Flexed(1, func(gtx C) D {

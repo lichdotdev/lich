@@ -361,7 +361,7 @@ const narrowPane = 600
 
 // In every language the buttons keep their width on a narrow console,
 // whatever the name and state ask (contract changed: the bar's Ctrl+C hint is
-// Stop's tooltip now).
+// Stop's tooltip now, and the address alone gives way, to its icon).
 func TestTheConsoleBarCutsNoneOfItsButtons(t *testing.T) {
 	defer i18n.SetCurrent(i18n.Current())
 	const wide, narrow = 900, narrowPane
@@ -374,8 +374,12 @@ func TestTheConsoleBarCutsNoneOfItsButtons(t *testing.T) {
 				v.URL = "http://localhost:6006/"
 				_, r := consoleRig(width, v)
 				r.frame()
+				address := image.Point{X: -1}
+				if state == api.ServiceRunning {
+					address = r.glyph(t, "localhost:6006")
+				}
 				for _, n := range r.nodes() {
-					if n.Desc.Class == semantic.Button {
+					if n.Desc.Class == semantic.Button && !address.In(n.Desc.Bounds) {
 						buttons[width] = append(buttons[width], n.Desc.Bounds.Dx())
 					}
 				}
@@ -385,6 +389,25 @@ func TestTheConsoleBarCutsNoneOfItsButtons(t *testing.T) {
 			if len(buttons[wide]) == 0 || !slices.Equal(buttons[wide], buttons[narrow]) {
 				t.Errorf("%s %s: buttons %v wide, %v narrow", l, state, buttons[wide], buttons[narrow])
 			}
+		}
+	}
+}
+
+// With no room for both, the service keeps its name and its address is the
+// icon alone, still named by the address.
+func TestANarrowConsoleKeepsTheNameAndTheAddresssIcon(t *testing.T) {
+	v := svc("storybook-preview-server", "p", api.ServiceRunning)
+	v.URL = "http://localhost:6006"
+	for width, icon := range map[int]bool{900: false, 420: true} {
+		_, r := consoleRig(width, v)
+		r.frame()
+		b := buttonOf(t, r, "localhost:6006")
+		if got := b.Dx() == int(ui.RowHeight); got != icon {
+			t.Errorf("at %d the address is %v, icon alone %v", width, b, got)
+		}
+		// A cut name is as wide as its "…".
+		if name := r.boundsOf(t, v.Name); name.Dx() < 40 {
+			t.Errorf("at %d the name is cut to %v", width, name)
 		}
 	}
 }

@@ -8,11 +8,14 @@ import (
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/font"
 	"gioui.org/io/input"
-	"gioui.org/layout"
-
 	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -199,6 +202,33 @@ func themesFrames(t *testing.T) (*settingsScreen, *frameRig, *sidebarBackend) {
 		})
 	}
 	return s, r, f
+}
+
+// The heading's check and a card's "In use" end where the cards and their
+// buttons do.
+func TestAThemeCardsEndsStandOnOneLine(t *testing.T) {
+	s, r, f := themesFrames(t)
+	f.themes[0].Source = &api.ThemeSource{URL: "https://github.com/o/r"}
+	if err := s.theme.look.load(); err != nil {
+		t.Fatal(err)
+	}
+	r.size = image.Pt(900, 900)
+	r.settle(t)
+	// The page's own end: Install from… closes the search's line.
+	from := buttonOf(t, r, i18n.T("settings.themesPage.installFrom")).Max.X
+	// A text's semantic box runs past it: its end is its start and its width.
+	endOf := func(label string, weight font.Weight) int {
+		gtx := C{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(r.size)}
+		return r.boundsOf(t, label).Min.X + naturalWidth(gtx, r.theme.Text(ui.TextXS, label).Weight(weight).Layout)
+	}
+	check := endOf(i18n.T("settings.themePicker.checkUpdates"), font.Medium)
+	if d := from - check; d < -1 || d > 1 {
+		t.Errorf("Check for updates ends at %d, the cards at %d", check, from)
+	}
+	install := buttonOf(t, r, i18n.T("settings.importThemeDialog.install")).Max.X
+	if got := endOf(i18n.T("settings.themesPage.inUse"), font.Normal); got != install {
+		t.Errorf("In use ends at %d, Install at %d:\n%s", got, install, r.drawn())
+	}
 }
 
 // tryMossNight opens Moss's detail on its night theme and tries it.

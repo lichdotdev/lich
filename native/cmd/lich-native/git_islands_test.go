@@ -1,13 +1,19 @@
 package main
 
 import (
+	"cmp"
 	"image"
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 
+	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
 )
@@ -276,4 +282,113 @@ func TestOutOfRoomTheBranchIsCutBeforeThePush(t *testing.T) {
 			t.Errorf("%q is cut: %v", label, b)
 		}
 	}
+}
+
+// A name the header can show at all stands whole wherever the diff has room
+// to spare for it, and the tabs still hold their place.
+func TestTheWayBackIsWholeWhereTheWindowHasRoomForIt(t *testing.T) {
+	const name = "Fix the flaky relay ticket"
+	r, _, in := islandsRig(t, islandsWide)
+	in.back = name
+	r.settle(t)
+	gtx := C{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(r.size)}
+	b := r.theme.Button(new(ui.Clickable), name)
+	b.Variant, b.Icon = ui.VariantSecondary, icGitBack
+	whole := naturalWidth(gtx, b.Layout)
+	tabs := r.glyph(t, i18n.T("git.commit.changes")).X
+	for _, tab := range []string{i18n.T("git.commit.changes"), "History"} {
+		r.clickLabel(t, tab)
+		r.settle(t)
+		if got := buttonOf(t, r, name).Dx(); got != whole {
+			t.Errorf("on %s the way back is %dpx, its whole name takes %d", tab, got, whole)
+		}
+		if got := r.glyph(t, i18n.T("git.commit.changes")).X; got != tabs {
+			t.Errorf("on %s the tabs moved to %d from %d", tab, got, tabs)
+		}
+	}
+}
+
+func TestAHeaderButtonWithNoRoomForItsWordsKeepsItsIcon(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	i18n.SetCurrent(i18n.Locale("ru"))
+	const width = 420
+	for key, set := range map[string]func(*gitPanelInput){
+		"git.sync.push":    func(in *gitPanelInput) { in.cur.Ahead, in.cur.Upstream = 2, "origin/main" },
+		"git.sync.publish": func(in *gitPanelInput) { in.cur.Upstream = "" },
+	} {
+		t.Run(key, func(t *testing.T) {
+			r, _, in := changesRig(t, width)
+			in.back = longBackLabel
+			set(in)
+			r.settle(t)
+			label := i18n.T(key, i18n.Args{"count": 2})
+			b := buttonOf(t, r, label)
+			if b.Dx() != int(ui.RowHeight) || b.Max.X > width-int(ui.Space(2)) {
+				t.Errorf("%q is %v, want its icon alone inside the header", label, b)
+			}
+		})
+	}
+}
+
+// A short author leaves its room to the subject.
+func TestALogRowsSubjectReachesAShortAuthor(t *testing.T) {
+	commit := backend.GitCommit{Subject: strings.Repeat("Keep the hover popup open ", 4), Author: "me"}
+	r := newFrameRig(image.Pt(420, 32), func(gtx C, th *ui.Theme) {
+		gtx.Constraints = layout.Exact(gtx.Constraints.Max)
+		logRowText(gtx, th, commit, false)
+	})
+	r.settle(t)
+	gap := r.glyph(t, "me").X - r.boundsOf(t, commit.Subject).Max.X
+	if gap < 0 || gap > 2*int(ui.Space(2)) {
+		t.Errorf("%dpx between the subject and its author:\n%s", gap, r.drawn())
+	}
+}
+
+// A header button folded to its icon still says what it does: its words show
+// on hover, over the reason it waits where it has one.
+func TestAHeaderButtonFoldedToItsIconIsNamedOnHover(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	i18n.SetCurrent(i18n.Locale("ru"))
+	const width = 420
+	named := func(t *testing.T, r *frameRig, label, tip string) {
+		t.Helper()
+		b := buttonOf(t, r, label)
+		if b.Dx() != int(ui.RowHeight) {
+			t.Fatalf("%q is %v, not folded to its icon", label, b)
+		}
+		before := r.count(tip)
+		r.hover(layout.FPt(b.Min.Add(b.Max).Div(2)))
+		r.now = r.now.Add(time.Second)
+		r.frames(2)
+		if got := r.count(tip); got != before+1 {
+			t.Errorf("no %q on hover over %q:\n%s", tip, label, r.drawn())
+		}
+	}
+	two := i18n.Args{"count": 2}
+	for name, c := range map[string]struct {
+		set        func(*gitPanelInput)
+		label, tip string
+	}{
+		"publish": {func(in *gitPanelInput) { in.cur.Upstream = "" }, i18n.T("git.sync.publish"), ""},
+		"push":    {func(in *gitPanelInput) { in.cur.Ahead, in.cur.Upstream = 2, "origin/main" }, i18n.T("git.sync.push", two), ""},
+		"pull":    {func(in *gitPanelInput) { in.cur.Behind, in.cur.Upstream = 2, "origin/main" }, i18n.T("git.sync.pull", two), ""},
+		"diverged push": {func(in *gitPanelInput) { in.cur.Ahead, in.cur.Behind, in.cur.Upstream = 2, 2, "origin/main" },
+			i18n.T("git.sync.push", two),
+			i18n.T("git.sync.push", two) + "\n" + i18n.T("git.sync.pullFirst", i18n.Args{"upstream": "origin/main", "count": 2})},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, _, in := changesRig(t, width)
+			in.back = longBackLabel
+			c.set(in)
+			r.settle(t)
+			named(t, r, c.label, cmp.Or(c.tip, c.label))
+		})
+	}
+	t.Run("create pull request", func(t *testing.T) {
+		r := newGitPRRig(t, image.Pt(width, 700))
+		r.in.back = longBackLabel
+		r.settle(t)
+		label := i18n.T("git.pr.create")
+		named(t, r.frameRig, label, label)
+	})
 }

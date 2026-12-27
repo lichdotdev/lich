@@ -57,18 +57,24 @@ type gitColumn struct {
 	key                 string
 	rem, minRem, maxRem float64
 	// floor is what the column's header needs, over minRem.
-	floor  unit.Dp
+	floor unit.Dp
+	// fit is the floor the way back's whole name asks for, over the kept width.
+	fit    unit.Dp
 	resize ui.ResizeHandle
 }
 
 // width is the column's width in a body with room to spare for it, reading the
 // frame's drag; released says the drag ended.
 func (c *gitColumn) width(gtx C, room unit.Dp) (px int, released bool) {
-	lo := max(unit.Dp(c.minRem*remDp), c.floor)
+	lo := max(unit.Dp(c.minRem*remDp), c.floor, c.fit)
 	ceiling := max(min(room, unit.Dp(c.maxRem*remDp)), lo)
-	got, released := c.resize.Update(gtx, unit.Dp(c.rem*remDp), lo, ceiling)
+	got, released := c.resize.Update(gtx, max(unit.Dp(c.rem*remDp), c.fit), lo, ceiling)
 	got = min(max(got, lo), ceiling)
-	c.rem = float64(got) / remDp
+	// What only a long name on the way back asks for is not kept: the next
+	// session's may be short.
+	if released || got > c.fit {
+		c.rem = float64(got) / remDp
+	}
 	return gtx.Dp(got), released
 }
 
@@ -266,6 +272,11 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	size := gtx.Constraints.Max
 	g.width = size.X
 	g.single = size.X < gtx.Dp(pullsSingleWidth)
+	fit := unit.Dp(0)
+	if !g.single {
+		fit = g.backFit(gtx, th, in, gtx.Metric.PxToDp(size.X)-unit.Dp(gitDiffFloorRem*remDp))
+	}
+	g.changesCol.fit, g.logCol.fit = fit, fit
 	gtx.Constraints = layout.Exact(size)
 	// Ahead of the layout: how many islands there are hangs on the tab.
 	g.tabs.Update(gtx)
@@ -330,9 +341,13 @@ func (g *gitPanel) show(t gitTab) { g.tabs.Selected = int(t) }
 func (g *gitPanel) backButton(gtx C, th *ui.Theme, in gitPanelInput) D {
 	gtx.Constraints.Min = image.Point{}
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, g.backMax(gtx, th, in.cur.Files))
+	return g.backStyle(th, in).Layout(gtx)
+}
+
+func (g *gitPanel) backStyle(th *ui.Theme, in gitPanelInput) ui.ButtonStyle {
 	b := th.Button(&g.back, gitCleanLine(in.back))
 	b.Variant, b.Icon = ui.VariantSecondary, icGitBack
-	return b.Layout(gtx)
+	return b
 }
 
 func (g *gitPanel) tabStrip(gtx C, th *ui.Theme, in gitPanelInput) D {

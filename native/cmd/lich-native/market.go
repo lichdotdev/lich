@@ -239,7 +239,9 @@ func marketHeading(th *ui.Theme, label string, action layout.Widget) layout.Widg
 			if action != nil {
 				children = append(children, layout.Rigid(func(gtx C) D {
 					gtx.Constraints.Min = image.Point{}
-					return action(gtx)
+					// The action is a ghost button: its words, not its hover
+					// fill, end on the cards' edge.
+					return layout.Inset{Right: -ui.SizeSM.PadX()}.Layout(gtx, action)
 				}))
 			}
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, children...)
