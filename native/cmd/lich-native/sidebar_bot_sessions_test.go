@@ -113,8 +113,9 @@ func TestTheKeyboardWalksEveryRowOfABot(t *testing.T) {
 }
 
 // A session stands under its bot's name, its own name 22 after it, and each
-// opener down is 16 further; a browser's glyph starts under its session's
-// name, its title 20 after.
+// opener down is 16 further; a session's browser starts under that session's
+// name, its title 20 after, and the bot's own has its title in the column of
+// the sessions' names (contract changed: it was 2 short of it).
 func TestABotsSessionsStandUnderItsName(t *testing.T) {
 	for _, layout := range []bool{false, true} {
 		m := botSessionsModel(t)
@@ -129,7 +130,7 @@ func TestABotsSessionsStandUnderItsName(t *testing.T) {
 		r.settle(t)
 		x := func(label string) int { return r.glyph(t, label).X }
 		bot := x("boss")
-		for label, want := range map[string]int{"fix": 22, "check": 38, "page boss": 20, "page fix": 42} {
+		for label, want := range map[string]int{"fix": 22, "check": 38, "page boss": 22, "page fix": 42} {
 			if got := x(label) - bot; got != want {
 				t.Errorf("layout %v: %q starts %d after the bot's name, want %d", layout, label, got, want)
 			}

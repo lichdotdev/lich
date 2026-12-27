@@ -74,7 +74,9 @@ func (s *sidebar) editorRow(gtx C, th *ui.Theme, r sessionRow, b blockView, act 
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		row := []layout.FlexChild{
 			childLead(p),
-			layout.Rigid(func(gtx C) D { return editorFileNode(gtx, onGround(th, p.ground), n.rel, childIcon, p.entry) }),
+			layout.Rigid(func(gtx C) D {
+				return childMark(gtx, p, func(gtx C) D { return editorFileNode(gtx, onGround(th, p.ground), n.rel, childIcon, p.entry) })
+			}),
 			ui.Gap(2),
 			layout.Flexed(1, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
