@@ -29,10 +29,10 @@ import (
 // person's message (ui/markdown messageEdge).
 const quoteRule = 0.1
 
-// quoteExcerptRunes is where the backend cuts a quote's text, with no mark
-// (internal/store quoteRunes). Two lines of a full-width chat can hold that
-// much, so the window marks the cut itself.
-const quoteExcerptRunes = 400
+// quoteExcerptRunes is where the backend cuts a quote's markdown, with no mark
+// (internal/store previewRunes). Long addresses can leave that reading shorter
+// than two lines, so the window marks the cut itself.
+const quoteExcerptRunes = 1000
 
 // quote is the message m answers, or nothing for one of its own. msgs is the
 // thread up to m, which holds the original unless an older page does.
@@ -49,8 +49,8 @@ func (u *window) quote(gtx C, th *ui.Theme, c api.Channel, msgs []api.ChannelMes
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	author := cmp.Or(q.AuthorLabel, i18n.T("chat.copy.you"))
-	text := q.Text
-	if utf8.RuneCountInString(text) >= quoteExcerptRunes {
+	text := u.model.channels.quoteText(q.Text)
+	if utf8.RuneCountInString(q.Text) >= quoteExcerptRunes {
 		text += "…"
 	}
 	line := func(gtx C) D { return quoteLines(gtx, th, author, text) }

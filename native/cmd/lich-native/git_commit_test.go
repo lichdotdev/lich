@@ -32,8 +32,10 @@ type gitWorkBackend struct {
 	otherDiff string
 	// committed leaves GitChanges with no file.
 	committed bool
-	mu        sync.Mutex
-	calls     map[string][]json.RawMessage
+	// other answers the methods a test adds, with their status.
+	other func(method string, body []byte) (status int, out any, ok bool)
+	mu    sync.Mutex
+	calls map[string][]json.RawMessage
 }
 
 func (b *gitWorkBackend) clean(committed bool) {
@@ -61,6 +63,13 @@ func (b *gitWorkBackend) client(t *testing.T) *backend.Client {
 		b.mu.Lock()
 		b.calls[method] = append(b.calls[method], body)
 		b.mu.Unlock()
+		if b.other != nil {
+			if status, out, ok := b.other(method, body); ok {
+				w.WriteHeader(status)
+				_ = json.NewEncoder(w).Encode(out)
+				return
+			}
+		}
 		var out any
 		switch method {
 		case "project.GitRefs":

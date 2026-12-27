@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Open a pull request without leaving lich.** Once a branch is pushed, Create pull request takes the place of Push on the Changes screen, with a title, a description, the base and Draft, and nothing opens in the browser. On Claude Code, Codex, oh-my-pi and opencode the session's agent can write both from the branch's commits.
 - **A channel's Work panel keeps what it delivered.** The merged pull requests of the sessions its bots opened stay under Delivered after those sessions close, newest first. A click opens one in Pulls.
 - **The bell and the sidebar show what each agent said when it finished.** A finished turn's row in the bell, and its session's tooltip, preview the start of the agent's last message in two lines at most. Not for Cursor CLI in its terminal.
 - **Close a session together with its worktree once its pull request is merged.** A line over the message box says so, whoever merged it, and Close and remove worktree is there and in the session's menu. It always asks first and lists what else would go, and the branch stays.
@@ -169,6 +170,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Settings saves a change where you asked for it, even if you move on before it finishes.** A binary picked, a Move in all or a confirmation left open while you switch project or server no longer lands on the one you switched to, and loosening one project's sandbox can no longer loosen every project's. If the project was closed or the server left, nothing is saved and a notice says so.
+- **A channel's messages shown short read without their markdown marks.** The last message on a channel's row in the sidebar, a reply's quote and the bell's row for a waiting bot show the text as it renders, not `**` and `##`.
 - **The desktop notification no longer shows the previous answer.** Claude Code in its terminal files a turn's last words just after the turn ends, and lich now waits for them.
 - **Pictures in a chat no longer fill the memory.** Every screenshot and attachment a conversation had shown stayed in memory at close to full size until lich was closed. Now a card keeps a small copy, the large one is read when you open the picture, and the ones you left behind are let go.
 - **Resizing the window on Linux can no longer trip the NVIDIA driver.** Under X11 or XWayland, a frame drawn in the middle of a resize could be larger than the surface under it, which the driver answers with an error.

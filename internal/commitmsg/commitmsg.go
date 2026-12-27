@@ -61,6 +61,13 @@ type Service struct {
 	run   printer
 	store settings
 	lang  func() prompt.Lang
+	// branchWork reads what a branch holds over a base (project.BranchWork).
+	branchWork func(dir, base string) (log, diff, template string, err error)
+}
+
+// SetBranchWork wires what GitWritePullRequest writes from.
+func (s *Service) SetBranchWork(read func(dir, base string) (log, diff, template string, err error)) {
+	s.branchWork = read
 }
 
 func New(run printer, store settings, lang func() prompt.Lang) *Service {

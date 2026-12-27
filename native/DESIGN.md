@@ -1366,6 +1366,9 @@ never makes the Latest pill show.
     bubble its text makes, never what widens it.
   - **In the channel list** a last message that opens with a quote shows what it says of it, or the quote without
     its ">" when it says nothing.
+- **A channel message shown short** (the channel's row, a reply's quote, the bell's row for a waiting post) reads
+  as it does rendered, without its marks: `markdown.PlainLine` for the row and the quote, `FirstLine` for the
+  bell's one line.
 - **New since your last visit** (`channel_news.go`): a `Strong` hairline across the column, broken by the words in
   `TextXS` medium `Foreground` and the time of the first unread message in `Dim`, `Space(1.5)` apart and
   `Space(3)` from the line on each side, `Space(5)` over it and `Space(4)` under. It takes the pause's time line when
@@ -1658,6 +1661,15 @@ header's left, and it closes when the person goes to another session or screen.
   under a session asks first, naming it, in the dialog a checkout under a session uses; a push changes no file
   and asks nothing. A failure is a toast with git's own words. There is no Fetch button: the counts come from the
   status read, and lich already fetches origin for the base status.
+- **Create pull request** (`git_pr.go`, `git_pr_view.go`) takes the place of Push and Publish, filled or outline as
+  they are, once the branch is on origin, has nothing to send or bring, holds commits outside the default branch and
+  has no open pull request. It opens a panel under itself, right edges level, 440 wide (the window less two gutters
+  when narrower), `RadiusIsland`, content 16 from its sides: "New pull request" with the base picker at its end,
+  Title, Description (204 tall, scrolls), then the sparkle, Draft and Create. An error stands over that line in
+  the destructive ink, in the forge's words; a reason the branch cannot be opened as it stands, muted. While the
+  agent writes, the line is the commit's spinner, which cancels, and "Writing from the N commits", the fields read
+  only. The base menu filters past eight branches. Created, the header shows the state's glyph and the number in
+  the state's tone, which opens it in Pulls.
 - **Changes** (`git_commit.go`) is the files over the message and the Review of all of them. The first row is
   **All files**, whose box checks every file and shows a dash while only some are checked,
   then the files under their folders, each folder's name `TextXS` muted (the root's is the repository's), a folder

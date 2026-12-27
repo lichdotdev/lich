@@ -110,6 +110,13 @@ type gitPanelInput struct {
 	// off ones left out: it writes the commit message when no session works
 	// in path.
 	newKind string
+	// branchPR is the branch's pull request and prRead whether the forge
+	// answered for it; base is where the checkout stands against the default
+	// branch, forge its remote's.
+	branchPR *backend.PullRequest
+	prRead   bool
+	base     *backend.BaseStatus
+	forge    string
 	// back names the session the screen was opened over, and review is what
 	// the Review reads of it.
 	back   string
@@ -177,6 +184,10 @@ type gitPanel struct {
 
 	detail gitDetailPane
 	form   gitCommitForm
+	pr     gitPR
+	// width is the screen's, in px; showPR opens a pull request.
+	width  int
+	showPR func(number int, url string)
 	picker gitPicker
 	// shown is whether the panel was on screen last frame: opening it picks
 	// the tab.
@@ -203,6 +214,7 @@ func newGitPanel(ctx context.Context, client *backend.Client, root *ui.Root, inv
 func (g *gitPanel) hidden() {
 	g.store.close()
 	g.hideReview()
+	g.pr.panel.Close()
 	g.shown = false
 }
 
@@ -217,7 +229,7 @@ func (g *gitPanel) holdsKeys(gtx C) bool {
 		return false
 	}
 	return gtx.Focused(&g.query) || gtx.Focused(&g.file) || gtx.Focused(&g.form.message) ||
-		g.picker.panel.Opened() || g.authorMenu.Opened() || g.dateMenu.Opened() ||
+		g.picker.panel.Opened() || g.pr.panel.Opened() || g.authorMenu.Opened() || g.dateMenu.Opened() ||
 		g.editing != nil || g.menuOpen ||
 		g.tab() == gitTabChanges && g.review != nil && g.review.holdsKeys(gtx)
 }
@@ -252,6 +264,7 @@ func (g *gitPanel) layout(gtx C, th *ui.Theme, in gitPanelInput) {
 	g.openOnWork(in)
 
 	size := gtx.Constraints.Max
+	g.width = size.X
 	g.single = size.X < gtx.Dp(pullsSingleWidth)
 	gtx.Constraints = layout.Exact(size)
 	// Ahead of the layout: how many islands there are hangs on the tab.

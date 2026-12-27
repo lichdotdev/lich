@@ -18,8 +18,13 @@ func ghFailure(args []string, stderr string, runErr, ctxErr error) error {
 	case tokenScopeMessage:
 		return errTokenScope
 	}
+	if message == ghUnknownFailure {
+		return toolRefusal{message: message, said: stderr}
+	}
 	return errors.New(message)
 }
+
+const ghUnknownFailure = "gh could not complete the request. lich's log has what it reported."
 
 // repoHiddenMessage is GitHub's "could not resolve to a repository": it does
 // not tell a missing repository from one the account cannot see, and the
@@ -146,5 +151,5 @@ func ghMessage(stderr string, runErr, ctxErr error) string {
 			return message
 		}
 	}
-	return "gh could not complete the request. lich's log has what it reported."
+	return ghUnknownFailure
 }

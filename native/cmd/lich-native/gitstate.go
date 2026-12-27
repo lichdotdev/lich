@@ -38,7 +38,7 @@ func sameBase(a, b *backend.BaseStatus) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return a.Base == b.Base && a.Behind == b.Behind && slices.Equal(a.Conflicts, b.Conflicts)
+	return a.Base == b.Base && a.Behind == b.Behind && a.Ahead == b.Ahead && slices.Equal(a.Conflicts, b.Conflicts)
 }
 
 // mergeSections is a checkout's merge in progress and its conflicted files,
@@ -88,6 +88,9 @@ func standingOf(b *backend.BaseStatus) baseStanding {
 type prLookup struct {
 	branch, head string
 	pr           *backend.PullRequest
+	// read says the backend answered for the branch, with a pull request or
+	// none.
+	read bool
 }
 
 // refreshPath re-reads a shown path's changes and base standing, and asks the
@@ -113,7 +116,7 @@ func (m *model) refreshPath(ctx context.Context, path string) {
 	if ask {
 		next := prLookup{branch: d.Branch, head: d.Head}
 		if prev.branch == d.Branch {
-			next.pr = prev.pr
+			next.pr, next.read = prev.pr, prev.read
 		}
 		changed = changed || next.pr != prev.pr
 		m.prs[path] = next
@@ -143,13 +146,22 @@ func (m *model) setBranchPR(b backend.BranchPullRequest) {
 	m.mu.Lock()
 	l, shown := m.prs[b.Path]
 	if shown {
-		l.pr = b.PR
+		l.pr, l.read = b.PR, true
 		m.prs[b.Path] = l
 	}
 	m.mu.Unlock()
 	if shown {
 		m.invalidate()
 	}
+}
+
+// branchStanding is what is known of path's branch: its pull request, whether
+// the backend answered for it, and its standing against the default branch.
+func (m *model) branchStanding(path string) (pr *backend.PullRequest, read bool, base *backend.BaseStatus) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.prs[path]
+	return l.pr, l.read, m.base[path]
 }
 
 // stalePullRequests makes the next git tick ask for a new read of every path,
