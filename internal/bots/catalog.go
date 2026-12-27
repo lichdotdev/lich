@@ -1,12 +1,10 @@
 package bots
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -16,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/catalog"
 )
 
 // catalogURL is a var so a rig can be built reading a local one (-ldflags -X).
@@ -57,38 +56,19 @@ func (s *Service) Catalog(ctx context.Context, _ api.None) (api.BotCatalog, erro
 func (s *Service) fetchCatalog(ctx context.Context) (*api.BotCatalog, string, error) {
 	ctx, cancel := context.WithTimeout(ctx, catalogTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.catalogURL, nil)
+	etag := ""
+	if s.catalog != nil {
+		etag = s.catalogTag
+	}
+	body, tag, current, err := catalog.Fetch(ctx, http.DefaultClient, s.catalogURL, etag, maxCatalogBytes)
+	if err != nil || current {
+		return nil, "", err
+	}
+	cat, err := parseCatalog(body)
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("User-Agent", "lich")
-	if s.catalog != nil && s.catalogTag != "" {
-		req.Header.Set("If-None-Match", s.catalogTag)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusNotModified {
-		return nil, "", nil
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("status %d", resp.StatusCode)
-	}
-	var body bytes.Buffer
-	n, err := io.Copy(&body, io.LimitReader(resp.Body, maxCatalogBytes+1))
-	if err != nil {
-		return nil, "", err
-	}
-	if n > maxCatalogBytes {
-		return nil, "", fmt.Errorf("larger than the %d MiB lich accepts", maxCatalogBytes>>20)
-	}
-	cat, err := parseCatalog(body.Bytes())
-	if err != nil {
-		return nil, "", err
-	}
-	return cat, resp.Header.Get("ETag"), nil
+	return cat, tag, nil
 }
 
 // parseCatalog reads each template on its own: one that does not hold is left

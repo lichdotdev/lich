@@ -1,7 +1,6 @@
 package extensions
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/extension"
+	"github.com/lichdotdev/lich/internal/catalog"
 	"github.com/lichdotdev/lich/internal/events"
 )
 
@@ -141,41 +141,18 @@ func imageLimit(cat *extension.Catalog, url string) int64 {
 
 // fetchCatalog is nil with no error when the copy etag names is current.
 func (s *Service) fetchCatalog(etag string) (*extension.Catalog, string, error) {
-	req, err := http.NewRequest(http.MethodGet, s.catalogURL, nil)
-	if err != nil {
+	body, tag, current, err := catalog.Fetch(context.Background(), s.metadata, s.catalogURL, etag, maxCatalogBytes)
+	if err != nil || current {
 		return nil, "", err
-	}
-	req.Header.Set("User-Agent", "lich")
-	if etag != "" {
-		req.Header.Set("If-None-Match", etag)
-	}
-	resp, err := s.metadata.Do(req)
-	if err != nil {
-		return nil, "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusNotModified {
-		return nil, "", nil
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("status %d", resp.StatusCode)
-	}
-	var body bytes.Buffer
-	n, err := io.Copy(&body, io.LimitReader(resp.Body, maxCatalogBytes+1))
-	if err != nil {
-		return nil, "", err
-	}
-	if n > maxCatalogBytes {
-		return nil, "", fmt.Errorf("larger than the %d MiB lich accepts", maxCatalogBytes>>20)
 	}
 	var cat extension.Catalog
-	if err := json.Unmarshal(body.Bytes(), &cat); err != nil {
+	if err := json.Unmarshal(body, &cat); err != nil {
 		return nil, "", fmt.Errorf("not a catalog: %w", err)
 	}
 	if cat.FormatVersion < 1 || cat.FormatVersion > extension.CatalogFormat {
 		return nil, "", fmt.Errorf("format %d is not one this lich reads (up to %d)", cat.FormatVersion, extension.CatalogFormat)
 	}
-	return &cat, resp.Header.Get("ETag"), nil
+	return &cat, tag, nil
 }
 
 // listing is the entry the catalog lists repoURL under, nil when it lists
