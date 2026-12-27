@@ -338,19 +338,36 @@ func checkUsagePeriod(opts UsageReportOptions) error {
 	return nil
 }
 
-// usageGroups reads the ledger grouped by one column. The column and name
-// expressions are the constants UsageReport passes, never caller input.
+// usageFilter is the WHERE of one report: keep and only the filters that are
+// set. A filter that also matches when its value is empty keeps SQLite off
+// the index by day, and every report reads the whole ledger.
+func usageFilter(keep string, opts UsageReportOptions) (string, []any) {
+	where, args := keep, []any{}
+	for _, f := range []struct{ cond, value string }{
+		{`day >= ?`, opts.From}, {`day <= ?`, opts.To}, {`project_id = ?`, opts.Project},
+	} {
+		if f.value != "" {
+			where += ` AND ` + f.cond
+			args = append(args, f.value)
+		}
+	}
+	return where, args
+}
+
+// usageGroups reads the ledger grouped by one column. The column, name and
+// keep expressions are the constants UsageReport passes, never caller input.
 func usageGroups(tx *sql.Tx, key, name, keep string, opts UsageReportOptions) ([]api.UsageGroup, error) {
+	where, args := usageFilter(keep, opts)
 	rows, err := tx.Query(
 		`SELECT `+key+`, `+name+`, COALESCE(SUM(cost_usd), 0),
 		        COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0),
 		        COALESCE(SUM(cache_read_tokens), 0), COALESCE(SUM(cache_write_tokens), 0),
 		        COUNT(DISTINCT session_id), COALESCE(SUM(hands_on_seconds), 0)
 		   FROM usage_daily
-		  WHERE (? = '' OR day >= ?) AND (? = '' OR day <= ?) AND (? = '' OR project_id = ?) AND `+keep+`
+		  WHERE `+where+`
 		  GROUP BY `+key+`
 		  ORDER BY `+key,
-		opts.From, opts.From, opts.To, opts.To, opts.Project, opts.Project,
+		args...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("read usage report: %w", err)
