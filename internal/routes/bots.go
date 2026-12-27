@@ -10,6 +10,9 @@ import (
 func Bots(d *rpc.Handler, s *bots.Service) {
 	rpc.Handle(d, api.BotsList, s.List)
 	rpc.Handle(d, api.BotsSetRole, s.SetRole)
+	rpc.Handle(d, api.BotsCatalog, s.Catalog)
+	rpc.Handle(d, api.BotsSetUp, s.SetUp)
+	rpc.Handle(d, api.BotsCheckEvents, s.CheckEvents)
 	rpc.Handle(d, api.BotsSaveRoutine, s.SaveRoutine)
 	rpc.Handle(d, api.BotsDeleteRoutine, s.DeleteRoutine)
 	rpc.Handle(d, api.BotsSwitchRoutine, s.SwitchRoutine)

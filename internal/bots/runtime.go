@@ -461,20 +461,56 @@ func (s *Service) CreateOwn(ctx context.Context, o api.CreateBotOptions) (api.Cr
 		slog.Warn("bots: open a new bot's session", "bot", o.Name, "err", err)
 	}
 	// The session stays open whatever fails after it, as in the window.
-	if err := s.setRole(opened.ID, o.Role); err != nil {
-		return api.CreatedBot{}, fmt.Errorf("session %q is open but is no bot: %w", opened.ID, err)
+	if err := s.setUp(opened.ID, o.Role, o.Look, o.Instructions); err != nil {
+		return api.CreatedBot{}, err
 	}
-	if o.Look != "" {
-		if err := s.store.SetBotLook(opened.ID, o.Look); err != nil {
-			return api.CreatedBot{}, fmt.Errorf("bot %q is open but its look was not set: %w", opened.ID, err)
+	return api.CreatedBot{ID: opened.ID, Label: opened.Label}, nil
+}
+
+// SetUp is the window's half of CreateOwn: the session it just opened becomes
+// a bot, its instructions on disk before the agent can read them.
+func (s *Service) SetUp(_ context.Context, o api.SetUpBotOptions) (api.None, error) {
+	if strings.TrimSpace(o.Role) == "" {
+		return api.None{}, errors.New("a bot needs a role")
+	}
+	if o.Look != "" && !slices.Contains(api.Looks, o.Look) {
+		return api.None{}, fmt.Errorf("no look %q: one of %s", o.Look, strings.Join(api.Looks, ", "))
+	}
+	return api.None{}, s.setUp(o.SessionID, strings.TrimSpace(o.Role), o.Look, o.Instructions)
+}
+
+func (s *Service) setUp(id, role, look, instructions string) error {
+	if err := s.setRole(id, role); err != nil {
+		return fmt.Errorf("session %q is open but is no bot: %w", id, err)
+	}
+	if look != "" {
+		if err := s.store.SetBotLook(id, look); err != nil {
+			return fmt.Errorf("bot %q is open but its look was not set: %w", id, err)
 		}
 		s.emitBots()
 	}
-	if o.Instructions != "" {
-		text := "# " + o.Role + "\n\n" + strings.TrimSpace(o.Instructions) + "\n"
-		if err := os.WriteFile(filepath.Join(s.homeOf(opened.ID), instructionsFile), []byte(text), 0o600); err != nil {
-			return api.CreatedBot{}, fmt.Errorf("bot %q is open but its instructions were not written: %w", opened.ID, err)
+	if instructions != "" {
+		text := "# " + role + "\n\n" + strings.TrimSpace(instructions) + "\n"
+		if err := os.WriteFile(filepath.Join(s.homeOf(id), instructionsFile), []byte(text), 0o600); err != nil {
+			return fmt.Errorf("bot %q is open but its instructions were not written: %w", id, err)
 		}
 	}
-	return api.CreatedBot{ID: opened.ID, Label: opened.Label}, nil
+	return nil
+}
+
+// CheckEvents says before a bot is made what would fail its event routines:
+// a forge with no such event, no remote, no account.
+func (s *Service) CheckEvents(_ context.Context, o api.CheckBotEventsOptions) (api.None, error) {
+	if s.forge == nil {
+		return api.None{}, nil
+	}
+	for _, event := range o.Events {
+		if err := s.forge.EventSupported(o.Path, event); err != nil {
+			return api.None{}, err
+		}
+		if _, err := s.forge.Events(o.Path, event); err != nil {
+			return api.None{}, err
+		}
+	}
+	return api.None{}, nil
 }

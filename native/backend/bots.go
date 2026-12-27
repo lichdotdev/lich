@@ -184,3 +184,21 @@ func (c *Client) MarkChannelRead(ctx context.Context, id string, upTo int64) err
 	_, err := callMethod(ctx, c, api.ChannelsMarkRead, api.MarkChannelReadOptions{ID: id, UpTo: upTo})
 	return err
 }
+
+// BotCatalog is the bot templates the catalog lists.
+func (c *Client) BotCatalog(ctx context.Context) (api.BotCatalog, error) {
+	return callMethod(ctx, c, api.BotsCatalog, api.None{})
+}
+
+// SetUpBot makes a session just born a bot, before its first turn.
+func (c *Client) SetUpBot(ctx context.Context, o api.SetUpBotOptions) error {
+	_, err := callMethod(ctx, c, api.BotsSetUp, o)
+	return err
+}
+
+// CheckBotEvents fails with why a routine on one of events could not look at
+// the checkout at path.
+func (c *Client) CheckBotEvents(ctx context.Context, path string, events []string) error {
+	_, err := callMethod(ctx, c, api.BotsCheckEvents, api.CheckBotEventsOptions{Path: path, Events: events})
+	return err
+}

@@ -215,6 +215,12 @@ type Service struct {
 	pending map[string]int64
 	spawner Spawner
 	forge   Forge
+	// The bot catalog: where it is read from, the last good copy and the ETag
+	// it came with, catalogMu serializing the reads.
+	catalogURL string
+	catalogMu  sync.Mutex
+	catalog    *api.BotCatalog
+	catalogTag string
 	library Library
 	// mcpMu holds a bot's server list from its read to its write (SetMCP).
 	mcpMu sync.Mutex
@@ -286,7 +292,7 @@ func New(st Store, rl Relay, term Terminal, window Window, notify func(summary, 
 		runs: map[string]*run{}, pending: map[string]int64{}, wakes: map[string]*wake{}, queued: map[string][]wake{}, rounds: map[string]*round{}, triages: map[string][]round{}, looks: map[string]look{},
 		agentPosts: map[int64]int{}, returned: map[string]int64{}, idle: map[string]time.Time{},
 		briefed: map[string]bool{}, followAfterTurn: map[string]string{}, retuneAfterTurn: map[string]bool{}, waits: map[string]*channelWait{},
-		refs: checkoutRefs{}, releases: map[string]string{}, memory: map[string]string{}, states: map[string]string{},
+		refs: checkoutRefs{}, catalogURL: catalogURL, releases: map[string]string{}, memory: map[string]string{}, states: map[string]string{},
 	}
 	s.loadWaits()
 	return s
