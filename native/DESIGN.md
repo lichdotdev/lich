@@ -2785,8 +2785,9 @@ a failed save, Remove's question) scrolls the list once, as little as shows it w
 
 A routine's page (`bot_routine_page.go`) is its name with Run now `VariantSecondary` `xs` at the title's right, disabled
 while the routine runs or the form holds changes it would not run; the routine's small `Switch` with "On" and, muted,
-"next run in *12m*", or "Off", which acts at once and has no part in Save; the form; then **LAST RUNS**, the routine's
-own runs only. A page of a new routine is the form alone.
+"next run in *12m*" or, on an event, "next look in *12m*" (lich only looks then; the bot runs when something is new),
+never cut in a 320dp dock, or "Off", which acts at once and has no part in Save; the form; then **LAST RUNS**, the
+routine's own runs only. A page of a new routine is the form alone.
 
 The form (`bot_routine_form.go`) is every label over its field (`underLabel`), 16 apart, in the order a person says it:
 Name, What it does (`Textarea`, 76dp at least), When it runs, and Runs on, a line with the composer's model chip at its
@@ -2797,7 +2798,9 @@ clock in mono beside it (each keeps what was typed while another is tried), then
 as wide as the longest: Days, the seven `Toggle`s, Monday first; Hours, on Every alone, two mono fields around an en dash,
 09:00 to 18:00 on a new routine; and "Only when a command exits 0" behind a chevron, open when the routine has one:
 a mono field one line tall that grows to four (`checkRows`) with what each exit status does under it. On an event drops
-Days, Hours and the command for When, a chip over a 320dp panel of the eight events, each over its muted detail; Only,
+Days, Hours and the command for When, a chip over a 320dp panel of the eight events, each over its muted detail (in a
+card narrower than `narrowBelow` the chip stands alone on its row under the three, without the word When, so the
+longest event name of each language fits); Only,
 what narrows it (base and label for a pull request, label alone for an issue, branch and workflow for a run, the
 repository's default branch in words); its boxes under them, 8 apart, each on the first line of a label that wraps:
 Skip drafts for a pull request, Only failed runs for a run, and Only from people with write access, on in a new routine

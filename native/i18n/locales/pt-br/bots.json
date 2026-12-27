@@ -138,6 +138,7 @@
     "routineOn": "Ligada",
     "routineOff": "Desligada",
     "nextRun": "próxima execução {when}",
+    "nextLook": "próxima olhada {when}",
     "whenRuns": "Quando roda",
     "interval": "Intervalo",
     "time": "Hora",

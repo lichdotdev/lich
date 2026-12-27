@@ -178,7 +178,14 @@ type whenRow struct {
 // days, an interval's hours and its check.
 func (f *routineForm) whenRows(gtx C, th *ui.Theme, root *ui.Root, narrow bool) []layout.Widget {
 	if isEvent(f.mode) {
-		return laidRows(gtx, th, narrow, f.eventRows(th, root, narrow))
+		pick, rows := f.eventPick(th, root), f.eventRows(th, narrow)
+		if narrow {
+			// Alone on its row, the longest event name fits; Every, At and
+			// On an event above it already say "When".
+			alone := func(gtx C) D { return layout.W.Layout(gtx, pick) }
+			return append([]layout.Widget{alone}, laidRows(gtx, th, narrow, rows)...)
+		}
+		return laidRows(gtx, th, narrow, append([]whenRow{{label: i18n.T("bots.kind.when"), field: pick}}, rows...))
 	}
 	width, gap := routineFieldW, float32(2)
 	var rows []whenRow
@@ -235,9 +242,9 @@ func laidRows(gtx C, th *ui.Theme, narrow bool, rows []whenRow) []layout.Widget 
 	return out
 }
 
-// eventRows are an event's own: which event, which of its things count and how
-// often lich looks.
-func (f *routineForm) eventRows(th *ui.Theme, root *ui.Root, narrow bool) []whenRow {
+// eventRows are an event's own, under the event picked: which of its things
+// count and how often lich looks.
+func (f *routineForm) eventRows(th *ui.Theme, narrow bool) []whenRow {
 	filter := func(e *widget.Editor, hint string) layout.Widget { return smallInput(th, e, hint, 0) }
 	both := func(base, label string) layout.Widget {
 		if narrow {
@@ -250,7 +257,7 @@ func (f *routineForm) eventRows(th *ui.Theme, root *ui.Root, narrow bool) []when
 	}
 	writers := check(&f.writers, i18n.T("bots.kind.writers"))
 	only := i18n.T("bots.kind.only")
-	rows := []whenRow{{label: i18n.T("bots.kind.when"), field: f.eventPick(th, root)}}
+	var rows []whenRow
 	switch f.mode {
 	case api.EventIssueOpened:
 		rows = append(rows, whenRow{label: only, field: filter(&f.label, i18n.T("bots.kind.label"))}, whenRow{field: writers})

@@ -134,6 +134,7 @@
     "routineOn": "オン",
     "routineOff": "オフ",
     "nextRun": "次の実行 {when}",
+    "nextLook": "次の確認 {when}",
     "whenRuns": "実行するとき",
     "interval": "間隔",
     "time": "時刻",
