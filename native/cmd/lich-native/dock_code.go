@@ -65,10 +65,15 @@ type codeTab struct {
 	searchFold ui.Collapse
 	focusQuery bool
 
+	// root draws the tab's tooltips.
+	root *ui.Root
+
 	tree    remote[*treeData]
 	treeKey string
-	search  remote[searchResult]
 	settle  settler
+	// hits is the search of checkout, saved the ones other checkouts left open.
+	hits  *searchState
+	saved map[string]*searchState
 
 	rows     filetree.Rows
 	rowsFrom *treeData
@@ -76,17 +81,12 @@ type codeTab struct {
 	// store; rowsWith is what the rows' colors were last built from.
 	changes  map[string]string
 	rowsWith map[string]string
-	hits     hitList
-	// names is the listing's paths whose names match the query, for the tree
-	// it was read from and the query it was matched with.
-	names     []string
-	namesFrom *treeData
-	namesFor  string
-	batch     commentBatch
+	batch    commentBatch
 
 	// version counts the reads that landed (the tree, the search), which
-	// arrive through the invalidate newCodeTab wraps, and memo replays the
-	// tab while it and what the window hands it hold.
+	// arrive through redraw, the invalidate newCodeTab wraps, and memo replays
+	// the tab while it and what the window hands it hold.
+	redraw  func()
 	version atomic.Uint64
 	memo    ui.Memo
 }
@@ -97,8 +97,9 @@ func newCodeTab(client *backend.Client, invalidate func(), comments *commentStor
 		c.version.Add(1)
 		invalidate()
 	}
-	c.tree.invalidate, c.search.invalidate = counted, counted
-	c.rows.List.Axis, c.hits.list.Axis = layout.Vertical, layout.Vertical
+	c.tree.invalidate, c.redraw = counted, counted
+	c.root, c.hits = new(ui.Root), newSearchState(counted)
+	c.rows.List.Axis = layout.Vertical
 	c.rows.BarMargin = botMargin
 	return c
 }
@@ -107,7 +108,9 @@ func newCodeTab(client *backend.Client, invalidate func(), comments *commentStor
 // stays, so coming back draws it at once.
 func (c *codeTab) hidden() {
 	c.tree.stop()
-	c.search.stop()
+	if c.hits != nil {
+		c.hits.text.stop()
+	}
 	c.memo.Drop()
 }
 
@@ -161,23 +164,56 @@ func (c *codeTab) focused(gtx C) bool {
 	if gtx.Focused(&c.query) || gtx.Focused(&c.batch.note) {
 		return true
 	}
-	for i := range c.hits.hits {
-		if c.hits.clicks[i].Focused(gtx) {
-			return true
+	if c.hits != nil {
+		for _, click := range c.hits.clicks.drawn {
+			if click.Focused(gtx) {
+				return true
+			}
 		}
 	}
 	return false
 }
 
 // follow starts the browse over for another checkout: a worktree's folds and
-// current file mean nothing in the next one.
+// current file mean nothing in the next one. An open search stays with the
+// checkout it was made in, and comes back with it.
 func (c *codeTab) follow(checkout string) {
 	if checkout == c.checkout {
 		return
 	}
+	c.leaveSearch()
 	c.checkout, c.selected = checkout, ""
-	c.query.SetText("")
 	clear(c.toggled)
+	c.takeSearch()
+}
+
+// leaveSearch stops reading for the checkout being left and keeps its search.
+func (c *codeTab) leaveSearch() {
+	if c.hits == nil {
+		return
+	}
+	c.hits.text.stop()
+	if c.hits.query = c.query.Text(); c.hits.query != "" {
+		if c.saved == nil {
+			c.saved = map[string]*searchState{}
+		}
+		c.saved[c.checkout] = c.hits
+	}
+}
+
+// takeSearch brings back the search checkout left open, or starts one.
+func (c *codeTab) takeSearch() {
+	hits := c.saved[c.checkout]
+	delete(c.saved, c.checkout)
+	if hits == nil {
+		hits = newSearchState(c.redraw)
+	} else {
+		c.searching = true
+	}
+	c.hits = hits
+	c.query.SetText(hits.query)
+	// The text is the one already held: it needs no pause before showing.
+	c.settle = settler{typed: hits.query, settled: hits.query}
 }
 
 // fetchTree keys the tree's read like FilesPanel: on the git status's counts
@@ -227,7 +263,6 @@ func (c *codeTab) browse(gtx C, th *ui.Theme) D {
 		layout.Flexed(1, func(gtx C) D {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			if strings.TrimSpace(c.query.Text()) == "" {
-				c.hits.hits = 0
 				return c.treeBody(gtx, th)
 			}
 			return c.searchBody(gtx, th)
@@ -251,14 +286,17 @@ func (c *codeTab) browseBox(gtx C, th *ui.Theme) D {
 	}
 	field := th.Input(&c.query, i18n.T("dock.filesPanel.placeholder"))
 	field.Leading, field.Height, field.TextSize, field.Clear = icSearch, ui.Space(7), ui.TextXS, &c.clearQuery
-	return layout.UniformInset(ui.Space(1.5)).Layout(gtx, field.Layout)
+	field.LeadingSize, field.Borderless = filetree.Glyph, true
+	return layout.Inset{Left: botMargin, Right: botMargin, Top: ui.Space(1), Bottom: ui.Space(2)}.Layout(gtx, field.Layout)
 }
 
-// fieldKeys is BrowseBox's onKeyDown: Escape empties the field and, once it is
-// empty, folds the bar; Down hands focus to the first row of the answer.
+// fieldKeys are the field's keys: Escape empties it and, once it is empty,
+// folds the bar; Up, Down and Enter move through the results and open one
+// while the field keeps the keyboard.
 func (c *codeTab) fieldKeys(gtx C) {
+	at := func(name key.Name) key.Filter { return key.Filter{Focus: &c.query, Name: name} }
 	for {
-		ev, ok := gtx.Event(key.Filter{Focus: &c.query, Name: key.NameEscape}, key.Filter{Focus: &c.query, Name: key.NameDownArrow})
+		ev, ok := gtx.Event(at(key.NameEscape), at(key.NameDownArrow), at(key.NameUpArrow), at(key.NameReturn), at(key.NameEnter))
 		if !ok {
 			return
 		}
@@ -266,14 +304,27 @@ func (c *codeTab) fieldKeys(gtx C) {
 		if !isKey || e.State != key.Press {
 			continue
 		}
-		switch {
-		case e.Name == key.NameEscape && c.query.Text() != "":
-			c.query.SetText("")
-		case e.Name == key.NameEscape:
-			c.closeSearch(gtx)
-		case e.Name == key.NameDownArrow:
-			c.hits.focus(gtx, 0)
+		// With nothing typed there is no list on screen to move in or open from.
+		if e.Name != key.NameEscape && strings.TrimSpace(c.query.Text()) == "" {
+			continue
 		}
+		switch e.Name {
+		case key.NameEscape:
+			if c.query.Text() == "" {
+				c.closeSearch(gtx)
+			} else {
+				c.query.SetText("")
+			}
+		case key.NameDownArrow:
+			c.hits.step(1)
+		case key.NameUpArrow:
+			c.hits.step(-1)
+		default:
+			c.openLit()
+		}
+		// The keys change what the tab shows without changing what it replays on.
+		c.version.Add(1)
+		gtx.Execute(op.InvalidateCmd{})
 	}
 }
 
@@ -287,6 +338,10 @@ func (c *codeTab) openSearch() {
 func (c *codeTab) closeSearch(gtx C) {
 	c.searching, c.focusQuery = false, false
 	c.query.SetText("")
+	if c.hits != nil {
+		c.hits.text.stop()
+		c.hits = newSearchState(c.redraw)
+	}
 	gtx.Execute(key.FocusCmd{Tag: nil})
 }
 

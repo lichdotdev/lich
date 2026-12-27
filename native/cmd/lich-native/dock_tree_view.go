@@ -19,7 +19,7 @@ func (c *codeTab) buildRows(data *treeData) {
 	}
 	c.rowsFrom, c.rowsWith = data, c.changes
 	c.rows.Tree = filetree.Build(data.listing.Files)
-	c.rows.Stats = filetree.WithDirStats(c.rows.Tree, data.stats)
+	c.rows.Stats = data.stats
 	c.rows.States = filetree.WithDirStates(c.rows.Tree, treeStates(c.changes))
 }
 
@@ -66,5 +66,18 @@ func (c *codeTab) treeClicks(gtx C) {
 }
 
 func (c *codeTab) treeList(gtx C, th *ui.Theme, rows []filetree.Row) D {
-	return c.rows.Layout(gtx, th, rows, c.selected)
+	c.rows.Root = c.root
+	return layout.Inset{Left: botMargin}.Layout(gtx, func(gtx C) D {
+		return c.rows.Layout(gtx, th, rows, c.selected)
+	})
+}
+
+// listingNote is the tree's footnote, which the search inherits: it reads the
+// same listing.
+func (c *codeTab) listingNote() string {
+	data, _, _ := c.tree.get()
+	if data == nil {
+		return ""
+	}
+	return treeFootnote(data.listing.Cut, data.listing.Hidden)
 }

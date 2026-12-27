@@ -271,6 +271,7 @@ func (d *dock) body(gtx C, th *ui.Theme, root *ui.Root, in dockInput) error {
 		d.extAct = d.extensions.placed(gtx, th, placeDock, d.ext)
 		return nil
 	}
+	d.code.root = root
 	d.code.layout(gtx, th, in)
 	return nil
 }

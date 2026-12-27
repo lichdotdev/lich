@@ -191,31 +191,19 @@ func TestAShortTreeKeepsTheBarsMargin(t *testing.T) {
 	}
 }
 
-func TestTheTreesSidewaysBarStandsUnderTheRows(t *testing.T) {
-	c, r, _, _ := codeMemoFrames(t, longTree(strings.Repeat("long-name-", 12))...)
-	r.waitFor(t, strings.Repeat("long-name-", 12)+"0.go")
-	bar := dockBar(t, r, r.size.Y, true)
-	if bar.Min.Y != r.size.Y-barClear-barThumb || bar.Max.Y != r.size.Y-barClear {
-		t.Errorf("the thumb spans %d..%d, want %d..%d", bar.Min.Y, bar.Max.Y, r.size.Y-barClear-barThumb, r.size.Y-barClear)
+// The Code tree cuts a long name to the column: it has no sideways bar, and
+// no row runs past the margin.
+func TestTheCodeTreeCutsALongNameInsteadOfScrollingSideways(t *testing.T) {
+	long := strings.Repeat("long-name-", 12)
+	_, r, _, _ := codeMemoFrames(t, longTree(long)...)
+	r.waitFor(t, long+"0.go")
+	if got := rowsEnd(t, r, r.size.X, 0); got != r.size.X-barMargin {
+		t.Errorf("the rows end at %d, want %d", got, r.size.X-barMargin)
 	}
-	// At its end the last row stands over the bar, not under it.
-	wheel(t, r, 100000)
-	last := 0
 	for _, n := range r.nodes() {
-		if isRow(n, r.size.X) {
-			last = max(last, n.Desc.Bounds.Max.Y)
+		if b := n.Desc.Bounds; n.Desc.Gestures != 0 && b.Dy() <= 2*barThumb && b.Dx() > b.Dy() && b.Max.Y > r.size.Y-barMargin {
+			t.Errorf("a sideways bar at %v", b)
 		}
-	}
-	if last > r.size.Y-barMargin {
-		t.Errorf("the last row runs to %d, under the bar", last)
-	}
-	before := c.rows.List.Position
-	r.dragAcross(centre(bar), centre(bar).Add(f32.Pt(60, 0)))
-	if dockBar(t, r, r.size.Y, true).Min.X <= bar.Min.X {
-		t.Errorf("dragging the thumb left it at %d", bar.Min.X)
-	}
-	if c.rows.List.Position != before {
-		t.Errorf("dragging sideways scrolled the list to %+v", c.rows.List.Position)
 	}
 }
 
@@ -226,7 +214,7 @@ func TestTheTreesBarsComeWithoutAnyInput(t *testing.T) {
 	rows.List.Axis = layout.Vertical
 	rows.Tree = filetree.Build(longTree(strings.Repeat("long-name-", 12)))
 	visible := filetree.VisibleRows(rows.Tree, func(string) bool { return false })
-	r := newFrameRig(image.Pt(dockWide, dockTall), func(gtx C, th *ui.Theme) { rows.Layout(gtx, th, visible, "") })
+	r := newFrameRig(image.Pt(dockWide, dockTall), func(gtx C, th *ui.Theme) { rows.LayoutList(gtx, th, visible, "") })
 	_, redraw := r.frame()
 	dockBar(t, r, dockWide, false)
 	if !redraw {
@@ -250,7 +238,7 @@ func TestAReplayedTreeAsksForItsBarAndThenGoesStill(t *testing.T) {
 			var version uint64
 			r := newFrameRig(image.Pt(dockWide, dockTall), func(gtx C, th *ui.Theme) {
 				memo.Layout(gtx, ui.MemoKey{Constraints: gtx.Constraints, Version: version}, func(gtx C) D {
-					return rows.Layout(gtx, th, visible, "")
+					return rows.LayoutList(gtx, th, visible, "")
 				})
 			})
 			list := func(files []string) {

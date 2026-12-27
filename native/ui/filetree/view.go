@@ -37,17 +37,13 @@ var (
 	Glyph      = ui.Space(3.5)
 )
 
-// look is how a tree's rows are drawn: the Code tab's compact mono ones, or a
-// list's, as tall as every list row, in the interface face.
+// look is how a list's rows are drawn: as tall as every list row, in the
+// interface face.
 type look struct {
 	height, radius unit.Dp
-	mono           bool
 }
 
-var (
-	codeLook = look{mono: true}
-	listLook = look{height: ui.RowHeight, radius: ui.RadiusLG}
-)
+var listLook = look{height: ui.RowHeight, radius: ui.RadiusLG}
 
 // Rows is the tree on screen: its list, its rows' clickables and the tree
 // the caller built, with the line counts by path Stats keeps for it.
@@ -68,6 +64,8 @@ type Rows struct {
 	// bars to stand in; 0 takes the vertical bar's lane off the rows, only
 	// while they overflow.
 	BarMargin unit.Dp
+	// Root shows the Code tree's tooltips; nil draws none.
+	Root *ui.Root
 
 	Tree  []*Node
 	Stats map[string]Delta
@@ -81,6 +79,7 @@ type Rows struct {
 type treeClickable struct {
 	click ui.Clickable
 	node  *Node
+	tip   ui.Tooltip
 }
 
 func (t *Rows) click(node *Node) *ui.Clickable {
@@ -112,18 +111,19 @@ func (t *Rows) Clicked(gtx C) []*Node {
 
 // LayoutList is Layout with the rows of a list beside a diff.
 func (t *Rows) LayoutList(gtx C, th *ui.Theme, rows []Row, selected string) D {
-	return t.layout(gtx, th, rows, selected, listLook)
+	return t.layout(gtx, th, len(rows), func(gtx C, i int) D { return t.row(gtx, th, rows[i], selected, listLook) })
 }
 
-// Layout is the tree's rows, scrolling down and, once a row is wider
-// than the column, sideways, with its own bar along the bottom. While the
-// rows overflow downward they stop short of the vertical bar, as the
+// Layout is the Code tab's rows, scrolling down with every name cut to the
+// column. While they overflow they stop short of the vertical bar, as the
 // sidebar's Occupy keeps its cards off it.
 func (t *Rows) Layout(gtx C, th *ui.Theme, rows []Row, selected string) D {
-	return t.layout(gtx, th, rows, selected, codeLook)
+	return t.layout(gtx, th, len(rows), func(gtx C, i int) D { return t.codeRow(gtx, th, rows[i], selected) })
 }
 
-func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look) D {
+// layout scrolls count rows down and, once one measures wider than the column,
+// sideways, with its own bar along the bottom.
+func (t *Rows) layout(gtx C, th *ui.Theme, count int, row layout.ListElement) D {
 	view := gtx.Constraints.Max
 	style := th.ScrollArea(&t.List).ScrollbarStyle
 	content := view
@@ -132,7 +132,7 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 		style.Track.MinorPadding = (t.BarMargin - style.Indicator.MinorWidth) / 2
 		content = content.Sub(image.Pt(margin, margin))
 	}
-	overflowsY := t.overflows(content.Y, len(rows))
+	overflowsY := t.overflows(content.Y, count)
 	if overflowsY && margin == 0 {
 		content.X -= gtx.Dp(style.Width())
 	}
@@ -148,15 +148,13 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 	inner := gtx
 	inner.Constraints = layout.Exact(image.Pt(width, content.Y))
 	layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(inner, func(gtx C) D {
-		return t.List.List.Layout(gtx, len(rows), func(gtx C, i int) D {
-			return t.row(gtx, th, rows[i], selected, as)
-		})
+		return t.List.List.Layout(gtx, count, row)
 	})
 	stack.Pop()
 	rowsClip.Pop()
 	// The lane and the sideways scroll were sized by the frame before, and a
 	// caller that replays its frame draws no other unless asked.
-	measured := t.overflows(content.Y, len(rows))
+	measured := t.overflows(content.Y, count)
 	if measured != overflowsY || t.measure != t.widest {
 		gtx.Execute(op.InvalidateCmd{})
 	}
@@ -165,7 +163,7 @@ func (t *Rows) layout(gtx C, th *ui.Theme, rows []Row, selected string, as look)
 	if margin > 0 {
 		overflowsY = measured
 	}
-	t.bars(gtx, style, view, content, width, len(rows), overflowsY)
+	t.bars(gtx, style, view, content, width, count, overflowsY)
 	return D{Size: view}
 }
 
@@ -231,7 +229,7 @@ var (
 // treeUnbounded is the width a row is measured in, wider than any name.
 const treeUnbounded = 1 << 20
 
-// row is one TreeRow: a file muted until hovered or current (selected), a
+// row is one list row: a file muted until hovered or current (selected), a
 // folder in font-medium foreground, each with its +/- at the right.
 func (t *Rows) row(gtx C, th *ui.Theme, r Row, selected string, as look) D {
 	click := t.click(r.Node)
@@ -254,7 +252,7 @@ func (t *Rows) row(gtx C, th *ui.Theme, r Row, selected string, as look) D {
 				}
 				indent := IndentBase + Indent*unit.Dp(r.Depth)
 				inset := layout.Inset{Left: indent, Right: ui.Space(2), Top: ui.Space(0.5), Bottom: ui.Space(0.5)}
-				lead, stat := t.rowParts(on, r, lit, as)
+				lead, stat := t.rowParts(on, r, lit)
 				t.measureRow(gtx, inset, lead, stat)
 				gtx.Constraints.Min.Y = max(0, gtx.Dp(as.height-inset.Top-inset.Bottom))
 				return inset.Layout(gtx, func(gtx C) D {
@@ -269,13 +267,10 @@ func (t *Rows) row(gtx C, th *ui.Theme, r Row, selected string, as look) D {
 	})
 }
 
-// rowParts are a row's two ends: the chevron, glyph and name, and its +/-
+// rowParts are a list row's two ends: the chevron, glyph and name, and its +/-
 // (nothing for an unchanged path), which the row pushes apart.
-func (t *Rows) rowParts(th *ui.Theme, r Row, lit bool, as look) (lead, stat layout.Widget) {
+func (t *Rows) rowParts(th *ui.Theme, r Row, lit bool) (lead, stat layout.Widget) {
 	name := th.Text(ui.TextXS, r.Node.Name)
-	if as.mono {
-		name = name.Mono()
-	}
 	name.MaxLines = 1
 	var glyphs [2]layout.Widget
 	if r.Node.Dir {

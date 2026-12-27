@@ -127,6 +127,10 @@ type PathBranchOptions struct {
 type SearchOptions struct {
 	Path  string `json:"path"`
 	Query string `json:"query"`
+	// AfterPath and AfterLine are the place of the last match of the page
+	// before; both empty asks for the first page.
+	AfterPath string `json:"afterPath,omitempty"`
+	AfterLine int    `json:"afterLine,omitempty"`
 }
 
 // CheckoutFileOptions names file Rel of the checkout at Path.
@@ -810,11 +814,15 @@ type SearchMatch struct {
 	Text string `json:"text"`
 }
 
-// SearchResult is one search over a checkout's files.
+// SearchResult is one page of a search over a checkout's files.
 type SearchResult struct {
 	Matches []SearchMatch `json:"matches"`
-	// Cut reports a search that stopped at maxSearchMatches.
+	// Cut reports matches past the last one here.
 	Cut bool `json:"cut"`
+	// Lines and Files count every matching line and file, on the first page
+	// only. A server from before pages counts neither.
+	Lines int `json:"lines,omitempty"`
+	Files int `json:"files,omitempty"`
 	// TooLarge counts the listed files skipped for being above maxReadFileSize.
 	// The tree shows them, so an answer that left them out says so; a binary
 	// is skipped without a count, since nobody searches one for text.

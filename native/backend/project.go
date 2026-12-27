@@ -97,9 +97,10 @@ type SearchResult = api.SearchResult
 // SearchMatch is one line a search matched.
 type SearchMatch = api.SearchMatch
 
-// Search finds query in the files of the checkout at path.
-func (c *Client) Search(ctx context.Context, path, query string) (SearchResult, error) {
-	return callMethod(ctx, c, api.ProjectSearch, api.SearchOptions{Path: path, Query: query})
+// Search answers one page of the lines matching opts.Query in the checkout at
+// opts.Path.
+func (c *Client) Search(ctx context.Context, opts api.SearchOptions) (SearchResult, error) {
+	return callMethod(ctx, c, api.ProjectSearch, opts)
 }
 
 // ReadFile reads file rel of the checkout at path from the working tree.

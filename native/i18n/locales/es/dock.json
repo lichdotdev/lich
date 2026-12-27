@@ -10,8 +10,7 @@
   },
   "searchResults": {
     "files": "Archivos",
-    "inContent": "En el contenido",
-    "searching": "Buscando…",
+    "text": "Texto",
     "noMatch": "Ningún archivo contiene “{query}”"
   },
   "filesPanel": {

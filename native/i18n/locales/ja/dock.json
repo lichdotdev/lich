@@ -10,8 +10,7 @@
   },
   "searchResults": {
     "files": "ファイル",
-    "inContent": "ファイルの内容",
-    "searching": "検索中…",
+    "text": "テキスト",
     "noMatch": "「{query}」を含むファイルはありません"
   },
   "filesPanel": {

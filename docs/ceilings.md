@@ -3455,6 +3455,11 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Window, sidebar and settings
 
+- **The Code tab's Text list is a read of one moment** (`native/cmd/lich-native/dock_search_pages.go`,
+  `internal/project/search.go`). It is read again on a change of the tree only while nobody has scrolled it, and
+  its pages are asked for by place, so a file written meanwhile can leave the count a few lines off the list until
+  the next query. Every first page reads the whole tree to count, about 150ms over 35 MB; nothing is indexed. A
+  server from before pages answers its first 500 lines, and the tab says so.
 - **A field that takes the focus on its own must ask `OverlayCount.Modal` first** (`native/ui/dialog.go`): Gio
   has no focus scope, so a dialog holds the keys only while nothing under it asks for them. A `FocusCmd` run
   every frame, or on news from outside (a page's prompt), that skips the question types under the next dialog.

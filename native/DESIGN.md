@@ -756,38 +756,58 @@ pointer. While they outgrow their room the scrollbar stands in the bar's own pad
 
 ### The Code tab's tree
 
-A changed file's name takes its git state's color, and git's own letter sits after its `+added -deleted`, in a
-`Space(2)` column so the counts line up (`ui/filetree`):
+One tree (`ui/filetree`, `Rows.Layout`), its rows `Space(6)` (24) at `RadiusLG`, `Space(2)` from the island's
+sides, in the interface face at `TextXS`: the chevron, the glyph and the name `Space(2)` apart, a level
+`Space(4)`. A folder's name is medium in `th.Soft`, a file's muted until the pointer or the open file lights the row
+in `Accent`. A name longer than the column is cut before what stands at the right and tells its path on a tooltip:
+the tree never scrolls sideways.
 
-| State | Token | Letter |
-|---|---|---|
-| modified | `ToneWait` | M |
-| untracked | `TonePass` | U |
-| added | `TonePass` | A |
-| renamed | `TonePass` | R |
-| conflict | `Destructive` | ! |
+A changed file's name takes its git state's color and, at the right, the lines it added and deleted
+(`DiffStat`, a zero left out), with no letter:
+
+| State | Token |
+|---|---|
+| modified | `ToneWait` |
+| untracked, added, renamed | `TonePass` |
+| conflict | `Destructive`, and a `!` after the counts |
 
 A folder takes the color of the most urgent file inside it (conflict, then modified, then the rest) and a
-`Space(1.5)` dot in the letter's place. A deleted file and an ignored one get nothing: the tree lists only what is
-on disk and not ignored. The state comes from the git status store (`DiffStats.Changes`), never from a read of the
-tree's own.
+`Space(1.5)` dot at the right, with no counts. A deleted file and an ignored one get nothing: the tree lists only
+what is on disk and not ignored. The state comes from the git status store (`DiffStats.Changes`), never from a
+read of the tree's own.
 
-In the dock the tree keeps an 8dp margin at its right and along its bottom, whether it scrolls or not, and each
-scrollbar stands in its own; the search results stand theirs in the same right margin.
+In the dock the tree keeps an 8dp margin at its right and along its bottom, whether it scrolls or not, and the
+scrollbar stands in it; the search's lists stand theirs in the same right margin, never over a row.
 
-The tab's search is out of sight at rest: a magnifier `IconAction` in the header's actions, before collapse and
-full screen and only on this tab, wears the `Accent` fill while the bar is open. A click on it, or the search
-hotkey, unfolds the bar (`ui.Collapse`, 200ms) over the tree and gives its field the keyboard. The bar is one
-field, set off the tree by space, with no mode switch: its placeholder says it reads names and content. Esc empties the
-field and, once it is empty, folds the bar; a click on the magnifier folds it and clears the field, so no filter
-stays on without showing.
+### The Code tab's search
 
-With nothing typed the tree shows. A query replaces it with one list under two headings in `TextXS` caps and
-`MutedForeground`, each with its count in mono at the right: **Files**, the paths whose names match, as soon as
-typed and the first ten only, counted "10/52" once there are more, with the query marked in the name; and
-**In content**, the lines holding it, grouped under their file, once typing settles, counted "500+" when the
-answer was cut. Keeping Files to ten keeps In content on screen; typing more narrows them. Down in the field and
-the arrows walk the files and then the lines, and Enter or a click opens the file, a line on its number.
+Out of sight at rest: a magnifier `IconAction` in the header's actions, before collapse and full screen and only
+on this tab, wears the `Accent` fill while the bar is open. A click on it, or the search hotkey, unfolds the bar
+(`ui.Collapse`, 200ms) over the tree and gives its field the keyboard. The field is borderless, `Space(7)` (28),
+`Space(2)` from the island's sides and from what stands under it. Escape empties it and, once it is empty, folds
+the bar.
+
+With nothing typed the tree shows. A query shows one of two lists behind a segmented control (`th.Tabs`), each
+tab its name and its count in mono `Text2XS` in `th.Dim`: **Files** and **Text**. A count not read yet is a dash.
+Files opens; when no name matches and the text does, the switch goes to Text by itself, once per query and never
+after the person picked a tab. With nothing in either, one muted line stands where the first row would and there is
+no switch.
+
+- **Files.** Every file whose name matches, rows of 24: the glyph, the name with the query marked, then its folder
+  in `th.Dim`. Names that start with the query come first, then names that hold it, then folders that hold it.
+- **Text.** Each file is its name on the island, a row of 28 (chevron, glyph, name in semibold, folder, count),
+  centred in the row, and right under it its lines in a well (`Background`, `RadiusLG`, `Space(1)` above and under them), `Space(2)` between two
+  files and `Space(1)` under a folded one. A line is 22: its number right-aligned in a `Space(7)` column,
+  `Space(3)`, the text in mono `TextXS` muted, the match on the `ToneWait` mark in the full ink. The lit line
+  takes `Accent` and the full ink. A line shows from its start; only when the match would fall off the end is it
+  cut at a word before it, or mid-word. The match is never cut short or left unmarked: it and the closing … fit,
+  or the line starts further on, and a match wider than the column shows its start, marked. A click on a name folds its file, and the button at the right of the
+  switch folds or opens them all, the ones still to load too. While a file's lines scroll, its name stays at the
+  top. The list runs to the end: the next 500 lines load as the scroll nears it. A page that fails says why at
+  the foot, the count and the lines held staying; scrolling to the end again asks once more.
+
+Up and Down move the lit row while the field keeps the keyboard, and Enter opens it, a line on its number. Opening
+keeps the search, both lists' places and the lit row, and an open search stays with its checkout.
 
 ### The session's foot
 

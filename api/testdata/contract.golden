@@ -2127,11 +2127,15 @@ RevertResult (MarshalJSON) {
 SearchOptions {
 	path string
 	query string
+	afterPath,omitempty string
+	afterLine,omitempty int
 }
 
 SearchResult {
 	matches []SearchMatch
 	cut bool
+	lines,omitempty int
+	files,omitempty int
 	tooLarge int
 }
 

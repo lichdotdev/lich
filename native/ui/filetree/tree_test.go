@@ -105,7 +105,7 @@ func TestTreeScrollsSidewaysByItsWidestRow(t *testing.T) {
 	gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(200, 300))}
 	for range 2 {
 		ops.Reset()
-		rows.Layout(gtx, th, visible, "")
+		rows.LayoutList(gtx, th, visible, "")
 	}
 	if rows.widest <= 200 || rows.widest > 2000 {
 		t.Fatalf("widest row = %dpx, want the long name's own width, past the 200px column", rows.widest)
@@ -127,7 +127,7 @@ func TestTreeRowsStopShortOfTheVerticalBar(t *testing.T) {
 	for range 3 {
 		ops.Reset()
 		rows.offsetX = 1 << 20
-		rows.Layout(gtx, th, visible, "")
+		rows.LayoutList(gtx, th, visible, "")
 	}
 	bar := gtx.Dp(th.ScrollArea(&rows.List).ScrollbarStyle.Width())
 	if want := rows.widest - (200 - bar); rows.offsetX != want {
@@ -150,7 +150,7 @@ func TestDraggingTheTreesBarsReachesBothEnds(t *testing.T) {
 	frame := func() {
 		ops.Reset()
 		gtx := layout.Context{Ops: &ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(200, 300)), Source: router.Source()}
-		rows.Layout(gtx, th, visible, "")
+		rows.LayoutList(gtx, th, visible, "")
 		router.Frame(&ops)
 	}
 	drag := func(from, to f32.Point) {
