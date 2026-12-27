@@ -13,6 +13,7 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/sandbox"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 const fakeBotValue = "fake-value-3f9a"
@@ -25,7 +26,7 @@ func reportBin(t *testing.T, script string) string {
 	t.Chdir(t.TempDir())
 	bin := filepath.Join(t.TempDir(), "agent")
 	body := "#!/bin/sh\n{ " + script + "; } > seen.tmp 2>&1; mv seen.tmp seen\nexec cat >/dev/null\n"
-	if err := os.WriteFile(bin, []byte(body), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return bin

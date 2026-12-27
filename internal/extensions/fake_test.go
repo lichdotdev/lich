@@ -17,6 +17,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/extension"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // fakeEnv turns the test binary into a fake extension; the file named "mode"
@@ -293,17 +294,11 @@ func linkOrCopy(t *testing.T, from, to string) {
 	if os.Link(from, to) == nil {
 		return
 	}
-	src, err := os.Open(from)
+	data, err := os.ReadFile(from)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer src.Close()
-	dst, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY, 0o755)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer dst.Close()
-	if _, err := io.Copy(dst, src); err != nil {
+	if err := testexec.WriteFile(to, data, 0o755); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 func TestAntigravityContextUsageAndReportedCost(t *testing.T) {
@@ -298,7 +299,7 @@ read _
 echo '{"jsonrpc":"2.0","id":2,"result":{"sessionId":"forked-123"}}'
 sleep 30
 `
-	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+	if err := testexec.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()

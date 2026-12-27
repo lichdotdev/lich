@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"gioui.org/font"
+
+	"github.com/lichdotdev/lich/testexec"
 )
 
 func TestParseFcListFiles(t *testing.T) {
@@ -94,7 +96,7 @@ func countCalls(t *testing.T, command string) func() int {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "calls")
 	script := "#!/bin/sh\necho >> '" + log + "'\nexec '" + real + "' \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(dir, command), []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(dir, command), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))

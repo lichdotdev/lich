@@ -3,11 +3,11 @@
 package library
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // The folder is read from a real process, since the stream `crush dirs`
@@ -30,7 +30,7 @@ func TestDeliverCrushConfigFromEitherStream(t *testing.T) {
 			writeCrushFixture(t, r)
 			r.cli = r.runCLI
 			bin := t.TempDir()
-			if err := os.WriteFile(filepath.Join(bin, "crush"), []byte("#!/bin/sh\n"+tc.script+"\n"), 0o755); err != nil {
+			if err := testexec.WriteFile(filepath.Join(bin, "crush"), []byte("#!/bin/sh\n"+tc.script+"\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", bin)

@@ -3,6 +3,7 @@ package providers
 import (
 	"errors"
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/testexec"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -94,7 +95,7 @@ func installed(t *testing.T, svc *Service, id string) bool {
 
 func writeExecutable(t *testing.T, path string) {
 	t.Helper()
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 }

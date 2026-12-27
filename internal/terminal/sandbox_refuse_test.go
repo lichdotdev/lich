@@ -14,6 +14,7 @@ import (
 	"github.com/lichdotdev/lich/internal/project"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/sandbox"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // withSandbox puts a stand-in for bubblewrap on a machine that has none: it
@@ -28,7 +29,7 @@ func withSandbox(t *testing.T) {
 	// After the separator come lich's check of the sandbox, which there is
 	// none of here, and then the command.
 	script := "#!/bin/sh\nwhile [ \"$1\" != -- ]; do shift; done\nshift 4\nexec \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "bwrap"), []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(dir, "bwrap"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))

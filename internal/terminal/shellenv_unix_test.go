@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // TestRunShellDumpTimeoutDegrades pins the pty trap: a pty master blocks on
@@ -58,8 +60,15 @@ func TestRunShellDumpBackgroundJobStillYieldsOutput(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	// Drops -l: the elapsed time below is the dump's, not the startup files of
+	// whoever runs the test. -i stays, or the shell's exit hangs up the job.
+	shell := filepath.Join(t.TempDir(), "sh")
+	if err := testexec.WriteFile(shell, []byte("#!/bin/sh\nshift 2\nexec /bin/sh -i \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
 	start := time.Now()
-	out, _, err := runShellDump(ctx, "/bin/sh", "echo REAL_OUTPUT=yes; echo "+shellEnvEnd+"; (sleep 30 &); exit 0", shellEnvEnd, os.Environ())
+	out, collected, err := runShellDump(ctx, shell, "echo REAL_OUTPUT=yes; echo "+shellEnvEnd+"; (sleep 30 &); exit 0", shellEnvEnd, append(os.Environ(), "ENV="))
 	elapsed := time.Since(start)
 	if err != nil {
 		t.Fatalf("runShellDump error: %v", err)
@@ -69,6 +78,9 @@ func TestRunShellDumpBackgroundJobStillYieldsOutput(t *testing.T) {
 	}
 	if elapsed > 2*time.Second {
 		t.Fatalf("runShellDump took %v, want it end on the marker rather than the 5s ctx", elapsed)
+	}
+	if collected == nil {
+		t.Fatal("the dump ended on the pty closing, want the backgrounded job still holding it")
 	}
 }
 
@@ -176,7 +188,7 @@ func TestReresolveShellEnvSingleFlightWhileReaderParked(t *testing.T) {
 		"printf 'PATH=/late/install\\0'\n" +
 		"echo " + shellEnvEnd + "\n" +
 		"exec " + sleep + " 30\n"
-	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(fake, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SHELL", fake)

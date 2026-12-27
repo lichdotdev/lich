@@ -18,6 +18,7 @@ import (
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/relay"
 	"github.com/lichdotdev/lich/internal/semver"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // The harnesses lich installs by writing files rather than by calling a CLI.
@@ -825,7 +826,7 @@ func TestCrushrcBlockSurvivesAPathWithSpaces(t *testing.T) {
 	seen := filepath.Join(t.TempDir(), "args")
 	for _, hook := range crushHooks {
 		script := "#!/bin/sh\nprintf '%s|%s\\n' \"$0\" \"$*\" >> " + seen + "\n"
-		if err := os.WriteFile(filepath.Join(dir, filepath.Base(hook.script)), []byte(script), 0o755); err != nil {
+		if err := testexec.WriteFile(filepath.Join(dir, filepath.Base(hook.script)), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}

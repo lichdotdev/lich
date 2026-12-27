@@ -16,6 +16,7 @@ import (
 	"github.com/lichdotdev/lich/internal/codexprofile"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // spawnLogBin is a stand-in Claude Code that writes the config dir it was given
@@ -24,7 +25,7 @@ func spawnLogBin(t *testing.T, log string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "fake-claude")
 	script := fmt.Sprintf("#!/bin/sh\necho \"${CLAUDE_CONFIG_DIR:-personal}|${CLAUDE_CODE_OAUTH_TOKEN:-}|$*\" >> %q\nexec cat\n", log)
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -387,7 +388,7 @@ func TestACodexSpawnRunsInItsProfile(t *testing.T) {
 	// arguments carry lich's instructions, ~2 KB) interleaves on macOS's sh, so
 	// the log keeps only what is checked.
 	script := fmt.Sprintf("#!/bin/sh\necho \"${CODEX_HOME:-personal}|${OPENAI_API_KEY:-}|\" >> %q\nexec cat\n", log)
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	svc := New(stubBins{bin: bin, profile: cw.Slug, movedProfiles: map[string]string{}},

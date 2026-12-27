@@ -10,6 +10,7 @@ import (
 	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // A menu or a dialog over the picture screen has its own keys: Esc, Left and
@@ -56,7 +57,7 @@ func TestACopyThatLandsOnAnotherPictureShowsNothingThere(t *testing.T) {
 	// wl-copy and xclip alike: the copy lands once the gate file is there.
 	script := "#!/bin/sh\n/bin/cat >/dev/null\nwhile [ ! -e " + gate + " ]; do /bin/sleep 0.01; done\n"
 	for _, tool := range []string{"wl-copy", "xclip"} {
-		if err := os.WriteFile(filepath.Join(bin, tool), []byte(script), 0o755); err != nil {
+		if err := testexec.WriteFile(filepath.Join(bin, tool), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -152,6 +152,21 @@ func (r *frameRig) waitFor(t *testing.T, label string) {
 	r.settle(t)
 }
 
+// frameUntil frames the screen until ok, for one that never goes still: a
+// pulsing skeleton over reads that land in real time.
+func (r *frameRig) frameUntil(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(settleTimeout); ; time.Sleep(time.Millisecond) {
+		r.now = r.now.Add(time.Second)
+		if r.frame(); ok() {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s never happened:\n%s", what, r.drawn())
+		}
+	}
+}
+
 func (r *frameRig) shows(label string) bool {
 	for _, n := range r.nodes() {
 		if n.Desc.Label == label {

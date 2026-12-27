@@ -14,6 +14,7 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/ompprofile"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // ompMachine is profileMachine for oh-my-pi: Personal's agent directory exists
@@ -110,7 +111,7 @@ func TestAnOMPSpawnRunsInItsProfile(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "spawns")
 	bin := filepath.Join(t.TempDir(), "fake-omp")
 	script := fmt.Sprintf("#!/bin/sh\necho \"${OMP_PROFILE:-personal}|${OMP_AUTH_BROKER_URL:-}|$*\" >> %q\nexec cat\n", log)
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	svc := New(stubBins{bin: bin, profile: ow.Slug, movedProfiles: map[string]string{}},

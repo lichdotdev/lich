@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/testexec"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -150,7 +151,7 @@ func TestCrushHasACPFromItsVersionOn(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			bin := filepath.Join(t.TempDir(), "crush")
-			if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+tc.script+"\n"), 0o755); err != nil {
+			if err := testexec.WriteFile(bin, []byte("#!/bin/sh\n"+tc.script+"\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			if got := CrushHasACP(bin); got != tc.want {

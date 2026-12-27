@@ -2,7 +2,6 @@ package markdown
 
 import (
 	"image/color"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -80,13 +79,10 @@ var fiveHundredLines = "```go\n" + strings.Repeat("func f(x int) string {\n\tret
 
 func TestAFiveHundredLineBlockRendersWithinAFrame(t *testing.T) {
 	th := highlightTheme()
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-	start := spent()
-	renderBlocks(th, fiveHundredLines)
+	took := renderCost(func() { renderBlocks(th, fiveHundredLines) })
 	// A frame at 60 Hz; the block renders again only when its body's text
 	// changes.
-	if took := spent() - start; took > 16*time.Millisecond {
+	if took > 16*time.Millisecond {
 		t.Errorf("rendering 500 lines of Go took %v, more than a frame", took)
 	}
 }
