@@ -56,10 +56,12 @@ type SearchTermOptions struct {
 }
 
 // ClosedSessionsOptions narrows the parked sessions to what matches Term and,
-// when ProjectID is set, to that project's.
+// when ProjectID is set, to that project's, and when Path is, to those that ran
+// there.
 type ClosedSessionsOptions struct {
 	Term      string `json:"term"`
 	ProjectID string `json:"projectId,omitempty"`
+	Path      string `json:"path,omitempty"`
 }
 
 // AddSessionOptions stores a new session of project ProjectID. NextSeq is the

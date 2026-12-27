@@ -1390,7 +1390,7 @@ never makes the Latest pill show.
     tray's edge on every side. A long base is cut with "…", never the button. Writing on takes the line. Its dialog
     is the `DialogWidthMD` one; what else goes stands under the description in `Foreground` `TextXS`, `Space(3)`
     apart: the agent at work, the other sessions by mark and name, the uncommitted files by icon and path, five of
-    each and then "and 3 more".
+    each and then "and 3 more", and last one line counting the closed conversations that leave the history.
   - **A channel's usage limit** (`channel_limit.go`): the same tray and row over the channel's box, one row an
     account its members' seats spend, the fullest first, with the faces of those members (18, `Space(0.5)` apart,
     their names in the tooltip) before the buttons, `Space(2)` from Plan usage. The lines stand over the box of a
