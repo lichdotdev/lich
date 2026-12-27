@@ -149,6 +149,7 @@ what lich can read back out of it, since each CLI records different things.
 | Spinner while a turn runs, ring when it ends | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
 | The card names itself after the conversation | yes | after your first prompt | after your first prompt | yes | yes, from the second turn | once the first turn ends, from Crush 0.99.0 | yes, once the first turn ends | after your first prompt, once the first turn ends |
 | Write a commit message from the Changes screen with the session's agent | yes | yes | no | yes | yes | no | no | no |
+| Have the session's agent write a pull request's title and description from the Changes screen | yes | yes | no | yes | yes | no | no | no |
 | A pull request the agent opens shows on its card when the turn ends | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, once the window regains focus | yes | yes |
 | A task you hand an agent comes back by itself when its turn ends | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, it answers with reply_to_session | in the chat; in a terminal it answers with reply_to_session | yes |
 | A bot's routine that found nothing ends quietly, by lich's routine_quiet tool or by a last line of [[quiet]] | yes | yes | yes | yes | yes | from Crush 0.99.0; before it, a run counts as failed after 3 hours | in the chat; in a terminal only with routine_quiet | yes |

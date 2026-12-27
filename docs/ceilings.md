@@ -464,6 +464,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   there), but it cannot run without its tools in the checkout and cannot be told to answer on its small model
   (`--small-model` only sets which one that is). An unsupported provider answers "<Provider> can't write commit
   messages."
+- **Create pull request opens one only from a branch `origin` holds under its own name**
+  (`internal/project/prnew.go`, `native/cmd/lich-native/git_pr.go`). A branch tracking a fork or another remote
+  offers no button, and a clone whose `origin` is a fork is not handled: the bases are origin's and gh resolves the
+  repository itself. No button either while the forge read fails (no `gh` or `glab`, signed out, a remote that is
+  neither), nor without `refs/remotes/origin/HEAD`, which is what says the branch holds commits outside the default
+  one. GitLab goes through `glab api`, so the description never rides on a command line, and Draft is the `Draft:`
+  title prefix. The description starts from one template: `pull_request_template.md` in `.github/`, the root or
+  `docs/`, or GitLab's `Default.md`; a folder of several templates is not offered. A draft typed is kept while lich
+  runs, not after. The agent writes it on the providers that write a commit message (above), with the same
+  arguments, from the commits and the diff cut to 48 KiB each.
 - **A chat suggests the next message only on Claude Code and Codex, or an ACP agent that sends its own, and only
   in the chat** (`internal/chat/suggest.go`, `internal/chat/codex_suggest.go`,
   `native/cmd/lich-native/chat_suggest.go`). Claude Code writes `prompt_suggestion` right after `result` once

@@ -80,11 +80,11 @@ func readBaseStatus(path, head, base string) *BaseStatus {
 	if !ok {
 		return nil
 	}
-	behind, ok := commitsBehind(path, base, head)
+	behind, ahead, ok := commitsBehind(path, base, head)
 	if !ok {
 		return nil
 	}
-	status := BaseStatus{Base: strings.TrimSpace(name), Behind: behind}
+	status := BaseStatus{Base: strings.TrimSpace(name), Behind: behind, Ahead: ahead}
 	// A base that has not moved has nothing to merge in, so there is nothing to
 	// collide with — and skipping merge-tree here is what keeps the common case
 	// (every worktree, most of the day) down to one extra subprocess.
@@ -94,26 +94,25 @@ func readBaseStatus(path, head, base string) *BaseStatus {
 	return &status
 }
 
-// commitsBehind counts the commits the base has that this checkout does not.
-// `--left-right --count base...head` prints both sides, left first — the left
-// side being the base alone, which is the one asked for here. The right side is
-// read only to prove the line is the pair git promises rather than an error
-// that happened to exit zero.
-func commitsBehind(path, base, head string) (int, bool) {
+// commitsBehind counts the commits each side has that the other does not.
+// `--left-right --count base...head` prints both sides, left first: behind,
+// then ahead. Both are parsed, which proves the line is the pair git promises
+// rather than an error that happened to exit zero.
+func commitsBehind(path, base, head string) (behind, ahead int, ok bool) {
 	out, ok := gitQuiet(path, "rev-list", "--left-right", "--count", base+"..."+head)
 	if !ok {
-		return 0, false
+		return 0, 0, false
 	}
 	fields := strings.Fields(out)
 	if len(fields) != 2 {
-		return 0, false
+		return 0, 0, false
 	}
 	behind, errLeft := strconv.Atoi(fields[0])
-	_, errRight := strconv.Atoi(fields[1])
+	ahead, errRight := strconv.Atoi(fields[1])
 	if errLeft != nil || errRight != nil {
-		return 0, false
+		return 0, 0, false
 	}
-	return behind, true
+	return behind, ahead, true
 }
 
 // mergeConflicts lists the files a merge of base into head would conflict on,

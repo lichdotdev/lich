@@ -183,5 +183,31 @@
     "pullTitle": "Fazer pull em {branch}?",
     "pullBody": "{session} está trabalhando neste checkout. O pull troca arquivos embaixo dela.",
     "pullConfirm": "Pull"
+  },
+
+  "pr": {
+    "create": "Criar pull request",
+    "createGitLab": "Criar merge request",
+    "heading": "Novo pull request",
+    "headingGitLab": "Novo merge request",
+    "into": "para",
+    "titleField": "Título",
+    "description": "Descrição",
+    "draft": "Rascunho",
+    "submit": "Criar",
+    "write": "Escrever o título e a descrição",
+    "cancelWrite": "Parar de escrever",
+    "writing": {
+      "one": "Escrevendo a partir de {count} commit",
+      "other": "Escrevendo a partir de {count} commits"
+    },
+    "writeTitle": "Escreva um título",
+    "pushFirst": "Faça push primeiro: o origin não tem os commits desta branch.",
+    "pullFirst": "Faça pull primeiro: a branch está atrás do origin.",
+    "noBase": "O origin não tem outra branch para receber o merge.",
+    "noCommits": "Nenhum commit para mesclar em {base}.",
+    "writeFailed": "Não foi possível escrever: {error}",
+    "formFailed": "Não foi possível ler a branch: {error}",
+    "filterBases": "Filtrar branches"
   }
 }

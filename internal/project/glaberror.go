@@ -46,7 +46,11 @@ func glabFailure(args []string, report string, runErr, ctxErr error) error {
 		return errCommitNotOnForge
 	}
 	logToolFailure("glab", args, report, runErr)
-	return errors.New(glabMessage(report, runErr, ctxErr))
+	message := glabMessage(report, runErr, ctxErr)
+	if message == glabUnknownFailure {
+		return toolRefusal{message: message, said: report}
+	}
+	return errors.New(message)
 }
 
 // errCommitNotOnForge is a commit GitLab does not hold: never pushed there.
@@ -90,8 +94,10 @@ func glabMessage(report string, runErr, ctxErr error) string {
 	if message, ok := matchFailure(glabFailures, report); ok {
 		return message
 	}
-	return "glab could not complete the request. lich's log has what it reported."
+	return glabUnknownFailure
 }
+
+const glabUnknownFailure = "glab could not complete the request. lich's log has what it reported."
 
 // errUnreadableGitLab is errUnreadableAnswer for a glab answer.
 func errUnreadableGitLab(err error) error {

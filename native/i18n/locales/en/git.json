@@ -183,5 +183,31 @@
     "pullTitle": "Pull into {branch}?",
     "pullBody": "{session} is working in this checkout. Pulling changes files under it.",
     "pullConfirm": "Pull"
+  },
+
+  "pr": {
+    "create": "Create pull request",
+    "createGitLab": "Create merge request",
+    "heading": "New pull request",
+    "headingGitLab": "New merge request",
+    "into": "into",
+    "titleField": "Title",
+    "description": "Description",
+    "draft": "Draft",
+    "submit": "Create",
+    "write": "Write the title and description",
+    "cancelWrite": "Stop writing",
+    "writing": {
+      "one": "Writing from the {count} commit",
+      "other": "Writing from the {count} commits"
+    },
+    "writeTitle": "Write a title",
+    "pushFirst": "Push first: origin does not have this branch's commits.",
+    "pullFirst": "Pull first: the branch is behind origin.",
+    "noBase": "origin has no other branch to merge into.",
+    "noCommits": "No commit to merge into {base}.",
+    "writeFailed": "Couldn't write it: {error}",
+    "formFailed": "Couldn't read the branch: {error}",
+    "filterBases": "Filter branches"
   }
 }

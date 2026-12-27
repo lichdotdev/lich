@@ -151,6 +151,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Spinner enquanto o turno roda, anel quando termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | O card ganha o nome da conversa | sim | pelo seu primeiro prompt | pelo seu primeiro prompt | sim | sim, a partir do segundo turno | quando o primeiro turno termina, a partir do Crush 0.99.0 | sim, quando o primeiro turno termina | pelo seu primeiro prompt, quando o primeiro turno termina |
 | Escrever a mensagem de commit pela tela Mudanças com o agente da sessão | sim | sim | não | sim | sim | não | não | não |
+| Pedir ao agente da sessão o título e a descrição de um pull request pela tela Mudanças | sim | sim | não | sim | sim | não | não | não |
 | Um pull request aberto pelo agente aparece no card quando o turno termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; nas versões anteriores, só quando a janela volta ao foco | sim | sim |
 | Uma tarefa que você entrega a um agente volta sozinha quando o turno dele termina | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; nas versões anteriores, ele responde com reply_to_session | no chat; no terminal ele responde com reply_to_session | sim |
 | A rotina de um bot que não achou nada termina quieta, pela tool routine_quiet do lich ou por uma última linha [[quiet]] | sim | sim | sim | sim | sim | a partir do Crush 0.99.0; antes, a execução conta como falha depois de 3 horas | no chat; no terminal só com routine_quiet | sim |

@@ -449,6 +449,7 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	routes.Artifact(dispatcher, arts)
 	routes.Project(dispatcher, proj)
 	commits := commitmsg.New(term, db, db.PromptLanguage)
+	commits.SetBranchWork(proj.BranchWork)
 	routes.CommitMessage(dispatcher, commits)
 	plugins := agentplugin.New(db)
 	routes.AgentPlugin(dispatcher, plugins)

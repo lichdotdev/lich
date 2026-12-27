@@ -153,6 +153,7 @@ distinto.
 | Spinner mientras corre un turno, anillo cuando termina | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | La tarjeta toma el nombre de la conversación | sí | por tu primer prompt | por tu primer prompt | sí | sí, desde el segundo turno | cuando termina el primer turno, desde Crush 0.99.0 | sí, cuando termina el primer turno | por tu primer prompt, cuando termina el primer turno |
 | Escribir el mensaje de commit desde la pantalla Cambios con el agente de la sesión | sí | sí | no | sí | sí | no | no | no |
+| Que el agente de la sesión escriba el título y la descripción de una pull request desde la pantalla Cambios | sí | sí | no | sí | sí | no | no | no |
 | Un pull request que abre el agente aparece en su tarjeta al terminar el turno | sí | sí | sí | sí | sí | desde Crush 0.99.0; en versiones anteriores, cuando la ventana recupera el foco | sí | sí |
 | Una tarea que le das a un agente vuelve sola cuando termina su turno | sí | sí | sí | sí | sí | desde Crush 0.99.0; en versiones anteriores, responde con reply_to_session | en el chat; en una terminal responde con reply_to_session | sí |
 | La rutina de un bot que no encontró nada termina en silencio, con la herramienta routine_quiet de lich o con una última línea [[quiet]] | sí | sí | sí | sí | sí | desde Crush 0.99.0; antes, una ejecución cuenta como fallida a las 3 horas | en el chat; en una terminal solo con routine_quiet | sí |

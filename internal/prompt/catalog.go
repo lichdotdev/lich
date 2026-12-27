@@ -243,6 +243,12 @@ type Catalog struct {
 	// CommitMessagePrompt asks for a commit message for the staged diff (the
 	// second %s), written like the repository's recent subjects (the first).
 	CommitMessagePrompt string
+	// PullRequestPrompt asks for a pull request's title and description from
+	// the branch's commits (the first %s) and their diff (the second).
+	PullRequestPrompt string
+	// PullRequestTemplate follows PullRequestPrompt when the repository has a
+	// description template (%s).
+	PullRequestTemplate string
 	// ChannelTriage asks a small model which members of channel %[1]s answer
 	// the person's newest message: %[2]s the members, one "@label: role" per
 	// line, %[3]s the thread, oldest first, newest last, and %[4]s the word

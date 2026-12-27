@@ -458,6 +458,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.settings.theme.catalog = u.model.themeCatalog
 	u.footer.dock = u.dock
 	u.git = newGitPanel(u.ctx, client, &u.root, invalidate, notify, *flagFont, unit.Sp(*flagSize))
+	u.git.showPR = u.openPR
 	u.git.openSession = u.focusSession
 	u.git.wrote = u.review.wrote
 	u.git.review, u.git.tour = u.review, &u.tour.Tour
@@ -1419,6 +1420,8 @@ func (u *window) gitShown(v stageView) bool {
 func (u *window) layoutGit(gtx C, v stageView) {
 	in := gitPanelInput{path: v.in.path, sessions: u.model.branchSessions(gtx.Now), code: u.code, status: u.model.gitStatus, newKind: u.model.newSessionKind()}
 	in.cur, _ = u.model.gitStatus(v.in.path)
+	in.branchPR, in.prRead, in.base = u.model.branchStanding(v.in.path)
+	in.forge = u.model.forges.peek(v.in.path)
 	in.review = dockInput{sessionID: v.in.sessionID, inject: u.injector(v.in.sessionID), submit: u.terms.submitter(v.in.sessionID), checkout: v.in.path, git: v.in.git, isGit: v.in.isGit, code: u.code}
 	if v.hasActive {
 		in.back = v.active.Label

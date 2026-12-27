@@ -63,6 +63,7 @@ func projectCommits(d *rpc.Handler, s *project.Service) {
 // method in api that lives outside the project service: it runs a provider.
 func CommitMessage(d *rpc.Handler, s *commitmsg.Service) {
 	rpc.Handle(d, api.ProjectGitWriteMessage, s.GitWriteMessage)
+	rpc.Handle(d, api.ProjectGitWritePullRequest, s.GitWritePullRequest)
 }
 
 func projectBranches(d *rpc.Handler, s *project.Service) {
@@ -127,6 +128,8 @@ func projectPullRequests(d *rpc.Handler, s *project.Service) {
 	rpc.Handle(d, api.ProjectCommitRangeDiff, s.CommitRangeDiff)
 	rpc.Handle(d, api.ProjectPullRequestConflicts, s.PullRequestConflicts)
 	rpc.Handle(d, api.ProjectCreatePullRequest, s.CreatePullRequest)
+	rpc.Handle(d, api.ProjectPullRequestForm, s.PullRequestForm)
+	rpc.Handle(d, api.ProjectSubmitPullRequest, s.SubmitPullRequest)
 	rpc.Handle(d, api.ProjectMergePullRequest, s.MergePullRequest)
 }
 

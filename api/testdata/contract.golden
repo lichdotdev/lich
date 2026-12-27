@@ -255,6 +255,7 @@ project.GitResolveFile(GitResolveFileOptions) None
 project.GitStage(GitFilesOptions) None
 project.GitUnstage(GitFilesOptions) None
 project.GitWriteMessage(GitWriteMessageOptions) GitWrittenMessage
+project.GitWritePullRequest(GitWritePullRequestOptions) GitWrittenPullRequest
 project.GlobalCommitIdentity(None) CommitIdentity
 project.Home(None) *OpenedProject
 project.Issue(NumberOptions) Issue
@@ -277,6 +278,7 @@ project.PullRequestConflicts(PRConflictsOptions) []string
 project.PullRequestConversation(NumberOptions) *PRConversation
 project.PullRequestDetail(NumberOptions) *PRDetail
 project.PullRequestDiff(NumberOptions) string
+project.PullRequestForm(PullRequestFormOptions) PullRequestForm
 project.PullRequestMergeBase(NumberOptions) string
 project.ReadFile(CheckoutFileOptions) string
 project.ReadFileAt(ReadFileAtOptions) string
@@ -294,6 +296,7 @@ project.Search(SearchOptions) SearchResult
 project.SessionPullRequests(None) []SessionPullRequest
 project.SetGlobalCommitIdentity(CommitIdentityOptions) None
 project.ShowCode(ShowCodeOptions) ShowCode
+project.SubmitPullRequest(NewPullRequestOptions) NewPullRequest
 project.SubmitReview(SubmitReviewOptions) None
 project.ThreadFixes(None) []ThreadFix
 project.Tree(PathOptions) FileListing
@@ -1576,6 +1579,7 @@ PathOptions {
 BaseStatus {
 	base string
 	behind int
+	ahead int
 	conflicts []string
 }
 
@@ -1866,6 +1870,21 @@ GitWrittenMessage {
 	total int
 }
 
+GitWritePullRequestOptions {
+	path string
+	base string
+	kind string
+	projectId string
+	sessionId string
+}
+
+GitWrittenPullRequest {
+	title string
+	body string
+	read int
+	total int
+}
+
 OpenedProject {
 	id string
 	name string
@@ -2012,6 +2031,18 @@ PRDetail {
 	maintainerCanModify bool
 }
 
+PullRequestFormOptions {
+	path string
+	base string
+}
+
+PullRequestForm {
+	base string
+	bases []string
+	commits int
+	template string
+}
+
 ReadFileAtOptions {
 	path string
 	rel string
@@ -2105,6 +2136,20 @@ ShowCode {
 	line,omitempty int
 	endLine,omitempty int
 	comment,omitempty string
+}
+
+NewPullRequestOptions {
+	path string
+	branch string
+	base string
+	title string
+	body string
+	draft bool
+}
+
+NewPullRequest {
+	number int
+	url string
 }
 
 SubmitReviewOptions {
