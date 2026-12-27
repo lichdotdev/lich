@@ -10,8 +10,7 @@
   },
   "searchResults": {
     "files": "Файлы",
-    "inContent": "В содержимом",
-    "searching": "Поиск…",
+    "text": "Текст",
     "noMatch": "Нет файлов, содержащих «{query}»"
   },
   "filesPanel": {

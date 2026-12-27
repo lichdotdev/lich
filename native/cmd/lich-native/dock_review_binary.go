@@ -149,3 +149,10 @@ func sideColumn(gtx C, th *ui.Theme, v *blobView, label string, tone color.NRGBA
 		layout.Rigid(func(gtx C) D { return v.layout(gtx, th) }),
 	)
 }
+
+// sectionLabel is th.SectionHeading at the tight leading of a row of the dock.
+func sectionLabel(th *ui.Theme, text string) layout.Widget {
+	h := th.SectionHeading(text)
+	h.Leading = text2XSLeading
+	return h.Layout
+}

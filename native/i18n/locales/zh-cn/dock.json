@@ -10,8 +10,7 @@
   },
   "searchResults": {
     "files": "文件",
-    "inContent": "在内容中",
-    "searching": "正在搜索…",
+    "text": "文本",
     "noMatch": "没有文件包含“{query}”"
   },
   "filesPanel": {

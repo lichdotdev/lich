@@ -8,23 +8,26 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/lichdotdev/lich/api"
 )
 
-// maxSearchMatches caps one search's answer. The list is read by a person in a
-// dock column, and a query loose enough to pass this is one to narrow, not to
-// scroll; SearchResult.Cut says the cap was hit.
+// maxSearchMatches is one page of a search's answer, which keeps what a search
+// holds in memory and sends over the wire bounded however loose the query;
+// SearchResult.Cut says there is more.
 const maxSearchMatches = 500
 
-// maxExcerptBytes caps the line text a match carries, and excerptLeadBytes is
-// how much of the line before the match survives a cut. A minified bundle is
-// one line of megabytes, and the dock row has room for a sentence.
+// maxExcerptBytes caps the line text a match carries: a minified bundle is one
+// line of megabytes. A line whose match leaves excerptTailBytes inside the cap
+// is sent from its start, since only the window knows how much of it fits;
+// past that, excerptLeadBytes of what precedes the match go with it.
 const (
 	maxExcerptBytes  = 240
-	excerptLeadBytes = 40
+	excerptTailBytes = 80
+	excerptLeadBytes = 120
 )
 
 type SearchMatch = api.SearchMatch
@@ -40,7 +43,10 @@ var errTooLarge = errors.New("file too large to search")
 // than running git grep so that every hit is a file the tree beside it shows,
 // in a repository and in a plain folder alike. A file the preview would refuse
 // (binary, irregular, above maxReadFileSize) is skipped, so every hit opens.
-// Matches come in Tree's order, file by file, line by line.
+// Matches come path by path, line by line, one page of maxSearchMatches: the
+// first one also counts every matching line and file, and the next goes on from
+// the place of the last line sent, so a file written meanwhile neither repeats
+// nor skips the rest.
 func (s *Service) Search(ctx context.Context, opts api.SearchOptions) (SearchResult, error) {
 	if strings.TrimSpace(opts.Query) == "" {
 		return SearchResult{}, errors.New("search query is empty")
@@ -52,24 +58,83 @@ func (s *Service) Search(ctx context.Context, opts api.SearchOptions) (SearchRes
 	if err != nil {
 		return SearchResult{}, err
 	}
+	// A plain folder's walk orders by directory, and a place is found again by
+	// comparing paths.
+	files := listing.Files
+	slices.Sort(files)
+	first := opts.AfterPath == ""
+	from, _ := slices.BinarySearch(files, opts.AfterPath)
 	result := SearchResult{Matches: []SearchMatch{}}
-	for _, rel := range listing.Files {
-		data, err := readSearchable(opts.Path, rel)
-		if errors.Is(err, errTooLarge) {
-			result.TooLarge++
-			continue
+	seen := 0
+	for _, rel := range files[from:] {
+		if err := ctx.Err(); err != nil {
+			return SearchResult{}, err
 		}
+		after := 0
+		if rel == opts.AfterPath {
+			after = opts.AfterLine
+		}
+		found, err := searchFile(&result, opts.Path, rel, needle, after)
 		if err != nil {
 			return SearchResult{}, err
 		}
-		if !bytes.Contains(bytes.ToLower(data), needle) {
-			continue
+		seen += found
+		if first && found > 0 {
+			result.Files++
 		}
-		if result.Cut = appendMatches(&result.Matches, rel, data, string(needle)); result.Cut {
+		// A later page has nothing to count: one line past it is enough.
+		if !first && seen > len(result.Matches) {
 			break
 		}
 	}
+	result.Cut = seen > len(result.Matches)
+	if first {
+		result.Lines = seen
+	}
 	return result, nil
+}
+
+// searchFile adds rel's matching lines past line after to result, up to the
+// page, and answers how many there are, the ones left off included. needle is
+// the query already lowercased.
+func searchFile(result *SearchResult, root, rel string, needle []byte, after int) (int, error) {
+	data, err := readSearchable(root, rel)
+	if errors.Is(err, errTooLarge) {
+		result.TooLarge++
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	lower := bytes.ToLower(data)
+	if !bytes.Contains(lower, needle) {
+		return 0, nil
+	}
+	found := 0
+	// Lowercasing keeps every newline, so both sides are walked line by line.
+	for line, more := 1, true; more; line++ {
+		var low, raw []byte
+		low, lower, more = bytes.Cut(lower, []byte("\n"))
+		raw, data, _ = bytes.Cut(data, []byte("\n"))
+		if line <= after {
+			continue
+		}
+		at := bytes.Index(trimLine(low), needle)
+		if at < 0 {
+			continue
+		}
+		found++
+		if len(result.Matches) < maxSearchMatches {
+			text := excerpt(string(trimLine(raw)), at, len(needle))
+			result.Matches = append(result.Matches, SearchMatch{Path: rel, Line: line, Text: text})
+		}
+	}
+	return found, nil
+}
+
+// trimLine drops a line's indentation and the CR of a CRLF one.
+func trimLine(line []byte) []byte {
+	return bytes.TrimLeft(bytes.TrimSuffix(line, []byte("\r")), " \t")
 }
 
 // readSearchable returns a listed file's bytes, or nil for a file the search
@@ -106,36 +171,23 @@ func readSearchable(root, rel string) ([]byte, error) {
 	return data, nil
 }
 
-// appendMatches adds rel's matching lines to matches and reports whether the
-// list reached maxSearchMatches. needle is the query already lowercased.
-func appendMatches(matches *[]SearchMatch, rel string, data []byte, needle string) bool {
-	for i, line := range bytes.Split(data, []byte("\n")) {
-		text := strings.TrimLeft(strings.TrimSuffix(string(line), "\r"), " \t")
-		at := strings.Index(strings.ToLower(text), needle)
-		if at < 0 {
-			continue
-		}
-		*matches = append(*matches, SearchMatch{Path: rel, Line: i + 1, Text: excerpt(text, at)})
-		if len(*matches) >= maxSearchMatches {
-			return true
-		}
-	}
-	return false
-}
-
-// excerpt cuts a long line down to maxExcerptBytes starting a little before
-// the match at byte offset at, on rune boundaries, marking each cut side. at
+// excerpt cuts a long line down to maxExcerptBytes around the match at byte
+// offset at, on rune boundaries, marking each cut side. The match's length bytes
+// are never cut, whatever the cap: the window marks only a whole one. at
 // is an offset into the lowercased line, which a few runes lengthen, so it is
 // clamped rather than trusted.
-func excerpt(text string, at int) string {
+func excerpt(text string, at, length int) string {
 	if len(text) <= maxExcerptBytes {
 		return text
 	}
-	start := min(len(text)-1, max(0, at-excerptLeadBytes))
+	start := 0
+	if at > maxExcerptBytes-excerptTailBytes {
+		start = min(len(text)-1, at-excerptLeadBytes)
+	}
 	for start > 0 && !utf8.RuneStart(text[start]) {
 		start--
 	}
-	end := min(len(text), start+maxExcerptBytes)
+	end := min(len(text), max(start+maxExcerptBytes, at+length))
 	for end < len(text) && !utf8.RuneStart(text[end]) {
 		end--
 	}

@@ -1,8 +1,6 @@
 package main
 
 import (
-	"reflect"
-
 	"encoding/json"
 	"gioui.org/f32"
 	"gioui.org/io/key"
@@ -93,45 +91,27 @@ func TestCodeSearchBarStaysOutOfSightUntilOpenedAndEscapeFoldsItOnceTheFieldIsEm
 	}
 }
 
-func TestCodeSearchListsFilesByNameThenLinesByContentAndOpensEither(t *testing.T) {
+func TestCodeSearchSwitchesBetweenNamesAndLinesAndOpensEither(t *testing.T) {
 	c, r, opened := codeFrames(t)
 	r.waitFor(t, "a.go")
 	c.openSearch()
 	c.query.SetText("a.go")
-	r.waitFor(t, "needle")
-	for _, section := range []string{i18n.T("dock.searchResults.files"), i18n.T("dock.searchResults.inContent")} {
-		if !r.shows(section) {
-			t.Fatalf("no %q section:\n%s", section, r.drawn())
-		}
+	r.waitFor(t, i18n.T("dock.searchResults.text"))
+	r.settle(t)
+	if r.shows("needle") {
+		t.Fatalf("with a name matching, Files is not what opened:\n%s", r.drawn())
 	}
-	r.click(t, r.at(t, "needle"))
-	if want := (codeTarget{session: "/repo", rel: "a.go", line: 2}); *opened != want {
-		t.Fatalf("the line opened %+v, want %+v", *opened, want)
-	}
-	r.click(t, topmost(t, r, "a.go"))
+	// The footer's own "a.go" aside, the row under the switch is the file.
+	r.click(t, r.at(t, "a.go"))
 	if want := (codeTarget{session: "/repo", rel: "a.go"}); *opened != want {
 		t.Fatalf("the file opened %+v, want %+v", *opened, want)
 	}
-}
-
-func TestSearchRowsPutFilesFirstAndNumberThemWithTheHitsForFocus(t *testing.T) {
-	var c codeTab
-	groups := []searchGroup{{path: "a.go", hits: []searchMatch{{Path: "a.go", Line: 1}, {Path: "a.go", Line: 5}}}}
-	rows := c.searchRows([]string{"x/a.go", "a.go"}, groups, searchResult{Matches: groups[0].hits}, false, nil)
-	var kinds []resultKind
-	var focus []int
-	for _, r := range rows {
-		kinds = append(kinds, r.kind)
-		if r.kind == resultFile || r.kind == resultHit {
-			focus = append(focus, r.hit)
-		}
-	}
-	wantKinds := []resultKind{resultSection, resultFile, resultFile, resultSection, resultGroup, resultHit, resultHit}
-	if !reflect.DeepEqual(kinds, wantKinds) || !reflect.DeepEqual(focus, []int{0, 1, 2, 3}) {
-		t.Errorf("kinds %v focus %v, want %v and 0..3", kinds, focus, wantKinds)
-	}
-	if c.hits.hits != 4 || len(c.hits.clicks) != 4 {
-		t.Errorf("focusable %d, clickables %d, want 4 of each", c.hits.hits, len(c.hits.clicks))
+	r.waitFor(t, "1")
+	r.clickLabel(t, i18n.T("dock.searchResults.text"))
+	r.waitFor(t, "needle")
+	r.click(t, r.at(t, "needle"))
+	if want := (codeTarget{session: "/repo", rel: "a.go", line: 2}); *opened != want {
+		t.Fatalf("the line opened %+v, want %+v", *opened, want)
 	}
 }
 
@@ -150,13 +130,4 @@ func topmost(t *testing.T, r *frameRig, label string) f32.Point {
 		t.Fatalf("nothing drawn as %q:\n%s", label, r.drawn())
 	}
 	return f32.Pt(float32(best.X+2), float32(best.Y+2))
-}
-
-func TestNamesCountSaysHowManyOfHowManyOnceTheListIsCut(t *testing.T) {
-	if got := namesCount(3); got != "3" {
-		t.Errorf("a whole list = %q", got)
-	}
-	if got := namesCount(52); got != "10/52" {
-		t.Errorf("a cut list = %q", got)
-	}
 }
