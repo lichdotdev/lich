@@ -184,6 +184,7 @@ what lich can read back out of it, since each CLI records different things.
 | Machine kept out of idle sleep while a turn runs | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
 | Sessions trading messages with no work in between, two of them or round a loop of several, are stopped | yes | yes | yes | yes | yes | from Crush 0.99.0 | yes | yes |
 | **Last turn** in Changes, with the agent's recap | yes | yes | yes | yes | yes | no | yes | yes |
+| The bell and the sidebar's tooltip show the start of the agent's last message when a turn finishes | yes | yes | yes | yes | yes | in a chat; in a terminal, from Crush 0.99.0 while its process runs | in a chat only | yes |
 | Search the conversation from the palette | yes | yes | yes | yes | yes | yes | no | yes |
 | Resume a conversation started outside lich, from the palette's History tab | yes | yes | yes | yes | yes | Linux; macOS and Windows untested | yes | yes; not one started on Kiro's V3 engine |
 | A long paste can land as editable text instead of a folded placeholder (Settings › Providers, off by default) | yes | no | no | yes | not measured | no, it becomes a `paste_N.txt` attachment | no | yes |

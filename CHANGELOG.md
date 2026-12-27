@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The bell and the sidebar show what each agent said when it finished.** A finished turn's row in the bell, and its session's tooltip, preview the start of the agent's last message in two lines at most. Not for Cursor CLI in its terminal.
 - **Close a session together with its worktree once its pull request is merged.** A line over the message box says so, whoever merged it, and Close and remove worktree is there and in the session's menu. It always asks first and lists what else would go, and the branch stays.
 - **Crush sessions can be a chat too.** With Crush 1.2.0 or newer a new session opens as a chat, and one you already have switches with GUI | TUI in its header, on the same conversation. An older Crush stays in its terminal; after updating it, open lich again.
 - **The bell lists every bot waiting for you, with what it asks.** A click opens its channel with the request over the message field, or at the message that asks you. Waiting on you now survives a restart.
@@ -165,6 +166,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The desktop notification no longer shows the previous answer.** Claude Code in its terminal files a turn's last words just after the turn ends, and lich now waits for them.
 - **Pictures in a chat no longer fill the memory.** Every screenshot and attachment a conversation had shown stayed in memory at close to full size until lich was closed. Now a card keeps a small copy, the large one is read when you open the picture, and the ones you left behind are let go.
 - **Resizing the window on Linux can no longer trip the NVIDIA driver.** Under X11 or XWayland, a frame drawn in the middle of a resize could be larger than the surface under it, which the driver answers with an error.
 - **The window gives memory back after a busy moment.** It kept the drawing data of the largest screen it had shown for as long as it stayed open.

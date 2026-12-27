@@ -1067,6 +1067,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Transcripts, cost and plan usage
 
+- **The words the bell, the sidebar's tooltip and the desktop notification preview come from two places**
+  (`terminal.LastTurnSaid`). A chat answers from memory with its last turn's final message. A session in a terminal,
+  and a chat that ended no turn since lich started, are read off the conversation on record, `turnEndFlushLag` after
+  the turn's `done`: an agent slower than that to file its last line previews the turn before, and the window reads a
+  turn once. After a restart, a chat turn that ended with no answer previews the last one on file. Cursor CLI in a
+  terminal previews nothing, having no conversation lich can read (docs/providers/cursor.md). Crush's database is
+  found through the folder of its live process, so a terminal whose process ended before the first read previews
+  nothing. A failed read is not retried, and a turn read before a restart of lich comes back with no status, so no
+  words either.
+
 - **The cost readout bills per `(session, transcript)`** (`internal/pricing`, `internal/terminal/usage_cost.go`):
   each sub-agent's own transcript is counted in, so one unreadable or unpriceable sub-agent withholds the whole
   session's number. A conversation branched inside the PTY bills each response once by the provider's id for it

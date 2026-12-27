@@ -2018,6 +2018,12 @@ else changes: a remote project has no color, badge or border of its own.
 - **The bell** opens beside the rail, 320 wide. What waits comes first, then what finished. A row is a 24 column,
   the name and, muted `TextXS`, the project and what it asks in one line (" · "), whole in a tooltip at the right:
   a post with all its lines, cut with "…", without the `**` and backticks it was written with.
+  A finished turn says in place of an ask what the agent said last, after the " · ", its Markdown off, on two
+  lines at most and cut with "…"; with nothing said the row is the project alone. The preview starts at the first
+  paragraph or list item and leaves headings and tables out; a message with neither paragraph nor list shows its
+  first heading, else its code, and one that is only tables shows nothing. The column, the host and the
+  × stay centered on the name and the first line under it. The sidebar's session tooltip shows the same words
+  between its title and where the session works, `TextXS` in `Soft`, two lines, only while the turn is done.
   The column holds a waiting bot's face in its waiting pose, still, else the status glyph at 16. A bot seated in a
   channel is "<name> in <channel>". Past the window's height the rows scroll and the title stays.
 - **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item

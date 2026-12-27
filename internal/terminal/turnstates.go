@@ -67,6 +67,23 @@ func (s *Service) Status(id string) api.SessionStatus {
 	return st.event
 }
 
+// flushLeft is how much of turnEndFlushLag session id's finished turn still has
+// to run, 0 for a session with no turn just done.
+func (b *statusBook) flushLeft(id string) time.Duration {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	st, ok := b.byID[id]
+	if !ok || st.event.State != statusDone {
+		return 0
+	}
+	now := time.Now
+	if b.now != nil {
+		now = b.now
+	}
+	// since is wall clock: one that stepped back never waits past the lag.
+	return max(0, min(turnEndFlushLag, turnEndFlushLag-now().Sub(time.UnixMilli(st.since))))
+}
+
 func (b *statusBook) forget(id string) {
 	b.mu.Lock()
 	delete(b.byID, id)
