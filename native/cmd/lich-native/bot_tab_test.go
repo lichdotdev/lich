@@ -91,7 +91,7 @@ func pageRig(t *testing.T, size image.Point, bot api.Bot) (*botTab, *frameRig, f
 		channels: func(string) []api.Channel { return nil }, seatOf: func(string) (api.Channel, api.ChannelMember, bool) {
 			return api.Channel{}, api.ChannelMember{}, false
 		},
-		newBot: func() {}, nextLook: func() string { return "king" },
+		gitLab: func(string) bool { return false }, newBot: func() {}, nextLook: func() string { return "king" },
 	}
 	var root ui.Root
 	rig := newFrameRig(size, func(gtx C, th *ui.Theme) { tab.layout(gtx, th, &root, "s1") })
