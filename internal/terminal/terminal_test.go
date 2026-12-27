@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/lichdotdev/lich/internal/library"
+	"github.com/lichdotdev/lich/testexec"
 	"io"
 	"net/http"
 	"os"
@@ -638,7 +639,7 @@ func TestStartIsNoopWhenAlreadyRunning(t *testing.T) {
 func stayAliveBin(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "fake-claude")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nsleep 30\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte("#!/bin/sh\nsleep 30\n"), 0o755); err != nil {
 		t.Fatalf("write stub bin: %v", err)
 	}
 	return path
@@ -651,7 +652,7 @@ func stayAliveBin(t *testing.T) string {
 func echoBin(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "fake-claude")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nexec cat\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte("#!/bin/sh\nexec cat\n"), 0o755); err != nil {
 		t.Fatalf("write stub bin: %v", err)
 	}
 	return path

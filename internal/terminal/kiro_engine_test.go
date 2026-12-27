@@ -15,6 +15,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // fakeVersionedBin is a provider CLI that runs version for --version and, for
@@ -25,7 +26,7 @@ func fakeVersionedBin(t *testing.T, version string) (bin, argv string) {
 	bin, argv = filepath.Join(dir, "fake-cli"), filepath.Join(dir, "argv")
 	script := fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = --version ]; then %s; exit; fi\nprintf '%%s\\n' \"$@\" > '%s.tmp' && mv '%s.tmp' '%s'\n",
 		version, argv, argv, argv)
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return bin, argv

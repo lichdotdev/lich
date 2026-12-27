@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 func writeTree(t *testing.T, dir, rel, content string) {
@@ -16,7 +17,7 @@ func writeTree(t *testing.T, dir, rel, content string) {
 	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(name, []byte(content), 0o644); err != nil {
+	if err := testexec.WriteFile(name, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

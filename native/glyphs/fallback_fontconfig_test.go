@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/native/fonts"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // Each lookup through fontconfig is a subprocess, ~20 ms, run inside a frame:
@@ -52,7 +53,7 @@ func countFcList(t *testing.T) func() int {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "calls")
 	script := "#!/bin/sh\necho >> '" + log + "'\nexec '" + real + "' \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "fc-list"), []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(dir, "fc-list"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -81,7 +82,7 @@ func TestAFailedLookupForAGraphemeIsKeptAndDoesNotFailTheFrame(t *testing.T) {
 	dir := t.TempDir()
 	calls := filepath.Join(dir, "calls")
 	script := "#!/bin/sh\necho >> '" + calls + "'\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(dir, "fc-list"), []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(dir, "fc-list"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
@@ -115,7 +116,7 @@ func fakeFcList(t *testing.T, cases string) {
 	}
 	dir := t.TempDir()
 	script := "#!/bin/sh\ncase \"$1\" in\n" + cases + "\nesac\nexec '" + real + "' \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "fc-list"), []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(dir, "fc-list"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))

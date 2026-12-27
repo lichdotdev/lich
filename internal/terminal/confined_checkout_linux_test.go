@@ -12,6 +12,7 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/sandbox"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // A confined session keeps the directory it was started in, not only its path,
@@ -31,7 +32,7 @@ func TestAConfinedSessionRemembersTheDirectoryItStartedIn(t *testing.T) {
 						t.Fatal(err)
 					}
 					bin := filepath.Join(t.TempDir(), "agent")
-					if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
+					if err := testexec.WriteFile(bin, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755); err != nil {
 						t.Fatal(err)
 					}
 					svc := New(stubBins{bin: bin, sandboxOn: confined}, nil, events.New())

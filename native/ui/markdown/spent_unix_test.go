@@ -3,10 +3,20 @@
 package markdown
 
 import (
+	"runtime"
 	"time"
 
 	"golang.org/x/sys/unix"
 )
+
+// renderCost is what render costs the frame that calls it.
+func renderCost(render func()) time.Duration {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	start := spent()
+	render()
+	return spent() - start
+}
 
 // spent is the CPU time the calling thread has used, so a caller locked to
 // its thread counts its own work and the GC assists it pays. The process's

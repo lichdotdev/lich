@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/testexec"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -320,7 +321,7 @@ func TestCreateWorktreeRemovesAnUnreadableCheckout(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", data)
 	repo, git := initRepo(t)
 	hooks := t.TempDir()
-	if err := os.WriteFile(filepath.Join(hooks, "post-checkout"), []byte("#!/bin/sh\nrm -f .git\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(hooks, "post-checkout"), []byte("#!/bin/sh\nrm -f .git\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	git("config", "core.hooksPath", hooks)

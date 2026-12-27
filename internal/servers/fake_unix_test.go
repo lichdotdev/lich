@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/internal/cli"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // fakeEnv makes the test binary play the far side of a connection, by its
@@ -353,7 +354,7 @@ func fakeRemote(command string) int {
 	bin := filepath.Join(home, ".fake-bin")
 	_ = os.MkdirAll(bin, 0o755)
 	uname := fmt.Sprintf("#!/bin/sh\ncase \"$1\" in -s) echo %s;; -m) echo %s;; esac\n", ctlFile(ctlOS), ctlFile(ctlArch))
-	_ = os.WriteFile(filepath.Join(bin, "uname"), []byte(uname), 0o755)
+	_ = testexec.WriteFile(filepath.Join(bin, "uname"), []byte(uname), 0o755)
 	cmd := exec.Command("sh", "-c", command)
 	cmd.Dir = home
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
