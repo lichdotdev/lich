@@ -73,6 +73,13 @@ func (c *Client) ClosedSessions(ctx context.Context, term, projectID string) (Cl
 	return joined, err
 }
 
+// ClosedSessionsAt is how many conversations of the history ran at path in
+// project projectID.
+func (c *Client) ClosedSessionsAt(ctx context.Context, projectID, path string) (int, error) {
+	h, err := callMethod(ctx, c.For(projectID), api.StoreClosedSessions, api.ClosedSessionsOptions{ProjectID: projectID, Path: path})
+	return h.Total, err
+}
+
 // ExternalSessions lists the conversations started outside lich in a known
 // project's checkouts that no session row holds, newest first, of every
 // backend of c's window.

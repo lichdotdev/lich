@@ -34,6 +34,7 @@ func mergedFrames(t *testing.T, kind string) (*window, *frameRig, *chatBackend, 
 		api.ProjectNestedWorktree.Name:   "",
 		api.ProjectDiff.Name:             backend.DiffStats{Branch: "fix/lsp"},
 		api.ProjectUncommittedFiles.Name: []string{},
+		api.StoreClosedSessions.Name:     backend.ClosedHistory{},
 	}
 	f.fails = map[string]bool{}
 	f.mu.Unlock()
@@ -231,20 +232,31 @@ func theRest(u *window, f *chatBackend) {
 	u.model.mu.Unlock()
 	u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true})
 	f.answerWith(api.ProjectUncommittedFiles.Name, []string{"editor_hover.go", "notes.md"})
+	closedHere(f, 3)
+}
+
+// closedHere is n conversations closed earlier in the worktree.
+func closedHere(f *chatBackend, n int) {
+	f.answerWith(api.StoreClosedSessions.Name, backend.ClosedHistory{Total: n})
 }
 
 func TestTheQuestionAddsWhatElseGoes(t *testing.T) {
 	const (
 		working  = "The agent is still working. Closing stops it."
 		sessions = "Another session is open in this folder and closes too:"
-		files    = "2 files were never committed and are deleted too:"
+		files    = "Uncommitted changes in 2 files are lost too:"
+		closed   = "3 closed conversations from this folder leave the history too."
+		oneGone  = "1 closed conversation from this folder leaves the history too."
+		anyGone  = "closed conversation"
 	)
 	cases := map[string]struct {
 		set    func(u *window, f *chatBackend)
 		says   []string
 		silent []string
 	}{
-		"nothing": {func(*window, *chatBackend) {}, nil, []string{working, sessions, files}},
+		"nothing":     {func(*window, *chatBackend) {}, nil, []string{working, sessions, files}},
+		"one closed":  {func(_ *window, f *chatBackend) { closedHere(f, 1) }, []string{oneGone}, []string{working, sessions, files}},
+		"many closed": {func(_ *window, f *chatBackend) { closedHere(f, 3) }, []string{closed}, []string{working, sessions, files}},
 		"at work": {func(u *window, _ *chatBackend) { u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true}) },
 			[]string{working}, []string{sessions, files}},
 		"another session, at work": {func(u *window, _ *chatBackend) {
@@ -256,14 +268,14 @@ func TestTheQuestionAddsWhatElseGoes(t *testing.T) {
 		"files": {func(_ *window, f *chatBackend) {
 			f.answerWith(api.ProjectUncommittedFiles.Name, []string{"editor_hover.go", "notes.md"})
 		}, []string{files, "editor_hover.go", "notes.md"}, []string{working, sessions}},
-		"all": {theRest, []string{working, sessions, "Review the hover", files, "editor_hover.go", "notes.md"}, nil},
+		"all": {theRest, []string{working, sessions, "Review the hover", files, "editor_hover.go", "notes.md", closed}, nil},
 		"more than it lists": {func(u *window, f *chatBackend) {
 			names := make([]string, closeMergedListed+3)
 			for i := range names {
 				names[i] = fmt.Sprintf("f%d.go", i)
 			}
 			f.answerWith(api.ProjectUncommittedFiles.Name, names)
-		}, []string{"8 files were never committed and are deleted too:", "f4.go", "and 3 more"}, []string{"f5.go"}},
+		}, []string{"Uncommitted changes in 8 files are lost too:", "f4.go", "and 3 more"}, []string{"f5.go"}},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -278,7 +290,23 @@ func TestTheQuestionAddsWhatElseGoes(t *testing.T) {
 					t.Errorf("says %q", s)
 				}
 			}
+			if !slices.ContainsFunc(c.says, func(s string) bool { return strings.Contains(s, anyGone) }) && strings.Contains(r.drawn(), anyGone) {
+				t.Errorf("counts closed conversations:\n%s", r.drawn())
+			}
 		})
+	}
+}
+
+func TestTheClosedConversationsComeLast(t *testing.T) {
+	u, r, f, _ := mergedFrames(t, claudeKind)
+	theRest(u, f)
+	asksMerged(t, r)
+	if body := f.waitCall(t, api.StoreClosedSessions.Name); !strings.Contains(body, `"projectId":"p"`) || !strings.Contains(body, `"path":"`+mergedWt+`"`) {
+		t.Errorf("counted %s, want this project's folder alone", body)
+	}
+	drawn := r.drawn()
+	if strings.Index(drawn, "3 closed conversations") < strings.Index(drawn, "notes.md") {
+		t.Errorf("want them after the files:\n%s", drawn)
 	}
 }
 
@@ -314,6 +342,8 @@ func TestWhatChangedSinceTheQuestionIsAskedAbout(t *testing.T) {
 		}, "Came late", 2},
 		"a turn": {func(u *window, _ *chatBackend) { u.model.chat.turn(api.ChatTurn{SessionID: "s1", Running: true}) },
 			"The agent is still working. Closing stops it.", 1},
+		"a closed conversation": {func(_ *window, f *chatBackend) { closedHere(f, 1) },
+			"1 closed conversation from this folder leaves the history too.", 1},
 		"the branch": {func(_ *window, f *chatBackend) {
 			f.answerWith(api.ProjectDiff.Name, backend.DiffStats{Branch: "feat/next"})
 		}, "This conversation is deleted with the lsp-hover folder and cannot be resumed. The branch feat/next stays.", 1},
@@ -336,9 +366,10 @@ func TestWhatChangedSinceTheQuestionIsAskedAbout(t *testing.T) {
 func TestAFailedCheckSaysSoAndRemovesNothing(t *testing.T) {
 	const failed = "Failed to remove worktree"
 	checks := map[string]func(u *window, f *chatBackend){
-		"files unread":  func(_ *window, f *chatBackend) { f.failing(api.ProjectUncommittedFiles.Name, true) },
-		"branch unread": func(_ *window, f *chatBackend) { f.answerWith(api.ProjectDiff.Name, backend.DiffStats{}) },
-		"git unread":    func(_ *window, f *chatBackend) { f.failing(api.ProjectDiff.Name, true) },
+		"files unread":   func(_ *window, f *chatBackend) { f.failing(api.ProjectUncommittedFiles.Name, true) },
+		"branch unread":  func(_ *window, f *chatBackend) { f.answerWith(api.ProjectDiff.Name, backend.DiffStats{}) },
+		"git unread":     func(_ *window, f *chatBackend) { f.failing(api.ProjectDiff.Name, true) },
+		"history unread": func(_ *window, f *chatBackend) { f.failing(api.StoreClosedSessions.Name, true) },
 		"another inside": func(_ *window, f *chatBackend) {
 			f.answerWith(api.ProjectNestedWorktree.Name, mergedWt+"/.claude/worktrees/inner")
 		},
@@ -479,4 +510,21 @@ func TestTheMergedLineSpeaksGitLab(t *testing.T) {
 	u, r, _, _ := mergedFrames(t, claudeKind)
 	u.model.forges.set(mergedWt, api.ForgeGitLab)
 	r.until(t, "the line", func() bool { return r.showsAll("!1274", "merged into develop") })
+}
+
+// Russian counts one, a few and many apart, 21 with the one.
+func TestWhatTheQuestionCountsInRussian(t *testing.T) {
+	cases := map[int][2]string{
+		1:  {"в 1 файле", "1 закрытый разговор из этой папки тоже пропадёт"},
+		2:  {"в 2 файлах", "2 закрытых разговора из этой папки тоже пропадут"},
+		5:  {"в 5 файлах", "5 закрытых разговоров из этой папки тоже пропадут"},
+		21: {"в 21 файле", "21 закрытый разговор из этой папки тоже пропадёт"},
+	}
+	for n, want := range cases {
+		for i, key := range []string{"sidebar.closeMerged.files", "sidebar.closeMerged.closed"} {
+			if got := i18n.In(i18n.RU, key, i18n.Args{"count": n}); !strings.Contains(got, want[i]) {
+				t.Errorf("%s of %d = %q, want %q", key, n, got, want[i])
+			}
+		}
+	}
 }

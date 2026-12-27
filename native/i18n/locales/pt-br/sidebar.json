@@ -200,10 +200,14 @@
       "other": "{count} outras sessões estão abertas nesta pasta e também fecham:"
     },
     "files": {
-      "one": "{count} arquivo nunca foi commitado e também é apagado:",
-      "other": "{count} arquivos nunca foram commitados e também são apagados:"
+      "one": "As mudanças não commitadas em {count} arquivo também se perdem:",
+      "other": "As mudanças não commitadas em {count} arquivos também se perdem:"
     },
     "more": "e mais {count}",
+    "closed": {
+      "one": "{count} conversa fechada desta pasta também sai do histórico.",
+      "other": "{count} conversas fechadas desta pasta também saem do histórico."
+    },
     "confirm": "Fechar e remover",
     "done": "{name}: sessão fechada e worktree removida",
     "inUse": "há outra coisa aberta nesta worktree"

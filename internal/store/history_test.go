@@ -77,6 +77,58 @@ func TestClosedSessionsByPathCountsWhatAPurgeTakes(t *testing.T) {
 	}
 }
 
+// The count the question about removing a worktree reads is the total of the
+// history asked for one folder: what a purge takes out of it, past one page.
+func TestClosedSessionsOfOneFolderCountsWhatAPurgeTakes(t *testing.T) {
+	svc := newTestStore(t)
+	add := func(project, id, path string) {
+		_, _ = svc.AddSession(t.Context(), api.AddSessionOptions{ProjectID: project, SessionID: id, Label: id, Kind: "claude", Path: path, NextSeq: 2})
+	}
+	shut := func(project, id string) {
+		_, _ = svc.CloseSession(t.Context(), api.ParkSessionOptions{ProjectID: project, SessionID: id})
+	}
+	for _, p := range []string{"p1", "p2"} {
+		_, _ = svc.AddProject(t.Context(), api.AddProjectOptions{ID: p, Name: p, Path: "/tmp/" + p})
+	}
+	const here = closedSessionLimit + 5
+	for i := range here {
+		add("p1", fmt.Sprintf("here%d", i), "/wt/a")
+		shut("p1", fmt.Sprintf("here%d", i))
+	}
+	for _, other := range [][3]string{{"p1", "folder", "/wt/a-b"}, {"p1", "below", "/wt/a/sub"}, {"p2", "project", "/wt/a"}} {
+		add(other[0], other[1], other[2])
+		shut(other[0], other[1])
+	}
+	add("p1", "open", "/wt/a")
+	total := func() int {
+		h, err := svc.ClosedSessions(t.Context(), api.ClosedSessionsOptions{ProjectID: "p1", Path: "/wt/a"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h.Total
+	}
+	if got := total(); got != here {
+		t.Fatalf("total = %d, want %d", got, here)
+	}
+	before := mustCount(t, svc)
+	if _, err := svc.PurgeWorktreeSessions(t.Context(), api.WorktreeSessionsOptions{ProjectID: "p1", Path: "/wt/a"}); err != nil {
+		t.Fatal(err)
+	}
+	if gone := before - mustCount(t, svc); gone != here || total() != 0 {
+		t.Errorf("the purge took %d sessions out of the history and left %d, the count said %d", gone, total(), here)
+	}
+}
+
+// mustCount is how many sessions the whole history lists.
+func mustCount(t *testing.T, svc *Service) int {
+	t.Helper()
+	h, err := svc.ClosedSessions(t.Context(), api.ClosedSessionsOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h.Total
+}
+
 func TestOpenCheckoutsAreTheOpenProjectsAndTheirOpenSessions(t *testing.T) {
 	svc := newTestStore(t)
 	for _, p := range []string{"open", "shut"} {
