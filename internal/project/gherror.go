@@ -102,6 +102,7 @@ var ghFailures = []toolFailure{
 	{"gh auth login", "gh is not signed in to GitHub. Run `gh auth login` in a terminal."},
 	{"not logged into", "gh is not signed in to GitHub. Run `gh auth login` in a terminal."},
 	{"resource not accessible by", tokenScopeMessage},
+	{"must have push access to view", "The account lich is using here cannot push to this repository."},
 	{"api rate limit exceeded", "GitHub is rate-limiting this account. Try again in a few minutes."},
 	{"no git remotes found", "This checkout has no git remote to look up on GitHub."},
 	{"not a git repository", "This folder is not a git repository."},

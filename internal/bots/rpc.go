@@ -248,15 +248,15 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 	if err := bornOn(s.store.SessionKind(r.SessionID), r.Model, r.Effort); err != nil {
 		return api.Routine{}, err
 	}
-	if r.Event != "" && s.forge != nil {
-		if err := s.forge.EventSupported(s.sessionDir(r.SessionID), r.Event); err != nil {
+	var old store.StoredRoutine
+	if r.ID != "" {
+		var err error
+		if old, err = s.ownedRoutine(r.ID, r.SessionID, by); err != nil {
 			return api.Routine{}, err
 		}
-		if r.Filter.Writers {
-			if err := s.forge.WritersSupported(s.sessionDir(r.SessionID), r.Event); err != nil {
-				return api.Routine{}, err
-			}
-		}
+	}
+	if err := s.forgeTakes(r, old.Routine); err != nil {
+		return api.Routine{}, err
 	}
 	r.By = by
 	r.Off = false
@@ -268,10 +268,6 @@ func (s *Service) saveRoutine(r api.Routine, by string) (api.Routine, error) {
 		}
 		stored.ID = id
 	} else {
-		old, err := s.ownedRoutine(r.ID, r.SessionID, by)
-		if err != nil {
-			return api.Routine{}, err
-		}
 		stored.Anchor, stored.LastDue, stored.By, stored.Off = old.Anchor, old.LastDue, old.By, old.Off
 		if old.Model != r.Model || old.Effort != r.Effort {
 			s.closeSeat(old.Seat)

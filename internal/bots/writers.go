@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -52,6 +53,43 @@ func (s *Service) defaultBranch(r store.StoredRoutine, now time.Time) (string, e
 	return names[0], nil
 }
 
+func writersKey(path string) string { return lookKey(path, "writers") }
+
+func (s *Service) writersOf(path string, now time.Time) ([]string, error) {
+	return s.known(writersKey(path), now, func() ([]string, error) { return s.forge.Writers(path) })
+}
+
+// forgeTakes refuses a routine its forge could never wake. Who can push is read
+// only as r starts to ask it, old being the routine as it was: one that already
+// did is edited with the forge out of reach too.
+func (s *Service) forgeTakes(r, old api.Routine) error {
+	if r.Event == "" || s.forge == nil {
+		return nil
+	}
+	path := s.sessionDir(r.SessionID)
+	if err := s.forge.EventSupported(path, r.Event); err != nil || !r.Filter.Writers {
+		return err
+	}
+	if err := s.forge.WritersSupported(path, r.Event); err != nil || (old.Event != "" && old.Filter.Writers) {
+		return err
+	}
+	s.forgetFailed(writersKey(path))
+	if _, err := s.writersOf(path, s.now()); err != nil {
+		return fmt.Errorf("lich cannot see who has write access here: use an account that can push to the repository, or turn off \"Only from people with write access\". %w", err)
+	}
+	return nil
+}
+
+// forgetFailed drops a fact that could not be read, so whoever saves again
+// after fixing the account is not told the old failure.
+func (s *Service) forgetFailed(key string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.facts[key].err != nil {
+		delete(s.facts, key)
+	}
+}
+
 // byWriters splits news into what people with write access wrote and the rest,
 // which stays unseen, as an item no filter lets through does.
 func (s *Service) byWriters(r store.StoredRoutine, news []api.ForgeNews, now time.Time) (wrote, held []api.ForgeNews, err error) {
@@ -59,7 +97,7 @@ func (s *Service) byWriters(r store.StoredRoutine, news []api.ForgeNews, now tim
 	if err := s.forge.WritersSupported(path, r.Event); err != nil {
 		return nil, nil, err
 	}
-	writers, err := s.known(lookKey(path, "writers"), now, func() ([]string, error) { return s.forge.Writers(path) })
+	writers, err := s.writersOf(path, now)
 	if err != nil {
 		return nil, nil, err
 	}

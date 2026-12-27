@@ -2185,8 +2185,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   **Who has write access is read whole, once in 10 minutes a checkout** (`factFor`, `internal/bots/writers.go`):
   GitHub's collaborators with push, GitLab's active members from Developer up. An author's association is not used, as
   a member or collaborator may only read. So access given or taken counts within 10 minutes, the default branch too;
-  on GitHub the account must be able to push itself (403 otherwise), and every look of a routine that asks fails until
-  it can, or until the box is off, which counts to the bot's pause as any failed look does. App and bot accounts are
+  on GitHub the account must be able to push itself (403 otherwise). Saving a routine that starts to ask reads the list
+  and is refused when it cannot (`forgeTakes`), offline too; one that already asked is not read again, so an account
+  that loses push later fails every look until it can, or until the box is off, which counts to the bot's pause as any
+  failed look does. App and bot accounts are
   never on the list, so with the box on a run started by a merge queue or Dependabot does not wake. A run on a fork
   answers to the fork's owner, not to its actor, who may be the maintainer that labelled it; a run an issue or comment
   started answers to whoever caused that, though its title may be another's. A GitLab pipeline names nobody, so

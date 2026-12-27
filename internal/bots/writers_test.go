@@ -73,15 +73,19 @@ func TestAStrangersItemStaysUnseen(t *testing.T) {
 func TestWritersAreReadOnceAWhile(t *testing.T) {
 	ff := &plainForge{fakeForge{writers: []string{"ada"}}}
 	r := whoRig(t, api.EventPRComment, api.RoutineFilter{Writers: true}, ff)
-	if ff.asked != 0 {
-		t.Fatalf("an empty look asked %d times", ff.asked)
+	if ff.asked != 1 {
+		t.Fatalf("the save and an empty look asked %d times, want the save alone", ff.asked)
 	}
 	ff.set(comment(1, "a"), comment(2, "b"))
-	for range 4 {
+	for range 3 {
 		nextWake(t, r)
 	}
 	if ff.asked != 1 {
-		t.Fatalf("four looks over two strangers' comments asked %d times, want 1", ff.asked)
+		t.Fatalf("three looks over two strangers' comments asked %d times in all, want 1", ff.asked)
+	}
+	r.advance(factFor)
+	if ff.asked != 2 {
+		t.Fatalf("asked %d times once the answer was old, want 2", ff.asked)
 	}
 }
 
@@ -95,7 +99,7 @@ func TestNothingWakesWhenLichCannotTell(t *testing.T) {
 		"the default branch": {api.EventRunFinished, api.RoutineFilter{Base: api.BranchDefault}, "default branch"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			ff := &plainForge{fakeForge{accessErr: errors.New("Must have push access"), branch: "main"}}
+			ff := &plainForge{fakeForge{branch: "main"}}
 			r := newRig(t, "ada")
 			r.bot(t, "ada")
 			r.SetForge(ff)
@@ -200,5 +204,79 @@ func TestABotsEditKeepsWhoWakesIt(t *testing.T) {
 	rt := api.Routine{SessionID: "ada", Name: "n", Prompt: "p", Event: api.EventRunFinished, Every: 2, Filter: api.RoutineFilter{Writers: true}}
 	if _, err := r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: rt}); err == nil {
 		t.Error("saved a routine that could never wake")
+	}
+}
+
+// A routine that asks who can push where lich cannot see it is refused as it
+// starts to ask, whoever saves it, and not when it already did.
+func TestARoutineThatCannotTellWhoWritesIsNotSaved(t *testing.T) {
+	denied := errors.New("Must have push access")
+	open := api.Routine{SessionID: "ada", Name: "n", Prompt: "p", Event: api.EventPRComment, Every: 2}
+	asking := open
+	asking.Filter.Writers = true
+	clock := api.Routine{SessionID: "ada", Name: "n", Prompt: "p", Every: 30}
+
+	for name, c := range map[string]struct {
+		stored  *api.Routine
+		save    api.Routine
+		refused bool
+	}{
+		"a new one":                   {nil, asking, true},
+		"turned on":                   {&open, asking, true},
+		"from a clock to an event":    {&clock, asking, true},
+		"a new one open to everyone":  {nil, open, false},
+		"one that asked, its text":    {&asking, asking, false},
+		"one that asked, now open":    {&asking, open, false},
+		"one on a clock, still on it": {&clock, clock, false},
+	} {
+		for _, own := range []bool{false, true} {
+			r := newRig(t, "ada")
+			r.bot(t, "ada")
+			ff := &plainForge{}
+			r.SetForge(ff)
+			save := c.save
+			if c.stored != nil {
+				save.ID = r.routine(t, "ada", *c.stored).ID
+			}
+			save.Prompt = "other words"
+			ff.access(denied)
+			r.now = r.now.Add(factFor)
+			write := func() (api.Routine, error) {
+				if own {
+					return r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "ada", Routine: save, Writers: &save.Filter.Writers})
+				}
+				return r.SaveRoutine(t.Context(), api.SaveRoutineOptions{Routine: save})
+			}
+			_, err := write()
+			if (err != nil) != c.refused {
+				t.Fatalf("%s, by the bot %v: %v, want refused %v", name, own, err, c.refused)
+			}
+			bots, _ := r.List(t.Context(), api.None{})
+			kept := bots[0].Routines
+			if !c.refused {
+				if len(kept) != 1 || kept[0].Prompt != "other words" || kept[0].Filter != save.Filter {
+					t.Errorf("%s: kept %+v", name, kept)
+				}
+				continue
+			}
+			if !errors.Is(err, denied) || !strings.Contains(err.Error(), "can push") || !strings.Contains(err.Error(), "turn off") {
+				t.Errorf("%s: %v, want what to do and the forge's cause", name, err)
+			}
+			if c.stored == nil && len(kept) != 0 || c.stored != nil && (kept[0].Prompt == "other words" || kept[0].Filter != c.stored.Filter) {
+				t.Errorf("%s: a refused save left %+v", name, kept)
+			}
+			ff.access(nil, "ada")
+			if _, err := write(); err != nil {
+				t.Errorf("%s: saved again once the account can push: %v", name, err)
+			}
+		}
+	}
+	r := newRig(t, "ada")
+	r.bot(t, "ada")
+	ff := &plainForge{}
+	ff.access(denied)
+	r.SetForge(ff)
+	if _, err := r.SaveOwnRoutine(t.Context(), api.SaveOwnRoutineOptions{From: "ada", Routine: open}); err == nil {
+		t.Error("a bot's new routine, on by default, was saved")
 	}
 }
