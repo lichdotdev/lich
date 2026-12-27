@@ -2250,8 +2250,9 @@ work when nobody knows it and that the call site never shows. The mechanism and 
     It reads everything again on the yes and asks again about a file, session, turn or branch the question did not
     name; `RemoveWorktreeOptions.Listed` holds the forced removal to the files it named, since an agent may write one
     while it is being closed. A listed file that changed again is not noticed, nor an ignored one, which goes unsaid.
-    Conversations closed earlier in that folder leave the history with it, unsaid too. Work left in the background
-    (a dev server) stops and is not called working.
+    Conversations closed earlier in that folder leave the history with it, counted by the history's own rule: one a
+    session outside it holds open, or parked later, stays and is not counted. Work left in the background (a dev
+    server) stops and is not called working.
     The line goes when the person writes on, in this window's memory alone: it is back after a restart.
     A server's worktree takes the same path, and needs a lich there that has `project.UncommittedFiles`: an older one
     answers with an error and nothing is removed.

@@ -146,6 +146,7 @@ type mergedClose struct {
 	sessions         []backend.Session // every one started at path
 	working          []string          // those at work
 	files            []string          // the uncommitted ones
+	closed           int               // conversations of the history that ran there
 }
 
 // covers is whether q named all that now would remove.
@@ -153,7 +154,7 @@ func (q mergedClose) covers(now mergedClose) bool {
 	unnamed := func(named []string) func(string) bool {
 		return func(s string) bool { return !slices.Contains(named, s) }
 	}
-	return q.branch == now.branch &&
+	return q.branch == now.branch && now.closed <= q.closed &&
 		!slices.ContainsFunc(idsOf(now.sessions), unnamed(idsOf(q.sessions))) &&
 		!slices.ContainsFunc(now.working, unnamed(q.working)) &&
 		!slices.ContainsFunc(now.files, unnamed(q.files))
@@ -188,6 +189,9 @@ func (u *window) readMergedClose(q mergedClose) (mergedClose, error) {
 		return q, err
 	}
 	q.branch, q.files = git.Branch, files
+	if q.closed, err = client.ClosedSessionsAt(u.ctx, q.project.ID, q.path); err != nil {
+		return q, err
+	}
 	if q.sessions, q.working, err = u.model.closingAt(q.project.ID, q.path); err != nil {
 		return q, err
 	}
@@ -312,6 +316,9 @@ func (q *mergedClose) body(th *ui.Theme) layout.Widget {
 		blocks = append(blocks, closingList(th, i18n.T("sidebar.closeMerged.files", i18n.Args{"count": n}), n, func(i int) (layout.Widget, string) {
 			return th.FileIcon(q.files[i], ui.Space(3.5)).Layout, q.files[i]
 		}))
+	}
+	if q.closed > 0 {
+		blocks = append(blocks, line(i18n.T("sidebar.closeMerged.closed", i18n.Args{"count": q.closed})))
 	}
 	if len(blocks) == 0 {
 		return nil
