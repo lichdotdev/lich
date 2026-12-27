@@ -141,12 +141,12 @@ func TestSearchReportsMissingDir(t *testing.T) {
 func TestExcerpt(t *testing.T) {
 	t.Parallel()
 	short := "short line"
-	if got := excerpt(short, 0); got != short {
+	if got := excerpt(short, 0, 6); got != short {
 		t.Errorf("excerpt(short) = %q, want it whole", got)
 	}
 	long := strings.Repeat("é", 200) + "NEEDLE" + strings.Repeat("é", 200)
 	at := strings.Index(long, "NEEDLE")
-	got := excerpt(long, at)
+	got := excerpt(long, at, 6)
 	if !strings.Contains(got, "NEEDLE") {
 		t.Errorf("excerpt lost the match: %q", got)
 	}
@@ -156,7 +156,7 @@ func TestExcerpt(t *testing.T) {
 	if body := strings.Trim(got, "…"); len(body) > 240 {
 		t.Errorf("excerpt body is %d bytes, want at most 240", len(body))
 	}
-	head := excerpt("NEEDLE"+strings.Repeat("x", 300), 0)
+	head := excerpt("NEEDLE"+strings.Repeat("x", 300), 0, 6)
 	if strings.HasPrefix(head, "…") || !strings.HasSuffix(head, "…") {
 		t.Errorf("excerpt at the start = %q, want only the tail marked", head)
 	}

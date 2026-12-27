@@ -96,12 +96,25 @@ func TestSearchStopsReadingOnceNobodyWaits(t *testing.T) {
 func TestExcerptKeepsTheStartUnlessTheMatchIsPastTheCap(t *testing.T) {
 	t.Parallel()
 	near := strings.Repeat("a", 150) + "NEEDLE" + strings.Repeat("b", 300)
-	if got := excerpt(near, 150); !strings.HasPrefix(got, "aaa") || !strings.Contains(got, "NEEDLE") {
+	if got := excerpt(near, 150, 6); !strings.HasPrefix(got, "aaa") || !strings.Contains(got, "NEEDLE") {
 		t.Errorf("a match inside the cap = %q, want the line from its start", got)
 	}
 	far := strings.Repeat("a", 1000) + "NEEDLE" + strings.Repeat("b", 300)
-	got := excerpt(far, 1000)
+	got := excerpt(far, 1000, 6)
 	if !strings.HasPrefix(got, "…") || !strings.Contains(got, "NEEDLE") || strings.Index(got, "NEEDLE") < excerptLeadBytes {
 		t.Errorf("a match past the cap = %q, want it with its lead", got)
+	}
+}
+
+// A query longer than what the cap leaves after a match still arrives whole: the
+// window can only mark what it is sent.
+func TestSearchCarriesAWholeMatchLongerThanTheTail(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	query := strings.Repeat("q", 100)
+	write(t, dir, "a.txt", strings.Repeat("a", maxExcerptBytes-excerptTailBytes)+query+strings.Repeat("b", 300)+"\n")
+	got, err := New(nil).Search(t.Context(), api.SearchOptions{Path: dir, Query: query})
+	if err != nil || len(got.Matches) != 1 || !strings.Contains(got.Matches[0].Text, query) {
+		t.Errorf("Search() = %+v, %v, want the whole match in its line", got.Matches, err)
 	}
 }

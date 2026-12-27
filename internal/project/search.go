@@ -125,7 +125,7 @@ func searchFile(result *SearchResult, root, rel string, needle []byte, after int
 		}
 		found++
 		if len(result.Matches) < maxSearchMatches {
-			text := excerpt(string(trimLine(raw)), at)
+			text := excerpt(string(trimLine(raw)), at, len(needle))
 			result.Matches = append(result.Matches, SearchMatch{Path: rel, Line: line, Text: text})
 		}
 	}
@@ -172,10 +172,11 @@ func readSearchable(root, rel string) ([]byte, error) {
 }
 
 // excerpt cuts a long line down to maxExcerptBytes around the match at byte
-// offset at, on rune boundaries, marking each cut side. at
+// offset at, on rune boundaries, marking each cut side. The match's length bytes
+// are never cut, whatever the cap: the window marks only a whole one. at
 // is an offset into the lowercased line, which a few runes lengthen, so it is
 // clamped rather than trusted.
-func excerpt(text string, at int) string {
+func excerpt(text string, at, length int) string {
 	if len(text) <= maxExcerptBytes {
 		return text
 	}
@@ -186,7 +187,7 @@ func excerpt(text string, at int) string {
 	for start > 0 && !utf8.RuneStart(text[start]) {
 		start--
 	}
-	end := min(len(text), start+maxExcerptBytes)
+	end := min(len(text), max(start+maxExcerptBytes, at+length))
 	for end < len(text) && !utf8.RuneStart(text[end]) {
 		end--
 	}
