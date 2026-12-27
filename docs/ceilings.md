@@ -2245,6 +2245,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   - `lich close` and `close_session` refuse to remove a worktree another open project sits in, or has a session in
     (`usedElsewhere`, `internal/spawn/close.go`), whoever asks and forced or not. The refusal does not name the
     project. The window's own removals after a close and from Pulls look at the sessions of their project alone.
+  - Close and remove worktree (`native/cmd/lich-native/close_merged.go`), offered once a session's pull request
+    merged, is refused by both, by a session of the same project below the folder and by a shell that moved into it.
+    It reads everything again on the yes and asks again about a file, session, turn or branch the question did not
+    name; `RemoveWorktreeOptions.Listed` holds the forced removal to the files it named, since an agent may write one
+    while it is being closed. A listed file that changed again is not noticed, nor an ignored one, which goes unsaid.
+    Conversations closed earlier in that folder leave the history with it, unsaid too. Work left in the background
+    (a dev server) stops and is not called working.
+    The line goes when the person writes on, in this window's memory alone: it is back after a restart.
+    A server's worktree takes the same path, and needs a lich there that has `project.UncommittedFiles`: an older one
+    answers with an error and nothing is removed.
   - Uncommitted files are counted with `--untracked-files=normal` whatever the user's `status.showUntrackedFiles` says,
     before any unforced removal: git's own refusal follows that setting and deletes the files it hides.
   - Commits "outside main" are counted against `origin/HEAD` as it is on disk, with no fetch: a branch merged on the

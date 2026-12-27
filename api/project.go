@@ -36,6 +36,7 @@ var (
 	ProjectCreateWorktreeFromPR     = define[CreateWorktreeFromPROptions, *Worktree]("project.CreateWorktreeFromPR")
 	ProjectRemoveWorktree           = define[RemoveWorktreeOptions, None]("project.RemoveWorktree")
 	ProjectWorktreeDirty            = define[PathOptions, bool]("project.WorktreeDirty")
+	ProjectUncommittedFiles         = define[PathOptions, []string]("project.UncommittedFiles")
 	ProjectWorktreeAdopted          = define[PathOptions, bool]("project.WorktreeAdopted")
 	ProjectNestedWorktree           = define[PathOptions, string]("project.NestedWorktree")
 	ProjectWorktrees                = define[WorktreeFactsOptions, []WorktreeFacts]("project.Worktrees")
@@ -201,12 +202,15 @@ type CreateWorktreeFromPROptions struct {
 }
 
 // RemoveWorktreeOptions removes the worktree at WorktreePath. AdoptedAck is
-// the user's answer to removing one lich did not create.
+// the user's answer to removing one lich did not create. Listed is the
+// uncommitted files the user was shown before saying yes: with it, Force
+// discards those and any other still refuses the removal.
 type RemoveWorktreeOptions struct {
-	ProjectPath  string `json:"projectPath"`
-	WorktreePath string `json:"worktreePath"`
-	Force        bool   `json:"force"`
-	AdoptedAck   bool   `json:"adoptedAck"`
+	ProjectPath  string   `json:"projectPath"`
+	WorktreePath string   `json:"worktreePath"`
+	Force        bool     `json:"force"`
+	AdoptedAck   bool     `json:"adoptedAck"`
+	Listed       []string `json:"listed,omitempty"`
 }
 
 // WorktreeFactsOptions names project ProjectID at Path, whose worktrees are read.

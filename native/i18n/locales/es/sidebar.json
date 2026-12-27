@@ -184,6 +184,30 @@
     "unreachableRemote": "No se pudo contactar con el remoto · empieza desde {branch} local",
     "keepsChanges": "Empieza desde {branch} local para conservar tus cambios"
   },
+  "closeMerged": {
+    "mergedInto": "fusionado en {base}",
+    "action": "Cerrar y eliminar worktree",
+    "menu": "Cerrar y eliminar worktree…",
+    "title": "¿Cerrar y eliminar la worktree?",
+    "description": "Esta conversación se borra junto con la carpeta {name} y no se podrá retomar. La rama {branch} se conserva.",
+    "working": "El agente sigue trabajando. Al cerrar, se detiene.",
+    "workingHere": {
+      "one": "{count} agente de esta carpeta sigue trabajando. Al cerrar, se detiene.",
+      "other": "{count} agentes de esta carpeta siguen trabajando. Al cerrar, se detienen."
+    },
+    "sessions": {
+      "one": "Hay otra sesión abierta en esta carpeta y también se cierra:",
+      "other": "Hay otras {count} sesiones abiertas en esta carpeta y también se cierran:"
+    },
+    "files": {
+      "one": "{count} archivo nunca se confirmó y también se borra:",
+      "other": "{count} archivos nunca se confirmaron y también se borran:"
+    },
+    "more": "y {count} más",
+    "confirm": "Cerrar y eliminar",
+    "done": "Se cerró y eliminó {name}",
+    "inUse": "hay algo más abierto en esta worktree"
+  },
   "closeWorktree": {
     "adopted": "lich no creó la worktree de {path}. Al eliminarla se borra ese directorio, pero se conserva su rama."
   },

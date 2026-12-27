@@ -462,6 +462,10 @@ func TestReadsLeaveTheIndexAlone(t *testing.T) {
 			_, err := svc.WorktreeDirty(t.Context(), api.PathOptions{Path: repo})
 			return err
 		},
+		"UncommittedFiles": func(_ *testing.T, svc *Service, repo string) error {
+			_, err := svc.UncommittedFiles(t.Context(), api.PathOptions{Path: repo})
+			return err
+		},
 		// The source is only read; the copy lands in a checkout of its own.
 		"CarryUncommitted": func(t *testing.T, svc *Service, repo string) error {
 			dst, _ := initRepo(t)
