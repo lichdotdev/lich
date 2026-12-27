@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A channel's Work panel keeps what it delivered.** The merged pull requests of the sessions its bots opened stay under Delivered after those sessions close, newest first. A click opens one in Pulls.
 - **Close a session together with its worktree once its pull request is merged.** A line over the message box says so, whoever merged it, and Close and remove worktree is there and in the session's menu. It always asks first and lists what else would go, and the branch stays.
 - **Crush sessions can be a chat too.** With Crush 1.2.0 or newer a new session opens as a chat, and one you already have switches with GUI | TUI in its header, on the same conversation. An older Crush stays in its terminal; after updating it, open lich again.
 - **The bell lists every bot waiting for you, with what it asks.** A click opens its channel with the request over the message field, or at the message that asks you. Waiting on you now survives a restart.

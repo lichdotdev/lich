@@ -63,6 +63,11 @@ func (m *model) applyWhole(ctx context.Context, server string, ev backend.Event)
 		if list, err := backend.Decode(ev, api.SessionPullRequestsEvent); err == nil {
 			m.setSessionPRs(server, list)
 		}
+	case api.ChannelDeliveriesEvent.Name:
+		if list, err := backend.Decode(ev, api.ChannelDeliveriesEvent); err == nil {
+			m.deliveries.set(server, list)
+			m.invalidate()
+		}
 	case api.ProjectsReorderedEvent.Name:
 		if order, err := backend.Decode(ev, api.ProjectsReorderedEvent); err == nil {
 			m.applyOrder(server, order.IDs)
@@ -192,6 +197,10 @@ func (m *model) readServerExtras(ctx context.Context, client *backend.Client) {
 	}
 	if err := m.bots.reloadEnv(ctx, client); err != nil {
 		log.Printf("lich server %s: read the bots' secrets: %v", client.Server(), err)
+	}
+	// A server older than the record has no method for it: no group, no error.
+	if err := m.deliveries.load(ctx, client); err != nil {
+		log.Printf("lich server %s: read the channels' deliveries: %v", client.Server(), err)
 	}
 	if err := m.channels.load(ctx, client); err != nil {
 		log.Printf("lich server %s: read the channels: %v", client.Server(), err)

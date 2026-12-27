@@ -205,6 +205,7 @@ func (s *Service) addSession(
 func (s *Service) DeleteSession(projectID, sessionID, activeID string) error {
 	s.noteForfeitedSchedules(`id = ?`, sessionID)
 	gone := s.filesKeysWhere(`id = ?`, sessionID)
+	followed := s.followedSessions(`id = ?`, sessionID)
 	if err := s.tx(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`DELETE FROM sessions WHERE id = ?`, sessionID); err != nil {
 			return fmt.Errorf("delete session %q: %w", sessionID, err)
@@ -214,6 +215,7 @@ func (s *Service) DeleteSession(projectID, sessionID, activeID string) error {
 		return err
 	}
 	s.sessionIsGone(gone...)
+	s.tellSessionsShut(followed)
 	return nil
 }
 
@@ -244,7 +246,8 @@ func (s *Service) DeleteSession(projectID, sessionID, activeID string) error {
 func (s *Service) CloseSession(_ context.Context, opts api.ParkSessionOptions) (api.None, error) {
 	branch := s.SessionBranch(opts.SessionID)
 	s.indexTranscript(opts.SessionID)
-	return api.None{}, s.tx(func(tx *sql.Tx) error {
+	followed := s.followedSessions(`id = ?`, opts.SessionID)
+	err := s.tx(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(
 			`UPDATE sessions SET is_open = 0, closed_at = ?, parked_branch = ? WHERE id = ?`,
 			now().Unix(), branch, opts.SessionID,
@@ -253,6 +256,10 @@ func (s *Service) CloseSession(_ context.Context, opts api.ParkSessionOptions) (
 		}
 		return setActiveSession(tx, opts.ProjectID, opts.ActiveID)
 	})
+	if err == nil {
+		s.tellSessionsShut(followed)
+	}
+	return api.None{}, err
 }
 
 // SessionBranch names the branch of the checkout a session is running in: for
@@ -347,6 +354,7 @@ func (s *Service) ReopenSession(_ context.Context, opts api.ReopenSessionOptions
 func (s *Service) reopen(newSessionID, where string, args ...any) (*Session, error) {
 	var restored *Session
 	var holderProject, holderID, movedBot string
+	var movedDeliveries bool
 	err := s.tx(func(tx *sql.Tx) error {
 		var old Session
 		// label_auto rides along so a user rename survives the park/resume
@@ -435,6 +443,9 @@ func (s *Service) reopen(newSessionID, where string, args ...any) (*Session, err
 		if _, err := tx.Exec(`UPDATE session_pull_requests SET session_id = ? WHERE session_id = ?`, newSessionID, old.ID); err != nil {
 			return fmt.Errorf("move the pull requests of %q: %w", old.ID, err)
 		}
+		if movedDeliveries, err = moveDeliveries(tx, old.ID, newSessionID); err != nil {
+			return err
+		}
 		moved, err := moveBotRows(tx, old.ID, newSessionID)
 		if err != nil {
 			return err
@@ -513,6 +524,9 @@ func (s *Service) reopen(newSessionID, where string, args ...any) (*Session, err
 	if holderID != "" {
 		return s.openSession(holderProject, holderID)
 	}
+	if movedDeliveries && s.deliveriesMoved != nil {
+		s.deliveriesMoved()
+	}
 	if movedBot != "" && s.botMoved != nil {
 		s.botMoved(movedBot, newSessionID)
 	}
@@ -547,12 +561,14 @@ func (s *Service) PurgeWorktreeSessions(_ context.Context, opts api.WorktreeSess
 	// Read before the delete, because what hangs off a session outside the
 	// database is keyed by its files key and the rows are about to be gone.
 	gone := s.filesKeysWhere(`project_id = ? AND path = ?`, opts.ProjectID, opts.Path)
+	followed := s.followedSessions(`project_id = ? AND path = ?`, opts.ProjectID, opts.Path)
 	if _, err := s.db.Exec(
 		`DELETE FROM sessions WHERE project_id = ? AND path = ?`, opts.ProjectID, opts.Path,
 	); err != nil {
 		return api.None{}, fmt.Errorf("purge worktree sessions for %q: %w", opts.Path, err)
 	}
 	s.sessionIsGone(gone...)
+	s.tellSessionsShut(followed)
 	return api.None{}, nil
 }
 

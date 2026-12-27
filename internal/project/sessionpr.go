@@ -42,7 +42,7 @@ var (
 // prBadgeFields is what a pull request's badge reads, and prChecksField the CI
 // that rides the same call.
 const (
-	prBadgeFields = "number,url,title,state,isDraft,headRefName,baseRefName"
+	prBadgeFields = "number,url,title,state,isDraft,headRefName,baseRefName,mergedAt"
 	prChecksField = ",statusCheckRollup"
 )
 
@@ -156,7 +156,11 @@ func (s *Service) LinkPullRequest(_ context.Context, opts api.LinkPullRequestOpt
 	}
 	l := api.SessionPullRequest{Session: opts.Session, URL: pr.URL, Linked: true, At: time.Now().UnixMilli(),
 		Forge: kind, Here: ref.forge == "", PR: pr}
-	return api.None{}, s.saveLink(l)
+	if err := s.saveLink(l); err != nil {
+		return api.None{}, err
+	}
+	s.linkDeliveryRead(l)
+	return api.None{}, nil
 }
 
 // UnlinkPullRequest hides opts.URL from opts.Session, for good: the branch's
@@ -165,7 +169,11 @@ func (s *Service) UnlinkPullRequest(_ context.Context, opts api.UnlinkPullReques
 	if s.links == nil {
 		return api.None{}, errNoLinks
 	}
-	return api.None{}, s.saveLink(api.SessionPullRequest{Session: opts.Session, URL: opts.URL, At: time.Now().UnixMilli()})
+	if err := s.saveLink(api.SessionPullRequest{Session: opts.Session, URL: opts.URL, At: time.Now().UnixMilli()}); err != nil {
+		return api.None{}, err
+	}
+	s.untrackDelivery(opts.Session, opts.URL)
+	return api.None{}, nil
 }
 
 func (s *Service) saveLink(l api.SessionPullRequest) error {
@@ -217,6 +225,7 @@ func (s *Service) refreshLinkedPRs() {
 			continue
 		}
 		next, ok := s.rereadLink(dir, l)
+		s.linkDeliveryRead(next)
 		if !ok {
 			continue
 		}

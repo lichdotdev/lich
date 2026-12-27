@@ -52,7 +52,7 @@ func channelWork(c api.Channel, kids func(string) []sessionView) (groups [workGr
 }
 
 // channelWorkBody is the Work panel: its header, then the sessions the members
-// opened from this channel by what each is at.
+// opened from this channel by what each is at, and what they delivered.
 func (u *window) channelWorkBody(gtx C, th *ui.Theme, c api.Channel) D {
 	now := gtx.Now
 	groups := channelWork(c, func(seat string) []sessionView { return u.model.childrenOf(seat, now) })
@@ -71,7 +71,9 @@ func (u *window) channelWorkBody(gtx C, th *ui.Theme, c api.Channel) D {
 		}
 		count += len(list)
 	}
-	if count == 0 {
+	delivered := u.delivered(c, groups)
+	items = append(items, u.deliveredItems(gtx, th, delivered, count > 0)...)
+	if count == 0 && len(delivered) == 0 {
 		note := th.Text(ui.TextSM, i18n.T("bots.channels.noWork")).In(th.Dim())
 		note.MaxLines = 0
 		items = append(items, func(gtx C) D {
@@ -112,11 +114,15 @@ func workGroup(th *ui.Theme, label string, count int, spaced bool) layout.Widget
 		}
 		return layout.Inset{Top: top, Left: rowInset}.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(channelGroupHeight))
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(th.SectionHeading(label).Layout),
-				ui.Gap(1.5),
-				layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(count)).Mono().In(th.Dim()).Layout),
-			)
+			return layout.W.Layout(gtx, func(gtx C) D {
+				gtx.Constraints.Min = image.Point{}
+				// the count is smaller than its label: centred, it rides high
+				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+					layout.Rigid(th.SectionHeading(label).Layout),
+					ui.Gap(1.5),
+					layout.Rigid(th.Text(ui.Text2XS, strconv.Itoa(count)).Mono().In(th.Dim()).Layout),
+				)
+			})
 		})
 	}
 }

@@ -2156,6 +2156,17 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   without comparing them — noreply forms, vanity domains and org aliases make a string comparison a
   false-positive farm. The Commits tab of the Pulls screen lists each commit's author and compares it with
   nothing either, so a branch built under the wrong identity says so nowhere in lich.
+- **A channel's Delivered holds only the merges of pull requests lich saw open** (`internal/project/delivered.go`,
+  `internal/store/deliveries.go`): the branch's and hand-linked ones of the sessions opened from a member's seat,
+  direct children only. One opened and merged before any read of its checkout (the watch is a minute apart, and a
+  window asks on a turn end or a moved branch), or while lich was closed, is never recorded, and nothing merged
+  before this table existed is brought in. Once seen open it is not lost: the close of its session asks the forge
+  by its URL from the project's folder, and while still open it is asked again each minute, across restarts, until
+  it merges or closes; a forge that keeps refusing (an account that cannot see that repository) is asked for good.
+  A merge made while lich was closed, its session already gone, is found by the first of those reads (covered by a
+  test that restarts the service, not measured against GitHub). Sessions sharing a checkout share its branch's
+  pull request, so one opened from a channel in the project's own folder counts whatever is open on the branch
+  there, whoever opened it. The window is sent every delivery of every channel on each change.
 - **A check's log opens in the window only once its job is over, and only for GitHub Actions and GitLab jobs**
   (`internal/project/joblog.go`): neither forge serves a running job's log whole, and another service's check is
   a link. Such a check opens its page in the browser. GitHub's log is one text with no step in it, so it is cut

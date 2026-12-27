@@ -203,6 +203,7 @@ project.BaseStatus(PathOptions) *BaseStatus
 project.BranchRules(PathBranchOptions) *BranchRules
 project.BranchesOf(PathsOptions) map[string]string
 project.CarryUncommitted(CarryUncommittedOptions) None
+project.ChannelDeliveries(None) []ChannelDelivery
 project.CheckLog(CheckLogOptions) CheckLog
 project.CleanUpWorktree(CleanUpWorktreeOptions) None
 project.CommentOnPullRequest(PRBodyOptions) None
@@ -464,6 +465,7 @@ event browser-download BrowserDownload
 event browser-logins BrowserLogins
 event browser-state BrowserState
 event browser:frame:<id> BrowserFrame
+event channel-deliveries []ChannelDelivery
 event channel.message ChannelMessage
 event channels []Channel
 event chat-commands ChatCommandsUpdate
@@ -1594,6 +1596,21 @@ CarryUncommittedOptions {
 	dst string
 }
 
+ChannelDelivery {
+	channelId string
+	forge string
+	number int
+	title string
+	url string
+	base string
+	here bool
+	memberId string
+	memberLabel string
+	sessionId string
+	sessionTitle string
+	mergedAt int64
+}
+
 CheckLogOptions {
 	id string
 	lines,omitempty int
@@ -1953,6 +1970,7 @@ PullRequest {
 	isDraft bool
 	headRefName string
 	baseRefName string
+	mergedAt,omitempty string
 	checks ChecksRollup
 }
 

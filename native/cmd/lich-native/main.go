@@ -572,6 +572,9 @@ func (u *window) readLive() error {
 	if err := u.model.loadSessionPRs(u.ctx, u.client); err != nil {
 		u.logErr("read the linked pull requests", err)
 	}
+	if err := u.model.deliveries.load(u.ctx, u.client); err != nil {
+		u.logErr("read the channels' deliveries", err)
+	}
 	if err := u.model.artifacts.load(u.ctx, u.client); err != nil {
 		u.logErr("read the session artifacts", err)
 	}

@@ -79,6 +79,7 @@ func (s *Service) RunBranchPRWatch() {
 			s.readBranchPR(path)
 		}
 		s.refreshLinkedPRs()
+		s.followDeliveries()
 	}
 }
 
@@ -133,6 +134,7 @@ func (s *Service) recordBranchPR(path string) {
 		events.Send(s.emit, api.BranchPullRequestEvent, api.BranchPullRequest{Path: path, PR: pr})
 	}
 	s.reportPullRequestWatch(path, pr)
+	s.branchDeliveryRead(path, pr)
 	if !merged || s.announceMerge == nil {
 		return
 	}
