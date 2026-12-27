@@ -21,9 +21,10 @@ Elements are defined by space, hover and islands, not by enclosure.
   (6px, `cmd/lich-native/main.go`) instead of a rule between them, the stage and the dock running down to the
   window's foot as the sidebar does. The sidebar and the dock are resized from the gutter between them and the
   stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
-  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). A screen is one island: the rail's entry swaps the stage for it, and its
-  nav and content are split by a hairline, not by a gutter (see Full screens). Only a layout's
-  panes, and a panel beside the stage (the browser, the dock, a channel's rail and Work panel), are islands of their own. A layout has no stage island: each of its panes is an island of its
+  `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). The rail's entry swaps the stage for a screen, and
+  a screen's list and its content are islands of their own, a `gutter` apart, as on Pulls; Settings still holds its
+  nav and pane in one island, split by a hairline. A layout's panes, and a panel beside the stage (the browser, the
+  dock, a channel's rail and Work panel), are islands of their own too. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar and the app rail sit on the
   canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active (with a
   `Border` hairline where the theme's `Card` blends into the canvas, `th.Blends`), the foreground at 4% on hover, and `Accent` with a `Border` hairline on `ui.ElevationLow` while dragged. It takes hover and clicks on the pill alone. Adjacent tabs stand
@@ -1697,10 +1698,13 @@ header's left, and it closes when the person goes to another session or screen. 
 
 ### Pulls
 
-One island split by a hairline: the list (320) at the left, the pull request being read at its right. Under 860
-the island shows one at a time, the list, then the pull request behind a back button. The screen opens on the pull
+Two islands a `gutter` apart (`pullsPane`): the list (320) at the left, the pull request being read at its right.
+The gutter is canvas, with no rule, hover or click in it; each island clips its own content and wears its own
+`IslandEdge`. Under 860 it is one island, one at a time, the list, then the pull request behind a back button. The
+account gate has no list, so it is one island over the whole screen; the screen still being read keeps both.
+The screen opens on the pull
 request of the session's branch, else the last one read in this project, else the first of the list; filtering
-never closes the one being read, and with none to read the right side is blank.
+never closes the one being read, and with none to read the right island is there and blank.
 
 Every tab is one list in that pane, a 28 line a row (`pullsLine`): the state's glyph in the node column (18), the
 text after it (`pullsTextX`), the facts in muted `TextXS`, who and when in columns at the right, the age mono `Dim`.

@@ -74,6 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Pulls shows the list and the pull request as two panels.** A gap stands where the line between them was. In a narrow window it is still one panel, the list or the pull request.
 - **Scrolling is smoother on integrated graphics and slower cards.** The window has far less to paint for its rounded panels and for the dots behind a conversation, which look the same. Nothing to turn on.
 - **lich uses less of your machine while an agent works.** The backdrop now moves on frames the window already draws for its other animations. Nothing to turn on.
 - **What a bot is doing in a channel now stands outside its messages.** Its face, name, step and time take one line, and a terminal command reads "Running a command". Point at those words for the whole command.
