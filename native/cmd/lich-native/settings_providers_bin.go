@@ -65,7 +65,7 @@ func (p *providerSettings) projectOffOf(s *settingsScreen, scope, kind string) b
 		return false
 	}
 	v, ok := p.projectOff.get(&p.mu, scope+"\x00"+kind, s.invalidate, func() (string, bool) {
-		v, err := s.machine().GetSetting(s.ctx, providerBinOffKey(kind), scope)
+		v, err := s.client.For(scope).GetSetting(s.ctx, providerBinOffKey(kind), scope)
 		if err != nil {
 			log.Printf("settings: read %s: %v", providerBinOffKey(kind), err)
 			return "", false
@@ -79,8 +79,9 @@ func (p *providerSettings) projectOffOf(s *settingsScreen, scope, kind string) b
 // answered. One question per distinct string, so a path typed one letter at a
 // time is asked once per letter and never twice.
 func (p *providerSettings) check(s *settingsScreen, bin string) (backend.BinaryCheck, bool) {
+	client := s.machine()
 	return p.checks.get(&p.mu, bin, s.invalidate, func() (backend.BinaryCheck, bool) {
-		c, err := s.machine().Verify(s.ctx, bin)
+		c, err := client.Verify(s.ctx, bin)
 		if err != nil {
 			log.Printf("settings: verify %s: %v", bin, err)
 			return c, false
@@ -93,24 +94,33 @@ func (p *providerSettings) check(s *settingsScreen, bin string) (backend.BinaryC
 // picked is meant to be used, so a parked layer is put back with it: this
 // window has no switch to do that with.
 func (s *settingsScreen) writeBin(m providersMachine, kind, scope, value string) {
-	s.writeProviderKey(providerBinKey(kind), scope, value, s.providersChanged)
-	if value == "" {
+	s.writeBinLayer(kind, scope, value, s.binParked(m, kind, scope))
+}
+
+func (s *settingsScreen) binParked(m providersMachine, kind, scope string) bool {
+	if globalScope(scope) {
+		return m.globals[providerBinOffKey(kind)] == "true"
+	}
+	return s.providers.projectOffOf(s, scope, kind)
+}
+
+func (s *settingsScreen) writeBinLayer(kind, scope, value string, parked bool) {
+	changed := s.changedOn(scope)
+	if !s.writeProviderKey(providerBinKey(kind), scope, value, changed) || value == "" || !parked {
 		return
 	}
-	offKey := providerBinOffKey(kind)
-	p := &s.providers
-	switch {
-	case globalScope(scope) && m.globals[offKey] == "true":
-		s.writeProviderKey(offKey, "", "", s.providersChanged)
-	case !globalScope(scope) && p.projectOffOf(s, scope, kind):
-		s.writeProviderKey(offKey, scope, "", s.providersChanged)
+	s.writeProviderKey(providerBinOffKey(kind), scope, "", changed)
+	if !globalScope(scope) {
+		p := &s.providers
 		p.mu.Lock()
 		p.projectOff.put(scope+"\x00"+kind, "")
 		p.mu.Unlock()
 	}
 }
 
-func (s *settingsScreen) pickBin(m providersMachine, p providerInfo, scope string) {
+// pickBin asks for the binary of p's layer in scope, parked as it was when the
+// picker opened.
+func (s *settingsScreen) pickBin(p providerInfo, scope string, parked bool) {
 	file, err := s.client.PickFile(s.ctx, i18n.T("settings.providerBinary.pickTitle", i18n.Args{"provider": p.name}))
 	if err != nil {
 		log.Printf("settings: pick %s binary: %v", p.id, err)
@@ -119,7 +129,7 @@ func (s *settingsScreen) pickBin(m providersMachine, p providerInfo, scope strin
 		return
 	}
 	if file != "" {
-		s.writeBin(m, p.id, scope, file)
+		s.writeBinLayer(p.id, scope, file, parked)
 		s.invalidate()
 	}
 }
@@ -155,7 +165,7 @@ func (s *settingsScreen) binBlock(gtx C, th *ui.Theme, values scopedValues, m pr
 		}
 	}
 	if pr.bin.browse.Clicked(gtx) {
-		go s.pickBin(m, p, s.scope)
+		go s.pickBin(p, s.scope, s.binParked(m, p.id, s.scope))
 	}
 
 	scope, configured, asked := spawnedBin(project, global, p.binary)

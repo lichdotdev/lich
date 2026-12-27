@@ -198,8 +198,9 @@ func (s *settingsScreen) markLibrarySeen(kind string) {
 	}
 	l.mu.Unlock()
 	if ask {
+		client := s.machine()
 		go func() {
-			if err := s.machine().LibrarySeen(s.ctx, kind); err != nil {
+			if err := client.LibrarySeen(s.ctx, kind); err != nil {
 				log.Printf("library: seen: %v", err)
 			}
 		}()
@@ -220,7 +221,7 @@ func (s *settingsScreen) foundHeading(th *ui.Theme, found []backend.LibraryFound
 	l := &s.library
 	return libraryHeading(th, i18n.T("settings.librarySettings.found"), func(gtx C) D {
 		if l.moveAll.Clicked(gtx) && s.startMove() {
-			go s.moveIn(found...)
+			go s.moveIn(s.machineScope(), found...)
 		}
 		all := th.Button(&l.moveAll, i18n.T("settings.librarySettings.moveInAll"))
 		all.Size, all.Variant, all.Disabled = ui.SizeSM, ui.VariantSecondary, l.isMoving()
@@ -250,7 +251,7 @@ func (s *settingsScreen) foundRow(gtx C, th *ui.Theme, f backend.LibraryFound) D
 	key := f.Kind + "/" + f.Name
 	row, move := clickableOf(l.rows, "found/"+key), clickableOf(l.moves, key)
 	if move.Clicked(gtx) && s.startMove() {
-		go s.moveIn(f)
+		go s.moveIn(s.machineScope(), f)
 	}
 	return libraryRowFrame(gtx, th, row, func(gtx C) D {
 		children := []layout.FlexChild{layout.Rigid(th.Text(ui.TextSM, f.Name).Weight(font.Medium).Layout)}
@@ -443,7 +444,7 @@ func (s *settingsScreen) librarySwitchRow(gtx C, th *ui.Theme, it backend.Librar
 			opts.Project = s.scopePath()
 		}
 		l.store.setSwitch(s.shownServer, opts)
-		go s.setLibrarySwitch(opts)
+		go s.setLibrarySwitch(s.machine(), opts)
 	}
 	for _, sw := range it.Switches {
 		if sw.Provider == provider && sw.Profile == profile {
@@ -508,9 +509,9 @@ func (s *settingsScreen) startMove() bool {
 	return started
 }
 
-// moveIn moves each item into the library in turn, stopping at the first
+// moveIn moves each item into the library of scope's lich in turn, stopping at the first
 // that fails so the toast names it; startMove has marked it under way.
-func (s *settingsScreen) moveIn(found ...backend.LibraryFound) {
+func (s *settingsScreen) moveIn(scope string, found ...backend.LibraryFound) {
 	l := &s.library
 	defer func() {
 		l.mu.Lock()
@@ -518,18 +519,23 @@ func (s *settingsScreen) moveIn(found ...backend.LibraryFound) {
 		l.mu.Unlock()
 		s.invalidate()
 	}()
+	client := s.client.For(scope)
 	for _, f := range found {
-		if err := s.machine().MoveIn(s.ctx, f.Kind, f.Name); err != nil {
+		err := s.gone(scope)
+		if err == nil {
+			err = client.MoveIn(s.ctx, f.Kind, f.Name)
+		}
+		if err != nil {
 			s.theme.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("settings.librarySettings.moveFailed", i18n.Args{"name": f.Name, "error": backend.ErrorText(err)})})
 			return
 		}
 	}
 }
 
-func (s *settingsScreen) setLibrarySwitch(opts api.LibrarySwitchOptions) {
-	if err := s.machine().SetLibrarySwitch(s.ctx, opts); err != nil {
+func (s *settingsScreen) setLibrarySwitch(client *backend.Client, opts api.LibrarySwitchOptions) {
+	if err := client.SetLibrarySwitch(s.ctx, opts); err != nil {
 		s.theme.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("settings.librarySettings.setFailed", i18n.Args{"error": backend.ErrorText(err)})})
-		if err := s.library.store.load(s.ctx, s.machine()); err != nil {
+		if err := s.library.store.load(s.ctx, client); err != nil {
 			log.Printf("library: reload: %v", err)
 		}
 	}

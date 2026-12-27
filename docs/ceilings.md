@@ -3245,7 +3245,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   read from that server's own provider and profile books (`server_machine.go`). General, Hotkeys, Appearance,
   Editor, Chat, Services, Extensions, Servers, Updates and Help exist only in this computer's Global, so a
   server's prompt language is its own lich's default and nothing in the window sets it. A remote project's scope
-  writes to its server. There, a provider's binary has no Browse and a profile no Choose image (the file dialog
+  writes to its server. A write goes to the scope it was asked in (`settings_write.go`), which names its machine:
+  a picker, a question or a run of moves left open while the scope changes ends there or fails with a toast, never
+  in the scope on screen, and a question closes with its scope. An answer for a project closed meanwhile is not
+  kept for when it reopens. There, a provider's binary has no Browse and a profile no Choose image (the file dialog
   browses this computer), and a profile shows no plan, since a plan reading names no machine.
 - **Signing in on a server runs where no browser opens** (`serverLoginLine`, `openLoginTerminal`): Claude Code
   signs in from the dialog, its address opened on this computer and the code pasted back, and Codex from the

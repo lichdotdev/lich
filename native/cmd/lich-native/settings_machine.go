@@ -97,16 +97,22 @@ func (s *settingsScreen) showMachine(server string) {
 // bindMachine points the provider pages at server's books, the window's own
 // for "".
 func (s *settingsScreen) bindMachine(server string) {
+	moved := s.shownServer != server
+	if moved {
+		s.providers.leave(s)
+	}
 	s.shownServer = server
 	if s.machines != nil {
 		book, profiles := s.machines(server)
 		s.providers.book = book
-		s.providers.claude.bind(profiles.claude, s.openTerminal)
-		s.providers.codex.bind(profiles.codex, s.openTerminal)
-		s.providers.omp.bind(profiles.omp, s.openTerminal)
-		s.providers.bindXDG(profiles.xdg, s.openTerminal)
+		s.providers.bindProfiles(server, profiles, s.openTerminal)
 	}
 	s.bound.Store(&machineBinding{client: s.client.For(serverScope(server)), book: s.providers.book})
+	if moved {
+		// After the store: an answer of the last machine's that lands from here
+		// on is dropped, and one that landed before goes with this.
+		s.vcs.forget()
+	}
 }
 
 // scopeServers are the servers the scope selector lists.

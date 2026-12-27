@@ -61,29 +61,29 @@ type identityForm struct {
 
 // readSetup reads the install commands, glab's accounts and the global
 // identity. A failed read leaves its part unknown, drawn as before.
-func (v *vcsSettings) readSetup(s *settingsScreen) {
+func (v *vcsSettings) readSetup(s *settingsScreen, client *backend.Client) {
 	installs, versions := map[string]string{}, map[string]string{}
 	for _, t := range vcsTools {
-		cmd, err := s.machine().ToolInstall(s.ctx, t.bin)
+		cmd, err := client.ToolInstall(s.ctx, t.bin)
 		if err != nil {
 			log.Printf("settings: install command for %s: %v", t.bin, err)
 		}
 		installs[t.bin] = cmd
 		// A missing tool fails here; its row says so without a version.
-		versions[t.bin], _ = s.machine().ProviderVersion(s.ctx, t.bin)
+		versions[t.bin], _ = client.ProviderVersion(s.ctx, t.bin)
 	}
-	glab, err := s.machine().GitLabAccounts(s.ctx)
+	glab, err := client.GitLabAccounts(s.ctx)
 	if err != nil {
 		log.Printf("settings: glab accounts: %v", err)
 		glab = nil
 	}
-	global, gerr := s.machine().GlobalCommitIdentity(s.ctx)
-	v.mu.Lock()
-	v.setup.installs, v.setup.versions, v.setup.glabAccounts, v.setup.global = installs, versions, glab, nil
-	if gerr == nil {
-		v.setup.global = &global
-	}
-	v.mu.Unlock()
+	global, gerr := client.GlobalCommitIdentity(s.ctx)
+	v.take(s, client, func() {
+		v.setup.installs, v.setup.versions, v.setup.glabAccounts, v.setup.global = installs, versions, glab, nil
+		if gerr == nil {
+			v.setup.global = &global
+		}
+	})
 	s.invalidate()
 }
 
@@ -99,26 +99,30 @@ func (v *vcsSettings) runInTerminal(s *settingsScreen, command string) {
 	s.invalidate()
 }
 
-// saveIdentity writes the form's name and email as the global identity and
-// reads it back.
+// saveIdentity writes the form's name and email as the global identity of the
+// machine shown, which hears of a refusal by toast once the pages left it.
 func (v *vcsSettings) saveIdentity(s *settingsScreen) {
 	f := &v.setup.form
 	name, email := strings.TrimSpace(f.name.Text()), strings.TrimSpace(f.email.Text())
 	v.mu.Lock()
 	f.saving = true
 	v.mu.Unlock()
+	client := s.machine()
 	go func() {
-		err := s.machine().SetGlobalCommitIdentity(s.ctx, name, email)
-		v.mu.Lock()
-		f.saving, v.setup.failure = false, ""
-		if err != nil {
-			v.setup.failure = backend.ErrorText(err)
-		} else {
+		err := client.SetGlobalCommitIdentity(s.ctx, name, email)
+		shown := v.take(s, client, func() {
+			f.saving, v.setup.failure = false, ""
+			if err != nil {
+				v.setup.failure = backend.ErrorText(err)
+				return
+			}
 			v.setup.global = &backend.CommitIdentity{Name: name, Email: email}
 			f.open = false
 			v.identities.reset()
+		})
+		if err != nil && !shown {
+			s.writeFailed("commit identity", err)
 		}
-		v.mu.Unlock()
 		s.invalidate()
 	}()
 }

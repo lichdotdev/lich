@@ -111,11 +111,7 @@ func (s *settingsScreen) setAccount(projectID, account string) {
 	}
 	s.mu.Unlock()
 	go func() {
-		if err := s.client.For(projectID).SetSetting(s.ctx, vcsAccountKey, projectID, account); err != nil {
-			log.Printf("settings: save %s: %v", vcsAccountKey, err)
-			return
-		}
-		if s.vcs.onAccount != nil {
+		if s.store(s.client.For(projectID), vcsAccountKey, projectID, account) && s.vcs.onAccount != nil {
 			s.vcs.onAccount()
 		}
 	}()

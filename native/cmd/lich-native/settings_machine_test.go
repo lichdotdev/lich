@@ -177,7 +177,7 @@ func TestCodexSignsInOnAServerFromTheDialog(t *testing.T) {
 	u, _, box := boxSettings(t)
 	s := u.settings
 	s.show(serverScope("box"), nil)
-	s.providers.codex.openTerminal = func(server, command string) bool {
+	s.providers.profiles(codexKind).openTerminal = func(server, command string) bool {
 		t.Errorf("the login was typed into a terminal on %q: %s", server, command)
 		return true
 	}

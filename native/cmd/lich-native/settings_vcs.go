@@ -85,6 +85,30 @@ func (v *vcsSettings) revalidate() {
 	v.setup.form.filled = false
 }
 
+// forget drops the last machine's answers and what was under way on it, so
+// none is drawn, or offered for saving, as the next one's.
+func (v *vcsSettings) forget() {
+	v.revalidate()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.checks, v.accounts, v.accountsErr = nil, nil, ""
+	v.checking, v.recheckErr = false, ""
+	v.setup.installs, v.setup.versions, v.setup.glabAccounts, v.setup.global = nil, nil, nil, nil
+	v.setup.failure, v.setup.form.saving, v.setup.form.open = "", false, false
+}
+
+// take runs change under v.mu, unless the pages left client's machine: its
+// answer came too late to be drawn.
+func (v *vcsSettings) take(s *settingsScreen, client *backend.Client, change func()) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if s.machine() != client {
+		return false
+	}
+	change()
+	return true
+}
+
 // ensure starts the section's reads the first time it is drawn after a
 // revalidate.
 func (v *vcsSettings) ensure(s *settingsScreen) {
@@ -95,40 +119,41 @@ func (v *vcsSettings) ensure(s *settingsScreen) {
 	if !start {
 		return
 	}
-	go v.verifyTools(s)
-	go v.listAccounts(s)
-	go v.readSetup(s)
+	client := s.machine()
+	go v.verifyTools(s, client)
+	go v.listAccounts(s, client)
+	go v.readSetup(s, client)
 }
 
 // verifyTools asks where git, gh and glab resolve. A failed call leaves the tool
 // unknown rather than missing: nothing answered.
-func (v *vcsSettings) verifyTools(s *settingsScreen) {
+func (v *vcsSettings) verifyTools(s *settingsScreen, client *backend.Client) {
 	for _, t := range vcsTools {
-		c, err := s.machine().Verify(s.ctx, t.bin)
+		c, err := client.Verify(s.ctx, t.bin)
 		if err != nil {
 			log.Printf("settings: verify %s: %v", t.bin, err)
 			continue
 		}
-		v.mu.Lock()
-		if v.checks == nil {
-			v.checks = map[string]backend.BinaryCheck{}
-		}
-		v.checks[t.bin] = c
-		v.mu.Unlock()
+		v.take(s, client, func() {
+			if v.checks == nil {
+				v.checks = map[string]backend.BinaryCheck{}
+			}
+			v.checks[t.bin] = c
+		})
 	}
 	s.invalidate()
 }
 
-func (v *vcsSettings) listAccounts(s *settingsScreen) {
-	accounts, err := s.machine().GitHubAccounts(s.ctx)
-	v.mu.Lock()
-	v.accountsErr = ""
-	if err != nil {
-		v.accountsErr = backend.ErrorText(err)
-	} else {
-		v.accounts = accounts
-	}
-	v.mu.Unlock()
+func (v *vcsSettings) listAccounts(s *settingsScreen, client *backend.Client) {
+	accounts, err := client.GitHubAccounts(s.ctx)
+	v.take(s, client, func() {
+		v.accountsErr = ""
+		if err != nil {
+			v.accountsErr = backend.ErrorText(err)
+		} else {
+			v.accounts = accounts
+		}
+	})
 	s.invalidate()
 }
 
@@ -150,18 +175,19 @@ func (v *vcsSettings) recheckTools(s *settingsScreen) {
 	v.mu.Lock()
 	v.checking, v.recheckErr = true, ""
 	v.mu.Unlock()
+	client := s.machine()
 	go func() {
-		err := s.machine().RefreshPath(s.ctx)
+		err := client.RefreshPath(s.ctx)
 		if err == nil {
-			v.verifyTools(s)
+			v.verifyTools(s, client)
 		}
-		v.mu.Lock()
-		v.checking = false
-		if err != nil {
-			log.Printf("settings: refresh PATH: %v", err)
-			v.recheckErr = i18n.T("settings.settingsVcs.pathReread")
-		}
-		v.mu.Unlock()
+		v.take(s, client, func() {
+			v.checking = false
+			if err != nil {
+				log.Printf("settings: refresh PATH: %v", err)
+				v.recheckErr = i18n.T("settings.settingsVcs.pathReread")
+			}
+		})
 		s.invalidate()
 	}()
 }

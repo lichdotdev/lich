@@ -528,6 +528,9 @@
     "groupAgents": "Агенты",
     "groupWorkspace": "Рабочее пространство"
   },
+  "settingsScope": {
+    "projectClosed": "проект больше не открыт"
+  },
   "settingsRow": {
     "overriddenIn": "Переопределено в",
     "followsGlobal": "Как в глобальных",
