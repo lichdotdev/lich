@@ -297,6 +297,7 @@ project.ShowCode(ShowCodeOptions) ShowCode
 project.SubmitReview(SubmitReviewOptions) None
 project.ThreadFixes(None) []ThreadFix
 project.Tree(PathOptions) FileListing
+project.UncommittedFiles(PathOptions) []string
 project.UnlinkPullRequest(UnlinkPullRequestOptions) None
 project.WorktreeAdopted(PathOptions) bool
 project.WorktreeDirty(PathOptions) bool
@@ -2037,6 +2038,7 @@ RemoveWorktreeOptions {
 	worktreePath string
 	force bool
 	adoptedAck bool
+	listed,omitempty []string
 }
 
 ResolveThreadOptions {
