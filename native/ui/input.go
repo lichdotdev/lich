@@ -307,15 +307,20 @@ func (f inputText) layout(gtx C, height int) D {
 	left, right, padY := gtx.Dp(f.padLeft), gtx.Dp(f.padRight), gtx.Dp(f.padY)
 	inner := image.Pt(max(width-left-right, 0), 0)
 	padTop, padBottom := padY, padY
+	oneLine := 0
 	if !f.single {
 		// The leading Gio leaves off the first and last lines rides on the
 		// padding, so the text box is lines × line-height.
 		leading := f.missingLeading(gtx)
 		padTop += leading / 2
 		padBottom += leading - leading/2
+		if lineHeight, ok := f.lineHeight(); ok {
+			// An empty editor is shorter than one with a line in it.
+			oneLine = gtx.Sp(lineHeight) - leading
+		}
 	}
 	padding := padTop + padBottom
-	growMin, growMax := max(gtx.Dp(f.minHeight)-padding, 0), max(gtx.Constraints.Max.Y-padding, 0)
+	growMin, growMax := max(gtx.Dp(f.minHeight)-padding, oneLine), max(gtx.Constraints.Max.Y-padding, 0)
 	gtx.Constraints.Min = image.Pt(inner.X, 0)
 	gtx.Constraints.Max = image.Pt(inner.X, growMax)
 	if f.single {

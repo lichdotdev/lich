@@ -5,10 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"gioui.org/font/gofont"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/text"
 	"gioui.org/widget"
+
+	"github.com/lichdotdev/lich/native/fonts"
 )
 
 // textareaRig is a resizable textarea 300 wide with a 200px max-h.
@@ -320,5 +324,30 @@ func TestCompactTextareaGrowsFromOneLineToItsCeiling(t *testing.T) {
 	}
 	if nine != 80 {
 		t.Errorf("9 lines: height %d, want the 80 ceiling", nine)
+	}
+}
+
+// The window shapes an empty field with its first face and written text with
+// the theme's, so the two must be apart here as well.
+func TestAnEmptyCompactTextareaIsAsTallAsOneLineWritten(t *testing.T) {
+	sans, err := fonts.Faces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	th := testTheme()
+	th.Shaper, th.Sans = text.NewShaper(text.NoSystemFonts(), text.WithCollection(append(gofont.Collection(), sans...))), "Onest"
+	var r scrollRig
+	frame := func(text string) int {
+		r.editor.SetText(text)
+		r.motionRig.frame(func(C) D { return D{} })
+		return r.motionRig.frame(func(gtx C) D {
+			gtx.Constraints = layout.Constraints{Max: image.Pt(300, 1<<24)}
+			ta := th.Textarea(&r.editor, "")
+			ta.Compact, ta.PadX, ta.PadY = true, Space(2.5), Space(1.75)
+			return ta.Layout(gtx)
+		}).Size.Y
+	}
+	if empty, written := frame(""), frame("Fix the LSP hover"); empty != written {
+		t.Errorf("empty is %d tall, written %d", empty, written)
 	}
 }
