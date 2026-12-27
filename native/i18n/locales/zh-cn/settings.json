@@ -240,6 +240,14 @@
       }
     }
   },
+  "reduceMotionSetting": {
+    "title": "减弱动态效果",
+    "searchWords": "减弱动态效果 动画 无障碍 运动 过渡 特效",
+    "system": "跟随系统",
+    "on": "开",
+    "off": "关",
+    "notReported": "系统未提供此设置，因此动画保持开启。"
+  },
   "chatWidthSetting": {
     "title": "聊天宽度",
     "searchWords": "聊天 宽度 宽 窄 全宽 栏 消息 输入框",

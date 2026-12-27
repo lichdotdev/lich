@@ -327,7 +327,7 @@ func (t *transition) progress(gtx C, duration time.Duration) (float32, bool) {
 	}
 	elapsed := gtx.Now.Sub(t.at)
 	p := float32(1)
-	if elapsed < duration {
+	if elapsed < MotionSpan(duration) {
 		gtx.Execute(op.InvalidateCmd{})
 		p = ease(float32(elapsed) / float32(duration))
 	}
@@ -340,7 +340,7 @@ func (t *transition) progress(gtx C, duration time.Duration) (float32, bool) {
 // drawing is progress' "whether to draw it at all", without the invalidation
 // it schedules.
 func (t *transition) drawing(gtx C, duration time.Duration) bool {
-	return !t.at.IsZero() && (t.open || gtx.Now.Sub(t.at) < duration)
+	return !t.at.IsZero() && (t.open || gtx.Now.Sub(t.at) < MotionSpan(duration))
 }
 
 // ease is CSS's "ease", cubic-bezier(0.25, 0.1, 0.25, 1), solved for x by

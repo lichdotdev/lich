@@ -130,6 +130,7 @@ var settingsSections = []settingsSection{
 		{titleKey: "settings.appearanceSettings.zoomTitle", key: zoomKey, groupKey: groupInterface},
 		{titleKey: "settings.settingsAppearance.uiFontTitle", alsoKey: "settings.settingsAppearance.uiFontSearchWords", key: uiFontKey, groupKey: groupInterface},
 		{titleKey: "settings.backdropSetting.title", alsoKey: "settings.backdropSetting.searchWords", key: backdropKey, groupKey: groupInterface},
+		{titleKey: "settings.reduceMotionSetting.title", alsoKey: "settings.reduceMotionSetting.searchWords", key: reduceMotionKey, groupKey: groupInterface},
 		{titleKey: "settings.fontSetting.title", alsoKey: "settings.fontSetting.searchWords", key: terminalFontKey, groupKey: groupTerminal},
 		{titleKey: "settings.appearanceSettings.textSizeTitle", key: terminalFontSizeKey, groupKey: groupTerminal},
 		{titleKey: "settings.appearanceSettings.copyOnSelectTitle", alsoKey: "settings.appearanceSettings.copyOnSelectSearchWords", key: copyOnSelectKey, groupKey: groupTerminal},

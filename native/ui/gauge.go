@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/layout"
@@ -135,7 +136,12 @@ func (th *Theme) SweepBar(gtx C, tone color.NRGBA) D {
 	track := clip.UniformRRect(image.Rectangle{Max: size}, size.Y/2)
 	paint.FillShape(gtx.Ops, th.Over(th.Border), track.Op(gtx.Ops))
 	defer track.Push(gtx.Ops).Pop()
-	paint.FillShape(gtx.Ops, tone, clip.UniformRRect(slidingThird(size, gtx.Now), size.Y/2).Op(gtx.Ops))
-	th.Loop(gtx)
+	// Under ReduceMotion the lit third stands mid lap, on the track.
+	at := time.Unix(0, int64(progressSlide/2))
+	if !ReduceMotion {
+		at = gtx.Now
+		th.Loop(gtx)
+	}
+	paint.FillShape(gtx.Ops, tone, clip.UniformRRect(slidingThird(size, at), size.Y/2).Op(gtx.Ops))
 	return D{Size: size}
 }

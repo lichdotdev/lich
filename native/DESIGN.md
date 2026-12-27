@@ -3147,7 +3147,10 @@ final state in the frame it changes:
 - Rows, folds, panels, menus, dialogs and toasts come and go at once: no slide, scale or fade. What follows the hand, a
   dragged card or a scroll, still moves with it.
 - What only says "running" by moving stands still: a shimmering verb is plain text and the flame holds one frame. The
-  clock beside them keeps counting, so work still reads as going on. A spinner with no clock beside it keeps turning.
+  clock beside them keeps counting, so work still reads as going on. A spinner with no clock beside it keeps turning:
+  a status corner, a ring, an indeterminate download bar and the address's loading line.
+- What moves on its own stands still too: a skeleton's pulse, a dot's beat, a bot's pose, the backdrop's field, the
+  Welcome's flames and the agent cursor's glide.
 - Nothing waits for a motion that is not drawn: what an animation's end sets off happens at once.
 - A new animation says what it draws here before it ships.
 

@@ -225,6 +225,8 @@ type window struct {
 	// browserZoom scales the pages of the page panes on top of zoom: a small
 	// screen fits more of a page without shrinking the rest of the window.
 	browserZoom float64
+	// reduceMotion is the Reduce motion setting, "" before it is read.
+	reduceMotion string
 	// chatWidth is the chat width setting, "" before it is read.
 	chatWidth string
 	// chatVerbs is the working words setting, "" for the language's own.
@@ -781,6 +783,7 @@ func (u *window) layout(gtx C) error {
 	u.followLanguage()
 	u.extLanguage.follow(u.model.extensions.all())
 	u.takeTheme()
+	u.takeMotion()
 	u.takeUncover()
 	u.takeCodeAsk()
 	u.takeBrowserOffers()
@@ -883,6 +886,7 @@ func (u *window) layout(gtx C) error {
 		u.layoutToasts(gtx)
 		return D{Size: gtx.Constraints.Max}
 	}
+	u.tour.Motion = tourMotionNow()
 	u.root.Layout(gtx, func(gtx C) D { return u.tour.Layout(gtx, content) })
 	u.dock.bot.endFrame()
 	u.theme.Overlays.Settle(gtx)

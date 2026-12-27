@@ -220,8 +220,12 @@ func (t *topbar) tabBadge(gtx C, th *ui.Theme, st *tabState, status string) D {
 		st.dots = nil
 		return D{}
 	}
-	if st.dots == nil {
-		st.dots = newTabDots(want, gtx.Now)
+	if st.dots == nil || ui.ReduceMotion && st.dots.mode != want {
+		at := gtx.Now
+		if ui.ReduceMotion && want == cornerDone {
+			at = at.Add(-cornerSettle)
+		}
+		st.dots = newTabDots(want, at)
 	}
 	d := st.dots
 	d.advance(gtx.Now, want)

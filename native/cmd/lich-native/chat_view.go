@@ -252,7 +252,7 @@ type chatFold struct {
 // shut reports whether the fold is folded and done folding, so what it
 // hides need not be laid out.
 func (f *chatFold) shut(now time.Time) bool {
-	return !f.open && now.Sub(f.turned) >= ui.CollapseDuration
+	return !f.open && now.Sub(f.turned) >= ui.MotionSpan(ui.CollapseDuration)
 }
 
 type chatAnswer struct{ item, option string }
@@ -463,7 +463,11 @@ func (u *window) chatScreen(gtx C, sv sessionView, keys bool) {
 		// following its end meanwhile.
 		if p.still.opening(gtx.Now) {
 			p.list.Position.BeforeEnd = true
-			gtx.Execute(op.InvalidateCmd{})
+			// Nothing grows over frames under reduced motion: the one the
+			// click asked for is enough.
+			if !ui.ReduceMotion {
+				gtx.Execute(op.InvalidateCmd{})
+			}
 		}
 		beforePos := p.list.Position
 		atEnd := !beforePos.BeforeEnd

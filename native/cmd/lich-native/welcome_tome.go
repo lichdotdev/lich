@@ -94,6 +94,9 @@ type tome struct {
 
 // play starts frames at now, a frame every step.
 func (t *tome) play(frames []grimoire.Grid, step time.Duration, now time.Time) {
+	if ui.ReduceMotion {
+		frames = nil
+	}
 	t.journey, t.since, t.step = frames, now, step
 }
 

@@ -62,7 +62,7 @@ func (m *panelMotion) track(now time.Time, shown bool, key string) {
 // moves.
 func (m *panelMotion) pose(gtx C) float32 {
 	elapsed := gtx.Now.Sub(m.at)
-	if elapsed >= panelEnter || elapsed < 0 {
+	if elapsed >= ui.MotionSpan(panelEnter) || elapsed < 0 {
 		return 1
 	}
 	gtx.Execute(op.InvalidateCmd{})
@@ -106,7 +106,7 @@ func (m *panelMotion) pushFrom(gtx C, size, origin image.Point) func() {
 // func pops what it pushed.
 func (m *panelMotion) fade(gtx C) func() {
 	elapsed := gtx.Now.Sub(m.faded)
-	if m.faded.IsZero() || elapsed >= panelFade || elapsed < 0 {
+	if m.faded.IsZero() || elapsed >= ui.MotionSpan(panelFade) || elapsed < 0 {
 		return func() {}
 	}
 	gtx.Execute(op.InvalidateCmd{})

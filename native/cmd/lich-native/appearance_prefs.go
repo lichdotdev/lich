@@ -37,6 +37,7 @@ const (
 	closeActionKey      = "window.closeAction"
 	copyOnSelectKey     = "lich.terminal.copyOnSelect"
 	windowButtonsKey    = "window.buttons"
+	reduceMotionKey     = "lich.appearance.reduceMotion"
 	chatWidthKey        = "lich.chat.width"
 	chatVerbsKey        = "lich.chat.verbs"
 	backdropKey         = "lich.appearance.backdrop"
@@ -73,6 +74,13 @@ const (
 	windowButtonsHide   = "hide"
 )
 
+// The values the reduce motion setting takes.
+const (
+	reduceMotionSystem = "system"
+	reduceMotionOn     = "on"
+	reduceMotionOff    = "off"
+)
+
 // The values the chat width setting takes.
 const (
 	chatWidthComfortable = "comfortable"
@@ -106,6 +114,7 @@ type appearancePrefs struct {
 	closeAction    string
 	copyOnSelect   bool
 	windowButtons  string
+	reduceMotion   string
 	chatWidth      string
 	chatVerbs      string // "" is the interface language's
 	backdrop       string
@@ -175,6 +184,18 @@ func windowButtonsOf(stored string) string {
 	return windowButtonsSystem
 }
 
+// reduceMotionOf reads the stored choice: nothing stored, or a value from a
+// newer lich, follows the system.
+func reduceMotionOf(stored string) string {
+	return oneOf(stored, reduceMotionSystem, reduceMotionOn, reduceMotionOff)
+}
+
+// reducesMotion is whether the window draws without motion under choice, with
+// system what the OS asks for.
+func reducesMotion(choice string, system bool) bool {
+	return choice == reduceMotionOn || choice != reduceMotionOff && system
+}
+
 // chatWidthOf reads the stored chat width: nothing stored, or a value from a
 // newer lich, is Comfortable.
 func chatWidthOf(stored string) string {
@@ -214,7 +235,7 @@ func parseNumber(raw string, fallback float64) float64 {
 // loadAppearancePrefs reads the stored values.
 func loadAppearancePrefs(ctx context.Context, c *backend.Client) (appearancePrefs, error) {
 	raw := map[string]string{}
-	for _, key := range []string{zoomKey, browserZoomKey, terminalFontSizeKey, terminalFontKey, editorFontSizeKey, editorFontKey, uiFontKey, costBudgetKey, closeActionKey, copyOnSelectKey, windowButtonsKey, chatWidthKey, chatVerbsKey, backdropKey, grainStrengthKey, pictureKey} {
+	for _, key := range []string{zoomKey, browserZoomKey, terminalFontSizeKey, terminalFontKey, editorFontSizeKey, editorFontKey, uiFontKey, costBudgetKey, closeActionKey, copyOnSelectKey, windowButtonsKey, reduceMotionKey, chatWidthKey, chatVerbsKey, backdropKey, grainStrengthKey, pictureKey} {
 		v, err := c.GetSetting(ctx, key, "")
 		if err != nil {
 			return appearancePrefs{}, err
@@ -233,6 +254,7 @@ func loadAppearancePrefs(ctx context.Context, c *backend.Client) (appearancePref
 		closeAction:    closeActionOf(raw[closeActionKey]),
 		copyOnSelect:   copyOnSelectOf(raw[copyOnSelectKey]),
 		windowButtons:  windowButtonsOf(raw[windowButtonsKey]),
+		reduceMotion:   reduceMotionOf(raw[reduceMotionKey]),
 		chatWidth:      chatWidthOf(raw[chatWidthKey]),
 		chatVerbs:      raw[chatVerbsKey],
 		backdrop:       backdropOf(raw[backdropKey]),
@@ -262,6 +284,7 @@ func fontFailure(title string) ui.Toast {
 // applyAppearance puts p on screen: the interface and page zooms, the terminals'
 // font, and the ceiling the cost readout colours against.
 func (u *window) applyAppearance(p appearancePrefs) {
+	u.reduceMotion = p.reduceMotion
 	u.zoom, u.browserZoom, u.chatWidth, u.chatVerbs, u.backdropStyle = p.zoom, p.browserZoom, p.chatWidth, p.chatVerbs, p.backdrop
 	u.grainStrength = float32(p.grainStrength)
 	u.pictures.setLook(p.picture)

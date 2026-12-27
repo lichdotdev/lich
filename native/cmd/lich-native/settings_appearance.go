@@ -32,6 +32,14 @@ var windowButtonsChoices = []struct{ value, labelKey, consequenceKey string }{
 	{windowButtonsHide, "settings.windowButtonsSetting.choice.hide.label", "settings.windowButtonsSetting.choice.hide.consequence"},
 }
 
+// reduceMotionChoices are the reduce motion setting's three answers with the
+// keys of their labels.
+var reduceMotionChoices = []struct{ value, labelKey string }{
+	{reduceMotionSystem, "settings.reduceMotionSetting.system"},
+	{reduceMotionOn, "settings.reduceMotionSetting.on"},
+	{reduceMotionOff, "settings.reduceMotionSetting.off"},
+}
+
 // chatWidthChoices are the chat width setting's three answers with the keys
 // of their labels.
 var chatWidthChoices = []struct{ value, labelKey string }{
@@ -66,6 +74,7 @@ type appearanceControls struct {
 	copy       ui.SwitchState
 	buttons    ui.Enum
 	chatWidth  ui.Enum
+	motion     ui.Enum
 	bd         backdropControls
 	verbs      widget.Editor
 	verbsTyped bool // the working words field holds the user's text
@@ -132,6 +141,9 @@ func (s *settingsScreen) appearanceRow(gtx C, th *ui.Theme, e settingEntry, r se
 	case costBudgetKey:
 		r.description = i18n.T("settings.footerSettings.ceilingDescription")
 		control = s.ceilingControl
+	case reduceMotionKey:
+		r.description = s.motionNote()
+		control = s.reduceMotionControl
 	case chatWidthKey:
 		r.description = i18n.T("settings.chatWidthSetting.description")
 		control = s.chatWidthControl
@@ -283,6 +295,32 @@ func (s *settingsScreen) windowButtonsBlock(gtx C, th *ui.Theme, r settingRow, f
 	}
 	r.detail = consequence
 	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D { return th.ToggleGroup(g, items...).Layout(gtx) })
+}
+
+// motionNote says System has nothing to follow, and nothing otherwise.
+func (s *settingsScreen) motionNote() string {
+	if s.look.prefs.reduceMotion != reduceMotionSystem || s.theme == nil {
+		return ""
+	}
+	if _, reported := s.theme.look.systemMotion(); reported {
+		return ""
+	}
+	return i18n.T("settings.reduceMotionSetting.notReported")
+}
+
+func (s *settingsScreen) reduceMotionControl(gtx C, th *ui.Theme) D {
+	g := &s.look.motion
+	if g.Update(gtx) {
+		p := s.look.prefs
+		p.reduceMotion = reduceMotionOf(g.Value)
+		s.commitAppearance(p, reduceMotionKey, p.reduceMotion)
+	}
+	g.Value = s.look.prefs.reduceMotion
+	items := make([]ui.ToggleItem, len(reduceMotionChoices))
+	for i, c := range reduceMotionChoices {
+		items[i] = ui.ToggleItem{Value: c.value, Text: i18n.T(c.labelKey)}
+	}
+	return th.ToggleGroup(g, items...).Layout(gtx)
 }
 
 func (s *settingsScreen) chatWidthControl(gtx C, th *ui.Theme) D {

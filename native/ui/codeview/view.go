@@ -80,5 +80,6 @@ func (v *View) SetFont(family string, size unit.Sp) (bool, error) {
 // Layout draws the source, its background th's surface.
 func (v *View) Layout(gtx layout.Context, th *ui.Theme, code godemirror.Theme) (layout.Dimensions, error) {
 	v.View.Theme = OnSurface(th, code)
+	v.View.ReduceMotion = ui.ReduceMotion
 	return v.View.Layout(gtx)
 }

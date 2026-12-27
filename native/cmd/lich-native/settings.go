@@ -481,6 +481,18 @@ func (s *settingsScreen) rowFor(e settingEntry, values scopedValues) settingRow 
 	return r
 }
 
+// litShare is how strong the search's highlight is on the frame, asking for
+// the one that changes it: it fades out, or under reduced motion drops at
+// litUntil.
+func (s *settingsScreen) litShare(gtx C) float32 {
+	if ui.ReduceMotion {
+		gtx.Execute(op.InvalidateCmd{At: s.litUntil})
+		return 1
+	}
+	gtx.Execute(op.InvalidateCmd{})
+	return min(1, float32(s.litUntil.Sub(gtx.Now))/float32(settingsLitFadingFor))
+}
+
 // drawRow lays one row out with its control, lit while the search's
 // highlight on it lasts.
 func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingRow, first bool) D {
@@ -489,8 +501,7 @@ func (s *settingsScreen) drawRow(gtx C, th *ui.Theme, e settingEntry, r settingR
 		s.refresh()
 	}
 	if s.lit == e.titleText() && gtx.Now.Before(s.litUntil) {
-		r.lit = min(1, float32(s.litUntil.Sub(gtx.Now))/float32(settingsLitFadingFor))
-		gtx.Execute(op.InvalidateCmd{})
+		r.lit = s.litShare(gtx)
 	}
 	switch e.key {
 	case uiLanguageKey, promptLanguageKey:

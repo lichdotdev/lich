@@ -48,6 +48,6 @@ func (n *browserNotes) ringOnPage(gtx C, r image.Rectangle, scale float32, fill 
 	n.rings = append(n.rings, pageRing{
 		X: css(r.Min.X), Y: css(r.Min.Y), W: css(r.Dx()), H: css(r.Dy()),
 		Radius: css(gtx.Dp(noteRingRadius)), Width: css(gtx.Dp(noteRingWidth)), Dash: css(gtx.Dp(ui.RingDash)),
-		Fill: fill, March: march,
+		Fill: fill, March: march && !ui.ReduceMotion,
 	})
 }

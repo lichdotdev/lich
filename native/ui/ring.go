@@ -39,8 +39,11 @@ func DashedRing(gtx C, ring image.Rectangle, radius, width unit.Dp, c, halo colo
 // MarchingRing is a DashedRing whose dashes move with the clock.
 func MarchingRing(gtx C, ring image.Rectangle, radius, width unit.Dp, c, halo color.NRGBA) {
 	dash := float32(gtx.Dp(RingDash))
-	cycle := gtx.Now.UnixNano() % int64(RingMarch)
-	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(ringMarchFrame)})
+	var cycle int64
+	if !ReduceMotion {
+		cycle = gtx.Now.UnixNano() % int64(RingMarch)
+		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(ringMarchFrame)})
+	}
 	dashedRing(gtx, ring, radius, width, c, halo, 2*dash*float32(cycle)/float32(RingMarch))
 }
 

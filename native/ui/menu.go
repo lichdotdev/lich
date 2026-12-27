@@ -601,7 +601,7 @@ func menuEnter(gtx C, lv *menuLevel, side Side, anchor, size image.Point) (func(
 		lv.shown = gtx.Now
 	}
 	elapsed := gtx.Now.Sub(lv.shown)
-	if elapsed >= surfaceEnter {
+	if elapsed >= MotionSpan(surfaceEnter) {
 		return func() {}, f32.Affine2D{}
 	}
 	gtx.Execute(op.InvalidateCmd{})

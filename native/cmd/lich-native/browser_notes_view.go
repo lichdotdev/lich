@@ -361,7 +361,7 @@ var noteEase = panelEaseOut
 // opened. The returned func pops what it pushed.
 func noteEnter(gtx C, opened time.Time, el image.Rectangle, size image.Point) func() {
 	elapsed := gtx.Now.Sub(opened)
-	if elapsed >= noteEnterDuration || elapsed < 0 {
+	if elapsed >= ui.MotionSpan(noteEnterDuration) || elapsed < 0 {
 		return func() {}
 	}
 	gtx.Execute(op.InvalidateCmd{})

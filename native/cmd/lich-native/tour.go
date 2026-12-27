@@ -34,6 +34,14 @@ const tourScrim = 0.7
 // tourMotion is DESIGN.md › Motion: Presence's 160ms in and 180ms out.
 var tourMotion = driver.Motion{Enter: 160 * time.Millisecond, Exit: ui.PresenceExit, Glide: driver.DefaultMotion.Glide}
 
+// tourMotionNow is the tour's timings on this frame: none under reduced motion.
+func tourMotionNow() *driver.Motion {
+	if ui.ReduceMotion {
+		return &driver.Motion{}
+	}
+	return &tourMotion
+}
+
 // tourText is a step's words by catalog key, read when the popover draws so a
 // language switch mid-tour reaches it.
 type tourText struct{ title, body, hint string }
@@ -216,7 +224,6 @@ func (u *window) startGuide(id string) {
 	}
 	u.tour.guide, u.tour.Steps, u.tour.Popover = g, steps, u.tourPopover
 	u.tour.Spotlight = driver.Spotlight{Scrim: ui.Alpha(color.NRGBA{A: 0xff}, tourScrim), Padding: ui.Space(1.5), Radius: ui.RadiusLG, Offset: ui.Space(2), Margin: ui.Space(2)}
-	u.tour.Motion = &tourMotion
 	u.tour.Start()
 }
 

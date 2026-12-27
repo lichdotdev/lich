@@ -122,8 +122,7 @@ func (s *settingsScreen) hotkeyRow(gtx C, th *ui.Theme, a hotkeyAction, conflict
 	c := h.current()[a.id]
 	lit := float32(0)
 	if s.lit == hotkeyActionText(a.id) && gtx.Now.Before(s.litUntil) {
-		lit = min(1, float32(s.litUntil.Sub(gtx.Now))/float32(settingsLitFadingFor))
-		gtx.Execute(op.InvalidateCmd{})
+		lit = s.litShare(gtx)
 	}
 	return r.hover.Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X

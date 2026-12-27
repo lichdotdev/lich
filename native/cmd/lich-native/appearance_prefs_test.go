@@ -88,7 +88,7 @@ func TestLoadAppearancePrefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := appearancePrefs{zoom: 1, browserZoom: 1, fontSize: defaultTerminalSize, editorFontSize: defaultEditorSize, closeAction: closeAsk, copyOnSelect: true, windowButtons: windowButtonsSystem, chatWidth: chatWidthComfortable, backdrop: backdropGrain, grainStrength: backdropOpacity, picture: defaultPictureLook()}
+	want := appearancePrefs{zoom: 1, browserZoom: 1, fontSize: defaultTerminalSize, editorFontSize: defaultEditorSize, closeAction: closeAsk, copyOnSelect: true, windowButtons: windowButtonsSystem, reduceMotion: reduceMotionSystem, chatWidth: chatWidthComfortable, backdrop: backdropGrain, grainStrength: backdropOpacity, picture: defaultPictureLook()}
 	if p != want {
 		t.Errorf("defaults %+v, want %+v", p, want)
 	}
@@ -100,7 +100,7 @@ func TestLoadAppearancePrefs(t *testing.T) {
 	p, _ = loadAppearancePrefs(context.Background(), client)
 	stored := defaultPictureLook()
 	stored.Path, stored.Dot = "/p.gif", pictureDotMax
-	want = appearancePrefs{zoom: zoomMax, browserZoom: 0.8, fontSize: defaultTerminalSize, font: "Iosevka", editorFontSize: defaultEditorSize, budget: 25.5, closeAction: closeQuit, windowButtons: windowButtonsHide, chatWidth: chatWidthFull, backdrop: backdropPicture, grainStrength: 1, picture: stored}
+	want = appearancePrefs{zoom: zoomMax, browserZoom: 0.8, fontSize: defaultTerminalSize, font: "Iosevka", editorFontSize: defaultEditorSize, budget: 25.5, closeAction: closeQuit, windowButtons: windowButtonsHide, reduceMotion: reduceMotionSystem, chatWidth: chatWidthFull, backdrop: backdropPicture, grainStrength: 1, picture: stored}
 	if p != want {
 		t.Errorf("stored %+v, want %+v", p, want)
 	}

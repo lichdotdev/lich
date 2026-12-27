@@ -89,7 +89,7 @@ func (p *Presence) Update(now time.Time, live []string) []string {
 		}
 	}
 	for k, it := range p.items {
-		if it.leaving && now.Sub(it.leftAt) >= PresenceExit {
+		if it.leaving && now.Sub(it.leftAt) >= MotionSpan(PresenceExit) {
 			delete(p.items, k)
 		}
 	}

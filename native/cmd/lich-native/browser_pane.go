@@ -652,7 +652,7 @@ func (p *browserPaneUI) typed(gtx C) (string, bool) {
 		return "", true
 	}
 	n := int(gtx.Now.Sub(t.at)/step) + 1
-	if n >= len(runes) {
+	if n >= len(runes) || ui.ReduceMotion {
 		p.typing = agentPress{}
 		return t.what, false
 	}

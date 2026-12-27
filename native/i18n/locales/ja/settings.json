@@ -240,6 +240,14 @@
       }
     }
   },
+  "reduceMotionSetting": {
+    "title": "視差効果を減らす",
+    "searchWords": "視差効果 モーション アニメーション アクセシビリティ 動き 切り替え効果",
+    "system": "システム",
+    "on": "オン",
+    "off": "オフ",
+    "notReported": "お使いのシステムはこの設定を通知しないため、アニメーションは有効のままです。"
+  },
   "chatWidthSetting": {
     "title": "チャットの幅",
     "searchWords": "チャット 幅 ワイド 狭い 全幅 カラム メッセージ 入力欄",

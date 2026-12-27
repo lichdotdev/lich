@@ -63,7 +63,7 @@ type toggleSlide struct {
 // still moving, i.e. whether another frame is due. The first call lands on
 // target without moving: a switch drawn for the first time is not a change.
 func (s *toggleSlide) at(now time.Time, target float32) (pos float32, moving bool) {
-	if !s.seeded {
+	if !s.seeded || ReduceMotion {
 		s.seeded, s.from, s.to = true, target, target
 	}
 	if target != s.to {
