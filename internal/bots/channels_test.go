@@ -212,7 +212,7 @@ func TestBusyMemberGetsOneWakeAfterItsTurn(t *testing.T) {
 		t.Fatalf("ada got %d wakes during its turn, want none", n-1)
 	}
 	r.Observe(ada, stateDone)
-	r.wokeWith(t, c, "ada", "third")
+	r.wokeWith(t, c, "ada", "@ada third")
 	time.Sleep(20 * time.Millisecond)
 	sent := r.f.sent(ada)
 	if len(sent) != 2 || !strings.Contains(sent[1], "second") {
