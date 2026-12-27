@@ -210,6 +210,12 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   draws live reaches the card and the relay as `compacting`, once per compaction, and as `busy` again when it ends
   inside a running turn (docs/hooks/session-state.md); one read back reaches neither, and a session in its
   terminal reports no compaction on any provider.
+- **The start screen's message box knows only what lich knows before an agent runs** (`start_screen.go`): `@`
+  files and `#` refs complete, `/` commands do not, and `!` and lich's own `/resume`, `/mcp` and the like are sent
+  to the agent as text. No mode either: the first message runs on the agent's default. A model or effort is offered
+  only once a chat of that agent listed them, and a server with an older lich ignores the pick and lists no recent
+  conversations. What is typed lives in the window's memory, gone with a restart, and a pasted image removed from
+  the box stays in the temp folder.
 - **Crush has a chat from 1.2.0, the release that added `crush acp`, and an older one keeps its terminal alone**
   (`internal/chat/service.go` `Offers`, `internal/providers/version.go` `CrushHasACP`): lich asks the binary
   `--version`, and one it cannot read counts as old. The window's list of chats goes by the binary Global names and is

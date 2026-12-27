@@ -81,6 +81,10 @@ type AddSessionOptions struct {
 type AddSessionInFolderOptions struct {
 	AddSessionOptions
 	Folder string `json:"folder"`
+	// Model and Effort are the ones picked before the session existed, over
+	// the preference; "" for none. A terminal takes neither.
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
 }
 
 // AddSessionFromOptions stores a session another session opened: OriginID

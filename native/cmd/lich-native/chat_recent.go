@@ -130,15 +130,24 @@ func (u *window) chatRecentList(gtx C, th *ui.Theme, p *chatPane, sv sessionView
 	}
 	u.readRecent(p, sv.ID)
 	list := p.recent.shown()
-	w, h := gtx.Constraints.Max.X, gtx.Constraints.Max.Y
-	column := chatColumnWidth(gtx, w, u.chatWidth)
-	if len(list) == 0 || !p.boxEmpty() || column < gtx.Dp(chatRecentMinW) {
+	if len(list) == 0 || !p.boxEmpty() {
 		return image.Rectangle{}
 	}
 	for i, r := range list {
 		if p.recent.clicks[i].Clicked(gtx) {
 			u.resumeRecent(p, sv.ID, r.Conversation)
 		}
+	}
+	return u.placeRecent(gtx, th, p, list, top)
+}
+
+// placeRecent draws list's card under top where it fits the room left, and
+// reports the rectangle it took, empty for none.
+func (u *window) placeRecent(gtx C, th *ui.Theme, p *chatPane, list []api.ChatRecentConversation, top int) image.Rectangle {
+	w, h := gtx.Constraints.Max.X, gtx.Constraints.Max.Y
+	column := chatColumnWidth(gtx, w, u.chatWidth)
+	if column < gtx.Dp(chatRecentMinW) {
+		return image.Rectangle{}
 	}
 	at := top + gtx.Dp(chatRecentGap)
 	free := gtx

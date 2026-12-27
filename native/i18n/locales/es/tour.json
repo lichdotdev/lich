@@ -7,8 +7,8 @@
     },
     "start": {
       "title": "Inicia un agente",
-      "body": "Una sesión ejecuta tu agente en una terminal real, dentro de este proyecto.",
-      "hint": "Haz clic en Nueva sesión para continuar"
+      "body": "Escribe lo que quieres y envíalo: el agente arranca dentro de este proyecto.",
+      "hint": "Envía un mensaje o haz clic en Nueva sesión para continuar"
     },
     "startShell": {
       "title": "Inicia una terminal",

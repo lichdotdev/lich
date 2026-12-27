@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"flag"
@@ -208,10 +209,9 @@ type window struct {
 	codeAsk  atomic.Pointer[func()]
 	codeMenu codeMenu
 	linkMenu linkMenu
-	// emptyNew is the empty stage's New session button, and emptyInstall its
-	// way to the providers of a server that has none.
-	emptyNew, emptyInstall ui.Clickable
-	emptyBot               ui.Clickable // the empty Bots list's New bot
+	// start is the screen of a project with no session.
+	start    startScreen
+	emptyBot ui.Clickable // the empty Bots list's New bot
 	// exitFocus is the card that had focus last frame, and exitRaised the
 	// cards whose exit toast is up, under exitMu: syncExitToasts reads both.
 	exitFocus  string
@@ -1070,7 +1070,7 @@ func stageBackdropID(v stageView) string {
 		return homeBackdropID
 	}
 	if !v.hasActive {
-		return "stage"
+		return startBackdropID
 	}
 	return v.active.ID
 }
@@ -1082,6 +1082,8 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	size := gtx.Constraints.Max
 	gtx.Constraints.Min = size
 	u.drop.reset()
+	u.start.frame()
+	u.startWatch()
 	u.syncExitToasts(focusedCard(v))
 	if v.hasLayout && !v.home && !v.hasConsole && !v.hasEditor {
 		defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
@@ -1111,13 +1113,6 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	if u.homeOpen.Clicked(gtx) {
 		go u.pickProject()
 	}
-	if u.emptyNew.Clicked(gtx) {
-		go u.newSession(launchRequest{kind: u.model.newSessionKind()}, "")
-	}
-	agentless := u.model.agentlessServer()
-	if u.emptyInstall.Clicked(gtx) {
-		u.showServerProviders(agentless)
-	}
 	if u.emptyBot.Clicked(gtx) {
 		u.newBotHere()
 	}
@@ -1134,14 +1129,8 @@ func (u *window) island(gtx C, v stageView, termWidth, termHeight int) error {
 	case !v.hasActive && u.model.botsEmptyShown():
 		noBotsView(gtx, on, &u.emptyBot)
 		return nil
-	case !v.hasActive && u.model.everySessionInALayout():
-		allInLayoutView(gtx, on, &u.emptyNew, u.spot)
-		return nil
-	case !v.hasActive && agentless != "":
-		noAgentOnView(gtx, on, &u.emptyInstall, u.settings.serverName(agentless))
-		return nil
 	case !v.hasActive:
-		emptySessionsView(gtx, on, &u.emptyNew, u.model.newSessionKind() == "shell", u.spot)
+		u.startView(gtx, on)
 		return nil
 	}
 	return u.loneSession(gtx, v, fill, termWidth, termHeight)
@@ -1741,18 +1730,13 @@ func (u *window) newSession(l launchRequest, typeahead string) bool {
 // given, runs once the backend holds the session and before the window
 // reloads it, which waits on its chat.
 func (u *window) addSession(l launchRequest, typeahead string, born func(id string) error) (string, bool) {
-	kind := l.kind
 	p, ok := u.model.project()
 	if !ok {
 		log.Print("new session: the backend has no project open")
 		return "", false
 	}
-	id := backend.Key(backend.ServerOf(p.ID), strings.ToLower(rand.Text()))
-	label := l.label
-	if label == "" {
-		label = fmt.Sprintf("%s %d", strings.ToUpper(kind[:1])+kind[1:], p.NextSeq+1)
-	}
-	if err := u.client.For(p.ID).AddSessionInFolder(u.ctx, p.ID, id, label, kind, checkoutPath(l.dir, p.Path), p.NextSeq+1, l.folder); err != nil {
+	id, err := u.bear(p, l)
+	if err != nil {
 		u.logErr("new session", err)
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: backend.ErrorText(err)})
 		return "", false
@@ -1766,17 +1750,40 @@ func (u *window) addSession(l launchRequest, typeahead string, born func(id stri
 			return id, false
 		}
 	}
+	u.showBorn(p.ID, id, typeahead)
+	return id, true
+}
+
+// newSessionID is an id for a session of project projectID, on its server.
+func newSessionID(projectID string) string {
+	return backend.Key(backend.ServerOf(projectID), strings.ToLower(rand.Text()))
+}
+
+// bear has the backend hold a session of l in project p and answers its id.
+func (u *window) bear(p backend.Project, l launchRequest) (string, error) {
+	id := cmp.Or(l.id, newSessionID(p.ID))
+	label := l.label
+	if label == "" {
+		label = fmt.Sprintf("%s %d", strings.ToUpper(l.kind[:1])+l.kind[1:], p.NextSeq+1)
+	}
+	return id, u.client.For(p.ID).AddPickedSession(u.ctx, api.AddSessionInFolderOptions{
+		ProjectID: p.ID, SessionID: id, Label: label, Kind: l.kind, Path: checkoutPath(l.dir, p.Path), NextSeq: p.NextSeq + 1,
+		Folder: l.folder, Model: l.model, Effort: l.effort,
+	})
+}
+
+// showBorn puts session id, just added to project projectID, on screen.
+func (u *window) showBorn(projectID, id, typeahead string) {
 	if err := u.loadSessions(id); err != nil {
 		u.logErr("reload", err)
-		return id, true
+		return
 	}
 	if typeahead != "" {
 		u.terms.queue(id, typeahead)
 	}
 	u.model.setActive(u.ctx, id)
 	u.model.sessionOpened()
-	u.logErr("set active session", u.client.For(p.ID).SetActiveSession(u.ctx, p.ID, id))
-	return id, true
+	u.logErr("set active session", u.client.For(projectID).SetActiveSession(u.ctx, projectID, id))
 }
 
 // windowSize reads -window; one that is not WxH is the default size.

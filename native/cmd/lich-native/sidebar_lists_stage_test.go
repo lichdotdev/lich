@@ -102,28 +102,6 @@ func TestAReloadKeepsAnEmptyList(t *testing.T) {
 	}
 }
 
-// The layout notice applies to the displayed list, whether Sessions or Bots.
-func TestAllInALayoutIsSaidOfTheListShown(t *testing.T) {
-	for name, c := range map[string]struct {
-		sessions []string
-		bots     bool
-		want     bool
-	}{
-		"Sessions all in layouts, a bot loose": {sessions: []string{"s1", "s2", "bot"}, want: true},
-		"Bots all in layouts, a session loose": {sessions: []string{"bot", "s1", "s2"}, bots: true, want: true},
-		"no Sessions at all":                   {sessions: []string{"bot", "bot2"}},
-		"a Sessions row loose":                 {sessions: []string{"s1", "s2", "s3"}},
-	} {
-		m, _ := sidebarModel(t, ss(c.sessions...))
-		m.bots.set("", []api.Bot{{SessionID: "bot", Role: "r", ProjectID: "p"}, {SessionID: "bot2", Role: "r", ProjectID: "p"}})
-		m.layouts.open("l", c.sessions[0], c.sessions[1], edgeRight)
-		m.active, m.list = "", sidebarList{project: "p", bots: c.bots}
-		if got := m.everySessionInALayout(); got != c.want {
-			t.Errorf("%s: all in a layout %v, want %v", name, got, c.want)
-		}
-	}
-}
-
 // A folder's rename field left open as a layout takes the sidebar goes with
 // its folder, or it would hold the keyboard the pane should have.
 func TestAFoldersRenameClosesUnderALayout(t *testing.T) {

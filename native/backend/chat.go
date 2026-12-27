@@ -162,7 +162,13 @@ func (c *Client) ChatSendAgain(ctx context.Context, id string) error {
 
 // ChatRecent is the closed conversations session id's chat can open.
 func (c *Client) ChatRecent(ctx context.Context, id string) ([]api.ChatRecentConversation, error) {
-	return callMethod(ctx, c, api.ChatRecent, api.SessionIDOptions{ID: id})
+	return callMethod(ctx, c, api.ChatRecent, api.ChatRecentOptions{ID: id})
+}
+
+// ChatRecentFor is ChatRecent for a project with no session yet: what a
+// session of kind would list. An older server refuses it.
+func (c *Client) ChatRecentFor(ctx context.Context, projectID, kind string) ([]api.ChatRecentConversation, error) {
+	return callMethod(ctx, c, api.ChatRecent, api.ChatRecentOptions{ProjectID: projectID, Kind: kind})
 }
 
 // ChatRunShell runs command in session id's shell, as the person's own.

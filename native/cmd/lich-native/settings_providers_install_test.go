@@ -149,7 +149,7 @@ func TestTheEmptyStageOfAnAgentlessServer(t *testing.T) {
 		t.Fatalf("the agentless server's project names %q", got)
 	}
 
-	r := newFrameRig(rigWindow, func(gtx C, th *ui.Theme) { noAgentOnView(gtx, th, &u.emptyInstall, "devbox") })
+	r := newFrameRig(rigWindow, func(gtx C, th *ui.Theme) { u.startView(gtx, th) })
 	r.frames(1)
 	for _, label := range []string{"No agent on devbox", "Sessions here run an agent installed on devbox.", "Install an agent on devbox"} {
 		if !r.shows(label) {

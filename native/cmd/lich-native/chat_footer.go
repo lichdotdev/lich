@@ -418,16 +418,39 @@ func crumbText(gtx C, th *ui.Theme, ic icons.Glyph, text string, size unit.Sp) D
 // force, and the panel that sets either (chat_picker.go). While the agent
 // works it takes no click and says why.
 func (u *window) modelChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, working bool) D {
+	var opts chatPicks
+	if o, ok := u.model.chat.optionOf(sv.ID, api.OptionModel); ok {
+		opts.model = &o
+	}
+	if o, ok := u.model.chat.optionOf(sv.ID, api.OptionEffort); ok {
+		opts.effort = &o
+	}
+	pick := func(optionID, value string) { u.setChatOption(sv.ID, optionID, value) }
+	return u.picksChip(gtx, th, p, sv.Kind, opts, pick, working)
+}
+
+// chatPicks is the model and the effort on offer, nil for one that is not.
+type chatPicks struct{ model, effort *backend.ChatOption }
+
+// picksChip is modelChip over opts, pick taking what is chosen in its panel.
+func (u *window) picksChip(gtx C, th *ui.Theme, p *chatPane, kind string, picks chatPicks, pick func(optionID, value string), working bool) D {
 	var opts []backend.ChatOption
 	var names []string
-	for _, cat := range []string{api.OptionModel, api.OptionEffort} {
-		if o, ok := u.model.chat.optionOf(sv.ID, cat); ok {
-			cur, _ := currentChoice(o)
-			opts, names = append(opts, o), append(names, choiceLabel(cur))
+	for _, o := range []*backend.ChatOption{picks.model, picks.effort} {
+		if o == nil {
+			continue
+		}
+		opts = append(opts, *o)
+		if cur, ok := currentChoice(*o); ok {
+			names = append(names, choiceLabel(cur))
 		}
 	}
 	if len(opts) == 0 {
 		return D{}
+	}
+	// Nothing picked and nothing preferred: the provider's own default.
+	if len(names) == 0 {
+		names = []string{i18n.T("chat.start.defaultModel")}
 	}
 	var glyph icons.Glyph = icEffort
 	title := optionTitle(opts[0])
@@ -454,7 +477,7 @@ func (u *window) modelChip(gtx C, th *ui.Theme, p *chatPane, sv sessionView, wor
 	if len(opts) == 1 && opts[0].Category == api.OptionEffort {
 		width = pickerEffortW + pickerChrome - 1
 	}
-	panel := th.DropdownPanel(&u.root, &pk.panel, width, func(gtx C, pth *ui.Theme) D { return u.modelPanel(gtx, pth, p, sv) })
+	panel := th.DropdownPanel(&u.root, &pk.panel, width, func(gtx C, pth *ui.Theme) D { return u.modelPanel(gtx, pth, p, kind, picks, pick) })
 	panel.MaxHeight = pickerMaxH
 	panel = panel.OverBox(&p.boxTop)
 	return th.Tooltip(&u.root, &w.tip, title).Layout(gtx, func(gtx C) D {

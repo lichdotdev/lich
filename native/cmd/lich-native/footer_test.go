@@ -43,14 +43,13 @@ func TestFooterShowsEveryItemOnceTheSessionHasReportedIt(t *testing.T) {
 	}
 }
 
-func TestFooterWithoutASessionShowsOnlyAttachAndTheCheckout(t *testing.T) {
-	in := footerInput{path: "/home/me/repo", now: time.Now()}
+func TestFooterWithoutASessionShowsOnlyTheChanges(t *testing.T) {
+	in := footerInput{path: "/home/me/repo", git: backend.DiffStats{Branch: "main"}, isGit: true, now: time.Now()}
 	got := slotIDs(footerSlots(allItems(), in))
-	want := []string{"attach", "checkout"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("slots %v, want %v", got, want)
+	if !reflect.DeepEqual(got, []string{"changes"}) {
+		t.Errorf("slots %v, want the changes alone", got)
 	}
-	if got := slotIDs(footerSlots(allItems(), footerInput{})); !reflect.DeepEqual(got, []string{"attach"}) {
+	if got := slotIDs(footerSlots(allItems(), footerInput{})); len(got) != 0 {
 		t.Errorf("with no project either: %v", got)
 	}
 }

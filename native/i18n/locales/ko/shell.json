@@ -27,13 +27,11 @@
     "openMarketplace": "마켓플레이스 열기"
   },
   "emptySessions": {
-    "title": "열린 세션이 없습니다",
-    "description": "이 프로젝트에서 작업을 시작하려면 세션을 여세요.",
-    "noAgent": "PATH에서 에이전트를 찾지 못해 터미널이 열립니다. 설정 › 프로바이더에서 에이전트를 지정하세요.",
+    "noAgentTitle": "이 컴퓨터에는 에이전트가 없습니다",
+    "noAgentHint": "에이전트를 설치하거나, 그동안 터미널에서 작업하세요.",
+    "setUp": "에이전트 설정",
     "newTerminal": "새 터미널",
     "newSession": "새 세션",
-    "allInLayoutTitle": "여기 있는 모든 항목이 레이아웃에 있습니다",
-    "allInLayout": "사이드바에서 항목을 선택해 해당 레이아웃을 열거나 새 세션을 시작하세요.",
     "noAgentOnTitle": "{server}에 에이전트가 없습니다",
     "noAgentOn": "이곳의 세션은 {server}에 설치된 에이전트로 실행됩니다.",
     "installAgentOn": "{server}에 에이전트 설치"

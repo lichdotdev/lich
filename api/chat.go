@@ -63,8 +63,9 @@ var (
 	ChatSendAgain = define[SessionIDOptions, None]("chat.SendAgain")
 	// ChatRecent is the closed conversations a chat session can open here with
 	// ChatResume: its agent's, its profile's, of its folder, the last closed
-	// first.
-	ChatRecent = define[SessionIDOptions, []ChatRecentConversation]("chat.Recent")
+	// first. With no ID it is what a session of Kind born in ProjectID's own
+	// checkout would list, for a project with none yet.
+	ChatRecent = define[ChatRecentOptions, []ChatRecentConversation]("chat.Recent")
 	// ChatRewind takes a chat session back to before the person's message
 	// Turn: that message and every one after it leave the conversation, and
 	// the answer hands the message back for the box. With Files the files the
@@ -206,13 +207,23 @@ const (
 	NoticePluginsNotReloaded = "plugins-not-reloaded"
 )
 
+// ChatRecentOptions asks for chat session ID's conversations, or, with no ID,
+// those of the session of Kind a project would open.
+type ChatRecentOptions struct {
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId,omitempty"`
+	Kind      string `json:"kind,omitempty"`
+}
+
 // ChatRecentConversation is one closed conversation a chat can open:
 // Conversation is the provider's id for it, Label the name its session had and
-// ClosedAt when it was closed, in unix seconds.
+// ClosedAt when it was closed, in unix seconds. SessionID is the parked
+// session holding it.
 type ChatRecentConversation struct {
 	Conversation string `json:"conversation"`
 	Label        string `json:"label"`
 	ClosedAt     int64  `json:"closedAt"`
+	SessionID    string `json:"sessionId,omitempty"`
 }
 
 // The states of a compaction item. A cancelled one is not drawn.

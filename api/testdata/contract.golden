@@ -120,7 +120,7 @@ chat.Permissions(SessionIDOptions) ChatPermissionList
 chat.PluginAct(ChatPluginActOptions) ChatPluginActResult
 chat.Plugins(SessionIDOptions) ChatPluginList
 chat.Prompt(ChatPromptOptions) None
-chat.Recent(SessionIDOptions) []ChatRecentConversation
+chat.Recent(ChatRecentOptions) []ChatRecentConversation
 chat.Reply(ChatReplyOptions) None
 chat.Resume(ChatResumeOptions) None
 chat.Rewind(ChatRewindOptions) ChatRewound
@@ -1329,10 +1329,17 @@ ChatPromptOptions {
 	attachments,omitempty []DropAttachment
 }
 
+ChatRecentOptions {
+	id string
+	projectId,omitempty string
+	kind,omitempty string
+}
+
 ChatRecentConversation {
 	conversation string
 	label string
 	closedAt int64
+	sessionId,omitempty string
 }
 
 ChatReplyOptions {
@@ -2737,6 +2744,8 @@ AddSessionFromOptions {
 AddSessionInFolderOptions {
 	...AddSessionOptions
 	folder string
+	model,omitempty string
+	effort,omitempty string
 }
 
 AdoptExternalSessionOptions {

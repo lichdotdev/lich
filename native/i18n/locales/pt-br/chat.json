@@ -261,7 +261,14 @@
     "agents": "Ver e adicionar subagentes"
   },
   "start": {
-    "lines": "O que vamos conjurar em {project}?|O que invocamos para {project}?|O que vamos canalizar para {project}?|O que tem no caldeirão de {project}?|O que você quer desvendar em {project}?|O que vamos inscrever hoje em {project}?|O que vamos tecer em {project}?|O que vamos erguer em {project}?"
+    "lines": "O que vamos conjurar em {project}?|O que invocamos para {project}?|O que vamos canalizar para {project}?|O que tem no caldeirão de {project}?|O que você quer desvendar em {project}?|O que vamos inscrever hoje em {project}?|O que vamos tecer em {project}?|O que vamos erguer em {project}?",
+    "starting": "Iniciando {provider}…",
+    "failed": "Não foi possível iniciar a sessão: {reason}",
+    "kept": "Sua mensagem não enviada está guardada em {project}",
+    "keptHint": "Ela volta quando o projeto não tiver sessão aberta.",
+    "defaultModel": "Modelo padrão",
+    "agentDefault": "Padrão",
+    "setUp": "Configurar agentes…"
   },
   "queue": {
     "sendNow": "Enviar agora",

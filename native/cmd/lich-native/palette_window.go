@@ -211,12 +211,12 @@ func (u *window) forgetParked(h paletteHistory) {
 // parked. The project comes back first when its tab is gone, and a cancelled
 // relocate stops the resume rather than reopening the session into nowhere. The
 // backend's own resume runs it afterwards, in the profile that holds the
-// conversation.
-func (u *window) resumeParked(c backend.ClosedSession) {
+// conversation. It reports whether the card opened.
+func (u *window) resumeParked(c backend.ClosedSession) bool {
 	if !u.model.projectOpen(c.ProjectID) {
 		u.reopenProject(backend.RecentProject{ID: c.ProjectID, Name: c.ProjectName, Path: c.ProjectPath})
 		if !u.model.projectOpen(c.ProjectID) {
-			return
+			return false
 		}
 	}
 	restored, err := u.client.For(c.ID).ReopenSession(u.ctx, c.ID, backend.Key(backend.ServerOf(c.ID), strings.ToLower(rand.Text())))
@@ -224,19 +224,20 @@ func (u *window) resumeParked(c backend.ClosedSession) {
 	case err != nil:
 		u.logErr("reopen session", err)
 		u.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("palette.commandPalette.resumeFailed", i18n.Args{"label": c.Label, "error": backend.ErrorText(err)})})
-		return
+		return false
 	case restored == nil:
 		// Another window resumed it, or its worktree was removed since the
 		// list was drawn: not an error, but the row vanishing unexplained
 		// reads as one.
 		u.toaster.Show(ui.Toast{Title: i18n.T("shell.projects.noLongerAvailable", i18n.Args{"label": c.Label})})
-		return
+		return false
 	}
 	if _, ok := u.model.restoreSession(c.ProjectID, *restored, math.MaxInt); !ok {
-		return
+		return false
 	}
 	u.model.readChat(u.ctx, restored.ID)
 	u.openSession(c.ProjectID, restored.ID)
+	return true
 }
 
 // adoptExternal files a conversation started outside lich as a parked session

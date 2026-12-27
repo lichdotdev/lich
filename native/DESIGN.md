@@ -651,7 +651,7 @@ edges and leave the middle, where the text is, calm.
 - **No list and no small text reads over the dots.** A list, or anything at `TextSM` and under, that stands on
   the field takes an opaque card of its own (`th.Popover` with a `th.Border` edge); a title or a button on it has
   the field hushed behind it (`hush`).
-- **Where.** The stage island of a session, each pane of a layout, Home, the empty stage and the screen with no project open, and the stage
+- **Where.** The stage island of a session, each pane of a layout, Home, the start screen of a project with no session and the screen with no project open, and the stage
   editor. The dock, Settings, Pulls, a service's console and a browser page have none. A terminal paints no
   ground of its own (`Snapshot.Bare`): the island is filled with the terminal's background and the dots show
   between its cells.
@@ -829,7 +829,9 @@ under another pane's composer is inert the same way.
 A plain terminal (a `shell` session), a service's console and Home carry no footer and no band: the terminal
 takes the island's full height. A session drawn as a chat carries none either: its footer stands in the
 composer (see The chat view), and the chat takes the band back. Settings, Pulls and an
-extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into Changes.
+extension's screen cover the stage and carry none either. A project with no session keeps
+the changes item alone, on a patch of the island's fill: no attach and no branch, whatever the saved layout
+holds, since the start screen's line names the branch and takes the click into Changes.
 
 The footer's items are the readings of the session under it and the ways into the screens it opens: by
 default attach and the changes on the left, the branch and the context on the right (the branch followed by what
@@ -2043,6 +2045,35 @@ goes on once one opens.
 - The block stands where a full list would put it, so a list that lands late moves nothing above it. A window too
   short for it goes without the mark.
 
+### A project with no session
+
+The stage with no session on it (`start_screen.go`), in the Sessions list with every session in a layout too: a new
+conversation's screen before any session exists. The same field, mark and question, over the chat's composer at
+the same place, so the first message only runs it down. Nothing reaches the backend until Send, which opens the
+session and sends the message. No dock change, and of the footer only the changes item: the line under the box
+names the server, the project and the branch, the branch a click into Changes under the kit's ghost hover fill and a
+"Review changes" tooltip, both grown outward (28px tall) so the line keeps its place; the server and project
+are text. No text lies on the field's dots: the question (here and on a new
+chat's start screen), the no-agent title and line, New terminal and the agent beside New session each stand on a
+patch of the island's own fill, with no edge, as the line does.
+
+- **The box** holds "+", the agent, the model and effort, and Send. The agent is picked only here, since a session
+  never changes it: the ones New offers, "Default" muted by the default, then "Set up agents…". Model and effort
+  are what that agent's last chat listed, this session's alone, never a setting; with none listed, no chip. No
+  mode: the first message runs on the agent's default. `@` and `#` complete from the checkout; `/` waits for an
+  agent.
+- **One line over the text** says "Starting <agent>…" while the session is born, typing going on into its box, or
+  why it could not be, in the destructive ink, the text, files and picks back in the box.
+- **Where the session would open in its terminal**, by Settings or for an agent with no chat, a
+  `VariantSecondary` New session takes the box's place, the line centred under it; the agent with no chat keeps
+  its picker beside the button.
+- **Recent** (the new chat's card) stands under the line, this folder's and agent's, and leaves while something is
+  typed. A click opens that session again.
+- **No agent**: the mark, "No agent on this computer" or "No agent on <server>", one muted `TextXS` line, then Set up
+  agents (the Welcome) beside a ghost New terminal, or "Install an agent on <server>".
+- Each project keeps its own box. A session born elsewhere takes the screen, and a toast says the unsent message
+  is kept.
+
 ### Remote servers
 
 A project on a server is a tab like any other, and the window says which machine it is on in one mark, used
@@ -2057,11 +2088,9 @@ else changes: a remote project has no color, badge or border of its own.
 - **The cover.** A project whose server dropped has a stale stage, and a terminal there would type into nothing:
   its stage shows one centred spinner line, "Reconnecting to <server>…" (`serverCover`), on `Background`. Only
   that server's tabs get it; local tabs and other servers' are untouched.
-- **No agent there.** The empty stage of a project on a server whose lich found no provider installed reads "No
-  agent on <server>" over "Sessions here run an agent installed on <server>." and one `VariantSecondary` button,
-  "Install an agent on <server>", which opens Settings › Providers in that server's scope (`noAgentOnView`). It
-  stands where "No session open" would, and goes the moment one provider is installed there; a local project
-  never shows it.
+- **No agent there.** The start screen of a project on a server whose lich found no provider installed
+  (A project with no session) opens Settings › Providers in that server's scope, and goes the moment one provider
+  is installed there; a local project never shows it.
 - **The Open project menu** (the `+`, `topbar_open_menu.go`) is 360 wide, 240 with nothing closed. A search field comes first, 32 high and
   bare with the `search` glyph, with the focus on it; a full-width rule; the closed projects, the five newest while
   the field is empty and every match of every server while it is not; a rule; then Open folder…, one "Open folder
