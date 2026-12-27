@@ -23,7 +23,7 @@ var (
 	marketColumn     = unit.Dp(1096) // the page's widest, centred
 	marketPad        = ui.Space(8)   // around the page, narrowPad in a narrow one
 	marketNarrowPad  = ui.Space(2)
-	marketNarrowLeft = ui.Space(4) // from the menu's line
+	marketNarrowLeft = ui.Space(4) // from the menu's island
 	marketNarrow     = unit.Dp(640)
 	marketRowH       = ui.Space(19.5)
 	marketRowPad     = ui.Space(3)
@@ -81,24 +81,6 @@ func (s *settingsScreen) marketEntries() []marketEntry {
 	}
 }
 
-// marketLayout is the screen inside its island: the menu, a line, the page.
-func (s *settingsScreen) marketLayout(gtx C, th *ui.Theme) D {
-	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(settingsNavWidth), gtx.Constraints.Max.Y))
-			return s.marketMenu(gtx, th)
-		}),
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(1), gtx.Constraints.Max.Y))
-			return ui.Fill(gtx, th.Over(th.Border), 0)
-		}),
-		layout.Flexed(1, func(gtx C) D {
-			gtx.Constraints.Min = gtx.Constraints.Max
-			return s.marketPage(gtx, th)
-		}),
-	)
-}
-
 func (s *settingsScreen) marketMenu(gtx C, th *ui.Theme) D {
 	if s.market.nav == nil {
 		s.market.nav = map[string]*ui.Clickable{}
@@ -148,7 +130,7 @@ func (s *settingsScreen) marketMenuRow(gtx C, th *ui.Theme, e marketEntry) D {
 	})
 }
 
-// marketPage is the open page, scrolling as one, in a column centred on the
+// marketPage is the open page, scrolling as one, in a column centred on its
 // island.
 func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 	var rows []layout.Widget
