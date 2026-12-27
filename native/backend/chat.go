@@ -154,6 +154,17 @@ func (c *Client) ChatResume(ctx context.Context, id, conversation string) error 
 	return err
 }
 
+// ChatSendAgain sends the message of session id's failed turn again.
+func (c *Client) ChatSendAgain(ctx context.Context, id string) error {
+	_, err := callMethod(ctx, c, api.ChatSendAgain, api.SessionIDOptions{ID: id})
+	return err
+}
+
+// ChatRecent is the closed conversations session id's chat can open.
+func (c *Client) ChatRecent(ctx context.Context, id string) ([]api.ChatRecentConversation, error) {
+	return callMethod(ctx, c, api.ChatRecent, api.SessionIDOptions{ID: id})
+}
+
 // ChatRunShell runs command in session id's shell, as the person's own.
 func (c *Client) ChatRunShell(ctx context.Context, id, command string) error {
 	_, err := callMethod(ctx, c, api.ChatRunShell, api.ChatRunShellOptions{ID: id, Command: command})

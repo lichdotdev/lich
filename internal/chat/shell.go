@@ -44,7 +44,7 @@ func (s *Service) RunShell(ctx context.Context, opts api.ChatRunShellOptions) (a
 	c.unsuggested(true)
 	c.markStart()
 	if err := d.shell(opts.Command); err != nil {
-		c.conv.notice(err.Error())
+		c.conv.notice(api.NoticeCommandFailed, "", err.Error())
 		c.endTurn(stopError)
 		return api.None{}, err
 	}

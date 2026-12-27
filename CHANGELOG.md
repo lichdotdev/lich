@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Send a failed message again with one click.** A turn that failed before the agent did anything has Send again on its line. Not after a restart of lich, nor once anything else is sent.
+- **A new chat lists your recent conversations.** Up to three closed conversations of the same agent, profile and folder stand under the message box, and a click opens one there.
 - **Zoom into a picture with Ctrl and the scroll wheel.** On the picture screen it zooms toward the pointer up to 800% (Command on macOS), and Ctrl with +, − and 0 does it from the keyboard. A click on the picture no longer jumps to 100%: the percentage does that.
 - **Open a pull request without leaving lich.** Once a branch is pushed, Create pull request takes the place of Push on the Changes screen, with a title, a description, the base and Draft, and nothing opens in the browser. On Claude Code, Codex, oh-my-pi and opencode the session's agent can write both from the branch's commits.
 - **A channel's Work panel keeps what it delivered.** The merged pull requests of the sessions its bots opened stay under Delivered after those sessions close, newest first. A click opens one in Pulls.
@@ -79,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Chat notices are one line that says what happened.** A failed turn, a compaction and what lich says are each a row in the conversation, and a missing login stands over the message box until you log in.
 - **The Code tab's search lists every match, names and lines apart.** Switch between Files and Text in the right dock, and scroll to the last matching line; Up, Down and Enter work from the field. The tree shows each changed file's added and deleted lines, and a long name is cut instead of scrolling sideways.
 - **Usage is now a dashboard that compares your period with the one before.** See the change in cost, tokens, sessions and hands-on time, chart any of the four by day or week, and see each provider's share. The comparison appears once lich has recorded the whole period before.
 - **Changes stands in two islands, like the rest of the window.** The files and the commit are at the left, the diff with the branch and Push at the right, and History splits the same way once a commit is open.

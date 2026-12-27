@@ -119,12 +119,52 @@ func (c *conversation) withdraw() (api.ChatItem, bool) {
 	return it, true
 }
 
-// notice adds something lich or the provider says about the session.
-func (c *conversation) notice(text string) { c.addNotice(api.ChatItem{Text: text}) }
+// notice adds something lich or the provider says about the session: what
+// happened (kind), lich's English of it, and why, which ends that sentence.
+func (c *conversation) notice(kind, said, detail string) {
+	c.addNotice(api.ChatItem{Notice: kind, Text: said + detail, Detail: detail})
+}
 
 // loginNotice is a notice that the provider refused the turn for want of a
 // login.
-func (c *conversation) loginNotice(text string) { c.addNotice(api.ChatItem{Text: text, Login: true}) }
+func (c *conversation) loginNotice(text string) {
+	c.addNotice(api.ChatItem{Notice: api.NoticeNotLoggedIn, Text: text, Detail: text, Login: true})
+}
+
+// offerAgain marks the failure that ended turn as one whose message can go
+// again, and is its item's id; "" where the agent answered or did anything, or
+// said the message was not the turn's only one.
+func (c *conversation) offerAgain(turn int) string {
+	id, untouched := c.failureOf(turn)
+	if !untouched || id == "" {
+		return ""
+	}
+	c.update(id, api.ItemNotice, true, func(it *api.ChatItem) { it.Again = true })
+	return id
+}
+
+func (c *conversation) failureOf(turn int) (id string, untouched bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	messages := 0
+	for _, it := range c.items {
+		if it.Turn != turn {
+			continue
+		}
+		switch it.Kind {
+		case api.ItemUser:
+			messages++
+		case api.ItemThought:
+		case api.ItemNotice:
+			if it.Notice == api.NoticeTurnFailed || it.Notice == api.NoticeNotLoggedIn {
+				id = it.ID
+			}
+		default:
+			return "", false
+		}
+	}
+	return id, messages == 1
+}
 
 func (c *conversation) addNotice(it api.ChatItem) {
 	c.mu.Lock()
@@ -402,7 +442,7 @@ func (c *conversation) commandOutput(out string) {
 		return
 	}
 	if id == "" {
-		c.notice(out)
+		c.addNotice(api.ChatItem{Text: out})
 		return
 	}
 	c.update(id, api.ItemNotice, true, func(it *api.ChatItem) { it.Text += " · " + out })

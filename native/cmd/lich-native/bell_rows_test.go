@@ -19,7 +19,8 @@ var bellKinds = []string{"claude", "codex", "antigravity", "opencode", "omp", "c
 func bellWindow(t *testing.T, kind string) *window {
 	t.Helper()
 	u, _, _ := channelFrames(t)
-	u.model.client = u.client
+	// opening a session reads its checkout, and its forge, through the model
+	u.model.client, u.model.forges = u.client, newForgeStore(u.client, func() {})
 	u.model.projects = []backend.Project{{ID: "p", Name: "lich", Path: "/wt", Sessions: []backend.Session{
 		{ID: "atlas", Kind: kind, Label: "Atlas"}, {ID: "forge", Kind: kind, Label: "Forge"},
 		{ID: "atlas-seat", Kind: kind, Label: "Atlas #launch", View: api.ViewChat},
@@ -190,7 +191,8 @@ func TestTheBellScrollsUnderItsTitle(t *testing.T) {
 // A post's row wins over the line a channel with news opens at.
 func TestABellPostBeatsTheLineOfNews(t *testing.T) {
 	u, r, _ := newsFrames(t, 110, 30, newsThread(101, 40)...)
-	u.model.client = u.client
+	// opening a session reads its checkout, and its forge, through the model
+	u.model.client, u.model.forges = u.client, newForgeStore(u.client, func() {})
 	u.model.projects = []backend.Project{{ID: "p", Sessions: []backend.Session{{ID: "s1", Label: "Atlas"}}}}
 	u.openNotification(notification{projectID: "p", channelID: "c1", post: 130})
 	r.settle(t)

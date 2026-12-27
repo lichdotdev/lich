@@ -73,6 +73,8 @@ type permission struct {
 
 // chatSession is one session's chat while its process runs.
 type chatSession struct {
+	// again is the message ChatSendAgain may send (again.go), nil for none.
+	again     *again
 	svc       *Service
 	id        string
 	kind      string
@@ -208,7 +210,8 @@ func (c *chatSession) died() {
 	c.mu.Unlock()
 	c.reportMu.Unlock()
 	if running {
-		c.failure(exitNotice(c.proc.Stderr()))
+		why := lastLines(strings.TrimSpace(c.proc.Stderr()), 5)
+		c.failed(api.NoticeAgentExited, strings.TrimSuffix(exitNotice(c.proc.Stderr()), why), why)
 		c.endTurn(stopError)
 	}
 	// the shells, workflows and subagents ran in the process: they are gone with it
@@ -261,6 +264,7 @@ func (c *chatSession) beginTurn() error {
 	c.why, c.fault = terminal.TurnFault{}, terminal.TurnFault{}
 	c.turns, c.offer, c.from, c.first = c.turns+1, 0, from, from
 	c.mu.Unlock()
+	c.forgetAgain()
 	events.Send(c.svc.hub.Emit, api.ChatTurnEvent, api.ChatTurn{SessionID: c.id, Running: true})
 	events.Send(c.svc.hub.Emit, api.ChatSuggestionEvent, api.ChatSuggestion{SessionID: c.id})
 	c.svc.term.ReportChatState(c.id, stateBusy, "", "")
@@ -316,6 +320,9 @@ func (c *chatSession) endTurn(reason string) {
 	c.dismissPermissions()
 	c.conv.stopCalls()
 	c.conv.compactClose(compactState(reason))
+	if reason == stopError && !stopping && !cut && !followed {
+		c.offerAgain()
+	}
 	c.conv.flush()
 	end := api.ChatTurn{SessionID: c.id, StopReason: reason, DurationMs: took, Changes: changes}
 	if reason == stopCancelled && stopping && !followed {
@@ -347,6 +354,8 @@ func (c *chatSession) send(m message) error {
 	c.markStart()
 	c.compactTyped(m.text)
 	if err := c.drv.prompt(m); err != nil {
+		// the window puts the message back in its box: it is not offered twice
+		c.forgetAgain()
 		c.failure(err.Error())
 		c.endTurn(stopError)
 		return err
@@ -527,7 +536,7 @@ func (c *chatSession) bind(providerID, expected string) {
 		return
 	}
 	if expected != "" && providerID != expected {
-		c.conv.notice(fmt.Sprintf("The conversation did not come back: the agent opened %s instead of %s.", providerID, expected))
+		c.conv.notice(api.NoticeNotResumed, "The conversation did not come back: ", fmt.Sprintf("the agent opened %s instead of %s.", providerID, expected))
 	}
 	if err := c.svc.term.BindConversation(c.id, providerID); err != nil {
 		slog.Warn("chat: record conversation", "session", c.id, "err", err)

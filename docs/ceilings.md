@@ -2855,6 +2855,20 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   either directory. So a default model chosen under one profile is every profile's. Moving them would take along
   what sits beside the model: opencode's prompt history, interface settings and locks, and Kiro's settings,
   agents, skills and conversations.
+- **Send again is offered only while the chat's process that failed still runs, and only for a turn with nothing
+  in it** (`internal/chat/again.go`). The message and its files are kept in memory: a restart of lich, a process
+  that died under the turn or a conversation read back has no button, nor does a turn a queued or steered message
+  joined, or a `!` command's. The provider keeps the refused message in its own history where it wrote it there
+  (Claude Code and Codex write it before asking the model; read, not measured against a real account), so the
+  agent sees it twice; the ACP agents' own handling was not measured.
+- **The login row goes when lich sees that login happen** (`native/cmd/lich-native/chat_login.go`): a login run
+  from lich on a Claude Code or Codex profile, or a profile the list reads as signed out and then in. A login
+  made again outside lich on a profile that still read as logged in leaves the row until the next message.
+- **A new chat's recent conversations are only the ones lich itself parked** (`internal/store/recent.go`): same
+  project, provider, profile and folder, among the 20 last closed, and still resumable. A conversation started
+  outside lich is not listed, unlike `/resume <id>`, which opens it. Sessions a bot or an agent opened are left
+  out, a handoff's successor among them, even one the person asked for; an agent's fork stays, since its row
+  reads the same as a fork the person made.
 - **A chat offers Log in under a refused turn only where lich can tell the refusal is a missing login, and only
   for a provider with profiles** (`internal/chat`, `loginFailure`; `native/cmd/lich-native/chat_login.go`). Claude
   Code says so on the assistant line (`error: "authentication_failed"`, measured on 2.1.334); Codex says only

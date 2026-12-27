@@ -105,7 +105,7 @@ func (d *codexDriver) open(ctx context.Context, resume string) (string, error) {
 		return "", err
 	}
 	if err := d.readModels(ctx); err != nil {
-		d.c.conv.notice("Codex did not list its models: " + err.Error())
+		d.c.conv.notice(api.NoticeNoModels, "Codex did not list its models: ", err.Error())
 	}
 	d.listSkills(ctx)
 	d.checkLichHook(ctx)
@@ -114,7 +114,7 @@ func (d *codexDriver) open(ctx context.Context, resume string) (string, error) {
 	}
 	id, err := d.resume(ctx, resume)
 	if err != nil {
-		d.c.conv.notice("The conversation did not come back: " + err.Error())
+		d.c.conv.notice(api.NoticeNotResumed, "The conversation did not come back: ", err.Error())
 		return d.start(ctx)
 	}
 	return id, nil
@@ -165,7 +165,7 @@ func (d *codexDriver) resume(ctx context.Context, id string) (string, error) {
 	d.c.conv.setQuiet(true)
 	defer d.c.conv.setQuiet(false)
 	if err := d.readHistory(ctx, t); err != nil {
-		d.c.conv.notice("Codex did not read the conversation back: " + err.Error())
+		d.c.conv.notice(api.NoticeNotReadBack, "Codex did not read the conversation back: ", err.Error())
 	}
 	return t.Thread.ID, nil
 }

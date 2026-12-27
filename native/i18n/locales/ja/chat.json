@@ -659,5 +659,21 @@
     "copyPath": "パスをコピー",
     "openInBrowser": "ブラウザーで開く",
     "copyLink": "リンクをコピー"
+  },
+  "notice": {
+    "notStarted": "エージェントを起動できませんでした",
+    "notResumed": "会話を復元できませんでした",
+    "resumedEmpty": "復元した会話が空です",
+    "notReadBack": "会話を読み戻せませんでした",
+    "settingNotSet": "チャットの設定を適用できませんでした",
+    "noModel": "{provider} は使用中のモデルを通知しませんでした",
+    "noModels": "{provider} はモデル一覧を返しませんでした",
+    "commandFailed": "コマンドを実行できませんでした",
+    "questionUnread": "エージェントの質問を読み取れませんでした",
+    "pluginsNotReloaded": "{provider} はプラグインを再読み込みしませんでした",
+    "agentExited": "エージェントのプロセスが終了しました",
+    "notLoggedIn": "{provider} にログインしていません",
+    "loginDetail": "ログインしていません",
+    "sendAgain": "もう一度送信"
   }
 }

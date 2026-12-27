@@ -776,5 +776,21 @@
     "copyPath": "Скопировать путь",
     "openInBrowser": "Открыть в браузере",
     "copyLink": "Копировать ссылку"
+  },
+  "notice": {
+    "notStarted": "Агент не запустился",
+    "notResumed": "Разговор не восстановился",
+    "resumedEmpty": "Разговор восстановился пустым",
+    "notReadBack": "Не удалось перечитать разговор",
+    "settingNotSet": "Настройка чата не применилась",
+    "noModel": "{provider} не сообщил, какую модель использует",
+    "noModels": "{provider} не прислал список моделей",
+    "commandFailed": "Команда не выполнилась",
+    "questionUnread": "Не удалось прочитать вопрос агента",
+    "pluginsNotReloaded": "{provider} не перезагрузил плагины",
+    "agentExited": "Процесс агента завершился",
+    "notLoggedIn": "{provider}: вход не выполнен",
+    "loginDetail": "Вход не выполнен",
+    "sendAgain": "Отправить снова"
   }
 }

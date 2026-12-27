@@ -24,6 +24,8 @@ func Chat(d *rpc.Handler, s *chat.Service) {
 	rpc.Handle(d, api.ChatRunShell, s.RunShell)
 	rpc.Handle(d, api.ChatNew, s.New)
 	rpc.Handle(d, api.ChatResume, s.Resume)
+	rpc.Handle(d, api.ChatSendAgain, s.SendAgain)
+	rpc.Handle(d, api.ChatRecent, s.Recent)
 	rpc.Handle(d, api.ChatRewind, s.Rewind)
 	rpc.Handle(d, api.ChatRewindKinds, s.RewindKinds)
 	rpc.Handle(d, api.ChatRewindFiles, s.RewindFiles)

@@ -201,13 +201,17 @@ func (c *chatSession) compactTyped(text string) {
 
 // failure says why the turn failed: on the compaction running in it, where
 // one is, and otherwise in a notice.
-func (c *chatSession) failure(text string) {
+func (c *chatSession) failure(text string) { c.failed(api.NoticeTurnFailed, "", text) }
+
+// failed is failure of a kind of its own, whose notice opens with said.
+func (c *chatSession) failed(kind, said, detail string) {
+	text := said + detail
 	c.noteWhy(terminal.TurnFault{Reason: text})
 	if cc, ok := c.conv.openCompaction(); ok && cc.State == api.CompactionRunning {
 		c.conv.compaction(func(cc *api.ChatCompaction) { cc.State, cc.Error = api.CompactionFailed, text })
 		return
 	}
-	c.conv.notice(text)
+	c.conv.notice(kind, said, detail)
 }
 
 // loginFailure is failure for a turn the provider refused for want of a login:

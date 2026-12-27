@@ -69,7 +69,7 @@ func (u *window) chatRowBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r
 	switch it.Kind {
 	case api.ItemUser:
 		if envs, ok := parseEnvelopes(it.Text); ok {
-			return u.chatEnvelopes(gtx, th, p, it, envs)
+			return u.chatEnvelopes(gtx, th, p, sv, it, envs)
 		}
 		if notes, ok := parseTaskNotes(it.Text); ok {
 			return u.chatTaskNotes(gtx, th, p, it, notes)
@@ -93,9 +93,7 @@ func (u *window) chatRowBody(gtx C, th *ui.Theme, p *chatPane, sv sessionView, r
 	case api.ItemCompaction:
 		return u.chatCompaction(gtx, th, p, it)
 	case api.ItemNotice:
-		if it.Login && u.settings.providers.profiles(sv.Kind) != nil {
-			return u.loginNotice(gtx, th, p, sv, it)
-		}
+		return u.chatNotice(gtx, th, p, sv, r)
 	case api.ItemThought:
 		return chatThought(gtx, th, p.fold(it.ID), it, r.live)
 	case api.ItemPermission:

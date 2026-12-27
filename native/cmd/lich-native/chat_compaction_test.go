@@ -1,6 +1,8 @@
 package main
 
 import (
+	"image"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -138,6 +140,10 @@ func compactShot(t *testing.T, items []backend.ChatItem, running bool, light boo
 	return r
 }
 
+// gtxRow is past a marker's own line at the rigs' scale: what starts below it
+// is the next row.
+const gtxRow = 28
+
 const compactSummary = "This session is being continued from a previous conversation. Summary: the parser now reads a trailing comma; its tests pass."
 
 // The marker opens the summary on a click, and the turn ends in it: no Done
@@ -145,7 +151,7 @@ const compactSummary = "This session is being continued from a previous conversa
 func TestTheMarkerOpensTheSummary(t *testing.T) {
 	r := compactRig(t, typedCompact(api.ChatCompaction{State: api.CompactionDone, Before: 182000, After: 9000,
 		Summary: compactSummary, Hooks: "PreCompact [hook-a] completed successfully"}), false, false)
-	if !r.showsAll("Conversation compacted", "· 182K → 9K tokens") {
+	if !r.showsAll("Conversation compacted", "182K → 9K tokens") {
 		t.Fatalf("the marker is not drawn:\n%s", r.drawn())
 	}
 	if r.shows(compactSummary) || r.shows("Done") || r.shows("PreCompact [hook-a] completed successfully") {
@@ -170,6 +176,48 @@ func TestTheLiveLineSaysItCompacts(t *testing.T) {
 	}
 }
 
+// The line that runs and the marker it becomes are one line: its text starts
+// at the same point under what came before.
+func TestTheCompactingLineBecomesTheMarkerInPlace(t *testing.T) {
+	at := func(state string, running bool, label string) image.Point {
+		r := compactRig(t, typedCompact(api.ChatCompaction{State: state}), running, false)
+		return r.boundsOf(t, label).Min.Sub(image.Pt(0, r.boundsOf(t, "/compact").Min.Y))
+	}
+	live := at(api.CompactionRunning, true, "Compacting the conversation")
+	if marker := at(api.CompactionDone, false, "Conversation compacted"); live != marker {
+		t.Errorf("the live line's text starts at %v and the marker's at %v", live, marker)
+	}
+}
+
+// An automatic compaction of a finished turn keeps the space around it the
+// turn had while it ran: the text before it is on the way to the answer.
+func TestAnAutomaticCompactionKeepsItsSpaceOnceTheTurnEnds(t *testing.T) {
+	items := []backend.ChatItem{
+		{ID: "u1", Kind: api.ItemUser, Turn: 1, Text: "refactor the store"},
+		{ID: "a1", Kind: api.ItemAgent, Turn: 1, Text: "Reading every caller first."},
+		compactItem("compaction-1", 1, api.ChatCompaction{State: api.CompactionDone, Auto: true}),
+		{ID: "a2", Kind: api.ItemAgent, Turn: 1, Text: "Carrying on with the callers."},
+	}
+	// The texts carry no label of their own, so the space above the marker is
+	// read from the message before them and the space below from what follows.
+	gaps := func(running bool) (above, below int) {
+		r := compactRig(t, items, running, false)
+		marker := r.boundsOf(t, "Conversation compacted automatically").Min.Y
+		next := math.MaxInt
+		for _, n := range r.nodes() {
+			if y := n.Desc.Bounds.Min.Y; y > marker+gtxRow && y < next {
+				next = y
+			}
+		}
+		return marker - r.boundsOf(t, "refactor the store").Min.Y, next - marker
+	}
+	liveAbove, liveBelow := gaps(true)
+	above, below := gaps(false)
+	if above != liveAbove || below != liveBelow {
+		t.Errorf("once over the marker has %d above and %d below, want %d and %d as while it ran", above, below, liveAbove, liveBelow)
+	}
+}
+
 // TestCompactionShots writes the states the mockup drew, dark and light, where
 // LICH_SHOT_DIR names a folder.
 func TestCompactionShots(t *testing.T) {
@@ -189,6 +237,8 @@ func TestCompactionShots(t *testing.T) {
 		compactItem("compaction-2", 3, api.ChatCompaction{State: api.CompactionDone, Auto: true, Before: 196000, After: 11000}),
 		backend.ChatItem{ID: "a4", Kind: api.ItemAgent, Turn: 3, Text: "The writer escapes commas too now."},
 	)
+	summed := slices.Clone(auto)
+	summed[2] = compactItem("compaction-1", 1, api.ChatCompaction{State: api.CompactionDone, Auto: true, Before: 182000, After: 9000, Summary: compactSummary})
 	for _, light := range []bool{false, true} {
 		scheme := map[bool]string{false: "dark", true: "light"}[light]
 		writeShot(t, compactShot(t, typedCompact(api.ChatCompaction{State: api.CompactionRunning}), true, light), "shot-live-"+scheme+".png")
@@ -196,5 +246,9 @@ func TestCompactionShots(t *testing.T) {
 		writeShot(t, compactShot(t, failed, false, light), "shot-failed-"+scheme+".png")
 		writeShot(t, compactShot(t, auto, true, light), "shot-auto-"+scheme+".png")
 		writeShot(t, compactShot(t, resumed, false, light), "shot-resumed-"+scheme+".png")
+		opened := compactRig(t, summed, false, light)
+		opened.clickLabel(t, "Conversation compacted automatically")
+		opened.frames(maxSettleFrames)
+		writeShot(t, opened, "summary-"+scheme+".png")
 	}
 }

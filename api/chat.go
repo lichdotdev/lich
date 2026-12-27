@@ -57,6 +57,14 @@ var (
 	// conversations. It refuses while the agent works, and a conversation the
 	// provider no longer has.
 	ChatResume = define[ChatResumeOptions, None]("chat.Resume")
+	// ChatSendAgain sends the message of the chat's last turn again, the one
+	// that failed before the agent did anything (ChatItem.Again). With no such
+	// message left, or one already sent, it does nothing.
+	ChatSendAgain = define[SessionIDOptions, None]("chat.SendAgain")
+	// ChatRecent is the closed conversations a chat session can open here with
+	// ChatResume: its agent's, its profile's, of its folder, the last closed
+	// first.
+	ChatRecent = define[SessionIDOptions, []ChatRecentConversation]("chat.Recent")
 	// ChatRewind takes a chat session back to before the person's message
 	// Turn: that message and every one after it leave the conversation, and
 	// the answer hands the message back for the box. With Files the files the
@@ -179,6 +187,34 @@ const (
 	ItemCompaction = "compaction" // the agent folding the conversation into a summary, while it runs and once it ended
 )
 
+// The kinds of notice: what happened, which the window words in its own
+// language. ChatItem.Detail is why, as the provider or lich said it. A notice
+// of no kind, or of one a window does not know, is read in its Text.
+const (
+	NoticeTurnFailed         = "turn-failed"
+	NoticeAgentExited        = "agent-exited"
+	NoticeNotLoggedIn        = "not-logged-in"
+	NoticeNotStarted         = "not-started"
+	NoticeNotResumed         = "not-resumed"
+	NoticeResumedEmpty       = "resumed-empty"
+	NoticeNotReadBack        = "not-read-back"
+	NoticeSettingNotSet      = "setting-not-set"
+	NoticeNoModel            = "no-model"
+	NoticeNoModels           = "no-models"
+	NoticeCommandFailed      = "command-failed"
+	NoticeQuestionUnread     = "question-unread"
+	NoticePluginsNotReloaded = "plugins-not-reloaded"
+)
+
+// ChatRecentConversation is one closed conversation a chat can open:
+// Conversation is the provider's id for it, Label the name its session had and
+// ClosedAt when it was closed, in unix seconds.
+type ChatRecentConversation struct {
+	Conversation string `json:"conversation"`
+	Label        string `json:"label"`
+	ClosedAt     int64  `json:"closedAt"`
+}
+
 // The states of a compaction item. A cancelled one is not drawn.
 const (
 	CompactionRunning   = "running"
@@ -230,6 +266,13 @@ type ChatItem struct {
 	// Login marks a notice saying the provider refused the turn for want of a
 	// login: the window offers to log the session's profile in under it.
 	Login bool `json:"login,omitempty"`
+	// Notice is what a notice says happened (NoticeTurnFailed and its
+	// siblings) and Detail why; Text holds both, as one English sentence.
+	Notice string `json:"notice,omitempty"`
+	Detail string `json:"detail,omitempty"`
+	// Again marks the failure of the chat's last turn when the agent had done
+	// nothing in it: ChatSendAgain sends its message again.
+	Again bool `json:"again,omitempty"`
 }
 
 // ChatToolCall is a tool the agent ran. Name is the provider's own (Read,

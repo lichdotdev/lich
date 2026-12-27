@@ -179,7 +179,7 @@ func (d *acpDriver) open(ctx context.Context, resume string) (string, error) {
 			return resume, nil
 		}
 	} else if resume != "" {
-		d.c.conv.notice("The conversation did not come back: this agent cannot reopen one.")
+		d.c.conv.notice(api.NoticeNotResumed, "The conversation did not come back: ", "this agent cannot reopen one.")
 	}
 	return d.create(ctx)
 }
@@ -195,7 +195,7 @@ func (d *acpDriver) load(ctx context.Context, id string) bool {
 	d.c.conv.compactClose(api.CompactionCancelled)
 	d.c.conv.setQuiet(false)
 	if err != nil {
-		d.c.conv.notice("The conversation did not come back: " + err.Error())
+		d.c.conv.notice(api.NoticeNotResumed, "The conversation did not come back: ", err.Error())
 		return false
 	}
 	d.readSession(raw)
@@ -203,7 +203,7 @@ func (d *acpDriver) load(ctx context.Context, id string) bool {
 	replayed := d.replayed
 	d.mu.Unlock()
 	if replayed == 0 {
-		d.c.conv.notice("The conversation came back empty: the agent may have opened a new one.")
+		d.c.conv.notice(api.NoticeResumedEmpty, "The conversation came back empty: ", "the agent may have opened a new one.")
 	}
 	return true
 }
@@ -236,11 +236,11 @@ func (d *acpDriver) birth(ctx context.Context, category, value string) {
 	}
 	o, ok := d.c.optionOf(category)
 	if !ok {
-		d.c.conv.notice(fmt.Sprintf("The %s %s was not set: the agent offers no choice of it.", category, value))
+		d.c.conv.notice(api.NoticeSettingNotSet, fmt.Sprintf("The %s %s was not set: ", category, value), "the agent offers no choice of it.")
 		return
 	}
 	if err := d.setOption(ctx, o, value); err != nil {
-		d.c.conv.notice(fmt.Sprintf("The %s %s was not set: %v", category, value, err))
+		d.c.conv.notice(api.NoticeSettingNotSet, fmt.Sprintf("The %s %s was not set: ", category, value), err.Error())
 	}
 }
 

@@ -157,6 +157,9 @@ func (m *model) loginStep(ctx context.Context, server, kind string, step backend
 	go func() {
 		if book := m.profilesOn(server).book(kind); book != nil {
 			book.loginFinished(ctx)
+			if step.LoggedIn {
+				book.signedIn(step.Profile)
+			}
 		}
 		m.forwardLogin(server, kind, step)
 	}()

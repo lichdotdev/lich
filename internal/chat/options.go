@@ -169,7 +169,7 @@ func (c *chatSession) applyCarry(ctx context.Context, carry map[string]string) {
 			continue
 		}
 		if err := c.drv.setOption(ctx, o, value); err != nil && !errors.Is(err, errRelaunch) {
-			c.conv.notice(fmt.Sprintf("The %s %s was not set again: %v", category, value, err))
+			c.conv.notice(api.NoticeSettingNotSet, fmt.Sprintf("The %s %s was not set again: ", category, value), err.Error())
 		}
 	}
 }

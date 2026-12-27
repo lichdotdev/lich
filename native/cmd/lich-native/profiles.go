@@ -176,6 +176,8 @@ func profileProviderOf(kind string) (profileProvider, bool) {
 // reading lives in quota, the window's one store of them. Every method is safe
 // from any goroutine.
 type profileBook struct {
+	// signed is when each profile was last seen to log in, by slug.
+	signed     map[string]time.Time
 	provider   profileProvider
 	client     *backend.Client
 	invalidate func()
@@ -215,6 +217,11 @@ func (b *profileBook) reload(ctx context.Context) error {
 	gone := slices.DeleteFunc(slices.Clone(b.list), func(old backend.Profile) bool {
 		return slices.ContainsFunc(list, func(p backend.Profile) bool { return p.Slug == old.Slug })
 	})
+	for _, p := range list {
+		if p.LoggedIn && slices.ContainsFunc(b.list, func(old backend.Profile) bool { return old.Slug == p.Slug && !old.LoggedIn }) {
+			b.stampSigned(p.Slug)
+		}
+	}
 	b.list, b.loaded, b.loadedAt = list, true, time.Now()
 	b.images = map[string]*ui.AvatarImage{}
 	for _, p := range list {
@@ -227,6 +234,31 @@ func (b *profileBook) reload(ctx context.Context) error {
 	}
 	b.invalidate()
 	return nil
+}
+
+// signedIn records that the profile a stored value names just logged in.
+func (b *profileBook) signedIn(stored string) {
+	b.mu.Lock()
+	b.stampSigned(effectiveProfile(stored))
+	b.mu.Unlock()
+	b.invalidate()
+}
+
+func (b *profileBook) stampSigned(slug string) {
+	if b.signed == nil {
+		b.signed = map[string]time.Time{}
+	}
+	b.signed[slug] = time.Now()
+}
+
+// signedSince is whether the profile logged in after at, unix ms.
+func (b *profileBook) signedSince(stored string, at int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	signed, ok := b.signed[effectiveProfile(stored)]
+	// shortcut: at is the clock of the chat's own machine, this one's for a
+	// local session; a server's is assumed within a login's few seconds.
+	return ok && signed.UnixMilli() >= at
 }
 
 // changed takes a profile-changed event: the profile's name and look, the

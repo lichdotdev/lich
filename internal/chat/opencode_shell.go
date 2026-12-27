@@ -27,7 +27,7 @@ func (d *acpDriver) shell(command string) error {
 	path := "/session/" + url.PathEscape(d.sessionID()) + "/shell"
 	go func() {
 		if err := d.openCodeDo(context.Background(), http.MethodPost, path, map[string]string{"agent": agent, "command": command}, nil); err != nil {
-			d.c.conv.notice(err.Error())
+			d.c.conv.notice(api.NoticeCommandFailed, "", err.Error())
 			d.c.endTurn(stopError)
 			return
 		}

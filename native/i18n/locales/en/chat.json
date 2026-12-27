@@ -698,5 +698,21 @@
     "copyPath": "Copy path",
     "openInBrowser": "Open in browser",
     "copyLink": "Copy link"
+  },
+  "notice": {
+    "notStarted": "The agent did not start",
+    "notResumed": "The conversation did not come back",
+    "resumedEmpty": "The conversation came back empty",
+    "notReadBack": "The conversation was not read back",
+    "settingNotSet": "A chat setting was not set",
+    "noModel": "{provider} did not say which model it runs",
+    "noModels": "{provider} did not list its models",
+    "commandFailed": "The command did not run",
+    "questionUnread": "A question from the agent could not be read",
+    "pluginsNotReloaded": "{provider} did not reload its plugins",
+    "agentExited": "The agent's process exited",
+    "notLoggedIn": "{provider} is not logged in",
+    "loginDetail": "Not logged in",
+    "sendAgain": "Send again"
   }
 }

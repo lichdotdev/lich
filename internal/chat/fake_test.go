@@ -416,6 +416,9 @@ func (f *fake) claudeTurn(run *fakeClaude, text string) {
 		}
 	case "fail":
 		f.claudeResult(true, "", "API Error: 401 key expired")
+	case "said-fail":
+		msg("sf", map[string]any{"type": "text", "text": "started on it"})
+		f.claudeResult(true, "", "API Error: 529 overloaded")
 	case "noauth":
 		// What Claude Code writes with no login (measured on 2.1.334): its own
 		// message marked authentication_failed, then a result repeating it.
@@ -649,6 +652,10 @@ func (f *fake) acpTurn(id any, text string) {
 		}
 		f.update(chunk("agent_message_chunk", "after:"+outcome))
 		f.result(id, map[string]any{"stopReason": "cancelled"})
+		return
+	case "said-fail":
+		f.update(chunk("agent_message_chunk", "started on it"))
+		f.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32603, "message": "overloaded"}})
 		return
 	case "err":
 		f.send(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32603, "message": "Model access is disabled"}})

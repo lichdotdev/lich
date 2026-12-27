@@ -659,5 +659,21 @@
     "copyPath": "경로 복사",
     "openInBrowser": "브라우저에서 열기",
     "copyLink": "링크 복사"
+  },
+  "notice": {
+    "notStarted": "에이전트를 시작하지 못했습니다",
+    "notResumed": "대화를 되돌리지 못했습니다",
+    "resumedEmpty": "되돌아온 대화가 비어 있습니다",
+    "notReadBack": "대화를 다시 읽지 못했습니다",
+    "settingNotSet": "채팅 설정을 적용하지 못했습니다",
+    "noModel": "{provider}에서 사용 중인 모델을 알리지 않았습니다",
+    "noModels": "{provider}에서 모델 목록을 주지 않았습니다",
+    "commandFailed": "명령을 실행하지 못했습니다",
+    "questionUnread": "에이전트의 질문을 읽지 못했습니다",
+    "pluginsNotReloaded": "{provider}에서 플러그인을 다시 불러오지 않았습니다",
+    "agentExited": "에이전트 프로세스가 종료되었습니다",
+    "notLoggedIn": "{provider}에 로그인되어 있지 않습니다",
+    "loginDetail": "로그인되어 있지 않습니다",
+    "sendAgain": "다시 보내기"
   }
 }

@@ -174,6 +174,12 @@ func (u *window) chatStartScreen(gtx C, th *ui.Theme, p *chatPane, sv sessionVie
 	}
 	p.start.stand(gtx, heroAt, hd.Size, cd.Size, w, u.chatWidth)
 	p.start.markFade = fade
+	p.start.block = image.Rectangle{}
+	if p.start.empty {
+		p.start.block = u.chatRecentList(gtx, th, p, sv, top+cd.Size.Y-gtx.Dp(chatComposerPad))
+	} else {
+		p.recent.reset()
+	}
 	if fade > 0 {
 		off := op.Offset(heroAt).Push(gtx.Ops)
 		chatStartFaded(gtx, hero, fade)
