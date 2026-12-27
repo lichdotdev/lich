@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
@@ -60,10 +61,20 @@ type textBlock struct {
 // here summarises anything — the agent wrote this sentence itself, and lich only
 // finds it.
 //
-// It is the last message on record, not the last message of the current turn:
-// the two agree once a turn has finished, and mid-turn this is still the
-// previous turn's words.
-func (s *Service) LastTurnSaid(_ context.Context, opts api.SessionIDOptions) (LastSaid, error) {
+// A chat answers with what its last turn to end said, "" when that turn said
+// nothing. Otherwise it is the last message on record, which mid-turn is still
+// the previous turn's; asked right after a turn's end, it first waits out
+// turnEndFlushLag, so that the record holds that turn's own.
+func (s *Service) LastTurnSaid(ctx context.Context, opts api.SessionIDOptions) (LastSaid, error) {
+	if answer, ok := s.chatAnswers.Load(opts.ID); ok {
+		said, _ := answer.(string)
+		return LastSaid{Text: capRunes(said, saidRuneCap)}, nil
+	}
+	if left := s.statuses.flushLeft(opts.ID); left > 0 {
+		if err := s.flushWait(ctx, left); err != nil {
+			return LastSaid{}, fmt.Errorf("wait for the turn's end to be filed: %w", err)
+		}
+	}
 	providerSessionID, err := s.store.ProviderSession(opts.ID)
 	if err != nil {
 		return LastSaid{}, fmt.Errorf("read provider session: %w", err)
@@ -76,6 +87,20 @@ func (s *Service) LastTurnSaid(_ context.Context, opts api.SessionIDOptions) (La
 		return LastSaid{}, nil
 	}
 	return LastSaid{Text: capRunes(s.recap.said(opts.ID, src), saidRuneCap)}, nil
+}
+
+// ReportChatAnswer keeps the final message of the chat turn about to be
+// reported over, "" when it wrote none.
+func (s *Service) ReportChatAnswer(id, answer string) { s.chatAnswers.Store(id, answer) }
+
+// sleepCtx waits d, or until ctx ends.
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
 }
 
 // transcriptReaderFor pairs a conversation's JSONL transcript with the reader

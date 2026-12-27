@@ -200,6 +200,8 @@ func (s *Service) spawnSession(opts api.StartOptions, profileDir, name string, o
 	s.sessions[opts.ID] = sess
 	// Outside mu's protection by design (see Service.spawns), and stored with the
 	// registration so no report can arrive for a session whose kind is unknown.
+	// The conversation moves on here, past what a chat of it answered.
+	s.chatAnswers.Delete(opts.ID)
 	s.spawns.Store(opts.ID, spawn{kind: opts.Kind, cwd: opts.Cwd, projectID: opts.ProjectID, profile: profileSlug(opts.Kind, profileDir), plugin: l.plugin, checkout: l.spec.checkout, confined: l.confined, holdsHidden: l.confined && holdsHidden(l.spec.checkout), botEnv: l.botEnv})
 	go s.stream(opts.ID, sess)
 	return sess, opts.Cwd, nil

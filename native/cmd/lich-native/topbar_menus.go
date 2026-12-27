@@ -6,6 +6,8 @@ import (
 
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 
@@ -16,6 +18,13 @@ import (
 // bellWidth is the notifications' w-80.
 var bellWidth = ui.Space(80)
 
+const (
+	// bellHeadHeight is a row's name and one line under it: the leading of
+	// TextSM and of TextXS.
+	bellHeadHeight unit.Sp = 20 + 16
+	bellSaidLines          = 2
+)
+
 // bellMenu is NotificationsButton: the cross-project queue of sessions
 // waiting on the user or holding an unread finished turn.
 type bellMenu struct {
@@ -25,6 +34,8 @@ type bellMenu struct {
 	dismiss map[string]*ui.Clickable
 	tips    map[string]*ui.Tooltip
 	list    widget.List
+	// said reads a finished turn's closing words (model.lastWords).
+	said func(id string) string
 }
 
 func (t *topbar) bellButton(gtx C, th *ui.Theme, items []notification, act *topbarAction) D {
@@ -139,25 +150,52 @@ func (b *bellMenu) tipped(gtx C, th *ui.Theme, root *ui.Root, item notification)
 func (b *bellMenu) row(gtx C, th *ui.Theme, item notification) D {
 	click, x := clickableOf(b.rows, item.ID), clickableOf(b.dismiss, item.ID)
 	return th.PopoverRow(click, func(gtx C, th *ui.Theme) D {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D { return bellFace(gtx, th, item) }),
+		lines := th.TwoLines(item.sessionLabel, item.under())
+		if words := b.wordsOf(item); words != "" {
+			lines.Under, lines.UnderLines = item.projectName+" · "+words, bellSaidLines
+		}
+		return layout.Flex{Alignment: layout.Start}.Layout(gtx,
+			layout.Rigid(bellBeside(func(gtx C) D { return bellFace(gtx, th, item) })),
 			ui.Gap(2),
-			layout.Flexed(1, th.TwoLines(item.sessionLabel, item.under()).Layout),
+			layout.Flexed(1, lines.Layout),
 			ui.Gap(2),
-			layout.Rigid(func(gtx C) D {
+			layout.Rigid(bellBeside(func(gtx C) D {
 				if item.host == "" {
 					return D{}
 				}
 				return layout.Inset{Right: ui.Space(2)}.Layout(gtx, th.Text(ui.TextXS, item.host).Muted().Mono().Layout)
-			}),
-			layout.Rigid(func(gtx C) D {
+			})),
+			layout.Rigid(bellBeside(func(gtx C) D {
 				if !click.Hovered() && !x.Hovered() {
 					return D{Size: image.Pt(gtx.Dp(16), gtx.Dp(16))}
 				}
 				return th.CornerButton(x, icTabClose, false).Layout(gtx)
-			}),
+			})),
 		)
 	}).Layout(gtx)
+}
+
+// wordsOf is what item's finished turn ended on, "" for a row that waits.
+func (b *bellMenu) wordsOf(item notification) string {
+	if item.Status != statusDone || b.said == nil {
+		return ""
+	}
+	return b.said(item.ID)
+}
+
+// bellBeside centers w on the row's first two lines, where the face, the host
+// and the × stay however many lines the words under the name take.
+func bellBeside(w layout.Widget) layout.Widget {
+	return func(gtx C) D {
+		height := gtx.Sp(bellHeadHeight)
+		gtx.Constraints.Min = image.Point{}
+		macro := op.Record(gtx.Ops)
+		d := w(gtx)
+		call := macro.Stop()
+		defer op.Offset(image.Pt(0, (height-d.Size.Y)/2)).Push(gtx.Ops).Pop()
+		call.Add(gtx.Ops)
+		return D{Size: image.Pt(d.Size.X, height)}
+	}
 }
 
 // bellFace is a waiting bot's face in its waiting pose, else the status glyph.

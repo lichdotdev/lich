@@ -186,6 +186,7 @@ o lich consegue ler de volta, porque cada CLI registra coisas diferentes.
 | Impede a máquina de suspender por inatividade enquanto um turno roda | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | Sessões trocando mensagens sem trabalho entre elas, duas ou num ciclo de várias, são paradas | sim | sim | sim | sim | sim | a partir do Crush 0.99.0 | sim | sim |
 | **Último turno** em Mudanças, com o resumo do agente | sim | sim | sim | sim | sim | não | sim | sim |
+| O sino e a dica da barra lateral mostram o começo da última mensagem do agente quando um turno termina | sim | sim | sim | sim | sim | em um chat; no terminal, a partir do Crush 0.99.0 enquanto o processo dele está rodando | só em um chat | sim |
 | Buscar na conversa pela paleta | sim | sim | sim | sim | sim | sim | não | sim |
 | Retomar, pela aba Histórico da paleta, uma conversa iniciada fora do lich | sim | sim | sim | sim | sim | Linux; macOS e Windows sem teste | sim | sim; não uma iniciada no motor V3 do Kiro |
 | Um paste longo pode entrar como texto editável em vez de um placeholder recolhido (Configurações › Provedores, desligado por padrão) | sim | não | não | sim | não medido | não, vira o anexo `paste_N.txt` | não | sim |

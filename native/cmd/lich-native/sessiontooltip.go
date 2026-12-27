@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,6 +27,9 @@ var (
 	icBranch    = icons.Lucide("git-branch")
 )
 
+// tipSaidLines is how much of the agent's closing words the tooltip previews.
+const tipSaidLines = 2
+
 // tipWidth is the tooltip's content, the same for every session, so moving
 // down the list never resizes it.
 var tipWidth = ui.Space(64)
@@ -33,7 +37,8 @@ var tipWidth = ui.Space(64)
 // sessionTooltip is what the card's one line has no room for: the whole name
 // with what the session is doing and for how long, then where it works (its
 // branch and changes, its worktree's folder, its pull request and its standing
-// against the base), what is out of the ordinary, and last its model.
+// against the base), what is out of the ordinary, and last its model. A
+// finished turn's closing words stand under the name.
 func sessionTooltip(th *ui.Theme, sv *sessionView) layout.Widget {
 	th = th.On(th.Popover)
 	head := []layout.Widget{tipTitle(th, sv)}
@@ -62,8 +67,26 @@ func sessionTooltip(th *ui.Theme, sv *sessionView) layout.Widget {
 	return func(gtx C) D {
 		width := min(gtx.Dp(tipWidth), gtx.Constraints.Max.X)
 		gtx.Constraints.Min.X, gtx.Constraints.Max.X = width, width
-		return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, ui.Stack(2, groups...))
+		shown := groups
+		if words := saidSection(th, sv); words != nil {
+			shown = slices.Insert(slices.Clone(groups), 1, words)
+		}
+		return layout.Inset{Top: ui.Space(1), Bottom: ui.Space(1)}.Layout(gtx, ui.Stack(2, shown...))
 	}
+}
+
+// saidSection previews the finished turn's closing words, nil for none.
+func saidSection(th *ui.Theme, sv *sessionView) layout.Widget {
+	if sv.said == nil {
+		return nil
+	}
+	line := sv.said()
+	if line == "" {
+		return nil
+	}
+	words := th.Text(ui.TextXS, line).In(th.Soft())
+	words.MaxLines = tipSaidLines
+	return words.Layout
 }
 
 // tipTitle is the tooltip's first line: the name, wrapped rather than cut, and

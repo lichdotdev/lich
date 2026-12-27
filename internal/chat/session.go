@@ -310,6 +310,7 @@ func (c *chatSession) endTurn(reason string) {
 	c.fault.Cut = cut
 	c.said, c.edits = said, edits
 	c.mu.Unlock()
+	c.svc.term.ReportChatAnswer(c.id, said)
 	c.offerAfter(reason, followed)
 	c.titleAfter(reason)
 	c.dismissPermissions()
