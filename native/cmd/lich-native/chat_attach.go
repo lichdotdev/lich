@@ -278,10 +278,8 @@ func (c *chatScreens) takeAttached(id string) ([]backend.Attachment, bool) {
 	return files, c.landing[id]
 }
 
-// thumb is the image at path, or the OS's picture of the file there, read off
-// the frame once; nil while it reads, and for a file with neither.
-// shortcut: a thumb is kept at maxPreviewEdge, the preview's size, for the
-// window's life; decode a card-sized one if many large images show up.
+// thumb is the image at path, or the OS's picture of the file there, as a card
+// draws it, read off the frame; nil while it reads, and for a file with neither.
 func (u *window) thumb(path string) *previewImage {
 	if previewKindOf(path) == blobImage {
 		img, _, _ := u.pictureImage(attachedPicture(path))
@@ -290,7 +288,9 @@ func (u *window) thumb(path string) *previewImage {
 	if thumbType(path) == "" {
 		return nil
 	}
-	img, _, _ := u.thumbRead(path, func(ctx context.Context) (*previewImage, error) { return readThumb(ctx, path) })
+	img, _, _ := u.thumbRead(path, func(ctx context.Context, decode pictureDecode) (*previewImage, error) {
+		return readThumbWith(ctx, path, decode)
+	})
 	return img
 }
 

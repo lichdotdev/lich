@@ -672,8 +672,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   clipboard, so one that fails later than that says nothing. A picture that is not a PNG is copied as one, a GIF as
   its first frame. Linux only is tested; the macOS and Windows commands are compiled and never run.
 - **The picture screen reads a whole file for 100%, up to 40 megapixels** (`picture_load.go`): cut into 2048 px
-  textures, about 200 MB of GPU memory at that bound, held until the screen moves on. A small picture strip of a
-  message with many pictures holds each one's 2048 px preview.
+  textures, about 200 MB of GPU memory at that bound, held until the screen moves on.
+- **The cards' pictures hold 64 MB together, and one let go is read again when it comes back**
+  (`native/cmd/lich-native/picture_held.go`): a card keeps a picture at the size it is drawn, half a MB for a
+  screenshot at 1x, and the picture screen reads its own copy at 2048 px while it is up. Past the bound the one longest
+  out of sight goes, never one on screen. Until it is read again its box holds a 48 px copy, stretched, which is also
+  what stays when the file is gone or its server is out of reach; that read is tried again the next time the card comes
+  into sight. A file written over since shows its new picture then, at its new size.
 - **A pasted image becomes a card only where the window can read it off the clipboard, and never beside text**
   (`native/cmd/lich-native/chat_paste.go`, `clipboard_image*.go`): Ctrl+V (Cmd+V on macOS) in a chat's composer
   pastes text through the editor as before, and beside it asks the OS for an image, since the Gio fork reads

@@ -52,16 +52,20 @@ var errNoThumb = errors.New("no thumbnail")
 
 func thumbType(path string) string { return thumbTypes[strings.ToLower(filepath.Ext(path))] }
 
-func readPreview(path string) (*previewImage, error) {
+func readPreview(path string, decode pictureDecode) (*previewImage, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	return decodePreview(data)
+	return decode(data)
 }
 
 // readThumb is path as the OS pictures it.
 func readThumb(ctx context.Context, path string) (*previewImage, error) {
+	return readThumbWith(ctx, path, decodePreview)
+}
+
+func readThumbWith(ctx context.Context, path string, decode pictureDecode) (*previewImage, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -83,10 +87,12 @@ func readThumb(ctx context.Context, path string) (*previewImage, error) {
 	if len(made) == 0 {
 		return nil, errNoThumb
 	}
-	img, err := readPreview(filepath.Join(dir, made[0].Name()))
+	img, err := readPreview(filepath.Join(dir, made[0].Name()), decode)
 	if err != nil {
 		return nil, err
 	}
-	img.thumb, img.bytes = true, int(info.Size())
+	for _, p := range []*previewImage{img, img.standIn} {
+		p.thumb, p.bytes = true, int(info.Size())
+	}
 	return img, nil
 }

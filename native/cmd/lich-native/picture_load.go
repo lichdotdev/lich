@@ -55,30 +55,16 @@ func (u *window) pictureRead(p picture) func(context.Context) ([]byte, error) {
 	return func(ctx context.Context) ([]byte, error) { return client.Blob(ctx, p.dir, p.rel, "") }
 }
 
-// pictureImage is p decoded for the screen, read once off the frame.
+// pictureImage is p as the cards draw it, read off the frame.
 func (u *window) pictureImage(p picture) (*previewImage, bool, error) {
 	read := u.pictureRead(p)
-	return u.thumbRead(p.key, func(ctx context.Context) (*previewImage, error) {
+	return u.thumbRead(p.key, func(ctx context.Context, decode pictureDecode) (*previewImage, error) {
 		data, err := read(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return decodePreview(data)
+		return decode(data)
 	})
-}
-
-// thumbRead is the decoded picture kept under key, asked of fetch once.
-func (u *window) thumbRead(key string, fetch func(context.Context) (*previewImage, error)) (*previewImage, bool, error) {
-	r, ok := u.chats.thumbs[key]
-	if !ok {
-		if u.chats.thumbs == nil {
-			u.chats.thumbs = map[string]*remote[*previewImage]{}
-		}
-		r = &remote[*previewImage]{invalidate: u.model.invalidate}
-		u.chats.thumbs[key] = r
-		r.want(key, "", fetch)
-	}
-	return r.get()
 }
 
 // pictureTileEdge is the longest side of a texture a whole picture is cut
