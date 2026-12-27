@@ -22,7 +22,11 @@ type textSearch struct {
 	tooLarge int
 	cut      bool
 	err      error
-	pages    int
+	// moreErr is why the next page did not come; the pages held stay. left is
+	// set once the list's end was left since, which arms the next ask.
+	moreErr error
+	left    bool
+	pages   int
 	// rev moves with every page taken.
 	rev int
 
@@ -66,6 +70,20 @@ func (t *textSearch) more(fetch searchFetch) {
 	t.ask(false, t.matches[len(t.matches)-1], fetch)
 }
 
+// due reports whether the list asks for its next page: near its end, or, after
+// one failed, only once the end was left and is reached again, so a server that
+// keeps failing is not asked every frame.
+func (t *textSearch) due(near, atEnd bool) bool {
+	if t.moreErr == nil {
+		return near
+	}
+	if !atEnd {
+		t.left = true
+		return false
+	}
+	return t.left
+}
+
 // paged reports more pages to ask for.
 func (t *textSearch) paged() bool { return t.cut && t.lines > 0 }
 
@@ -103,7 +121,7 @@ func (t *textSearch) take() (another bool) {
 	t.rev++
 	r := page.result
 	if !page.first {
-		t.err = page.err
+		t.moreErr, t.left = page.err, false
 		if page.err == nil {
 			t.matches, t.cut = append(t.matches, r.Matches...), r.Cut
 			t.pages++
@@ -111,7 +129,7 @@ func (t *textSearch) take() (another bool) {
 		return false
 	}
 	another = t.query != t.asked
-	t.query, t.err, t.pages = t.asked, page.err, 1
+	t.query, t.err, t.moreErr, t.pages = t.asked, page.err, nil, 1
 	t.matches, t.lines, t.tooLarge, t.cut = r.Matches, r.Lines, r.TooLarge, r.Cut
 	return another
 }

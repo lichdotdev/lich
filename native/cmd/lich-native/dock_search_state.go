@@ -138,11 +138,11 @@ func (s *searchState) build() {
 
 func (s *searchState) toggle(path string) {
 	s.flipped[path] = !s.flipped[path]
-	s.built = 0
+	s.built, s.text.left = 0, true
 }
 
 func (s *searchState) toggleAll() {
-	s.foldAll, s.built = !s.foldAll, 0
+	s.foldAll, s.built, s.text.left = !s.foldAll, 0, true
 	clear(s.flipped)
 }
 

@@ -798,7 +798,8 @@ no switch.
   takes `Accent` and the full ink. A line shows from its start; only when the match would fall off the end is it
   cut at a word before it, or mid-word. A click on a name folds its file, and the button at the right of the
   switch folds or opens them all, the ones still to load too. While a file's lines scroll, its name stays at the
-  top. The list runs to the end: the next 500 lines load as the scroll nears it.
+  top. The list runs to the end: the next 500 lines load as the scroll nears it. A page that fails says why at
+  the foot, the count and the lines held staying; scrolling to the end again asks once more.
 
 Up and Down move the lit row while the field keeps the keyboard, and Enter opens it, a line on its number. Opening
 keeps the search, both lists' places and the lit row, and an open search stays with its checkout.

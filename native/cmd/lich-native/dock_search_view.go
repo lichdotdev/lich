@@ -110,6 +110,10 @@ func (c *codeTab) searchNote() string {
 	note := c.listingNote()
 	if s := c.hits; s.textShown {
 		text := &s.text
+		// A page that failed outranks what the listing and the search left out.
+		if text.moreErr != nil {
+			return backend.ErrorText(text.moreErr)
+		}
 		note = strings.TrimSpace(note + " " + searchFootnote(searchResult{
 			Matches: text.matches, Cut: text.cut && text.lines == 0, TooLarge: text.tooLarge,
 		}))
@@ -334,10 +338,10 @@ func (c *codeTab) textList(gtx C, th *ui.Theme) {
 		}
 	})
 	c.pinnedHeader(gtx, th)
-	if p := s.textList.Position; p.First+p.Count < len(s.rows)-searchPageAhead {
-		return
+	p := s.textList.Position
+	if s.text.due(p.First+p.Count >= len(s.rows)-searchPageAhead, !p.BeforeEnd) {
+		s.text.more(c.searchFetcher(s.text.query))
 	}
-	s.text.more(c.searchFetcher(s.text.query))
 }
 
 // monoProbe columns are measured at once, so a column's fraction of a pixel

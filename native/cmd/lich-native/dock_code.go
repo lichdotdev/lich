@@ -304,6 +304,10 @@ func (c *codeTab) fieldKeys(gtx C) {
 		if !isKey || e.State != key.Press {
 			continue
 		}
+		// With nothing typed there is no list on screen to move in or open from.
+		if e.Name != key.NameEscape && strings.TrimSpace(c.query.Text()) == "" {
+			continue
+		}
 		switch e.Name {
 		case key.NameEscape:
 			if c.query.Text() == "" {

@@ -30,7 +30,9 @@ type searchBackend struct {
 	matches []searchMatch
 	size    int
 	old     bool
-	asked   []api.SearchOptions
+	// broken refuses every page past the first, saying it.
+	broken string
+	asked  []api.SearchOptions
 }
 
 func (b *searchBackend) answer(o api.SearchOptions) searchResult {
@@ -73,6 +75,11 @@ func searchFrames(t *testing.T, b *searchBackend) (*codeTab, *frameRig, *codeTar
 			var args []api.SearchOptions
 			_ = json.NewDecoder(r.Body).Decode(&args)
 			b.asked = append(b.asked, args[0])
+			if b.broken != "" && args[0].AfterPath != "" {
+				w.WriteHeader(http.StatusInternalServerError)
+				answer = map[string]string{"error": b.broken}
+				break
+			}
 			answer = b.answer(args[0])
 		}
 		_ = json.NewEncoder(w).Encode(answer)
@@ -297,6 +304,56 @@ func TestUpDownAndEnterFromTheFieldMoveAndOpen(t *testing.T) {
 	}
 	if want := (codeTarget{session: "/repo", rel: "b.go", line: 1}); *opened != want {
 		t.Errorf("opened %+v, want %+v", *opened, want)
+	}
+}
+
+func TestEnterAndTheArrowsDoNothingOnAnEmptiedField(t *testing.T) {
+	b := &searchBackend{files: []string{"needle_a.go", "needle_b.go"}, size: 10}
+	c, r, opened := searchFrames(t, b)
+	typeQuery(t, c, r, "needle", textRead(c, "needle"))
+	r.press(key.NameEscape)
+	r.settle(t)
+	for _, k := range []key.Name{key.NameDownArrow, key.NameUpArrow, key.NameReturn, key.NameEnter} {
+		r.press(k)
+	}
+	if c.query.Text() != "" || (*opened != codeTarget{}) || c.hits.litName != 0 {
+		t.Errorf("on the empty field: opened %+v, row %d", *opened, c.hits.litName)
+	}
+}
+
+func TestAFailedNextPageSaysSoAndIsAskedAgainOnlyByScrollingToTheEnd(t *testing.T) {
+	b := &searchBackend{matches: append(fileLines("a.go", 150), fileLines("b.go", 150)...), size: 150, broken: "the disk went away"}
+	c, r, _ := searchFrames(t, b)
+	typeQuery(t, c, r, "needle", textRead(c, "needle"))
+	scroll := func(row int) {
+		c.hits.textList.ScrollTo(row)
+		c.version.Add(1)
+		r.settle(t)
+	}
+	toEnd := func() {
+		c.hits.textList.ScrollTo(len(c.hits.rows))
+		c.version.Add(1)
+	}
+	toEnd()
+	playUntil(t, r, func() bool { return b.pages() == 2 && c.hits.text.cancel == nil })
+	r.frames(5)
+	if b.pages() != 2 {
+		t.Fatalf("%d requests while the list stood still, want the failed one alone", b.pages())
+	}
+	if !r.shows("300") || !r.shows(b.broken) {
+		t.Fatalf("want the count kept and the failure said:\n%s", r.drawn())
+	}
+	b.mu.Lock()
+	b.broken = ""
+	b.mu.Unlock()
+	scroll(20)
+	if b.pages() != 2 {
+		t.Fatalf("%d requests from scrolling away from the end", b.pages())
+	}
+	toEnd()
+	playUntil(t, r, func() bool { return len(c.hits.text.matches) == 300 && c.hits.text.cancel == nil })
+	if b.pages() != 3 || r.shows("the disk went away") {
+		t.Errorf("%d requests, still saying the failure: %v", b.pages(), r.shows("the disk went away"))
 	}
 }
 
