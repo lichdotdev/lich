@@ -53,7 +53,9 @@ func (r *rig) wokeWith(t *testing.T, c api.Channel, member, want string) string 
 }
 
 // settle ends, without a word, the turn of every member woken or held in c
-// but keep, until none is left: the members a test is not about stay quiet.
+// but keep, until none is left: the members a test is not about stay quiet. A
+// wake not sent yet has no turn to end, and ending it would leave its message
+// to land after settle returned.
 func (r *rig) settle(t *testing.T, c api.Channel, keep ...string) {
 	t.Helper()
 	eventually(t, "the other members settled", func() bool {
@@ -63,7 +65,7 @@ func (r *rig) settle(t *testing.T, c api.Channel, keep ...string) {
 		for _, w := range r.wakes {
 			if w.channelID == c.ID && !slices.Contains(keep, w.member) {
 				left++
-				if w.seat != "" {
+				if w.sent {
 					seats = append(seats, w.seat)
 				}
 			}
