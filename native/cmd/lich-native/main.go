@@ -463,6 +463,8 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.projectClosed = u.projectClosed
 	u.settings.theme = newThemePicker(ctx, client, u.appearance, &u.toaster, &u.root)
 	u.settings.theme.catalog = u.model.themeCatalog
+	u.settings.bots.catalog, u.settings.bots.use = u.model.botCatalog, u.newBotFrom
+	u.settings.bots.canUse = func() bool { _, ok := u.model.project(); return ok }
 	u.footer.dock = u.dock
 	u.git = newGitPanel(u.ctx, client, &u.root, invalidate, notify, *flagFont, unit.Sp(*flagSize))
 	u.git.showPR = u.openPR

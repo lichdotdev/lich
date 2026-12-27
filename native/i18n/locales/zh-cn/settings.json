@@ -993,6 +993,31 @@
   "serversSettings": {
     "searchWords": "服务器 远程 ssh 主机 机器 连接 断开 停止"
   },
+  "botsPage": {
+    "title": "机器人",
+    "search": "搜索机器人",
+    "use": "使用",
+    "catalogRow": "机器人目录",
+    "catalogSearchWords": "浏览 模板 现成 智能体 例行任务",
+    "readFailed": "无法读取机器人目录。",
+    "noMatch": "没有匹配的机器人。",
+    "instructions": "指令",
+    "routines": "例行任务",
+    "whenAsked": "由你要求时",
+    "onPullRequest": "有拉取请求时",
+    "onIssue": "有新议题时",
+    "onFailedRun": "运行失败时",
+    "everyDay": "每天",
+    "everyWeekday": "每个工作日",
+    "everyOn": "每周日,每周一,每周二,每周三,每周四,每周五,每周六",
+    "atTime": "{when} {time}",
+    "label": "标签 {label}",
+    "defaultBranch": "默认分支",
+    "writers": "仅限有写入权限的人",
+    "drafts": "含草稿",
+    "cannotRun": "这些例行任务无法在此运行：{reason}",
+    "routineFailed": "例行任务“{routine}”未能保存到 {bot}"
+  },
   "market": {
     "title": "应用市场",
     "installed": "已安装",

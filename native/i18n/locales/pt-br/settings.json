@@ -995,6 +995,31 @@
   "serversSettings": {
     "searchWords": "servidores remoto ssh host máquina conectar desconectar parar"
   },
+  "botsPage": {
+    "title": "Bots",
+    "search": "Buscar bots",
+    "use": "Usar",
+    "catalogRow": "Catálogo de bots",
+    "catalogSearchWords": "explorar modelo pronto agente rotina",
+    "readFailed": "Não foi possível ler o catálogo de bots.",
+    "noMatch": "Nenhum bot encontrado.",
+    "instructions": "Instruções",
+    "routines": "Rotinas",
+    "whenAsked": "Quando você pedir",
+    "onPullRequest": "Em um pull request",
+    "onIssue": "Em uma issue nova",
+    "onFailedRun": "Quando uma execução falha",
+    "everyDay": "Todo dia",
+    "everyWeekday": "Todo dia útil",
+    "everyOn": "Todo domingo,Toda segunda,Toda terça,Toda quarta,Toda quinta,Toda sexta,Todo sábado",
+    "atTime": "{when}, {time}",
+    "label": "label {label}",
+    "defaultBranch": "branch padrão",
+    "writers": "só quem tem permissão de escrita",
+    "drafts": "rascunhos também",
+    "cannotRun": "Estas rotinas não podem rodar aqui: {reason}",
+    "routineFailed": "A rotina “{routine}” não foi salva em {bot}"
+  },
   "market": {
     "title": "Marketplace",
     "installed": "Instalados",

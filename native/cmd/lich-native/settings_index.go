@@ -188,6 +188,9 @@ var settingsSections = []settingsSection{
 		{titleKey: "settings.themesPage.catalogRow", alsoKey: "settings.themesPage.catalogSearchWords", key: themesCatalogKey},
 		{titleKey: "settings.themesPage.installedRow", alsoKey: "settings.themesPage.installedSearchWords", key: themesInstalledKey},
 	}},
+	{id: sectionBots, labelKey: "settings.botsPage.title", icon: icBot, navGroupKey: navGroupWorkspace, rows: []settingEntry{
+		{titleKey: "settings.botsPage.catalogRow", alsoKey: "settings.botsPage.catalogSearchWords", key: botsCatalogKey},
+	}},
 	{id: sectionServers, labelKey: "settings.settings.section.servers", icon: icons.Lucide("hard-drive"), navGroupKey: navGroupWorkspace, rows: []settingEntry{
 		{titleKey: "settings.settings.section.servers", alsoKey: "settings.serversSettings.searchWords", key: serversKey},
 	}},

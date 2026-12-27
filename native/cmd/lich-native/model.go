@@ -192,6 +192,7 @@ type model struct {
 	catalog *catalogStore
 	// themeCatalog is the theme catalog, each listed theme read into its colors.
 	themeCatalog *themeCatalogStore
+	botCatalog   *botCatalogStore
 	// extensionMessage hears a message an extension sent the window, a
 	// render aside.
 	extensionMessage func(id string, msg extension.Message)
@@ -264,6 +265,7 @@ func newModel(client *backend.Client, invalidate func()) *model {
 		refs:          newRefStore(client, invalidate),
 		catalog:       newCatalogStore(client, invalidate),
 		themeCatalog:  newThemeCatalogStore(client, invalidate),
+		botCatalog:    newBotCatalogStore(client, invalidate),
 		browsers:      newBrowserStore(),
 		pages:         pageViews{}, minimized: pageViews{}}
 	m.closed.here = m.closedHereMatching

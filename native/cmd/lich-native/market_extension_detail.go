@@ -102,7 +102,7 @@ func (s *settingsScreen) extensionHead(th *ui.Theme, d extensionPageData) layout
 				gtx.Execute(op.InvalidateCmd{})
 			}
 			actions := append(s.readmeLink(gtx, th, d), s.reviewInstall(th, d.cat, d.entry, &l.install, ui.VariantDefault))
-			return marketHead(gtx, th, s.listingCover(d.entry), entryName(d.entry), d.entry.Official, entryDescription(d.entry),
+			return marketHead(gtx, th, func(gtx C) D { return marketCover(gtx, th, s.listingCover(d.entry)) }, entryName(d.entry), d.entry.Official, entryDescription(d.entry),
 				p.snapshot().errorAt(installFromCatalog), actions)
 		}
 		e := *d.installed
@@ -110,7 +110,7 @@ func (s *settingsScreen) extensionHead(th *ui.Theme, d extensionPageData) layout
 		s.extensionClicks(gtx, e, r)
 		actions := append(s.readmeLink(gtx, th, d), s.extensionButtons(th, e, r, ui.VariantDefault)...)
 		actions = append(actions, func(gtx C) D { return s.extensionMore(gtx, th, e, r, s.extensionMenu(e)) })
-		return marketHead(gtx, th, s.installedCover(e, d.entry), extensionName(e), d.listed && d.entry.Official, extensionDescription(e),
+		return marketHead(gtx, th, func(gtx C) D { return marketCover(gtx, th, s.installedCover(e, d.entry)) }, extensionName(e), d.listed && d.entry.Official, extensionDescription(e),
 			p.snapshot().errorAt(errAtRow(e.ID)), actions)
 	}
 }

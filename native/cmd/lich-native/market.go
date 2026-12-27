@@ -59,7 +59,9 @@ type marketState struct {
 
 // isMarket is whether section is a page of the Marketplace, the screen the
 // rail opens, rather than one of Settings'.
-func isMarket(section string) bool { return section == sectionExtensions || section == sectionThemes }
+func isMarket(section string) bool {
+	return section == sectionExtensions || section == sectionThemes || section == sectionBots
+}
 
 func (s *settingsScreen) onMarket() bool { return isMarket(s.section) }
 
@@ -78,6 +80,7 @@ func (s *settingsScreen) marketEntries() []marketEntry {
 	return []marketEntry{
 		{sectionExtensions, i18n.T("settings.settings.section.extensions"), icExtension, extensions},
 		{sectionThemes, i18n.T("settings.themesPage.title"), icThemesBrowse, themes},
+		{sectionBots, i18n.T("settings.botsPage.title"), icBot, false},
 	}
 }
 
@@ -134,9 +137,12 @@ func (s *settingsScreen) marketMenuRow(gtx C, th *ui.Theme, e marketEntry) D {
 // island.
 func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 	var rows []layout.Widget
-	if s.section == sectionThemes {
+	switch s.section {
+	case sectionThemes:
 		rows = s.themesPageRows(th)
-	} else {
+	case sectionBots:
+		rows = s.botsPageRows(th)
+	default:
 		rows = s.extensionsPage(th)
 	}
 	left, right := marketPad, marketPad
@@ -184,6 +190,9 @@ func (s *settingsScreen) marketPage(gtx C, th *ui.Theme) D {
 
 // marketDetail is the open page's detail, "" for its list.
 func (s *settingsScreen) marketDetail() string {
+	if s.section == sectionBots {
+		return s.bots.detail
+	}
 	if s.section == sectionThemes {
 		if s.theme == nil {
 			return ""
@@ -211,6 +220,9 @@ func marketSearch(gtx C, th *ui.Theme, editor *widget.Editor, clear *ui.Clickabl
 	controls := make([]ui.WrapChild, len(after))
 	for i, w := range after {
 		controls[i] = ui.WrapItem(w)
+	}
+	if len(after) == 0 {
+		return search(gtx)
 	}
 	line := func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
@@ -288,8 +300,10 @@ type marketRowState struct {
 // marketRow is one listing: its cover, its name over its lines, and what can
 // be done with it. state is nil for a row that opens nothing.
 type marketRow struct {
-	state    *marketRowState
-	cover    func(gtx C, th *ui.Theme) D
+	state *marketRowState
+	cover func(gtx C, th *ui.Theme) D
+	// bare is a cover with no well around it: a bot's look stands on the row.
+	bare     bool
 	name     string
 	official bool
 	desc     func(gtx C, th *ui.Theme) D
@@ -374,7 +388,13 @@ func (r marketRow) content(gtx C, th *ui.Theme) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, lines...)
 	}
 	children := []layout.FlexChild{
-		layout.Rigid(func(gtx C) D { return marketCover(gtx, th, r.cover) }),
+		layout.Rigid(func(gtx C) D {
+			if !r.bare {
+				return marketCover(gtx, th, r.cover)
+			}
+			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(marketCoverW), gtx.Dp(marketCoverH)))
+			return r.cover(gtx, th)
+		}),
 		ui.Gap(3),
 		layout.Flexed(1, text),
 	}
@@ -498,7 +518,7 @@ func marketBackButton(gtx C, th *ui.Theme, click *ui.Clickable, label string) D 
 
 // marketHead is a detail page's cover, name and line, its actions at the
 // right, under them on a narrow page.
-func marketHead(gtx C, th *ui.Theme, cover func(C, *ui.Theme) D, name string, official bool, line, failed string, actions []layout.Widget) D {
+func marketHead(gtx C, th *ui.Theme, picture layout.Widget, name string, official bool, line, failed string, actions []layout.Widget) D {
 	var buttons []layout.FlexChild
 	for i, a := range actions {
 		if i > 0 {
@@ -525,7 +545,7 @@ func marketHead(gtx C, th *ui.Theme, cover func(C, *ui.Theme) D, name string, of
 	stacked := gtx.Constraints.Max.X < gtx.Dp(marketNarrow)
 	head := func(gtx C) D {
 		children := []layout.FlexChild{
-			layout.Rigid(func(gtx C) D { return marketCover(gtx, th, cover) }),
+			layout.Rigid(picture),
 			ui.Gap(4),
 			layout.Flexed(1, func(gtx C) D {
 				lines := []layout.FlexChild{layout.Rigid(func(gtx C) D { return marketName(gtx, th, marketTitleSize, font.SemiBold, name, official) })}

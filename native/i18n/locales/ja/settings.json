@@ -994,6 +994,31 @@
   "serversSettings": {
     "searchWords": "サーバー リモート ssh ホスト マシン 接続 切断 停止"
   },
+  "botsPage": {
+    "title": "ボット",
+    "search": "ボットを検索",
+    "use": "使う",
+    "catalogRow": "ボットカタログ",
+    "catalogSearchWords": "探す テンプレート すぐ使える エージェント ルーチン",
+    "readFailed": "ボットカタログを読み込めませんでした。",
+    "noMatch": "一致するボットはありません。",
+    "instructions": "指示",
+    "routines": "ルーチン",
+    "whenAsked": "頼んだとき",
+    "onPullRequest": "プルリクエストで",
+    "onIssue": "新しい Issue で",
+    "onFailedRun": "実行が失敗したとき",
+    "everyDay": "毎日",
+    "everyWeekday": "平日",
+    "everyOn": "毎週日曜,毎週月曜,毎週火曜,毎週水曜,毎週木曜,毎週金曜,毎週土曜",
+    "atTime": "{when} {time}",
+    "label": "ラベル {label}",
+    "defaultBranch": "デフォルトブランチ",
+    "writers": "書き込み権限のある人のみ",
+    "drafts": "ドラフトも含む",
+    "cannotRun": "ここではこれらのルーチンを実行できません: {reason}",
+    "routineFailed": "ルーチン「{routine}」を {bot} に保存できませんでした"
+  },
   "market": {
     "title": "マーケットプレイス",
     "installed": "インストール済み",
