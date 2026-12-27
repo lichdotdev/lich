@@ -179,16 +179,19 @@ func (u *window) startBranch(gtx C, th *ui.Theme, branch string) D {
 	pad := image.Pt(gtx.Dp(chatChangesPadX), gtx.Dp(chatChangesPadY))
 	return u.footer.tour.Anchor(gtx, worktreesBranch, func(gtx C) D {
 		defer op.Offset(image.Pt(-pad.X, -pad.Y)).Push(gtx.Ops).Pop()
-		w.click.Layout(gtx, func(gtx C) D {
-			size := d.Size.Add(pad.Mul(2))
-			if w.click.Hovered() {
-				fill := gtx
-				fill.Constraints = layout.Exact(size)
-				ui.Fill(fill, th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill)), ui.RadiusLG)
-			}
-			defer op.Offset(pad).Push(gtx.Ops).Pop()
-			text.Add(gtx.Ops)
-			return D{Size: size}
+		tip := th.Tooltip(u.footer.root, &w.tip, i18n.T("shell.footerBar.reviewChanges"))
+		tip.Layout(gtx, func(gtx C) D {
+			return w.click.Layout(gtx, func(gtx C) D {
+				size := d.Size.Add(pad.Mul(2))
+				if w.click.Hovered() {
+					fill := gtx
+					fill.Constraints = layout.Exact(size)
+					ui.Fill(fill, th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill)), ui.RadiusLG)
+				}
+				defer op.Offset(pad).Push(gtx.Ops).Pop()
+				text.Add(gtx.Ops)
+				return D{Size: size}
+			})
 		})
 		return d
 	})

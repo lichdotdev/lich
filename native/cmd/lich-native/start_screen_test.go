@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/f32"
 	"gioui.org/io/key"
 
 	"github.com/lichdotdev/lich/api"
@@ -521,5 +522,36 @@ func TestTheRecentCardKeepsItsDistanceFromTheLine(t *testing.T) {
 	}
 	if box, button := gap(api.ViewChat), gap(api.ViewTerminal); box != button {
 		t.Errorf("the card stands %v under the line with the box, %v with the button", box, button)
+	}
+}
+
+// To the pointer the branch of the start line is a button: a target tall
+// enough and a tooltip, the line standing where it stood. The project's name
+// beside it stays text.
+func TestTheStartLinesBranchAnswersThePointer(t *testing.T) {
+	u, r, b := startRig(t)
+	u.model.git[b.projects[0].Path] = backend.DiffStats{Branch: "trunk"}
+	screen := r.draw
+	r.draw = func(gtx C, th *ui.Theme) {
+		u.footer.actGit(gtx)
+		screen(gtx, th)
+	}
+	r.settle(t)
+	rest := r.glyph(t, "trunk")
+	target, ok := r.smallestClickAt(rest)
+	if !ok || target.Dy() < 24 {
+		t.Errorf("the branch's click target is %v tall, want 24 or more", target.Dy())
+	}
+	tip := i18n.T("shell.footerBar.reviewChanges")
+	r.hover(centre(target))
+	r.now = r.now.Add(time.Second)
+	waitDrawn(t, r, tip)
+	if got := r.glyph(t, "trunk"); got != rest {
+		t.Errorf("hover moved the branch from %v to %v", rest, got)
+	}
+	name := image.Pt(target.Min.X-20, (target.Min.Y+target.Max.Y)/2)
+	r.click(t, f32.Pt(float32(name.X), float32(name.Y)))
+	if u.git.open {
+		t.Error("the project's name opened Changes")
 	}
 }

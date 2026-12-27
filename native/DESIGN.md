@@ -2051,8 +2051,9 @@ The stage with no session on it (`start_screen.go`), in the Sessions list with e
 conversation's screen before any session exists. The same field, mark and question, over the chat's composer at
 the same place, so the first message only runs it down. Nothing reaches the backend until Send, which opens the
 session and sends the message. No dock change, and of the footer only the changes item: the line under the box
-names the server, the project and the branch, the branch a click into Changes under the kit's ghost hover fill,
-grown outward so the line keeps its place. No text lies on the field's dots: the question (here and on a new
+names the server, the project and the branch, the branch a click into Changes under the kit's ghost hover fill and a
+"Review changes" tooltip, both grown outward (28px tall) so the line keeps its place; the server and project
+are text. No text lies on the field's dots: the question (here and on a new
 chat's start screen), the no-agent title and line, New terminal and the agent beside New session each stand on a
 patch of the island's own fill, with no edge, as the line does.
 
