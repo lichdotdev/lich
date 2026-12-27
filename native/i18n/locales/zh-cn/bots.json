@@ -191,6 +191,10 @@
     "addMember": "添加成员",
     "work": "工作",
     "noWork": "没有从这个频道打开的会话",
+    "delivered": "已交付",
+    "showMore": {
+      "other": "再显示 {count} 个"
+    },
     "openConversation": "打开对话",
     "answersFirst": "第一个回答。拖动可调整顺序。",
     "dragOrder": "拖动可调整顺序。",

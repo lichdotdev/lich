@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Open a pull request without leaving lich.** Once a branch is pushed, Create pull request takes the place of Push on the Changes screen, with a title, a description, the base and Draft, and nothing opens in the browser. On Claude Code, Codex, oh-my-pi and opencode the session's agent can write both from the branch's commits.
+- **A channel's Work panel keeps what it delivered.** The merged pull requests of the sessions its bots opened stay under Delivered after those sessions close, newest first. A click opens one in Pulls.
 - **The bell and the sidebar show what each agent said when it finished.** A finished turn's row in the bell, and its session's tooltip, preview the start of the agent's last message in two lines at most. Not for Cursor CLI in its terminal.
 - **Close a session together with its worktree once its pull request is merged.** A line over the message box says so, whoever merged it, and Close and remove worktree is there and in the session's menu. It always asks first and lists what else would go, and the branch stays.
 - **Crush sessions can be a chat too.** With Crush 1.2.0 or newer a new session opens as a chat, and one you already have switches with GUI | TUI in its header, on the same conversation. An older Crush stays in its terminal; after updating it, open lich again.

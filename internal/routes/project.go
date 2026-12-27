@@ -18,6 +18,7 @@ func Project(d *rpc.Handler, s *project.Service) {
 	projectBranches(d, s)
 	projectPullRequests(d, s)
 	projectPullRequestWrites(d, s)
+	rpc.Handle(d, api.ProjectChannelDeliveries, s.ChannelDeliveries)
 }
 
 func projectFiles(d *rpc.Handler, s *project.Service) {

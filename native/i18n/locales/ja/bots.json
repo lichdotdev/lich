@@ -191,6 +191,10 @@
     "addMember": "メンバーを追加",
     "work": "作業",
     "noWork": "このチャンネルから開いたセッションはありません",
+    "delivered": "反映済み",
+    "showMore": {
+      "other": "さらに{count}件を表示"
+    },
     "openConversation": "会話を開く",
     "answersFirst": "最初に答えます。ドラッグで順番を変更できます。",
     "dragOrder": "ドラッグで順番を変更できます。",
