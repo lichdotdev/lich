@@ -3,13 +3,13 @@
 package terminal
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // TestSessionAccountReadsWhatTheWrapperExecsInto is the mechanism the whole
@@ -21,7 +21,7 @@ func TestSessionAccountReadsWhatTheWrapperExecsInto(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "claude-work.sh")
 	script := "#!/bin/sh\nexport CLAUDE_CONFIG_DIR=" + dir + "\nexec sleep 30\n"
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatalf("write wrapper: %v", err)
 	}
 	svc := New(stubBins{bin: bin}, nil, events.New())

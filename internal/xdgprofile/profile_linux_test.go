@@ -11,6 +11,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/profilestore"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // fakeCLIGuard turns the test binary into a stand-in for the three CLIs
@@ -310,7 +311,7 @@ func (b binAt) ProviderBin(_, _ string) string { return string(b) }
 func TestOpencode2AuthRunsOnAPrivateServer(t *testing.T) {
 	machine(t)
 	bin := filepath.Join(t.TempDir(), "opencode")
-	mustWrite(t, bin, `#!/bin/sh
+	if err := testexec.WriteFile(bin, []byte(`#!/bin/sh
 case "$*" in
   --version) echo 'opencode v2.2.5' ;;
   "auth list --standalone")
@@ -318,8 +319,7 @@ case "$*" in
     else echo 'No authenticated integrations'; fi ;;
   *) echo "unexpected: $*"; exit 2 ;;
 esac
-`)
-	if err := os.Chmod(bin, 0o755); err != nil {
+`), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	s := New(OpenCode, binAt(bin), func(string, any) {})

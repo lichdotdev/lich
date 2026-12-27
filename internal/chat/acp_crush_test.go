@@ -3,7 +3,6 @@
 package chat
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // crushBin is a Crush that answers --version with version and refuses acp, as
@@ -19,7 +19,7 @@ func crushBin(t *testing.T, version string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "crush")
 	script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo \"crush version v" + version + "\"; exit; fi\necho 'Unknown command \"acp\" for \"crush\".' >&2\nexit 1\n"
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return path

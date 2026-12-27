@@ -14,6 +14,7 @@ import (
 	"github.com/lichdotdev/lich/internal/project"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/scope"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // A session in the sandbox whose checkout is the home: what the sandbox hides
@@ -34,7 +35,7 @@ func TestAConfinedSessionSeesNothingHiddenThroughLich(t *testing.T) {
 					}
 				}
 				bin := filepath.Join(t.TempDir(), "agent")
-				if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = --version ] || : > \"$HOME/up\"\nexec sleep 30\n"), 0o755); err != nil {
+				if err := testexec.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = --version ] || : > \"$HOME/up\"\nexec sleep 30\n"), 0o755); err != nil {
 					t.Fatal(err)
 				}
 				svc := New(stubBins{bin: bin, sandboxOn: true}, nil, events.New())

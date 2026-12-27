@@ -6,7 +6,6 @@ package terminal
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // reapSettle bounds how long a test watches a dead PTY's reap after that PTY's
@@ -167,7 +167,7 @@ func exitBin(t *testing.T, code int) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "fake-claude")
 	script := fmt.Sprintf("#!/bin/sh\nexit %d\n", code)
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatalf("write stub bin: %v", err)
 	}
 	return path

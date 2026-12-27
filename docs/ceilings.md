@@ -4113,6 +4113,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Developing lich
 
+- **A test that writes a script and runs it writes it with `testexec.WriteFile`**, never `os.WriteFile`: a
+  parallel test's fork inherits the descriptor still open for writing, and the exec then fails with "text file
+  busy" (golang/go#22315; 16 runs in 200 of the Antigravity fork test with `-cpu 8`, measured 2026-12-27). Nothing
+  checks it: a new test can use `os.WriteFile` and pass for months.
 - **The gate run inside lich kills lich's window** (measured 2026-10-10): `go vet`, `go test ./...` and the
   cross-compile loop started together from a session ran the machine out of memory, and the lich window died
   with SIGBUS; the window took the session that ran the gate down with it. `/tmp` is tmpfs on many distributions, so the Go

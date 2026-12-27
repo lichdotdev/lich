@@ -13,6 +13,7 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/sandbox"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // viewRig is a service whose agents do nothing, on a home that holds a file of
@@ -28,7 +29,7 @@ func viewRig(t *testing.T) (svc *Service, home string) {
 	t.Setenv("XDG_DATA_HOME", "")
 	writeInvented(t, filepath.Join(home, ".config", "lich", "note.txt"))
 	bin := filepath.Join(t.TempDir(), "agent")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexec cat >/dev/null\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte("#!/bin/sh\nexec cat >/dev/null\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return New(stubBins{bin: bin, sandboxOn: true}, nil, events.New()), home

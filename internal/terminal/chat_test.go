@@ -18,6 +18,7 @@ import (
 	"github.com/lichdotdev/lich/internal/prompt"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/relay"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // TestChatArgsPassOnlyWhatEachModeTakes pins the chat argv per provider: Claude
@@ -121,7 +122,7 @@ func chatEchoBin(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "fake-agent")
 	script := "#!/bin/sh\necho started $LICH_SESSION_ID >&2\nwhile read line; do echo \"got $line\"; done\n"
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatalf("write stub bin: %v", err)
 	}
 	return path
@@ -298,7 +299,7 @@ func todoEnvBin(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "fake-claude")
 	script := "#!/bin/sh\necho \"todo=${" + claudeTodoToolsVar + "-unset}\"\nwhile read line; do :; done\n"
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatalf("write stub bin: %v", err)
 	}
 	return path

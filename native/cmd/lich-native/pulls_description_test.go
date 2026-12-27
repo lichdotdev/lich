@@ -8,7 +8,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
@@ -86,11 +85,7 @@ func TestCommentsLoadOrFailUnderADescriptionThatStays(t *testing.T) {
 			release := sync.OnceFunc(func() { close(hold) })
 			t.Cleanup(release)
 			// The skeleton pulses, so it never settles: frame until the message shows.
-			for range maxSettleFrames {
-				if r.frame(); r.shows("fix → main") {
-					break
-				}
-			}
+			r.frameUntil(t, "the description", func() bool { return r.shows("fix → main") })
 			author, fact := r.glyph(t, "ana"), r.glyph(t, "fix → main")
 			release()
 			if status == http.StatusOK {
@@ -239,11 +234,7 @@ func TestANarrowHeadKeepsTheContentWhereItLands(t *testing.T) {
 			release := sync.OnceFunc(func() { close(hold) })
 			t.Cleanup(release)
 			// The skeleton pulses, so it never settles: frame until its tabs show.
-			for range maxSettleFrames {
-				if r.frame(); r.shows(tabConversation.label()) {
-					break
-				}
-			}
+			r.frameUntil(t, "the skeleton's tabs", func() bool { return r.shows(tabConversation.label()) })
 			skeleton := r.glyph(t, tabConversation.label()).Y
 			release()
 			r.waitFor(t, "fix → main")
@@ -270,6 +261,18 @@ func avatarTop(t *testing.T, r *frameRig, img *image.RGBA, x, from int) int {
 	}
 	t.Fatalf("no avatar in column %d", x)
 	return 0
+}
+
+// hereRead reports the reads a pull request's session lines come from.
+func hereRead(s *pullsStore, path string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	listed := false
+	for _, e := range s.lists {
+		listed = listed || e.loaded
+	}
+	checkouts := s.checkouts[path]
+	return listed && checkouts != nil && checkouts.loaded
 }
 
 // The sessions and checkout of the pull request's branch stand while it loads,
@@ -301,10 +304,10 @@ func TestTheSessionLinesStandWhileThePullRequestLoads(t *testing.T) {
 			r.size = image.Pt(narrowHeadIsland, 700)
 			release := sync.OnceFunc(func() { close(hold) })
 			t.Cleanup(release)
-			// The skeleton pulses, so it never settles: frame while its reads land.
-			for deadline := time.Now().Add(time.Second); time.Now().Before(deadline) && !r.shows("Fix the LSP hover"); time.Sleep(time.Millisecond) {
-				r.frame()
-			}
+			// The skeleton pulses, so it never settles: frame until the reads the
+			// lines come from landed, and once more to draw them.
+			r.frameUntil(t, "the list and the checkouts", func() bool { return hereRead(p.store, "/repo") })
+			r.frame()
 			tabs := r.glyph(t, tabConversation.label()).Y
 			during := r.shows("Fix the LSP hover")
 			if during != (checkouts != nil) {

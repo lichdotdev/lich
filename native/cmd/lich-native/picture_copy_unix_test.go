@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/native/i18n"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // Copy hands the file's picture, as a PNG, to the clipboard tool, and a
@@ -29,7 +30,7 @@ func TestCopyPutsThePictureOnTheClipboard(t *testing.T) {
 
 	// xclip stands for both: wl-copy is not there, so it is the one that runs.
 	script := "#!/bin/sh\n/bin/cat > " + out + "\n"
-	if err := os.WriteFile(filepath.Join(bin, "xclip"), []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(bin, "xclip"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	r.click(t, r.at(t, i18n.T("chat.picture.copy")))

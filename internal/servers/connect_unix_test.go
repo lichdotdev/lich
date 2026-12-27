@@ -24,6 +24,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/rpc"
 	"github.com/lichdotdev/lich/internal/singleton"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // waitFor bounds every wait on the fake server; a connect spawns a handful of
@@ -79,7 +80,7 @@ func writeFile(t *testing.T, path, content string, mode os.FileMode) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(content), mode); err != nil {
+	if err := testexec.WriteFile(path, []byte(content), mode); err != nil {
 		t.Fatal(err)
 	}
 }

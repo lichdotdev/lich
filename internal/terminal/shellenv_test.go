@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/lichdotdev/lich/testexec"
 )
 
 func TestParseShellEnvDump(t *testing.T) {
@@ -124,7 +126,7 @@ func TestResolveShellEnv(t *testing.T) {
 		"printf 'PATH=/shell/bin\\0'\n" +
 		"printf 'INHERITED=%s\\0' \"$LAUNCH_ONLY\"\n" +
 		"echo " + shellEnvEnd + "\n"
-	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(fake, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SHELL", fake)
@@ -218,7 +220,7 @@ func TestReresolveShellEnvRepinsPATH(t *testing.T) {
 		"echo " + shellEnvSentinel + "\n" +
 		"printf 'PATH=/late/install:/orig\\0'\n" +
 		"echo " + shellEnvEnd + "\n"
-	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(fake, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("SHELL", fake)

@@ -12,6 +12,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 func fakeAgy(t *testing.T, forkReply string) (bin, argvFile string) {
@@ -37,7 +38,7 @@ printf '%s\n' "$*" > '` + argvFile + `.tmp'
 mv '` + argvFile + `.tmp' '` + argvFile + `'
 sleep 30
 `
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return bin, argvFile

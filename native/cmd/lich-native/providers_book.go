@@ -187,6 +187,9 @@ type providerBook struct {
 	// reading is a read in flight, and again a change that came in during
 	// it, which that read may have missed.
 	reading, again bool
+	// asked numbers the reads, which run side by side, and held is the one
+	// the book holds: an older one that answers late must not replace it.
+	asked, held uint64
 }
 
 func newProviderBook(c *backend.Client, invalidate func()) *providerBook {
@@ -258,13 +261,19 @@ func (b *providerBook) find(id string) (providerInfo, bool) {
 func (b *providerBook) reload(ctx context.Context) error {
 	b.mu.Lock()
 	ids := slices.Clone(b.ids)
+	b.asked++
+	n := b.asked
 	b.mu.Unlock()
 	m, err := readProvidersMachine(ctx, b.client, ids)
 	if err != nil {
 		return err
 	}
 	b.mu.Lock()
-	b.machine, b.known = m, ids
+	if n < b.held {
+		b.mu.Unlock()
+		return nil
+	}
+	b.machine, b.known, b.held = m, ids, n
 	b.mu.Unlock()
 	b.invalidate()
 	return nil

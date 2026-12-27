@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/browserwire"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // fakeBinary is a lich-browser built with this lich: it writes to its
@@ -20,7 +21,7 @@ func fakeBinary(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "lich-browser")
 	script := fmt.Sprintf("#!/bin/sh\necho engine says hi >&2\nread line\necho '{\"id\":1,\"result\":{\"version\":%d}}'\nread line\n", browserwire.Version)
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return path

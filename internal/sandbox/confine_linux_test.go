@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // confinedHome is a home directory with the shapes the sandbox has to tell
@@ -131,7 +132,7 @@ func installedLikeAnAgent(t *testing.T, home string) string {
 		}
 	}
 	real := filepath.Join(store, "9.9.9")
-	if err := os.WriteFile(real, []byte("#!/bin/sh\necho agent-ran\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(real, []byte("#!/bin/sh\necho agent-ran\n"), 0o755); err != nil {
 		t.Fatalf("write agent: %v", err)
 	}
 	link := filepath.Join(bin, "agent")
