@@ -213,14 +213,14 @@ func (u *window) pictureDrawn(gtx C, th *ui.Theme, st pictureState, well, room i
 	event.Op(gtx.Ops, v)
 }
 
-// pictureDraw draws img at size, panned, from its preview, or from the whole
-// file once that is read for a zoom past the preview's pixels.
+// pictureDraw draws img at size, panned, from its preview, until the file
+// reduced to size, or all of it for a zoom past the preview's pixels, is read.
 func (u *window) pictureDraw(gtx C, th *ui.Theme, img *previewImage, size, shown, pan image.Point) {
 	draw := func(src *ui.ImageData, r image.Rectangle) {
 		if !r.Overlaps(image.Rectangle{Max: shown}) {
 			return
 		}
-		if u.viewer.view.scale > 1 {
+		if v := &u.viewer.view; pictureNearest(v.scale, v.fit) {
 			src = src.Nearest()
 		}
 		offsetBy(gtx, r.Min, func(gtx C) D {
@@ -230,8 +230,14 @@ func (u *window) pictureDraw(gtx C, th *ui.Theme, img *previewImage, size, shown
 			return pic.Layout(gtx)
 		})
 	}
-	if full := u.pictureFull(img, size); full != nil {
-		sx, sy := float64(size.X)/float64(img.width), float64(size.Y)/float64(img.height)
+	var full *fullPicture
+	if !img.thumb && size.X < img.width && size.X*size.Y <= maxSharpPixels {
+		full = u.pictureSharp(gtx, size)
+	} else {
+		full = u.pictureFull(img, size)
+	}
+	if full != nil {
+		sx, sy := float64(size.X)/float64(full.size.X), float64(size.Y)/float64(full.size.Y)
 		scaled := func(p image.Point) image.Point {
 			return image.Pt(int(math.Round(float64(p.X)*sx)), int(math.Round(float64(p.Y)*sy))).Sub(pan)
 		}
@@ -244,10 +250,10 @@ func (u *window) pictureDraw(gtx C, th *ui.Theme, img *previewImage, size, shown
 }
 
 // pictureFull is every pixel of the picture on screen, asked for once it is
-// zoomed to more pixels than the preview holds; nil until then.
+// drawn past the preview's pixels and not reduced; nil until then.
 func (u *window) pictureFull(img *previewImage, size image.Point) *fullPicture {
 	s := &u.viewer
-	if s.view.scale <= s.view.fit || max(size.X, size.Y) <= maxPreviewEdge || max(img.width, img.height) <= maxPreviewEdge {
+	if max(size.X, size.Y) <= maxPreviewEdge || max(img.width, img.height) <= maxPreviewEdge {
 		return nil
 	}
 	if s.full == nil {

@@ -46,9 +46,9 @@ func pictureRig(t *testing.T, blobs map[string][]byte, items ...backend.ChatItem
 // land before it is asked about, so a new one counts as on its way and the
 // frame that draws it runs.
 func readsPending(u *window) func() bool {
-	var seen [3]any
+	var seen [5]any
 	return func() bool {
-		now := [3]any{len(u.chats.thumbs), u.chats.pane("s1").artifacts.key, u.viewer.full}
+		now := [5]any{len(u.chats.thumbs), u.chats.pane("s1").artifacts.key, u.viewer.full, u.viewer.large, u.viewer.sharpAsked}
 		fresh := now != seen
 		seen = now
 		return fresh || reading(u)
@@ -68,7 +68,18 @@ func reading(u *window) bool {
 		}
 	}
 	if u.viewer.full != nil {
-		_, loading, _ := u.viewer.full.get()
+		if _, loading, _ := u.viewer.full.get(); loading {
+			return true
+		}
+	}
+	// A reduction to a new size keeps the old one meanwhile, and is no load.
+	if u.viewer.sharp != nil {
+		if got, _, err := u.viewer.sharp.get(); err == nil && (got == nil || got.size != u.viewer.sharpAsked) {
+			return true
+		}
+	}
+	if u.viewer.large != nil {
+		_, loading, _ := u.viewer.large.get()
 		return loading
 	}
 	return false

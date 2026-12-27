@@ -45,6 +45,11 @@ type pictureScreen struct {
 	// full is every pixel of the picture on screen, read once it is zoomed past
 	// its preview.
 	full *remote[*fullPicture]
+	// sharp is the file reduced to sharpAsked; sharpSize is the size drawn
+	// now, settled at sharpDue.
+	sharp                 *remote[*fullPicture]
+	sharpSize, sharpAsked image.Point
+	sharpDue              time.Time
 
 	leave, copy, prev, next ui.Clickable
 	copyTip, leaveTip       ui.Tooltip
@@ -107,6 +112,11 @@ func (s *pictureScreen) dropRead() {
 		s.full.stop()
 		s.full = nil
 	}
+	if s.sharp != nil {
+		s.sharp.stop()
+		s.sharp = nil
+	}
+	s.sharpSize, s.sharpAsked = image.Point{}, image.Point{}
 }
 
 func (s *pictureScreen) close() {
