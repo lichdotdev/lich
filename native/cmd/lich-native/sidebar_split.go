@@ -70,23 +70,6 @@ func (m *model) aloneLocked() {
 	}
 }
 
-// everySessionInALayout reports whether the list the sidebar shows has
-// sessions and each is a pane of a layout, so the stage has none to show.
-func (m *model) everySessionInALayout() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	rows := 0
-	for _, b := range m.listLocked(sidebarFilter{}, m.listBotsLocked()).blocks {
-		for _, sv := range b.sessions {
-			if m.layouts.of(sv.ID) < 0 {
-				return false
-			}
-			rows++
-		}
-	}
-	return rows > 0
-}
-
 // splitHeader is the layout's name and the collapse button.
 func (s *sidebar) splitHeader(gtx C, th *ui.Theme, name string, act *sidebarAction) D {
 	h := &s.header

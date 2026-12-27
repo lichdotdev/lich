@@ -92,6 +92,8 @@ func (u *window) drawBalloons(gtx C, v stageView, inset int) {
 	if !u.balloonsShown(v) {
 		return
 	}
+	// over the start screen's dots the items need a ground of their own
+	u.footer.grounded = !v.hasActive
 	if v.hasLayout {
 		inset = gtx.Dp(balloonInset)
 	} else {
@@ -241,6 +243,9 @@ func (f *footer) placeSide(gtx C, th *ui.Theme, side int, pane string, call op.C
 	}}
 	size := image.Pt(w, gtx.Dp(footItemHeight))
 	gtx.Constraints = layout.Exact(size)
+	if f.grounded {
+		ui.Fill(gtx, th.Surface, ui.RadiusLG)
+	}
 	th.ContextMenu(f.root, &f.menus[side], entries).Layout(gtx, func(gtx C) D {
 		call.Add(gtx.Ops)
 		return D{Size: size}

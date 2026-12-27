@@ -261,7 +261,14 @@
     "agents": "Ver y añadir subagentes"
   },
   "start": {
-    "lines": "¿Qué conjuramos en {project}?|¿Qué invocamos para {project}?|¿Qué canalizamos hacia {project}?|¿Qué se cuece en {project}?|¿Qué quieres adivinar en {project}?|¿Qué inscribimos hoy en {project}?|¿Qué tejemos en {project}?|¿Qué levantamos en {project}?"
+    "lines": "¿Qué conjuramos en {project}?|¿Qué invocamos para {project}?|¿Qué canalizamos hacia {project}?|¿Qué se cuece en {project}?|¿Qué quieres adivinar en {project}?|¿Qué inscribimos hoy en {project}?|¿Qué tejemos en {project}?|¿Qué levantamos en {project}?",
+    "starting": "Iniciando {provider}…",
+    "failed": "No se pudo iniciar la sesión: {reason}",
+    "kept": "Tu mensaje sin enviar se guarda para {project}",
+    "keptHint": "Vuelve cuando el proyecto no tenga ninguna sesión abierta.",
+    "defaultModel": "Modelo predeterminado",
+    "agentDefault": "Predeterminado",
+    "setUp": "Configurar agentes…"
   },
   "queue": {
     "sendNow": "Enviar ahora",

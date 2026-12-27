@@ -241,7 +241,14 @@
     "agents": "サブエージェントを表示・追加"
   },
   "start": {
-    "lines": "{project}で何を錬成しましょうか？|{project}に何を召喚しましょうか？|{project}に何を注ぎ込みましょうか？|{project}の大鍋で何を煮込みましょうか？|{project}の何を占いましょうか？|今日は{project}に何を刻みましょうか？|{project}に何を織り込みましょうか？|{project}で何を蘇らせましょうか？"
+    "lines": "{project}で何を錬成しましょうか？|{project}に何を召喚しましょうか？|{project}に何を注ぎ込みましょうか？|{project}の大鍋で何を煮込みましょうか？|{project}の何を占いましょうか？|今日は{project}に何を刻みましょうか？|{project}に何を織り込みましょうか？|{project}で何を蘇らせましょうか？",
+    "starting": "{provider}を起動しています…",
+    "failed": "セッションを開始できませんでした: {reason}",
+    "kept": "{project}の未送信メッセージは保存されています",
+    "keptHint": "プロジェクトに開いているセッションがなくなると戻ります。",
+    "defaultModel": "既定のモデル",
+    "agentDefault": "既定",
+    "setUp": "エージェントを設定…"
   },
   "queue": {
     "sendNow": "今すぐ送信",

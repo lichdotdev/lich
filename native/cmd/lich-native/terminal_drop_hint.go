@@ -48,6 +48,12 @@ func (u *window) onDrag(e app.DropEvent, invalidate func()) {
 	if len(paths) == 0 {
 		return
 	}
+	if isStartKey(id) {
+		// Nothing to upload to yet: the files go with the first message.
+		u.chats.attachIn(id, pathAttachments(paths))
+		invalidate()
+		return
+	}
 	sv, ok := u.model.sessionViewOf(id)
 	if _, channel := u.model.channels.byID(id); !ok && channel {
 		// A channel's members read only the copies it keeps, whatever their

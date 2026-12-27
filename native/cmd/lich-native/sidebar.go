@@ -207,7 +207,9 @@ type sidebarWrites struct {
 
 // launchRequest is a new session: kind "" for none, dir "" for the project's
 // own checkout, folder the folder it is filed under.
-type launchRequest struct{ kind, dir, folder, label string }
+// id, model and effort are the ones chosen before the session exists, "" for
+// an id and the preference of its own.
+type launchRequest struct{ kind, dir, folder, label, id, model, effort string }
 
 // fileRequest files ids under folder, "" to take them out; nil ids for none.
 type fileRequest struct {

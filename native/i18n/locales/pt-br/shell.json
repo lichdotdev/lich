@@ -27,13 +27,11 @@
     "openMarketplace": "Abrir o Marketplace"
   },
   "emptySessions": {
-    "title": "Nenhuma sessão aberta",
-    "description": "Abra uma sessão para começar a trabalhar neste projeto.",
-    "noAgent": "Nenhum agente encontrado no PATH, então isto abre um terminal. Defina um em Configurações › Provedores.",
+    "noAgentTitle": "Nenhum agente neste computador",
+    "noAgentHint": "Instale um ou trabalhe num terminal enquanto isso.",
+    "setUp": "Configurar agentes",
     "newTerminal": "Novo terminal",
     "newSession": "Nova sessão",
-    "allInLayoutTitle": "Tudo aqui está em um layout",
-    "allInLayout": "Escolha um item na barra lateral para abrir o layout dele ou inicie uma nova sessão.",
     "noAgentOnTitle": "Nenhum agente em {server}",
     "noAgentOn": "As sessões daqui usam um agente instalado em {server}.",
     "installAgentOn": "Instalar um agente em {server}"

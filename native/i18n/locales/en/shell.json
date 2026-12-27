@@ -27,13 +27,11 @@
     "openMarketplace": "Open Marketplace"
   },
   "emptySessions": {
-    "title": "No session open",
-    "description": "Open a session to start working in this project.",
-    "noAgent": "No agent found on PATH, so this opens a terminal. Set one in Settings › Providers.",
+    "noAgentTitle": "No agent on this computer",
+    "noAgentHint": "Install one, or work in a terminal meanwhile.",
+    "setUp": "Set up agents",
     "newTerminal": "New terminal",
     "newSession": "New session",
-    "allInLayoutTitle": "Everything here is in a layout",
-    "allInLayout": "Select an item in the sidebar to open its layout, or start a new session.",
     "noAgentOnTitle": "No agent on {server}",
     "noAgentOn": "Sessions here run an agent installed on {server}.",
     "installAgentOn": "Install an agent on {server}"

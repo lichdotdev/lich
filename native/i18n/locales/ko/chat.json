@@ -241,7 +241,14 @@
     "agents": "서브에이전트 보기 및 추가"
   },
   "start": {
-    "lines": "{project}에서 무엇을 빚어 볼까요?|{project}에 무엇을 소환할까요?|{project}에 무엇을 불어넣을까요?|{project}의 가마솥에서 무엇을 끓여 볼까요?|{project}에서 무엇을 점쳐 볼까요?|오늘은 {project}에 무엇을 새길까요?|{project}에 무엇을 엮어 넣을까요?|{project}에서 무엇을 되살려 볼까요?"
+    "lines": "{project}에서 무엇을 빚어 볼까요?|{project}에 무엇을 소환할까요?|{project}에 무엇을 불어넣을까요?|{project}의 가마솥에서 무엇을 끓여 볼까요?|{project}에서 무엇을 점쳐 볼까요?|오늘은 {project}에 무엇을 새길까요?|{project}에 무엇을 엮어 넣을까요?|{project}에서 무엇을 되살려 볼까요?",
+    "starting": "{provider} 시작하는 중…",
+    "failed": "세션을 시작하지 못했습니다: {reason}",
+    "kept": "{project}에서 보내지 않은 메시지는 보관됩니다",
+    "keptHint": "프로젝트에 열린 세션이 없으면 다시 나타납니다.",
+    "defaultModel": "기본 모델",
+    "agentDefault": "기본값",
+    "setUp": "에이전트 설정…"
   },
   "queue": {
     "sendNow": "지금 보내기",

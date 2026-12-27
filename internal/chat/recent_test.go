@@ -42,7 +42,7 @@ func TestRecentListsOnlyWhatResumesHere(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := r.svc.Recent(t.Context(), api.SessionIDOptions{ID: "s1"})
+	got, err := r.svc.Recent(t.Context(), api.ChatRecentOptions{ID: "s1"})
 	if err != nil {
 		t.Fatalf("Recent: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestRecentLeavesOutWhatAnotherSessionOpened(t *testing.T) {
 		park(id, "s1", false)
 	}
 
-	got, err := r.svc.Recent(ctx, api.SessionIDOptions{ID: "s1"})
+	got, err := r.svc.Recent(ctx, api.ChatRecentOptions{ID: "s1"})
 	if err != nil {
 		t.Fatalf("Recent: %v", err)
 	}
@@ -93,5 +93,32 @@ func TestRecentLeavesOutWhatAnotherSessionOpened(t *testing.T) {
 	slices.Sort(labels)
 	if !slices.Equal(labels, []string{"mine", "my-fork"}) {
 		t.Errorf("Recent = %q, want the person's own", labels)
+	}
+}
+
+// A project with no session asks by project and agent, and is told which
+// parked card holds each conversation, to open that card.
+func TestRecentForAProjectWithNoSession(t *testing.T) {
+	r := newRig(t, providers.Claude)
+	ctx := t.Context()
+	r.writeClaudeTranscript("here", `{"type":"user","message":{"content":"hi"},"timestamp":"2026-12-02T13:26:20Z"}`)
+	if _, err := r.db.AddSession(ctx, api.AddSessionOptions{ProjectID: "p1", SessionID: "a", Label: "label a", Kind: providers.Claude, NextSeq: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.db.SetProviderSession("a", "here"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.db.CloseSession(ctx, api.ParkSessionOptions{ProjectID: "p1", SessionID: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.svc.Recent(ctx, api.ChatRecentOptions{ProjectID: "p1", Kind: providers.Claude})
+	if err != nil {
+		t.Fatalf("Recent: %v", err)
+	}
+	if len(got) != 1 || got[0].SessionID != "a" || got[0].Conversation != "here" {
+		t.Errorf("Recent = %+v, want the parked card a", got)
+	}
+	if other, err := r.svc.Recent(ctx, api.ChatRecentOptions{ProjectID: "p1", Kind: providers.Codex}); err != nil || len(other) != 0 {
+		t.Errorf("Codex's Recent = %+v, %v", other, err)
 	}
 }

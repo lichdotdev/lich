@@ -36,10 +36,13 @@ type footer struct {
 	invalidate func()
 	// showDelegates lays a session's delegates out beside it.
 	showDelegates func(id string)
-	usage         *footerUsage
-	quota         *planQuota
-	handsOn       *handsOn
-	cost          *costGate
+	// grounded paints the island under each side of the balloons, for a stage
+	// whose dots run behind them.
+	grounded bool
+	usage    *footerUsage
+	quota    *planQuota
+	handsOn  *handsOn
+	cost     *costGate
 	// attachAt is window.attachAtPrompt: a card in a chat's composer, or the
 	// path pasted at the terminal.
 	attachAt func(ctx context.Context, id string, a backend.Attachment) error

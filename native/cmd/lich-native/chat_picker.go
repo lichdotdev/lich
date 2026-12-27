@@ -13,7 +13,6 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 
-	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
 	"github.com/lichdotdev/lich/native/i18n"
 	"github.com/lichdotdev/lich/native/ui"
@@ -121,10 +120,16 @@ func (pk *modelPicker) keys(gtx C, shown int, overlays *ui.OverlayCount) (take i
 // modelPanel is what the model chip opens: the models in a column with a
 // search over them, and the effort in another, a hairline between. Choosing a
 // model leaves the panel open for the effort; choosing an effort closes it.
-func (u *window) modelPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D {
+func (u *window) modelPanel(gtx C, th *ui.Theme, p *chatPane, kind string, picks chatPicks, set func(optionID, value string)) D {
 	pk := &p.picker
-	model, hasModel := u.model.chat.optionOf(sv.ID, api.OptionModel)
-	effort, hasEffort := u.model.chat.optionOf(sv.ID, api.OptionEffort)
+	var model, effort backend.ChatOption
+	hasModel, hasEffort := picks.model != nil, picks.effort != nil
+	if hasModel {
+		model = *picks.model
+	}
+	if hasEffort {
+		effort = *picks.effort
+	}
 	if pk.fresh {
 		pk.fresh, pk.expanded, pk.lastTerm, pk.cursor = false, false, "", 0
 		pk.query.SetText("")
@@ -137,12 +142,12 @@ func (u *window) modelPanel(gtx C, th *ui.Theme, p *chatPane, sv sessionView) D 
 	}
 	var columns []pickerColumn
 	if hasModel {
-		pick := func(id string) { u.setChatOption(sv.ID, model.ID, id) }
-		name := u.model.providers.snapshot().nameOf(sv.Kind)
+		pick := func(id string) { set(model.ID, id) }
+		name := u.model.providers.snapshot().nameOf(kind)
 		columns = append(columns, pickerColumn{pickerModelW, func(gtx C) D { return modelColumn(gtx, th, pk, name, model, pick) }})
 	}
 	if hasEffort {
-		pick := func(id string) { u.setChatOption(sv.ID, effort.ID, id) }
+		pick := func(id string) { set(effort.ID, id) }
 		columns = append(columns, pickerColumn{pickerEffortW, func(gtx C) D { return effortColumn(gtx, th, pk, effort, pick) }})
 	}
 	return pickerColumns(gtx, columns)

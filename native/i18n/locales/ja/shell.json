@@ -27,13 +27,11 @@
     "openMarketplace": "マーケットプレイスを開く"
   },
   "emptySessions": {
-    "title": "開いているセッションはありません",
-    "description": "セッションを開いて、このプロジェクトで作業を始めましょう。",
-    "noAgent": "PATH にエージェントが見つからないため、ターミナルを開きます。設定 › プロバイダーで設定してください。",
+    "noAgentTitle": "このコンピューターにはエージェントがありません",
+    "noAgentHint": "エージェントをインストールするか、それまではターミナルで作業してください。",
+    "setUp": "エージェントを設定",
     "newTerminal": "新しいターミナル",
     "newSession": "新しいセッション",
-    "allInLayoutTitle": "すべての項目がレイアウトにあります",
-    "allInLayout": "サイドバーで項目を選んでそのレイアウトを開くか、新しいセッションを開始してください。",
     "noAgentOnTitle": "{server} にエージェントがありません",
     "noAgentOn": "ここのセッションは {server} にインストールされたエージェントで動きます。",
     "installAgentOn": "{server} にエージェントをインストール"

@@ -241,7 +241,14 @@
     "agents": "查看和添加子代理"
   },
   "start": {
-    "lines": "要在 {project} 里炼成什么？|要为 {project} 召唤些什么？|要往 {project} 里注入什么？|{project} 的坩埚里要熬点什么？|想在 {project} 里占卜些什么？|今天要在 {project} 上刻下什么？|要往 {project} 里织进什么？|要在 {project} 里唤醒什么？"
+    "lines": "要在 {project} 里炼成什么？|要为 {project} 召唤些什么？|要往 {project} 里注入什么？|{project} 的坩埚里要熬点什么？|想在 {project} 里占卜些什么？|今天要在 {project} 上刻下什么？|要往 {project} 里织进什么？|要在 {project} 里唤醒什么？",
+    "starting": "正在启动 {provider}…",
+    "failed": "无法启动会话：{reason}",
+    "kept": "{project} 中未发送的消息已保留",
+    "keptHint": "当项目中没有打开的会话时，它会重新出现。",
+    "defaultModel": "默认模型",
+    "agentDefault": "默认",
+    "setUp": "设置智能体…"
   },
   "queue": {
     "sendNow": "立即发送",

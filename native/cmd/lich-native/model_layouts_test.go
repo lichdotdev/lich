@@ -355,12 +355,9 @@ func TestAProjectNeverShowsAloneASessionThatIsInALayout(t *testing.T) {
 	if id, project, active := layoutScreen(t, m); id != "" || project != "lich" || active != "notes" {
 		t.Fatalf("lich shows layout %q project %q active %q, want its session in no layout", id, project, active)
 	}
-	if m.everySessionInALayout() {
-		t.Fatal("notes is in no layout")
-	}
 	m.splitBeside(ctx, "orch", "notes", edgeBottom, false)
 	m.setActiveProject("lich")
-	if _, _, active := layoutScreen(t, m); active != "" || !m.everySessionInALayout() {
+	if _, _, active := layoutScreen(t, m); active != "" {
 		t.Fatalf("lich shows %q alone with every session in a layout, want none", active)
 	}
 	m.setActiveProject("plugin")

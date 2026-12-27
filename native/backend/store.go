@@ -50,6 +50,13 @@ func (c *Client) AddSessionInFolder(ctx context.Context, projectID, sessionID, l
 	return err
 }
 
+// AddPickedSession is AddSessionInFolder with the model and effort picked for
+// the session.
+func (c *Client) AddPickedSession(ctx context.Context, opts api.AddSessionInFolderOptions) error {
+	_, err := callMethod(ctx, c, api.StoreAddSessionInFolder, opts)
+	return err
+}
+
 // DetectProviders probes which provider CLIs this machine has, nil when the
 // backend answers none.
 func (c *Client) DetectProviders(ctx context.Context) ([]DetectedProvider, error) {

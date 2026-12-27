@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -128,7 +129,7 @@ func (s *Service) DeleteProject(id string) error {
 // insert is about to put on screen, and lose that race silently — the session
 // would open unconfined and stay that way until something respawned it.
 func (s *Service) AddSession(_ context.Context, opts api.AddSessionOptions) (api.None, error) {
-	return api.None{}, s.addSession(opts.ProjectID, opts.SessionID, opts.Label, opts.Kind, opts.Path, opts.NextSeq, "", "", opts.Sandbox, "")
+	return api.None{}, s.addSession(opts.ProjectID, opts.SessionID, opts.Label, opts.Kind, opts.Path, opts.NextSeq, "", "", opts.Sandbox, "", birthPick{})
 }
 
 // AddSessionInFolder is AddSession for a session opened into a folder (a
@@ -136,7 +137,7 @@ func (s *Service) AddSession(_ context.Context, opts api.AddSessionOptions) (api
 // is an UPDATE, and a lich that died between the two would bring the session
 // back unfiled.
 func (s *Service) AddSessionInFolder(_ context.Context, opts api.AddSessionInFolderOptions) (api.None, error) {
-	return api.None{}, s.addSession(opts.ProjectID, opts.SessionID, opts.Label, opts.Kind, opts.Path, opts.NextSeq, "", "", opts.Sandbox, opts.Folder)
+	return api.None{}, s.addSession(opts.ProjectID, opts.SessionID, opts.Label, opts.Kind, opts.Path, opts.NextSeq, "", "", opts.Sandbox, opts.Folder, birthPick{opts.Model, opts.Effort})
 }
 
 // AddSessionFrom is AddSession for a session opened by delegation: opts.OriginID is
@@ -152,12 +153,16 @@ func (s *Service) AddSessionFrom(_ context.Context, opts api.AddSessionFromOptio
 	// No sandbox answer: a delegated session is opened by another session, which
 	// has nobody to ask, so it follows the provider's rung like every other
 	// caller that cannot put the question on screen.
-	return api.None{}, s.addSession(opts.ProjectID, opts.SessionID, opts.Label, opts.Kind, opts.Path, opts.NextSeq, opts.OriginID, opts.OriginLabel, "", opts.Folder)
+	return api.None{}, s.addSession(opts.ProjectID, opts.SessionID, opts.Label, opts.Kind, opts.Path, opts.NextSeq, opts.OriginID, opts.OriginLabel, "", opts.Folder, birthPick{})
 }
+
+// birthPick is a model and effort chosen for one session, "" for the
+// preference.
+type birthPick struct{ model, effort string }
 
 // addSession is the one insert behind every entry point.
 func (s *Service) addSession(
-	projectID, sessionID, label, kind, path string, nextSeq int, originID, originLabel, sandbox, folder string,
+	projectID, sessionID, label, kind, path string, nextSeq int, originID, originLabel, sandbox, folder string, pick birthPick,
 ) error {
 	if kind == "" {
 		kind = providers.Claude
@@ -178,7 +183,8 @@ func (s *Service) addSession(
 	// profile; a terminal is left to the provider's own configuration, which the user set there.
 	model, effort := "", ""
 	if view == api.ViewChat && providers.Known(kind) {
-		model, effort = s.ProviderModel(kind, projectID, profile), s.ProviderEffort(kind, projectID, profile)
+		model = cmp.Or(pick.model, s.ProviderModel(kind, projectID, profile))
+		effort = cmp.Or(pick.effort, s.ProviderEffort(kind, projectID, profile))
 	}
 	return s.tx(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(

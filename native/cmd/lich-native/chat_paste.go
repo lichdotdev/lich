@@ -95,6 +95,10 @@ func (u *window) uploadClipboardImage(id string) (backend.Attachment, bool) {
 		return backend.Attachment{}, false
 	}
 	name := pastedImageBase + img.ext
+	// A project with no session has nobody to hand the copy to yet.
+	if isStartKey(id) {
+		return u.holdPasted(img)
+	}
 	upload := u.client.For(id).UploadDrop
 	if _, channel := u.model.channels.byID(id); channel {
 		upload = u.client.For(id).UploadChannelDrop
