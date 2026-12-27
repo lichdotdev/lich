@@ -23,17 +23,13 @@ func watchSystemMotion(ctx context.Context, onChange func(reduce bool)) (reduce,
 		log.Printf("appearance: no session bus, animations stay on: %v", err)
 		return false, false
 	}
-	read := func() (reduce, reported bool) {
-		portal := conn.Object(portalService, portalPath)
-		for _, k := range motionKeys {
+	portal := conn.Object(portalService, portalPath)
+	read := func() (bool, bool) {
+		return readPortalMotion(func(namespace, key string) (any, error) {
 			var v dbus.Variant
-			if portal.Call(portalSettings+".ReadOne", 0, k.namespace, k.key).Store(&v) != nil {
-				continue
-			}
-			less, ok := portalMotion(k.namespace, k.key, v.Value())
-			reduce, reported = reduce || less, reported || ok
-		}
-		return reduce, reported
+			err := portal.Call(portalSettings+".ReadOne", 0, namespace, key).Store(&v)
+			return v.Value(), err
+		})
 	}
 	reduce, reported = read()
 	if reported {
@@ -42,6 +38,26 @@ func watchSystemMotion(ctx context.Context, onChange func(reduce bool)) (reduce,
 				onChange(r)
 			}
 		})
+	}
+	return reduce, reported
+}
+
+// readPortalMotion asks readOne for each of motionKeys, stopping at a portal
+// that does not answer.
+func readPortalMotion(readOne func(namespace, key string) (any, error)) (reduce, reported bool) {
+	if portalSilent {
+		return false, false
+	}
+	for _, k := range motionKeys {
+		value, err := readOne(k.namespace, k.key)
+		if portalDead(err) {
+			break
+		}
+		if err != nil {
+			continue
+		}
+		less, ok := portalMotion(k.namespace, k.key, value)
+		reduce, reported = reduce || less, reported || ok
 	}
 	return reduce, reported
 }

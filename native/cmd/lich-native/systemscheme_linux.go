@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 
 	"github.com/godbus/dbus/v5"
@@ -14,7 +15,20 @@ const (
 	appearanceNS      = "org.freedesktop.appearance"
 	colorSchemeKey    = "color-scheme"
 	portalSignalQueue = 4
+	// portalNotFound is a live portal's answer for a key it does not have.
+	portalNotFound = "org.freedesktop.portal.Error.NotFound"
 )
+
+// portalSilent is that the portal did not answer the light and dark read, so
+// the reads after it at start are not made: each would wait out D-Bus's
+// timeout with no window up.
+var portalSilent bool
+
+// portalDead reports whether err is a portal that does not answer.
+func portalDead(err error) bool {
+	e, ok := errors.AsType[dbus.Error](err)
+	return err != nil && (!ok || e.Name != portalNotFound)
+}
 
 // watchSystemDark reads the desktop's color scheme from the settings portal
 // and hands every later change to onChange. Without a portal it reports
@@ -28,6 +42,7 @@ func watchSystemDark(ctx context.Context, onChange func(dark bool)) bool {
 	var v dbus.Variant
 	call := conn.Object(portalService, portalPath).Call(portalSettings+".ReadOne", 0, appearanceNS, colorSchemeKey)
 	if err := call.Store(&v); err != nil {
+		portalSilent = portalDead(err)
 		log.Printf("appearance: no appearance portal, System draws dark: %v", err)
 		return true
 	}

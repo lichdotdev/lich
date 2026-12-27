@@ -3746,7 +3746,8 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   Linux the settings portal's `reduced-motion` (freedesktop's, then GNOME's) and GNOME's `enable-animations`,
   so KDE's animation speed is not read and a portal with none of the three does not report; macOS polls
   `defaults read com.apple.universalaccess reduceMotion` and Windows polls `SPI_GETCLIENTAREAANIMATION`,
-  every 3 seconds. A desktop that did not report when lich started is not asked again. The BSDs report nothing.
+  every 3 seconds. A desktop that did not report when lich started is not asked again,
+  and a portal that did not answer the light and dark read is not asked at all. The BSDs report nothing.
 - **A diff still slides under Reduce motion**: godemirror's `DiffView` has no `ReduceMotion`, unlike its
   editor and view, so a far jump inside a diff keeps its 140ms glide until that module offers one.
 
