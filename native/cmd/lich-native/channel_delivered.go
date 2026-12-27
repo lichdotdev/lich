@@ -83,7 +83,10 @@ func (u *window) deliveredRow(gtx C, th *ui.Theme, d api.ChannelDelivery) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return deliveredFace(gtx, th, member, d.MemberLabel) }),
 			ui.Gap(2),
-			layout.Flexed(1, th.Text(ui.TextSM, d.SessionTitle).In(th.Soft()).Truncated().Layout),
+			layout.Flexed(1, func(gtx C) D {
+				tip := mapItem(u.channels.tips, "delivered:"+d.URL)
+				return cutTip(gtx, th, &u.root, tip, d.SessionTitle, th.Text(ui.TextSM, d.SessionTitle).In(th.Soft()))
+			}),
 			ui.Gap(2),
 			layout.Rigid(th.Text(ui.TextXS, changeRef(d.Forge, d.Number)).Mono().Muted().Layout),
 			ui.Gap(2),
