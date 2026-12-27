@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The bell and the sidebar show what each agent said when it finished.** A finished turn's row in the bell, and its session's tooltip, preview the start of the agent's last message in two lines at most. Not for Cursor CLI.
 - **Crush sessions can be a chat too.** With Crush 1.2.0 or newer a new session opens as a chat, and one you already have switches with GUI | TUI in its header, on the same conversation. An older Crush stays in its terminal; after updating it, open lich again.
 - **The bell lists every bot waiting for you, with what it asks.** A click opens its channel with the request over the message field, or at the message that asks you. Waiting on you now survives a restart.
 - **A channel keeps the files of a turn that ended with no message.** A bot you stop, or one whose turn fails or hits a limit before it answers, shows what it had changed under its "worked" line.

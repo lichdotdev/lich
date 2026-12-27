@@ -188,6 +188,7 @@ distinto.
 | La máquina no entra en reposo mientras corre un turno | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | Las sesiones que se pasan mensajes sin trabajar entre ellos, dos o en un ciclo de varias, se detienen | sí | sí | sí | sí | sí | desde Crush 0.99.0 | sí | sí |
 | **Último turno** en Cambios, con el resumen del agente | sí | sí | sí | sí | sí | no | sí | sí |
+| La campana y el tooltip de la barra lateral muestran el comienzo del último mensaje del agente cuando termina un turno | sí | sí | sí | sí | sí | desde Crush 0.99.0, mientras su proceso sigue en marcha | no | sí |
 | Buscar en la conversación desde la paleta | sí | sí | sí | sí | sí | sí | no | sí |
 | Reanudar una conversación iniciada fuera de lich, desde la pestaña Historial de la paleta | sí | sí | sí | sí | sí | Linux; macOS y Windows sin probar | sí | sí; no una iniciada en el motor V3 de Kiro |
 | Un pegado largo puede llegar como texto editable en vez de un marcador plegado (Ajustes › Proveedores, desactivado por defecto) | sí | no | no | sí | no medido | no, se convierte en un adjunto `paste_N.txt` | no | sí |

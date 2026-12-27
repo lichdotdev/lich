@@ -1062,6 +1062,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Transcripts, cost and plan usage
 
+- **The words the bell and the sidebar's tooltip preview are the last ones on record** (`terminal.LastTurnSaid`,
+  `native/cmd/lich-native/last_words.go`), read once per finished turn: a transcript the agent has not flushed
+  when its `done` lands previews the turn before until the next one, and a failed read is not retried. Cursor CLI
+  previews nothing, in a terminal or a chat, having no conversation lich can read (docs/providers/cursor.md).
+  Crush's database is found through the folder of its live process, so a restored turn, or one whose process
+  ended before the first read, previews nothing. A turn read before a restart of lich comes back with no status,
+  so no words either.
 - **The cost readout bills per `(session, transcript)`** (`internal/pricing`, `internal/terminal/usage_cost.go`):
   each sub-agent's own transcript is counted in, so one unreadable or unpriceable sub-agent withholds the whole
   session's number. A conversation branched inside the PTY bills each response once by the provider's id for it

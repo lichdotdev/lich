@@ -922,6 +922,9 @@ type sessionView struct {
 	// running is the model the provider's transcript reports, "" for a
 	// provider that reports none.
 	running string
+	// said reads the finished turn's closing words, nil for a session with no
+	// turn done. It takes m.mu: call it while drawing, never under the lock.
+	said func() string
 	// place is where the card sits in its block's tree, set when the block
 	// lays its rows out.
 	place treePlace
@@ -967,7 +970,12 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 		split = m.layouts.tabs[i].ID
 	}
 	bot, _ := m.bots.of(s.ID)
+	var said func() string
+	if m.status.status(s.ID) == statusDone {
+		said = func() string { return m.lastWords(s.ID) }
+	}
 	return sessionView{
+		said: said,
 		role: bot.Role, paused: bot.PausedUntil > now.Unix(), look: bot.Look, lastAt: bot.LastAt, quietAt: m.bots.quietAt(s.ID),
 		Session: s, projectID: p.ID, path: sessionPath(p, s), shown: shown, host: m.cwd[s.ID].Host, web: web,
 		status: m.status.status(s.ID), unread: m.status.unread(s.ID), turn: m.status.turn(s.ID), age: age, aged: aged, idle: idle, idled: idled,

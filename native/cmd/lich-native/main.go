@@ -379,6 +379,7 @@ func run(w *app.Window, rt backend.Runtime) error {
 	u.model.appUpdateProgress = u.updateProgressed
 	u.palette.closed = u.model.closed
 	u.topbar = newTopbar(&u.root)
+	u.topbar.bell.said = u.model.lastWords
 	u.topbar.tour = &u.tour.Tour
 	u.topbar.open.closed = u.model.closed
 	u.topbar.open.remotes = &u.model.remotes
@@ -386,11 +387,15 @@ func run(w *app.Window, rt backend.Runtime) error {
 		u.focusSession(projectID, id)
 		w.Activate(token)
 	}, func(id string) { u.notifier.closed(id) })
-	sink := recapping{next: notes, said: func(id string) (string, error) { return client.For(id).LastTurnSaid(ctx, id) }}
+	sink := recapping{next: notes, said: func(id string) (string, error) { return u.model.finishedSaid(ctx, id) }}
 	u.notifier = newNotifier(ctx, client, sink, invalidate)
 	u.model.seen = u.notifier.seen
 	attention := attentionToast{show: func(t ui.Toast) { u.toaster.Show(t) }, open: u.openSession}
 	u.model.notify = func(r statusReport) {
+		// Read as the turn finishes, so the bell and the tooltip open with it.
+		if r.status == statusDone {
+			u.model.lastWords(r.id)
+		}
 		u.notifier.report(r)
 		attention.report(r)
 	}
