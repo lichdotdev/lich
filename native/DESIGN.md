@@ -1376,14 +1376,20 @@ never makes the Latest pill show.
   counted in a pill like Latest's (`pillBox`), `Space(3)` from the list's top, with `arrow-up`.
 - **The tray** (`chat_activity.go`) is what runs or waits for this chat, over the box in the box's column: one
   raised fill, `RadiusXL` with a `Border` hairline, its rows `ui.RowHeight` (28) and `Space(1)` from its edge,
-  `Space(2)` from the box; no tray while nothing is in it. One order: the usage limit, the tasks, the native
-  subagents, the shells, the sessions this one opened, and the queue, next to the box. A row lights on `Accent`
+  `Space(2)` from the box; no tray while nothing is in it. One order: the usage limit, the merged pull request, the
+  tasks, the native subagents, the shells, the sessions this one opened, and the queue, next to the box. A row lights on `Accent`
   under the pointer (`trayRow`). A `/`, `@` or `#` list and a panel open over the tray. While the turn waits on
   other sessions, the line saying on whom stands for the tasks, subagents and sessions.
   - **The usage limit** (`chat_limit.go`): `circle-alert` in the step's tone, the title in `TextSM` medium, when it
     resets in muted `TextXS`, then the buttons, `SizeXS`: near the limit Plan usage (secondary) and ×; reached, Plan
     usage and Use reset (ghost) and Continue in (secondary), with no ×. Short of room the reset time goes to the
     row's tooltip, and only then is the title cut with "…"; a button never gives way.
+  - **The merged pull request** (`close_merged.go`): `git-merge` and the number in `ToneMerged`, "merged into main" in
+    `Soft`, all `TextXS`, and Close and remove worktree, a secondary `SizeSM` that fills the row, `Space(1)` from the
+    tray's edge on every side. A long base is cut with "…", never the button. Writing on takes the line. Its dialog
+    is the `DialogWidthMD` one; what else goes stands under the description in `Foreground` `TextXS`, `Space(3)`
+    apart: the agent at work, the other sessions by mark and name, the uncommitted files by icon and path, five of
+    each and then "and 3 more".
   - **A channel's usage limit** (`channel_limit.go`): the same tray and row over the channel's box, one row an
     account its members' seats spend, the fullest first, with the faces of those members (18, `Space(0.5)` apart,
     their names in the tooltip) before the buttons, `Space(2)` from Plan usage. The lines stand over the box of a

@@ -189,6 +189,37 @@ func uncommitted(path string) (int, error) {
 	return len(splitLines(out)), nil
 }
 
+// uncommittedFiles names what uncommitted counts, a new folder's files one by
+// one: a folder's name alone would hide a file that joined it later.
+func uncommittedFiles(path string) ([]string, error) {
+	out, err := readGit(path, "status", "--porcelain", "-z", "--untracked-files=all")
+	if err != nil {
+		return nil, err
+	}
+	files := []string{}
+	entries := strings.Split(out, "\x00")
+	for i := 0; i < len(entries); i++ {
+		state, file, ok := cutStatus(entries[i])
+		if !ok {
+			continue
+		}
+		files = append(files, file)
+		if strings.ContainsAny(state, "RC") {
+			i++ // the name it had before is an entry of its own
+		}
+	}
+	return files, nil
+}
+
+// cutStatus splits a `git status --porcelain -z` entry, "XY name".
+func cutStatus(entry string) (state, file string, ok bool) {
+	const nameAt = 3
+	if len(entry) <= nameAt {
+		return "", "", false
+	}
+	return entry[:nameAt-1], entry[nameAt:], true
+}
+
 // looseCommitsMerged fails unless head, which no branch holds, is in a merged
 // pull request: nothing else would reach it once its worktree is gone.
 func (s *Service) looseCommitsMerged(ctx context.Context, path, head string) error {

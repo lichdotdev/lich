@@ -63,8 +63,12 @@ type model struct {
 	prs           map[string]prLookup            // shown path -> its open pull request
 	// prLinks is each session's pull requests linked or unlinked by hand,
 	// newest first (sessionpr_store.go).
-	prLinks       map[string][]backend.SessionPullRequest
-	forges        *forgeStore
+	prLinks map[string][]backend.SessionPullRequest
+	forges  *forgeStore
+	created createdStore
+	// pastMerges is the merged pull request, by URL, each session's person
+	// wrote on after.
+	pastMerges    map[string]string
 	activeProject string // project id on screen
 	home          bool   // Home is on screen instead
 	// homeID is the project rooted at the home directory, which Home shows:
@@ -912,6 +916,9 @@ type sessionView struct {
 	prOthers []*backend.PullRequest
 	branchPR *backend.PullRequest
 	forge    string // the shown path's forge, "" while it is read
+	// closesMerged is that its pull request merged and its worktree can go
+	// with it, and pastMerge that the person wrote on after that merge.
+	closesMerged, pastMerge bool
 	// profileName is the profile the session runs in, "" for Personal.
 	profileName string
 	// split is the id of the layout the session is a pane of, "" for none.
@@ -974,7 +981,7 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 	if m.status.status(s.ID) == statusDone {
 		said = func() string { return m.lastWords(s.ID) }
 	}
-	return sessionView{
+	sv := sessionView{
 		said: said,
 		role: bot.Role, paused: bot.PausedUntil > now.Unix(), look: bot.Look, lastAt: bot.LastAt, quietAt: m.bots.quietAt(s.ID),
 		Session: s, projectID: p.ID, path: sessionPath(p, s), shown: shown, host: m.cwd[s.ID].Host, web: web,
@@ -985,6 +992,9 @@ func (m *model) viewOf(p backend.Project, s backend.Session, now time.Time) sess
 		profileName: m.profileNameOf(s.Kind, s.Profile),
 		split:       split, running: usage.Model,
 	}
+	sv.closesMerged = m.canCloseMerged(p, &sv)
+	sv.pastMerge = sv.closesMerged && m.pastMerges[s.ID] == sv.pr.URL
+	return sv
 }
 
 // branchSessions are the shown project's sessions by the branch each is on, the

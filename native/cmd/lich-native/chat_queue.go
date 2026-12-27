@@ -144,12 +144,14 @@ func (u *window) queueChat(p *chatPane, id string) {
 	}
 	p.clearComposer()
 	u.model.chat.enqueue(id, m)
+	u.model.passMerge(id)
 }
 
 // steerChat sends m into session id's turn running; a refusal puts it back in
 // the queue, and so does a turn not begun, its message still waiting to go:
 // steered, m would reach the agent first.
 func (u *window) steerChat(id string, m chatMessage) {
+	u.model.passMerge(id)
 	if u.model.chat.holding(id) {
 		u.model.chat.requeue(id, []chatMessage{m})
 		return

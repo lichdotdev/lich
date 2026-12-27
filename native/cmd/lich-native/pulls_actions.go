@@ -404,6 +404,15 @@ func (u *window) removeCheckout(project backend.Project, path string, force, ado
 // worktree inside path forbids leaves them open. force and adoptedAck are
 // RemoveWorktree's.
 func (u *window) takeCheckout(project backend.Project, path string, force, adoptedAck bool) error {
+	if err := u.refuseNested(path); err != nil {
+		return err
+	}
+	ids, _, _ := u.model.sessionsAt(project.ID, path)
+	return u.closeAndRemove(project, ids, api.RemoveWorktreeOptions{ProjectPath: project.Path, WorktreePath: path, Force: force, AdoptedAck: adoptedAck})
+}
+
+// refuseNested fails when another worktree is registered inside path.
+func (u *window) refuseNested(path string) error {
 	nested, err := u.client.For(path).NestedWorktree(u.ctx, path)
 	if err != nil {
 		return err
@@ -411,17 +420,22 @@ func (u *window) takeCheckout(project backend.Project, path string, force, adopt
 	if nested != "" {
 		return errors.New(i18n.T("settings.worktrees.contains", i18n.Args{"name": filepath.Base(nested)}))
 	}
-	ids, _, _ := u.model.sessionsAt(project.ID, path)
+	return nil
+}
+
+// closeAndRemove is takeCheckout once nothing inside the worktree forbids it,
+// ids the sessions it parks.
+func (u *window) closeAndRemove(project backend.Project, ids []string, opts api.RemoveWorktreeOptions) error {
 	for _, id := range ids {
 		u.parkSession(id)
 		u.terms.drop(id)
 		u.logErr("close terminal", u.client.For(id).CloseTerminal(u.ctx, id))
 	}
 	defer u.model.invalidate()
-	if err := u.client.For(project.Path).RemoveWorktree(u.ctx, project.Path, path, force, adoptedAck); err != nil {
+	if err := u.client.For(project.Path).RemoveWorktree(u.ctx, opts); err != nil {
 		return err
 	}
-	u.logErr("purge worktree sessions", u.client.For(project.ID).PurgeWorktreeSessions(u.ctx, project.ID, path))
+	u.logErr("purge worktree sessions", u.client.For(project.ID).PurgeWorktreeSessions(u.ctx, project.ID, opts.WorktreePath))
 	return nil
 }
 
