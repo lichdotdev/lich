@@ -170,6 +170,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A provider installed on a server no longer goes back to looking missing.** A slower, older read of that server's providers could replace the newer one after the install. It happened when Settings was opened on the server shortly before.
 - **Settings saves a change where you asked for it, even if you move on before it finishes.** A binary picked, a Move in all or a confirmation left open while you switch project or server no longer lands on the one you switched to, and loosening one project's sandbox can no longer loosen every project's. If the project was closed or the server left, nothing is saved and a notice says so.
 - **A channel's messages shown short read without their markdown marks.** The last message on a channel's row in the sidebar, a reply's quote and the bell's row for a waiting bot show the text as it renders, not `**` and `##`.
 - **The desktop notification no longer shows the previous answer.** Claude Code in its terminal files a turn's last words just after the turn ends, and lich now waits for them.

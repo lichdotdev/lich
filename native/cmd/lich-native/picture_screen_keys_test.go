@@ -67,13 +67,10 @@ func TestACopyThatLandsOnAnotherPictureShowsNothingThere(t *testing.T) {
 	u.copyPicture(u.viewer.current())
 	u.viewer.step(1)
 	r.settle(t)
-	landed := make(chan struct{}, 1)
-	invalidate := u.model.invalidate
-	u.model.invalidate = func() { invalidate(); landed <- struct{}{} }
 	if err := os.WriteFile(gate, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	<-landed
+	waitFor(t, "the copy landed", func() bool { return u.viewer.copied.Load() != nil })
 	r.frame()
 	if !u.viewer.copiedAt.IsZero() {
 		t.Errorf("%s says it was copied; wide.png was", u.viewer.current().name())

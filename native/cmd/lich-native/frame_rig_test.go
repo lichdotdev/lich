@@ -123,6 +123,11 @@ func (r *frameRig) settle(t *testing.T) string {
 		if drawn == last && !redraw && !reading {
 			return drawn
 		}
+		// The deadline bounds a screen that will not go still, not the work of
+		// a read: under -race a large picture alone takes longer than it.
+		if reading {
+			deadline = time.Now().Add(settleTimeout)
+		}
 		last = drawn
 	}
 	t.Fatal("the screen never went still")
