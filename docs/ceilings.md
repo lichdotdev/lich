@@ -1132,7 +1132,7 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   was off, in a period where other Claude Code sessions were priced, is in neither the total nor that count.
 - **The Usage screen's change is against whatever the ledger holds** (`native/cmd/lich-native/usage_data.go`): it
   shows once some project had a row on or before the first day of the period before, read by asking the report of
-  all history before the period, an aggregate that grows with the ledger and runs on every open. A readout or a
+  all history up to that day, an aggregate that grows with the ledger and runs on every open. A readout or a
   token count that was off for part of the period before reads as a rise. A period past 30 days reads one report a
   week, and one more for each week before, since daily rows cannot say how many sessions a week had. The reads are
   separate transactions, so a turn counted between them is in one and not the other. A total's ten bars add the

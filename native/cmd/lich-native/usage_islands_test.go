@@ -70,8 +70,8 @@ func comparedDays(r usageRead) int {
 	return n
 }
 
-// A change is shown only against a period lich was recording from its first
-// day, and a day before the record has no gray bar.
+// A change and the gray bars show only against a period lich was recording
+// from its first day.
 func TestTheUsageChangeNeedsTheWholePeriodBeforeOnRecord(t *testing.T) {
 	for _, tt := range []struct {
 		name, first string
@@ -80,7 +80,7 @@ func TestTheUsageChangeNeedsTheWholePeriodBeforeOnRecord(t *testing.T) {
 	}{
 		{"full", "2026-01-01", true, 7},
 		{"from its first day", "2026-02-25", true, 7},
-		{"partial", "2026-02-28", false, 4},
+		{"partial", "2026-02-28", false, 0},
 		{"none", "2026-03-04", false, 0},
 	} {
 		l := &usageLedger{first: tt.first}
@@ -120,6 +120,19 @@ func TestAFailedComparisonKeepsTheFigures(t *testing.T) {
 		if _, ok := read.change(usageByCost); ok || comparedDays(read) != 0 {
 			t.Errorf("%s failing: still compared", name)
 		}
+	}
+}
+
+// One week before that cannot be read takes the whole comparison with it.
+func TestAFailedWeekBeforeDropsTheUsageComparison(t *testing.T) {
+	fail := func(o api.UsageReportOptions) bool { return o.From == "2025-09-12" && o.To == "2025-09-17" }
+	l := &usageLedger{first: "2025-01-01", fail: fail}
+	read := usageReadOf(t, l, 90)
+	if !slices.ContainsFunc(l.asked, fail) {
+		t.Fatalf("the week before was never asked for: %v", l.asked)
+	}
+	if _, ok := read.change(usageByCost); ok || comparedDays(read) != 0 || read.err != nil || len(read.buckets()) != 13 {
+		t.Errorf("err %v, %d of %d weeks still compared", read.err, comparedDays(read), len(read.buckets()))
 	}
 }
 

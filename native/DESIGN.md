@@ -1812,8 +1812,8 @@ By provider and Plans on one line (stacked under `usageHalfW` each), and the tab
   square and 2 apart.
 - **A total** is its label, the figure (22sp) with the change in a gray chip, never green or red, what it leaves
   out (`Text2XS`, `th.Dim`), and the period in ten bars at the right, which give way before a figure is cut. A
-  change and the gray bars need lich to have been recording on the first day of the period before; a day or
-  week before the record has no gray bar, and with none the chart is one bar a day with no legend.
+  change, the gray bars and the legend need lich to have been recording on the first day of the period before;
+  short of that the chart is one bar a day.
 - **The chart** is a pair of bars a day, a week past 30 days (counted back from today, the oldest short), three
   steps of a round number and up to five dates that never meet. The segmented control at its head picks Cost,
   Tokens, Sessions or Hands-on, which By provider, the table's shares, order and strong column follow. The column

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"log"
 	"math"
 	"slices"
@@ -23,12 +22,10 @@ const (
 // it is compared with, and whether the first one has landed.
 type usageRead struct {
 	report api.UsageReport
-	// before is the report of as many days right before the period, empty when
-	// since is.
-	before api.UsageReport
-	// since is the first day lich has on record before the period, "" for none
-	// or when what comes before could not be read.
-	since    string
+	// before is the report of as many days right before the period, and
+	// compared whether there is one the figures can honestly stand against.
+	before   api.UsageReport
+	compared bool
 	from, to time.Time
 	// weeks are a long period's weeks, each read on its own: the daily figures
 	// cannot say how many sessions a week had.
@@ -53,25 +50,14 @@ func (r usageRead) empty() bool {
 
 func (r usageRead) days() int { return int(r.to.Sub(r.from)/(24*time.Hour)) + 1 }
 
-// comparable is whether lich was already recording on the first day of the
-// period before: short of that, a rise would be days it never saw.
-func (r usageRead) comparable() bool {
-	return r.since != "" && r.since <= r.from.AddDate(0, 0, -r.days()).Format(time.DateOnly)
-}
-
 // change is the total against the period before, in whole percent; ok false
 // where there is nothing to compare it with.
 func (r usageRead) change(m usageMetric) (percent int, ok bool) {
 	was := m.of(r.before.Total)
-	if !r.comparable() || was <= 0 {
+	if !r.compared || was <= 0 {
 		return 0, false
 	}
 	return int(math.Round((m.of(r.report.Total) - was) / was * 100)), true
-}
-
-// recorded is whether the whole of the bucket's days before are on record.
-func (r usageRead) recorded(b usageBucket) bool {
-	return r.since != "" && b.from.AddDate(0, 0, -r.days()).Format(time.DateOnly) >= r.since
 }
 
 func (r usageRead) buckets() []usageBucket {
@@ -83,10 +69,7 @@ func (r usageRead) buckets() []usageBucket {
 	was := usageDays(r.before.Days, before, r.from.AddDate(0, 0, -1))
 	out := usageSpans(r.from, r.to, 1)
 	for i := range out {
-		out[i].now = now[i].UsageFigures
-		if out[i].compared = r.recorded(out[i]); out[i].compared {
-			out[i].before = was[i].UsageFigures
-		}
+		out[i].now, out[i].before, out[i].compared = now[i].UsageFigures, was[i].UsageFigures, r.compared
 	}
 	return out
 }
@@ -117,16 +100,18 @@ func (s *usageScreen) fetchRead(opts api.UsageReportOptions, from, to time.Time)
 	}
 	s.compare(&read, opts.Project)
 	if read.days() > usageDailyMost {
-		read.weeks, read.err = s.fetchWeeks(s.ctx, read, opts.Project)
+		read.err = s.fetchWeeks(&read, opts.Project)
 	}
 	return read
 }
 
-// compare fills in the period before. The first day on record is every
-// project's: it says since when lich records, not since when this one spends.
+// compare fills in the period before, only where lich was already recording on
+// its first day: short of that, a rise would be days it never saw. That day on
+// record is every project's: it says since when lich records, not since when
+// this one spends.
 func (s *usageScreen) compare(read *usageRead, project string) {
-	last := read.from.AddDate(0, 0, -1).Format(time.DateOnly)
-	history, err := s.fetch(s.ctx, api.UsageReportOptions{To: last})
+	first := read.from.AddDate(0, 0, -read.days()).Format(time.DateOnly)
+	history, err := s.fetch(s.ctx, api.UsageReportOptions{To: first})
 	if err != nil {
 		log.Printf("usage: read what is on record: %v", err)
 		return
@@ -134,18 +119,20 @@ func (s *usageScreen) compare(read *usageRead, project string) {
 	if len(history.Days) == 0 {
 		return
 	}
-	first := read.from.AddDate(0, 0, -read.days()).Format(time.DateOnly)
+	last := read.from.AddDate(0, 0, -1).Format(time.DateOnly)
 	before, err := s.fetch(s.ctx, api.UsageReportOptions{From: first, To: last, Project: project})
 	if err != nil {
 		log.Printf("usage: read the period before: %v", err)
 		return
 	}
-	read.before, read.since = before, history.Days[0].Key
+	read.before, read.compared = before, true
 }
 
-func (s *usageScreen) fetchWeeks(ctx context.Context, read usageRead, project string) ([]usageBucket, error) {
+// fetchWeeks reads the period's weeks, and each one's days before while the
+// read is compared. A week before that cannot be read drops the comparison.
+func (s *usageScreen) fetchWeeks(read *usageRead, project string) error {
 	total := func(from, to time.Time) (api.UsageFigures, error) {
-		r, err := s.fetch(ctx, api.UsageReportOptions{From: from.Format(time.DateOnly), To: to.Format(time.DateOnly), Project: project})
+		r, err := s.fetch(s.ctx, api.UsageReportOptions{From: from.Format(time.DateOnly), To: to.Format(time.DateOnly), Project: project})
 		return r.Total, err
 	}
 	weeks := usageSpans(read.from, read.to, usageWeekDays)
@@ -153,19 +140,22 @@ func (s *usageScreen) fetchWeeks(ctx context.Context, read usageRead, project st
 		w := &weeks[i]
 		var err error
 		if w.now, err = total(w.from, w.to); err != nil {
-			return nil, err
+			return err
 		}
-		if !read.recorded(*w) {
+		if !read.compared {
 			continue
 		}
 		back := -read.days()
 		if w.before, err = total(w.from.AddDate(0, 0, back), w.to.AddDate(0, 0, back)); err != nil {
 			log.Printf("usage: read the week before: %v", err)
-			continue
+			read.compared = false
 		}
-		w.compared = true
 	}
-	return weeks, nil
+	for i := range weeks {
+		weeks[i].compared = read.compared
+	}
+	read.weeks = weeks
+	return nil
 }
 
 // usageMetric is what the chart counts.

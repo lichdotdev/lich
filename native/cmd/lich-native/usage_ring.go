@@ -267,14 +267,15 @@ func (s *usageScreen) memoKey(gtx C, th *ui.Theme, read usageRead, names string)
 		seq           int
 		report        api.UsageFigures
 		before        api.UsageFigures
-		since, names  string
+		names         string
 		from, to      time.Time
+		compared      bool
 		metric        usageMetric
 		locale        i18n.Locale
 		sans, mono    font.Typeface
 		scale         unit.Metric
 		readout, live bool
-	}{read.seq, read.report.Total, read.before.Total, read.since, names, read.from, read.to,
+	}{read.seq, read.report.Total, read.before.Total, names, read.from, read.to, read.compared,
 		s.metric, i18n.Current(), th.Sans, th.Mono, gtx.Metric, read.report.Readout, gtx.Source.Enabled()})
 	return ui.MemoKey{Constraints: gtx.Constraints, Theme: th.Generation(), Version: version}
 }
