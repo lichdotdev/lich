@@ -618,7 +618,7 @@ func (s *settingsScreen) switchRow(gtx C, th *ui.Theme, values scopedValues, fir
 	r := s.providerRow(gtx, settingEntry{titleKey: titleKey, key: key}, values)
 	r.description = desc
 	if sw.Update(gtx) {
-		s.writeProviderKey(key, "", strconv.FormatBool(sw.Value), nil)
+		s.writeProviderKey(key, s.machineScope(), strconv.FormatBool(sw.Value), nil)
 	}
 	sw.Value = on(s.providers.snapshot())
 	return r.layout(gtx, th, first, func(gtx C, th *ui.Theme) D { return th.Switch(sw).Layout(gtx) })
@@ -657,7 +657,7 @@ func (s *settingsScreen) restoreBlock(gtx C, th *ui.Theme, values scopedValues, 
 	r := s.providerRow(gtx, settingEntry{titleKey: "settings.restoreSetting.title", key: key}, values)
 	r.description = i18n.T("settings.restoreSetting.description", i18n.Args{"provider": p.name})
 	return s.ladderBlock(gtx, th, r, first, &s.providers.restore, restoreRungs, func(m providersMachine) string { return restoreChoice(m.globals[key]) },
-		func(next string) { s.writeProviderKey(key, "", next, nil) })
+		func(next string) { s.writeProviderKey(key, s.machineScope(), next, nil) })
 }
 
 // ladderBlock is a global-only choice of one rung: the segmented control at
@@ -689,17 +689,18 @@ func (s *settingsScreen) ladderBlock(gtx C, th *ui.Theme, r settingRow, first bo
 // taking the automation away is never the harder direction.
 func (s *settingsScreen) chooseSkip(p providerInfo, current, next string) {
 	if skipClimbs(current, next) {
-		s.providers.change, s.providers.asking = skipChange{provider: p, level: next}, true
+		s.providers.change, s.providers.asking = skipChange{scope: s.machineScope(), provider: p, level: next}, true
 		s.invalidate() // the dialog is laid out before the pane, a frame behind the click
 		return
 	}
-	s.writeSkip(p.id, next)
+	s.writeSkip(s.machineScope(), p.id, next)
 }
 
-func (s *settingsScreen) writeSkip(kind, level string) {
+func (s *settingsScreen) writeSkip(scope, kind, level string) {
 	here, worktrees := skipLevelPair(level)
-	s.writeProviderKey(providerSkipKey(kind, false), "", strconv.FormatBool(here), nil)
-	s.writeProviderKey(providerSkipKey(kind, true), "", strconv.FormatBool(worktrees), nil)
+	if s.writeProviderKey(providerSkipKey(kind, false), scope, strconv.FormatBool(here), nil) {
+		s.writeProviderKey(providerSkipKey(kind, true), scope, strconv.FormatBool(worktrees), nil)
+	}
 }
 
 // layoutProviderDialog is the climb's ConfirmDialog. The window lays it out
@@ -709,12 +710,12 @@ func (s *settingsScreen) layoutProviderDialog(gtx C, th *ui.Theme) {
 	if !(pr.asking && s.open) && !pr.dialog.Animating(gtx) {
 		return
 	}
-	if s.open && !s.reachable(s.shownServer) {
+	if s.open && (!s.reachable(s.shownServer) || pr.change.scope != s.scope) {
 		s.providers.asking = false
 		return
 	}
 	if pr.confirm.Clicked(gtx) && pr.asking {
-		s.writeSkip(pr.change.provider.id, pr.change.level)
+		s.writeSkip(pr.change.scope, pr.change.provider.id, pr.change.level)
 		pr.asking = false
 	}
 	if pr.cancel.Clicked(gtx) {

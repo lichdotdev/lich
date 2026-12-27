@@ -20,13 +20,14 @@ type binVersions struct {
 // false until the backend answered. Each probe boots the whole CLI, so it is
 // asked once per visit and off the frame.
 func (p *providerSettings) versionsOf(s *settingsScreen, kind, asked string) (binVersions, bool) {
+	client := s.machine()
 	return p.versions.get(&p.mu, kind+"\x00"+asked, s.invalidate, func() (binVersions, bool) {
 		var v binVersions
 		var err error
-		if v.version, err = s.machine().ProviderVersion(s.ctx, asked); err != nil {
+		if v.version, err = client.ProviderVersion(s.ctx, asked); err != nil {
 			log.Printf("settings: %s version: %v", asked, err)
 		}
-		if v.onPath, err = s.machine().ProviderBinaries(s.ctx, kind); err != nil {
+		if v.onPath, err = client.ProviderBinaries(s.ctx, kind); err != nil {
 			log.Printf("settings: %s binaries on PATH: %v", kind, err)
 		}
 		return v, true

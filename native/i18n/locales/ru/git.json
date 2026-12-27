@@ -211,5 +211,33 @@
     "pullTitle": "Сделать pull в {branch}?",
     "pullBody": "{session} работает в этом checkout. Pull изменит файлы у неё под руками.",
     "pullConfirm": "Pull"
+  },
+
+  "pr": {
+    "create": "Создать pull request",
+    "createGitLab": "Создать merge request",
+    "heading": "Новый pull request",
+    "headingGitLab": "Новый merge request",
+    "into": "в",
+    "titleField": "Заголовок",
+    "description": "Описание",
+    "draft": "Черновик",
+    "submit": "Создать",
+    "write": "Написать заголовок и описание",
+    "cancelWrite": "Остановить",
+    "writing": {
+      "one": "Пишем по {count} коммиту",
+      "few": "Пишем по {count} коммитам",
+      "many": "Пишем по {count} коммитам",
+      "other": "Пишем по {count} коммитам"
+    },
+    "writeTitle": "Введите заголовок",
+    "pushFirst": "Сначала сделайте push: в origin нет коммитов этой ветки.",
+    "pullFirst": "Сначала сделайте pull: ветка отстаёт от origin.",
+    "noBase": "В origin нет другой ветки для слияния.",
+    "noCommits": "Нет коммитов для слияния в {base}.",
+    "writeFailed": "Не удалось написать: {error}",
+    "formFailed": "Не удалось прочитать ветку: {error}",
+    "filterBases": "Фильтр веток"
   }
 }

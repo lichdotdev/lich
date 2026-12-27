@@ -516,6 +516,9 @@
     "groupAgents": "エージェント",
     "groupWorkspace": "ワークスペース"
   },
+  "settingsScope": {
+    "projectClosed": "プロジェクトはもう開かれていません"
+  },
   "settingsRow": {
     "overriddenIn": "上書きしているプロジェクト",
     "followsGlobal": "グローバルに従う",

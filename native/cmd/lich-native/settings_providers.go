@@ -432,6 +432,10 @@ type providerSettings struct {
 	// and xdg those of the link-home providers, by kind.
 	claude, codex, omp profileSettings
 	xdg                map[string]*profileSettings
+	// far are a server's claude, codex and omp, by kind, new each time one is
+	// shown, so what was started on a machine's profiles keeps them; nil on
+	// this computer.
+	far map[string]*profileSettings
 
 	model, effort chatPrefPicker
 
@@ -451,6 +455,7 @@ type providerSettings struct {
 
 // skipChange is a climb waiting on its confirmation.
 type skipChange struct {
+	scope    string // the Global it was asked in
 	provider providerInfo
 	level    string
 }
@@ -476,7 +481,9 @@ func (p *providerSettings) revalidate() {
 	p.versions.reset()
 	p.mu.Unlock()
 	p.addingSet = false
-	p.claude.asked = false
+	if c := p.profiles(claudeKind); c != nil {
+		c.asked = false
+	}
 }
 
 // recheckPath is CheckAgainButton: re-read the login shell's $PATH, then read
@@ -485,12 +492,17 @@ func (p *providerSettings) recheckPath(s *settingsScreen) {
 	p.mu.Lock()
 	p.rechecking, p.recheckErr = true, ""
 	p.mu.Unlock()
+	client, book := s.machine(), p.book
 	go func() {
-		err := s.machine().RefreshPath(s.ctx)
+		err := client.RefreshPath(s.ctx)
 		if err == nil {
-			err = p.book.reload(s.ctx)
+			err = book.reload(s.ctx)
 		}
 		p.mu.Lock()
+		if s.machine() != client {
+			p.mu.Unlock()
+			return
+		}
 		p.rechecking = false
 		if err != nil {
 			log.Printf("settings: re-check providers: %v", err)
@@ -527,21 +539,22 @@ func (p *providerSettings) enqueue(id string, do func()) {
 	}()
 }
 
-// writeProviderKey stores value at key in scope ("" for Global), and in the
+// writeProviderKey stores value at key in scope, on its machine, and in the
 // book or the values the pane draws from so the change shows on the next
-// frame. after runs once the backend has it.
-func (s *settingsScreen) writeProviderKey(key, scope, value string, after func()) {
-	client := s.machine()
-	if !s.reachable(client.Server()) {
-		return
+// frame. after runs once the backend has it. false is a scope that is gone.
+func (s *settingsScreen) writeProviderKey(key, scope, value string, after func()) bool {
+	if err := s.gone(scope); err != nil {
+		s.writeFailed(key, err)
+		return false
 	}
+	m := s.lichOf(scope)
 	switch {
 	case globalScope(scope):
-		s.providers.book.setGlobal(key, value)
+		m.book.setGlobal(key, value)
 	case key == providerDefaultKey:
-		s.providers.book.setProjectDefault(scope, value)
+		m.book.setProjectDefault(scope, value)
 	case isProfileKey(key):
-		s.providers.book.setProjectProfile(scope, key, value)
+		m.book.setProjectProfile(scope, key, value)
 	default:
 		s.mu.Lock()
 		if value == "" {
@@ -558,17 +571,11 @@ func (s *settingsScreen) writeProviderKey(key, scope, value string, after func()
 		s.mu.Unlock()
 	}
 	s.providers.enqueue(key+"\x00"+scope, func() {
-		if !s.reachable(client.Server()) {
-			return
-		}
-		if err := client.SetSetting(s.ctx, key, scope, value); err != nil {
-			log.Printf("settings: save %s: %v", key, err)
-			return
-		}
-		if after != nil {
+		if s.store(m.client, key, scope, value) && after != nil {
 			after()
 		}
 	})
+	return true
 }
 
 // setProviderEnabled switches a provider on or off. Its sessions are left
@@ -579,7 +586,7 @@ func (s *settingsScreen) setProviderEnabled(id string, on bool) {
 		flag = "1"
 	}
 	s.providers.book.setEnabled(id, on)
-	s.writeProviderKey(providerEnabledKey(id), "", flag, s.providersChanged)
+	s.writeProviderKey(providerEnabledKey(id), s.machineScope(), flag, s.changedOn(s.machineScope()))
 }
 
 // providersChanged tells the book of the bound lich that something it reads
@@ -592,9 +599,16 @@ func (s *settingsScreen) providersChanged() {
 	s.providers.book.changed(s.ctx)
 }
 
+// changedOn is providersChanged for scope's lich, for a write that lands after
+// the pages moved on.
+func (s *settingsScreen) changedOn(scope string) func() {
+	book := s.lichOf(scope).book
+	return func() { book.changed(s.ctx) }
+}
+
 // setProviderDefault stores the default of the open scope.
 func (s *settingsScreen) setProviderDefault(id string) {
-	s.writeProviderKey(providerDefaultKey, s.scope, id, s.providersChanged)
+	s.writeProviderKey(providerDefaultKey, s.scope, id, s.changedOn(s.scope))
 }
 
 // watchPlans follows exactly the plan readings keys name, none to stop. They
@@ -647,6 +661,35 @@ func (s *settingsScreen) planOf(kind string) (backend.QuotaPlan, bool) {
 	return planFor(s.footer.quota.plans(""), kind)
 }
 
+// leave ends what the pages had going on the machine they showed: an open
+// profile dialog, a login in it, and a $PATH re-read, which are that machine's.
+func (p *providerSettings) leave(s *settingsScreen) {
+	for _, kind := range append([]string{claudeKind, codexKind, ompKind}, xdgProfileKinds()...) {
+		if c := p.profiles(kind); c != nil {
+			if d := c.flow.view(); d.open {
+				s.dismissFlow(c, d)
+			}
+		}
+	}
+	p.mu.Lock()
+	p.rechecking, p.recheckErr = false, ""
+	p.mu.Unlock()
+}
+
+// bindProfiles connects the screens to the profiles of server's lich.
+func (p *providerSettings) bindProfiles(server string, books machineProfiles, openTerminal func(server, command string) bool) {
+	claude, codex, omp := &p.claude, &p.codex, &p.omp
+	p.far = nil
+	if server != "" {
+		claude, codex, omp = new(profileSettings), new(profileSettings), new(profileSettings)
+		p.far = map[string]*profileSettings{claudeKind: claude, codexKind: codex, ompKind: omp}
+	}
+	claude.bind(books.claude, openTerminal)
+	codex.bind(books.codex, openTerminal)
+	omp.bind(books.omp, openTerminal)
+	p.bindXDG(books.xdg, openTerminal)
+}
+
 // bindXDG connects each link-home provider's screen to its book.
 func (p *providerSettings) bindXDG(books map[string]*profileBook, openTerminal func(server, command string) bool) {
 	p.xdg = map[string]*profileSettings{}
@@ -659,13 +702,14 @@ func (p *providerSettings) bindXDG(books map[string]*profileBook, openTerminal f
 // profiles is the profiles of the screen kind names, nil for a provider with
 // none and until the window has bound its book.
 func (p *providerSettings) profiles(kind string) *profileSettings {
-	var c *profileSettings
-	switch kind {
-	case claudeKind:
+	c := p.far[kind]
+	switch {
+	case c != nil:
+	case kind == claudeKind:
 		c = &p.claude
-	case codexKind:
+	case kind == codexKind:
 		c = &p.codex
-	case ompKind:
+	case kind == ompKind:
 		c = &p.omp
 	default:
 		c = p.xdg[kind]

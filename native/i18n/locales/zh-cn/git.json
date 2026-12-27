@@ -182,5 +182,30 @@
     "pullTitle": "要拉取到 {branch} 吗？",
     "pullBody": "{session} 正在此检出中工作。拉取会更改它正在使用的文件。",
     "pullConfirm": "拉取"
+  },
+
+  "pr": {
+    "create": "创建拉取请求",
+    "createGitLab": "创建合并请求",
+    "heading": "新建拉取请求",
+    "headingGitLab": "新建合并请求",
+    "into": "合并到",
+    "titleField": "标题",
+    "description": "描述",
+    "draft": "草稿",
+    "submit": "创建",
+    "write": "撰写标题和描述",
+    "cancelWrite": "停止撰写",
+    "writing": {
+      "other": "正在根据 {count} 个提交撰写"
+    },
+    "writeTitle": "请填写标题",
+    "pushFirst": "请先推送：origin 上没有此分支的提交。",
+    "pullFirst": "请先拉取：此分支落后于 origin。",
+    "noBase": "origin 上没有其他可合并到的分支。",
+    "noCommits": "没有可合并到 {base} 的提交。",
+    "writeFailed": "撰写失败：{error}",
+    "formFailed": "读取分支失败：{error}",
+    "filterBases": "筛选分支"
   }
 }

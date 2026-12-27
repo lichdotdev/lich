@@ -491,15 +491,19 @@ func (g *gitPanel) writeButton(gtx C, th *ui.Theme, st gitFormState, staged bool
 	case strings.TrimSpace(f.message.Text()) != "":
 		label = i18n.T("git.commit.writeAgain")
 	}
-	if !st.writing {
-		return th.IconAction(g.root, &f.write, icGitWrite, label, false).Layout(gtx)
+	return writeSparkle(gtx, th, g.root, &f.write, label, st.writing)
+}
+
+// writeSparkle is the button that has an agent write, and while it does the
+// same box with the kit's spinner in its glyph's place: a click cancels.
+func writeSparkle(gtx C, th *ui.Theme, root *ui.Root, state *ui.IconActionState, label string, writing bool) D {
+	if !writing {
+		return th.IconAction(root, state, icGitWrite, label, false).Layout(gtx)
 	}
-	// IconAction's box with the kit's spinner in its glyph's place: a click
-	// on it cancels.
-	return th.Tooltip(g.root, &f.write.Tip, label).Layout(gtx, func(gtx C) D {
-		return f.write.Click.Layout(gtx, func(gtx C) D {
+	return th.Tooltip(root, &state.Tip, label).Layout(gtx, func(gtx C) D {
+		return state.Click.Layout(gtx, func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(gitWriteSide), gtx.Dp(gitWriteSide)))
-			if f.write.Click.Hovered() {
+			if state.Click.Hovered() {
 				ui.Fill(gtx, th.Accent, ui.RadiusLG)
 			}
 			return layout.Center.Layout(gtx, func(gtx C) D { return th.Spinner(gtx, ui.Space(3.5), th.MutedForeground) })

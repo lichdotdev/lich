@@ -514,6 +514,9 @@
     "groupAgents": "에이전트",
     "groupWorkspace": "작업 공간"
   },
+  "settingsScope": {
+    "projectClosed": "프로젝트가 더 이상 열려 있지 않습니다"
+  },
   "settingsRow": {
     "overriddenIn": "재정의된 곳",
     "followsGlobal": "전역 설정을 따름",

@@ -88,7 +88,7 @@ func (s *sandboxSettings) rungEnum(providerID string) *ui.Enum {
 // loosening: putting a session back in the sandbox is never the harder way.
 func (s *settingsScreen) chooseRung(p launchProvider, current, next string) {
 	if loosens(current, next) {
-		s.sandbox.change = rungChange{providerID: p.id, providerName: p.name, level: next}
+		s.sandbox.change = rungChange{scope: s.scope, providerID: p.id, providerName: p.name, level: next}
 		s.sandbox.asking = true
 		s.invalidate() // the dialog is laid out before the pane, a frame behind the click
 		return
@@ -159,12 +159,12 @@ func (s *settingsScreen) layoutSandboxDialog(gtx C, th *ui.Theme) {
 	if !(sb.asking && s.open) && !sb.dialog.Animating(gtx) {
 		return
 	}
-	if s.open && !s.reachable(s.shownServer) {
+	if s.open && (!s.reachable(s.shownServer) || sb.change.scope != s.scope) {
 		s.sandbox.asking = false
 		return
 	}
 	if sb.confirm.Clicked(gtx) && sb.asking {
-		s.writeSandbox(sandboxKey(sb.change.providerID), sb.change.level)
+		s.writeSandboxIn(sb.change.scope, sandboxKey(sb.change.providerID), sb.change.level)
 		sb.asking = false
 	}
 	if sb.cancel.Clicked(gtx) {

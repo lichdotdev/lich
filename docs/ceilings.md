@@ -464,6 +464,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   there), but it cannot run without its tools in the checkout and cannot be told to answer on its small model
   (`--small-model` only sets which one that is). An unsupported provider answers "<Provider> can't write commit
   messages."
+- **Create pull request opens one only from a branch `origin` holds under its own name**
+  (`internal/project/prnew.go`, `native/cmd/lich-native/git_pr.go`). A branch tracking a fork or another remote
+  offers no button, and a clone whose `origin` is a fork is not handled: the bases are origin's and gh resolves the
+  repository itself. No button either while the forge read fails (no `gh` or `glab`, signed out, a remote that is
+  neither), nor without `refs/remotes/origin/HEAD`, which is what says the branch holds commits outside the default
+  one. GitLab goes through `glab api`, so the description never rides on a command line, and Draft is the `Draft:`
+  title prefix. The description starts from one template: `pull_request_template.md` in `.github/`, the root or
+  `docs/`, or GitLab's `Default.md`; a folder of several templates is not offered. A draft typed is kept while lich
+  runs, not after. The agent writes it on the providers that write a commit message (above), with the same
+  arguments, from the commits and the diff cut to 48 KiB each.
 - **A chat suggests the next message only on Claude Code and Codex, or an ACP agent that sends its own, and only
   in the chat** (`internal/chat/suggest.go`, `internal/chat/codex_suggest.go`,
   `native/cmd/lich-native/chat_suggest.go`). Claude Code writes `prompt_suggestion` right after `result` once
@@ -1879,11 +1889,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   0.99.0 there. Antigravity, oh-my-pi, Kiro CLI and Cursor CLI in a terminal report no wait, so they never reach
   the bell, and a report with nothing to say leaves the project alone. A reason is one line cut at 120 runes, so
   the tooltip has no more than that; a chat's ends in "…" when cut or when lines are left out, a hook's does
-  not. A post's row is its first line and its tooltip the post
-  up to 280, both with `**` and backticks taken out and the rest of its markdown left as written, on every
-  provider, `waiting_on` being lich's own tool; a post with no text shows the project alone, and a server older than this names no post, so
+  not. A post's row is its first line as it reads rendered and its
+  tooltip the post up to 280 with `**` and backticks taken out and the rest of its markdown left as written, on
+  every provider, `waiting_on` being lich's own tool; a post with no text shows the project alone, and a server older than this names no post, so
   its row opens the channel at the newest message. The × lives in the window: a restart brings a post's row back.
   What waits in the channel open in the window is left out even while a dialog or Settings covers it.
+- **A channel's row and a reply's quote read the first 1000 characters of a message** (`internal/store/channels.go`
+  `previewRunes`, `native/cmd/lich-native/bots_store.go` `plainPreview`), on every provider. A link whose address
+  runs past that shows as written, a message that is only a table shows its first cell, and a heading is left out
+  where there is text to read. A window older than its server draws the row's first line alone, marks and all; a
+  newer one gets the older cut, so a long quote can end with no ellipsis.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
   provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider
@@ -3230,7 +3245,10 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   read from that server's own provider and profile books (`server_machine.go`). General, Hotkeys, Appearance,
   Editor, Chat, Services, Extensions, Servers, Updates and Help exist only in this computer's Global, so a
   server's prompt language is its own lich's default and nothing in the window sets it. A remote project's scope
-  writes to its server. There, a provider's binary has no Browse and a profile no Choose image (the file dialog
+  writes to its server. A write goes to the scope it was asked in (`settings_write.go`), which names its machine:
+  a picker, a question or a run of moves left open while the scope changes ends there or fails with a toast, never
+  in the scope on screen, and a question closes with its scope. An answer for a project closed meanwhile is not
+  kept for when it reopens. There, a provider's binary has no Browse and a profile no Choose image (the file dialog
   browses this computer), and a profile shows no plan, since a plan reading names no machine.
 - **Signing in on a server runs where no browser opens** (`serverLoginLine`, `openLoginTerminal`): Claude Code
   signs in from the dialog, its address opened on this computer and the code pasted back, and Codex from the

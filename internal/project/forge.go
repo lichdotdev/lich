@@ -33,6 +33,9 @@ type forge interface {
 	// not hold.
 	commitRangeDiff(path, first, last string) (api.CommitRangeDiff, error)
 	createPullRequest(path string) error
+	// openPullRequest opens one of the branch with what the person wrote,
+	// pushing nothing.
+	openPullRequest(path string, opts api.NewPullRequestOptions) (api.NewPullRequest, error)
 	mergePullRequest(path string, opts api.MergePullRequestOptions) error
 	pullRequestHead(path string, number int) (prHead, error)
 	// checkoutPullRequest checks number out inside the detached worktree at

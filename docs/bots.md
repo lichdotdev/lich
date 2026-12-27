@@ -408,7 +408,7 @@ The tools are `list_channels`, `channel_post`, `channel_reply`, `channel_read` a
 `channel_reply` is `channel_post` naming the post or handoff it answers, with the same files, `waiting_on`, caps
 and missed messages. The id is on every `<message>` and `<earlier>` line of a wake (`id`, and `reply-to` on a
 reply) and on what `channel_read` and a post answer. lich keeps the id, not a copy: the quote (author, the name
-it had, the text as one line of at most 400 characters, or the first file's name) is read from the stored original
+it had, the first 1000 characters of the text's markdown, or the first file's name as code) is read from the stored original
 with every page and event, so it reads the same after its author left. Messages are only deleted with their
 channel. Any other line, or another channel's, is refused. Answering a member addresses it as naming it with `@`
 does, under the same cap of eight agents' posts; answering the person or yourself wakes nobody.

@@ -132,6 +132,7 @@ func (g *gitPanel) endControls(th *ui.Theme, view gitLogView, in gitPanelInput) 
 			})
 		}),
 		layout.Rigid(func(gtx C) D { return g.syncActions(gtx, th, in) }),
+		layout.Rigid(func(gtx C) D { return g.prControl(gtx, th, in) }),
 	}
 }
 

@@ -149,19 +149,20 @@ func (s *settingsScreen) cardsSwitch(gtx C, provider string, on bool) *ui.Switch
 		u.store.setCards(s.shownServer, provider, sw.Value)
 		s.invalidate() // the rows above were built before the press
 		opts := api.SubagentSetCardsOptions{Provider: provider, On: sw.Value}
-		go s.saveSubagents(func() error { return s.machine().SetSubagentCards(s.ctx, opts) })
+		client := s.machine()
+		go s.saveSubagents(client, func() error { return client.SetSubagentCards(s.ctx, opts) })
 		return sw
 	}
 	sw.Value = on
 	return sw
 }
 
-// saveSubagents sends a press, and on a refusal says so and reads the
+// saveSubagents sends a press to client, and on a refusal says so and reads the
 // settings again so the screen shows what holds.
-func (s *settingsScreen) saveSubagents(save func() error) {
+func (s *settingsScreen) saveSubagents(client *backend.Client, save func() error) {
 	if err := save(); err != nil {
 		s.theme.toaster.Show(ui.Toast{Variant: ui.ToastError, Title: i18n.T("settings.subagentsSettings.saveFailed", i18n.Args{"error": backend.ErrorText(err)})})
-		if err := s.subagents.store.load(s.ctx, s.machine()); err != nil {
+		if err := s.subagents.store.load(s.ctx, client); err != nil {
 			log.Printf("subagents: reload: %v", err)
 		}
 	}
@@ -294,7 +295,8 @@ func (s *settingsScreen) subagentItemRow(gtx C, th *ui.Theme, provider string, i
 		u.store.setBring(s.shownServer, provider, it.ID, sw.Value)
 		s.invalidate() // the group's count was drawn before the press
 		opts := api.SubagentSetBringOptions{Provider: provider, Item: it.ID, On: sw.Value}
-		go s.saveSubagents(func() error { return s.machine().SetSubagentBring(s.ctx, opts) })
+		client := s.machine()
+		go s.saveSubagents(client, func() error { return client.SetSubagentBring(s.ctx, opts) })
 	} else {
 		sw.Value = it.On
 	}

@@ -241,23 +241,24 @@ func (s *settingsScreen) choose(gtx C, h settingHit) {
 
 // useGlobal deletes a project's value: the backend reads "" as unset.
 func (s *settingsScreen) useGlobal(key, projectID string) {
+	if err := s.gone(projectID); err != nil {
+		s.writeFailed(key, err)
+		return
+	}
+	m := s.lichOf(projectID)
 	switch {
 	case key == providerDefaultKey:
-		s.providers.book.setProjectDefault(projectID, "")
+		m.book.setProjectDefault(projectID, "")
 	case isProfileKey(key):
-		s.providers.book.setProjectProfile(projectID, key, "")
+		m.book.setProjectProfile(projectID, key, "")
 	default:
 		s.mu.Lock()
 		delete(s.values[key], projectID)
 		s.mu.Unlock()
 	}
 	go func() {
-		if err := s.client.For(projectID).SetSetting(s.ctx, key, projectID, ""); err != nil {
-			log.Printf("settings: use global: %v", err)
-			return
-		}
-		if key == providerDefaultKey {
-			s.providersChanged()
+		if s.store(m.client, key, projectID, "") && key == providerDefaultKey {
+			m.book.changed(s.ctx)
 		}
 	}()
 }

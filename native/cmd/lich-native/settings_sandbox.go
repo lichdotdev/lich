@@ -154,7 +154,7 @@ type sandboxSettings struct {
 }
 
 // rungChange is a loosening waiting on its confirmation.
-type rungChange struct{ providerID, providerName, level string }
+type rungChange struct{ scope, providerID, providerName, level string }
 
 func (s *sandboxSettings) snapshot() sandboxMachine {
 	s.mu.Lock()
@@ -173,14 +173,17 @@ func (s *sandboxSettings) canConfine() bool {
 // every open, since ssh-add runs outside this window) and the global values
 // of every provider's rung and of the grants.
 func (s *settingsScreen) loadSandbox() {
+	client := s.machine()
 	go func() {
-		m, err := readSandboxMachine(s.ctx, s.machine())
+		m, err := readSandboxMachine(s.ctx, client)
 		if err != nil {
 			log.Printf("settings: sandbox: %v", err)
 			return
 		}
 		s.sandbox.mu.Lock()
-		s.sandbox.machine = m
+		if s.machine() == client {
+			s.sandbox.machine = m
+		}
 		s.sandbox.mu.Unlock()
 		s.invalidate()
 	}()
@@ -210,11 +213,14 @@ func readSandboxMachine(ctx context.Context, c *backend.Client) (sandboxMachine,
 
 // writeSandbox stores value at key in the open scope, and in the values the
 // pane draws from so the change shows on the next frame.
-func (s *settingsScreen) writeSandbox(key, value string) {
-	if !s.reachable(s.shownServer) {
+func (s *settingsScreen) writeSandbox(key, value string) { s.writeSandboxIn(s.scope, key, value) }
+
+// writeSandboxIn is writeSandbox in a scope of the machine shown.
+func (s *settingsScreen) writeSandboxIn(scope, key, value string) {
+	if err := s.gone(scope); err != nil {
+		s.writeFailed(key, err)
 		return
 	}
-	scope := s.scope
 	if globalScope(scope) {
 		s.sandbox.mu.Lock()
 		s.sandbox.machine.globals[key] = value
@@ -230,10 +236,6 @@ func (s *settingsScreen) writeSandbox(key, value string) {
 		s.values[key][scope] = value
 		s.mu.Unlock()
 	}
-	client := s.machine()
-	go func() {
-		if err := client.SetSetting(s.ctx, key, scope, value); err != nil {
-			log.Printf("settings: save %s: %v", key, err)
-		}
-	}()
+	client := s.client.For(scope)
+	go s.store(client, key, scope, value)
 }
