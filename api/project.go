@@ -346,6 +346,7 @@ type ResolveThreadOptions struct {
 type BaseStatus struct {
 	Base      string   `json:"base"`   // the branch merged into, "origin/main" form
 	Behind    int      `json:"behind"` // commits the base has that this checkout does not
+	Ahead     int      `json:"ahead"`  // commits this checkout has that the base does not
 	Conflicts []string `json:"conflicts"`
 }
 
