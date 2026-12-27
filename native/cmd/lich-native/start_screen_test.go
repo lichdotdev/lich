@@ -304,6 +304,22 @@ func TestAFailedBirthGivesEverythingBack(t *testing.T) {
 	}
 }
 
+// A birth answers in the middle of a frame too, after the box was filled.
+func TestTheReasonWaitsForTheMessageToBeBack(t *testing.T) {
+	u, r, b := startRig(t)
+	b.fail[api.StoreAddSessionInFolder.Name] = "the disk is full"
+	p, _ := u.model.project()
+	d := u.start.draft(p.ID)
+	u.startBirth(p, d, u.chats.pane("s9"), launchRequest{kind: "claude", id: "s9"}, chatMessage{text: "fix it"})
+	if d.reason != "" {
+		t.Errorf("says %q over a box that holds %q", d.reason, startPane(u, "p").editor.Text())
+	}
+	waitDrawn(t, r, i18n.T("chat.start.failed", i18n.Args{"reason": "the disk is full"}))
+	if got := startPane(u, "p").editor.Text(); got != "fix it" {
+		t.Errorf("came back %q", got)
+	}
+}
+
 func TestAFailedFirstMessageStaysInItsSessionsBox(t *testing.T) {
 	u, r, b := startRig(t)
 	b.fail[api.ChatPrompt.Name] = "the agent would not start"

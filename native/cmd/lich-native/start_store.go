@@ -49,7 +49,8 @@ type startDraft struct {
 	// born is the id of the session being opened, "" with none.
 	born string
 	// failed is the message of a birth the backend refused, for the box to
-	// take back, and reason why, kept until the next Send.
+	// take back, and reason why the last one taken back was, kept until the
+	// next Send.
 	failed *startFailure
 	// taken is a birth that took the picks, for the screen to drop them.
 	taken    bool
