@@ -16,6 +16,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
+	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/native/ui/icons"
 )
@@ -77,6 +78,9 @@ type DialogStyle struct {
 	// action kept away from the one that resolves the dialog.
 	Lead     layout.Widget
 	MaxWidth unit.Dp
+	// Scroll, when set, scrolls Body where the window is too low for the
+	// panel, the header and the footer staying in view.
+	Scroll *widget.List
 	// HideClose drops the corner ×, showCloseButton={false}.
 	HideClose bool
 	// Held ignores Escape, the scrim and the ×: what the dialog started is
@@ -306,7 +310,11 @@ func (d DialogStyle) overlay(gtx C, amount float32) {
 
 	panelGtx := gtx
 	width := min(gtx.Dp(d.MaxWidth), window.X-gtx.Dp(Space(8)))
-	panelGtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, window.Y)}
+	height := window.Y
+	if d.Scroll != nil {
+		height -= gtx.Dp(Space(8))
+	}
+	panelGtx.Constraints = layout.Constraints{Min: image.Pt(width, 0), Max: image.Pt(width, height)}
 	macro := op.Record(gtx.Ops)
 	before := 0
 	if d.Root != nil {
@@ -400,7 +408,11 @@ func (d DialogStyle) content(gtx C) D {
 		return d.Raw(gtx)
 	}
 	children := []layout.FlexChild{layout.Rigid(d.header)}
-	if d.Body != nil {
+	switch {
+	case d.Body != nil && d.Scroll != nil:
+		// Flexed is laid out last, in what the footer leaves.
+		children = append(children, VGap(4), layout.Flexed(1, d.scrolledBody))
+	case d.Body != nil:
 		children = append(children, VGap(4), layout.Rigid(d.Body))
 	}
 	if len(d.Actions) > 0 {
@@ -409,6 +421,20 @@ func (d DialogStyle) content(gtx C) D {
 	return layout.UniformInset(dialogPad).Layout(gtx, func(gtx C) D {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	})
+}
+
+// scrolledBody is Body in Scroll. The list reaches a Space(1) around it, so a
+// field's focus ring is not cut, and further on the right, where the bar stands
+// centred in the panel's padding.
+func (d DialogStyle) scrolledBody(gtx C) D {
+	gtx.Constraints.Min.Y = 0
+	ring, margin := Space(1), (dialogPad+ThinScrollbarWidth)/2
+	return layout.Inset{Top: -ring, Bottom: -ring, Left: -ring, Right: -margin}.Layout(gtx, func(gtx C) D {
+		d.Scroll.Axis = layout.Vertical
+		return d.theme.ThinScrollArea(d.Scroll).Layout(gtx, 1, func(gtx C, _ int) D {
+			return layout.Inset{Top: ring, Bottom: ring, Left: ring, Right: margin}.Layout(gtx, d.Body)
+		})
 	})
 }
 

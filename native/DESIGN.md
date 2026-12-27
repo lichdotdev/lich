@@ -507,7 +507,9 @@ the current tool reads as a button that can switch tools.
 - **A dialog** (`th.Dialog`) is 448 or 576 wide (`DialogWidthMD`, `DialogWidthXL`), no width of its own, over the
   one scrim. Title `TextSM` semibold, description `TextXS` muted `Space(1)` under it, `Space(4)` before the body
   and the actions. A field's label is `th.Label` (`TextXS` medium), `Space(1.5)` over its field, two fields
-  `Space(3)` apart. Dismissing is `VariantGhost`, whatever the other button is.
+  `Space(3)` apart. Dismissing is `VariantGhost`, whatever the other button is. A body that may outgrow a low
+  window scrolls (`DialogStyle.Scroll`): the title and the actions stay, the panel keeps `Space(4)` from the
+  window's edges and the bar stands past the body's right edge, never on it.
 - **An empty screen** (`th.EmptyState`) is a 20 icon in the faintest gray, the title `TextSM` semibold, one muted
   `TextXS` line and a `VariantSecondary` button, centred, `Space(3)`, `Space(1.5)` and `Space(4)` apart.
 
@@ -2498,8 +2500,12 @@ installed, so the page is the catalog's own headings in its order, and no dot.
 - **Its page** is the head, then the whole instructions in a `Background` box, one paragraph a line, with the
   routines in a `Space(86)` column beside it (under it below 880px). A routine says its schedule or everything that
   narrows its event; a click unfolds its prompt. None says "When you ask".
-- **Use** is New bot filled in, with one row and switch a routine under Look. Why an event routine cannot run here
-  stands under them in `Destructive` while one is on. With no project open there is no Use.
+- **Use** is New bot filled in. Under Look come the instructions Create saves, whole, read only and as plain text,
+  in a `Background` well (`RadiusLG`, `Space(2.5)` as a field, `TextXS` in `Soft`, `Space(1.5)` between lines);
+  then a row a routine: glyph, name, chevron, what wakes it and its switch. The row unfolds the whole prompt under
+  the name, up to where the schedule ends; the switch never does. Every template opens folded, at the top. Why an
+  event routine cannot run here stands under the rows in `Destructive` while one is on. With no project open there
+  is no Use.
 
 #### Themes
 

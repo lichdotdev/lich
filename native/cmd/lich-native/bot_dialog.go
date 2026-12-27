@@ -9,7 +9,9 @@ import (
 	"strings"
 	"sync"
 
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -41,6 +43,11 @@ type botDialog struct {
 	// one, and switches its routines, those left on saved with the bot.
 	template *api.BotTemplate
 	switches []ui.SwitchState
+	// folds unfold the routines' prompts, unfolded by the same index.
+	folds    []ui.Clickable
+	unfolded []bool
+	// body scrolls the dialog's content where the window is too low for it.
+	body widget.List
 
 	// Fields under mu are written by the creation it starts: busy while it
 	// runs, created the session it opened (a retry after a failed role does
@@ -62,7 +69,8 @@ func (d *botDialog) show(projectID string, kinds []launchProvider, look string) 
 		d.tiles = map[string]*ui.Clickable{}
 	}
 	d.name.SingleLine, d.role.SingleLine = true, true
-	d.template, d.switches = nil, nil
+	d.template, d.switches, d.folds, d.unfolded = nil, nil, nil, nil
+	d.body = widget.List{Axis: layout.Vertical}
 	d.name.SetText("")
 	d.role.SetText("")
 	d.kind = ""
@@ -150,6 +158,7 @@ func (u *window) newBotFrom(t api.BotTemplate) {
 	d.name.SetText(t.Name)
 	d.role.SetText(t.Role)
 	d.template, d.switches = &t, make([]ui.SwitchState, len(t.Routines))
+	d.folds, d.unfolded = make([]ui.Clickable, len(t.Routines)), make([]bool, len(t.Routines))
 	d.mu.Lock()
 	d.checking = &t
 	d.mu.Unlock()
@@ -208,7 +217,7 @@ func (u *window) layoutBotDialog(gtx C, th *ui.Theme) {
 	}
 	on := th.On(th.Popover)
 	dialog := th.Dialog(&d.dialog, d.open, i18n.T("bots.newBot.title"), i18n.T("bots.newBot.description"))
-	dialog.Root = &u.root
+	dialog.Root, dialog.Scroll = &u.root, &d.body
 	dialog.Body = func(gtx C) D { return u.botDialogBody(gtx, on) }
 	cancel := on.Button(&d.cancel, i18n.T("common.action.cancel"))
 	cancel.Variant, cancel.Size = ui.VariantGhost, ui.SizeSM
@@ -317,8 +326,34 @@ func (u *window) botDialogBody(gtx C, th *ui.Theme) D {
 		layout.Rigid(func(gtx C) D { return u.botKindSelect(gtx, th) }), ui.VGap(3),
 		layout.Rigid(th.Label(i18n.T("bots.tab.look")).Layout), ui.VGap(1.5),
 		layout.Rigid(func(gtx C) D { return d.lookRow(gtx, th) }),
+		layout.Rigid(func(gtx C) D { return d.instructions(gtx, th) }),
 		layout.Rigid(func(gtx C) D { return d.routineRows(gtx, th) }),
 	)
+}
+
+// instructions is what Create saves as the bot's, whole and as plain text,
+// one paragraph a line; nothing without a template.
+func (d *botDialog) instructions(gtx C, th *ui.Theme) D {
+	text, _ := d.chosen()
+	if text == "" {
+		return D{}
+	}
+	well := th.On(th.Background)
+	var lines []layout.Widget
+	for line := range strings.SplitSeq(text, "\n") {
+		lines = append(lines, well.Text(ui.TextXS, line).In(well.Soft()).Wrapped().Layout)
+	}
+	return layout.Inset{Top: ui.Space(3)}.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(th.Label(i18n.T("settings.botsPage.instructions")).Layout), ui.VGap(1.5),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return layout.Background{}.Layout(gtx,
+					func(gtx C) D { return ui.Fill(gtx, well.Surface, ui.RadiusLG) },
+					// The field's padding, so the text starts where a field's does.
+					func(gtx C) D { return layout.UniformInset(ui.Space(2.5)).Layout(gtx, ui.Stack(1.5, lines...)) })
+			}))
+	})
 }
 
 // routineRows is a template's routines, each with its switch, and why the
@@ -330,32 +365,83 @@ func (d *botDialog) routineRows(gtx C, th *ui.Theme) D {
 	d.mu.Lock()
 	cannotRun := d.cannotRun
 	d.mu.Unlock()
-	rows := []layout.Widget{th.Label(i18n.T("settings.botsPage.routines")).Layout}
+	rows := make([]layout.Widget, 0, len(d.template.Routines))
 	eventOn := false
 	for i, r := range d.template.Routines {
 		eventOn = eventOn || r.Event != "" && d.switches[i].Value
 		rows = append(rows, func(gtx C) D { return d.routineRow(gtx, th, i, r) })
 	}
-	if eventOn && cannotRun != "" {
-		why := i18n.T("settings.botsPage.cannotRun", i18n.Args{"reason": cannotRun})
-		rows = append(rows, th.Text(ui.TextXS, why).In(th.Destructive).Wrapped().Layout)
-	}
-	return layout.Inset{Top: ui.Space(3)}.Layout(gtx, ui.Stack(2, rows...))
+	return layout.Inset{Top: ui.Space(3)}.Layout(gtx, func(gtx C) D {
+		children := []layout.FlexChild{
+			layout.Rigid(th.Label(i18n.T("settings.botsPage.routines")).Layout), ui.VGap(1.5),
+			layout.Rigid(ui.Stack(0, rows...)),
+		}
+		if eventOn && cannotRun != "" {
+			why := i18n.T("settings.botsPage.cannotRun", i18n.Args{"reason": cannotRun})
+			children = append(children, ui.VGap(2), layout.Rigid(th.Text(ui.TextXS, why).In(th.Destructive).Wrapped().Layout))
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+	})
 }
 
+// routineRow is one routine: the row unfolds its prompt under it, the switch
+// apart from it says whether it is saved.
 func (d *botDialog) routineRow(gtx C, th *ui.Theme, i int, r api.TemplateRoutine) D {
+	click := &d.folds[i]
+	if click.Clicked(gtx) {
+		d.unfolded[i] = !d.unfolded[i]
+		gtx.Execute(op.InvalidateCmd{})
+	}
 	sw := th.Switch(&d.switches[i])
 	sw.Size = ui.SwitchSizeSM
+	row := func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D {
+				return click.Layout(gtx, func(gtx C) D { return d.routineFold(gtx, th, i, r) })
+			}), ui.Gap(2),
+			layout.Rigid(sw.Layout),
+		)
+	}
+	if !d.unfolded[i] {
+		return row(gtx)
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(row),
+		layout.Rigid(func(gtx C) D {
+			// From under the name to where the schedule ends.
+			inset := layout.Inset{Left: ui.Space(5.5), Right: ui.Space(8), Bottom: ui.Space(2)}
+			return inset.Layout(gtx, th.Text(ui.TextXS, r.Prompt).In(th.Soft()).Wrapped().Layout)
+		}),
+	)
+}
+
+// routineFold is the part of a routine's row a click unfolds.
+func (d *botDialog) routineFold(gtx C, th *ui.Theme, i int, r api.TemplateRoutine) D {
+	pointer.CursorPointer.Add(gtx.Ops)
+	chevron := icChevronRight
+	if d.unfolded[i] {
+		chevron = icChevronDown
+	}
+	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(ui.RowHeight))
+	name := func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Flexed(1, func(gtx C) D {
+				// As wide as its words, so the chevron follows them.
+				gtx.Constraints.Min.X = 0
+				return th.Text(ui.TextSM, r.Name).Wrapped().Layout(gtx)
+			}), ui.Gap(1.5),
+			layout.Rigid(func(gtx C) D { return chevron.Layout(gtx, ui.Space(3), th.MutedForeground) }),
+		)
+	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(iconGlyph(routineGlyph(r.Routine("")), th.MutedForeground)), ui.Gap(2),
-		layout.Flexed(1, th.Text(ui.TextSM, r.Name).Wrapped().Layout), ui.Gap(2),
+		layout.Flexed(1, name), ui.Gap(2),
 		layout.Rigid(func(gtx C) D {
 			// Half the row at most, so a long schedule wraps beside the name.
-			gtx.Constraints.Min.X = 0
+			gtx.Constraints.Min = image.Point{}
 			gtx.Constraints.Max.X /= 2
 			return th.Text(ui.TextXS, templateWhenFull(r)).Muted().Wrapped().Layout(gtx)
 		}),
-		ui.Gap(2), layout.Rigid(sw.Layout),
 	)
 }
 
@@ -370,7 +456,11 @@ func (u *window) botKindSelect(gtx C, th *ui.Theme) D {
 		}
 		entries = append(entries, ui.MenuEntry{Kind: ui.MenuRadioItem, Label: p.name, Icon: providerIcon(p.id), Checked: p.id == d.kind, OnClick: func() { d.kind = p.id }})
 	}
-	return th.DropdownMenu(&u.root, &d.kindMenu, entries).Layout(gtx, th.SelectTrigger(label, channelFirstWidth).Layout)
+	trigger := th.SelectTrigger(label, channelFirstWidth)
+	if label != "" {
+		trigger.Lead = func(gtx C) D { return providerIcon(d.kind).Layout(gtx, ui.Space(3.5), th.Foreground) }
+	}
+	return th.DropdownMenu(&u.root, &d.kindMenu, entries).Layout(gtx, trigger.Layout)
 }
 
 // lookRow is every look as a 32dp tile, the chosen one lit.

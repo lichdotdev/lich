@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Get a ready-made bot from the Marketplace.** Marketplace › Bots lists bots with their instructions and routines; read them, press Use, change what you like and Create.
+- **Get a ready-made bot from the Marketplace.** Marketplace › Bots lists bots with their instructions and routines; press Use to read both again in New bot, change what you like and Create.
 - **Choose whose activity wakes a bot, and wake it only on failed runs.** A routine on an event has Only from people with write access, on in a new one unless it waits for a pull request or an issue to open, and Only failed runs for workflow runs. Routines you already have stay as they are; GitLab pipelines have only the second.
 - **Turn animations off with Reduce motion.** It is in Settings › Appearance › Interface as System, On or Off; System follows your computer's accessibility setting.
 - **Start a session by writing its first message.** A project with no session shows the message box, with the agent to pick and your recent conversations; Send opens the session. Where new sessions open in the terminal, a New session button stands there instead.
