@@ -25,6 +25,7 @@ import (
 	"github.com/neovim/go-client/nvim"
 
 	"github.com/lichdotdev/lich/native/ui"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // vimEditor is loadedEditor run by a Neovim of its own, without the
@@ -471,7 +472,7 @@ func TestVimMessagesKeepTheLastCommandsLines(t *testing.T) {
 
 func TestVimNamesTheLanguageServerThatFailedToStart(t *testing.T) {
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "gopls"), []byte("#!/bin/sh\necho 'no version for this folder' >&2\nexit 1\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(bin, "gopls"), []byte("#!/bin/sh\necho 'no version for this folder' >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -499,7 +500,7 @@ func TestVimStartsTheServerOnceItsInstallEnds(t *testing.T) {
 	}
 	bin := t.TempDir()
 	fake := filepath.Join(bin, "gopls")
-	if err := os.WriteFile(fake, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(fake, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -523,11 +524,11 @@ func TestVimStartsTheServerOnceItsInstallEnds(t *testing.T) {
 
 func TestVimInstallThatFailsSaysWhy(t *testing.T) {
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "gopls"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(bin, "gopls"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	install := filepath.Join(bin, "install")
-	if err := os.WriteFile(install, []byte("#!/bin/sh\necho fetching\necho 'no network' >&2\nexit 2\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(install, []byte("#!/bin/sh\necho fetching\necho 'no network' >&2\nexit 2\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))

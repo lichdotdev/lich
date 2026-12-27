@@ -5,6 +5,7 @@ package providers
 import (
 	"context"
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/testexec"
 	"os"
 	"path/filepath"
 	"testing"
@@ -15,7 +16,7 @@ import (
 func TestOnPathCountsOneFileOnce(t *testing.T) {
 	install, link := t.TempDir(), t.TempDir()
 	script := filepath.Join(install, "codex")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\necho 'codex-cli 0.162.1'\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(script, []byte("#!/bin/sh\necho 'codex-cli 0.162.1'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(script, filepath.Join(link, "codex")); err != nil {
@@ -35,7 +36,7 @@ func TestOnPathCountsOneFileOnce(t *testing.T) {
 func fakeVersionBin(t *testing.T, printed string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "opencode")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\necho '"+printed+"'\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(path, []byte("#!/bin/sh\necho '"+printed+"'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -59,7 +60,7 @@ func TestIsOpencode2SeesAnUpgradeInPlace(t *testing.T) {
 	if IsOpencode2(bin) {
 		t.Fatal("1.19.4 read as opencode 2")
 	}
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho 'opencode v2.2.5' # upgraded\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte("#!/bin/sh\necho 'opencode v2.2.5' # upgraded\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if !IsOpencode2(bin) {

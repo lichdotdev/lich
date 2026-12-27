@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // ranAs is what a command wrapped for spec printed and how it ended, with
@@ -90,7 +91,7 @@ func TestTheCheckLeavesTheAgentAsItWas(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(script, []byte("echo plain \"$1\"; exit 3\n"), 0o700); err != nil {
+	if err := testexec.WriteFile(script, []byte("echo plain \"$1\"; exit 3\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	none := func() {}

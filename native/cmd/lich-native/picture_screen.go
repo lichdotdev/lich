@@ -2,7 +2,7 @@ package main
 
 // The screen a chat's picture or file card opens, in the sidebar's and the
 // stage's place: the file's name and facts, its picture on the well, fitted or
-// at 100%, and the arrows and small pictures of the other pictures of the same
+// zoomed, and the arrows and small pictures of the other pictures of the same
 // message.
 
 import (
@@ -42,8 +42,14 @@ type pictureScreen struct {
 	view   pictureView
 	// large is the picture on screen where the card's is smaller than its file.
 	large *remote[*previewImage]
-	// full is every pixel of the picture on screen, read while it is at 100%.
+	// full is every pixel of the picture on screen, read once it is zoomed past
+	// its preview.
 	full *remote[*fullPicture]
+	// sharp is the file reduced to sharpAsked; sharpSize is the size drawn
+	// now, settled at sharpDue.
+	sharp                 *remote[*fullPicture]
+	sharpSize, sharpAsked image.Point
+	sharpDue              time.Time
 
 	leave, copy, prev, next ui.Clickable
 	copyTip, leaveTip       ui.Tooltip
@@ -106,6 +112,11 @@ func (s *pictureScreen) dropRead() {
 		s.full.stop()
 		s.full = nil
 	}
+	if s.sharp != nil {
+		s.sharp.stop()
+		s.sharp = nil
+	}
+	s.sharpSize, s.sharpAsked = image.Point{}, image.Point{}
 }
 
 func (s *pictureScreen) close() {
@@ -161,7 +172,7 @@ func (u *window) actPicture(gtx C, v stageView) {
 	}
 	// A dialog, a menu or the palette over the screen keeps its own keys.
 	if u.terminalTakesKeys(gtx) && !u.theme.Overlays.Open() {
-		keys, esc := pictureKeys(gtx)
+		keys, esc := pictureKeys(gtx, &s.view)
 		by, leave = by+keys, leave || esc
 	}
 	if leave {
@@ -174,10 +185,15 @@ func (u *window) actPicture(gtx C, v stageView) {
 }
 
 // pictureKeys is how far Left and Right moved this frame, and whether Escape
-// was pressed.
-func pictureKeys(gtx C) (by int, esc bool) {
+// was pressed. The browser's zoom chords go to v, the numpad's among them: Gio
+// names its keys as the others.
+func pictureKeys(gtx C, v *pictureView) (by int, esc bool) {
+	chord := func(name key.Name) key.Filter {
+		return key.Filter{Name: name, Required: key.ModShortcut, Optional: key.ModShift}
+	}
 	for {
-		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape}, key.Filter{Name: key.NameLeftArrow}, key.Filter{Name: key.NameRightArrow})
+		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape}, key.Filter{Name: key.NameLeftArrow}, key.Filter{Name: key.NameRightArrow},
+			chord("-"), chord("="), chord("+"), chord("0"))
 		if !ok {
 			return by, esc
 		}
@@ -189,6 +205,12 @@ func pictureKeys(gtx C) (by int, esc bool) {
 				by--
 			case key.NameRightArrow:
 				by++
+			case "-":
+				v.steps--
+			case "=", "+":
+				v.steps++
+			case "0":
+				v.toFit = true
 			}
 		}
 	}
@@ -386,17 +408,18 @@ func (u *window) pictureCopy(th *ui.Theme, now time.Time) layout.FlexChild {
 	})
 }
 
-// pictureZoom is the percentage, which goes between fitted and 100%.
+// pictureZoom is the percentage, which goes back to fitted, and from there to
+// 100%.
 func (u *window) pictureZoom(th *ui.Theme) layout.FlexChild {
 	v := &u.viewer.view
 	return layout.Rigid(func(gtx C) D {
 		percent := strconv.Itoa(int(math.Round(float64(v.scale)*100))) + "%"
-		if !v.zoomable {
+		if !v.zoomable || v.scale == v.fit && v.fit == 1 {
 			// There is no other size to go to, so it is a fact, not a button.
 			return layout.Inset{Left: ui.Space(2.5), Right: ui.Space(2.5)}.Layout(gtx, th.Text(ui.TextXS, percent).Weight(font.Medium).Layout)
 		}
 		label := i18n.T("chat.picture.actualSize")
-		if v.actual {
+		if v.scale != v.fit {
 			label = i18n.T("chat.picture.fit")
 		}
 		b := th.Button(&v.zoom, percent)

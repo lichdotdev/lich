@@ -31,6 +31,7 @@ import (
 	"github.com/lichdotdev/lich/internal/rpc"
 	"github.com/lichdotdev/lich/internal/store"
 	"github.com/lichdotdev/lich/internal/terminal"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 const uniqueValue = "fake-unique-7d41c09e"
@@ -132,7 +133,7 @@ echo "$0 $*" > "$d/argv"
 echo "$API_TOKEN" > "$d/env"
 exec cat > "$d/typed"
 `
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return bin

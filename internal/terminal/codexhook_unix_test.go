@@ -18,6 +18,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // The first report of a run is the one told, and only when Codex skips the
@@ -55,7 +56,7 @@ func hungCodex(t *testing.T) (svc *Service, start func(), check func() int) {
 	t.Setenv("CODEX_HOME", dir)
 	bin, pids := filepath.Join(dir, "codex"), filepath.Join(dir, "pids")
 	script := fmt.Sprintf("#!/bin/sh\nfor a; do last=$a; done\nif [ \"$last\" = app-server ]; then sleep 600 & echo \"$$ $!\" > '%s.tmp' && mv '%s.tmp' '%s'; wait; fi\nread line\n", pids, pids, pids)
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	svc = New(stubBins{bin: bin}, nil, events.New())

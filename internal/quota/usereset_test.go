@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 var uuidShape = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -244,7 +245,7 @@ func TestTheInstalledVersionIsReadOnceFromTheBinary(t *testing.T) {
 		t.Skip("the binary here is a shell script")
 	}
 	bin := filepath.Join(t.TempDir(), "claude")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho '2.1.777 (Claude Code)'\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte("#!/bin/sh\necho '2.1.777 (Claude Code)'\n"), 0o755); err != nil {
 		t.Skip("cannot write a script")
 	}
 	s := newService("", "", time.Now())
@@ -252,7 +253,7 @@ func TestTheInstalledVersionIsReadOnceFromTheBinary(t *testing.T) {
 	if got := s.usageAgent(); got != "claude-cli/2.1.777 (external, cli)" {
 		t.Fatalf("agent = %q", got)
 	}
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho 'broken'\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte("#!/bin/sh\necho 'broken'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	s.claudeBin = func() string { return filepath.Join(t.TempDir(), "missing") }
@@ -285,7 +286,7 @@ func TestAVersionThatCannotBeReadIsNotProbedAgain(t *testing.T) {
 	dir := t.TempDir()
 	count := filepath.Join(dir, "count")
 	bin := filepath.Join(dir, "claude")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho x >> '"+count+"'\nexit 1\n"), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte("#!/bin/sh\necho x >> '"+count+"'\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	s := newService("", "", time.Now())

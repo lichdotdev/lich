@@ -1,7 +1,7 @@
 package main
 
 // The files the picture screen goes through: what a message names or carries,
-// where each is read from, and its whole decode for 100%.
+// where each is read from, and its whole decode for 100% and past.
 
 import (
 	"bytes"
@@ -77,28 +77,36 @@ type pictureTile struct {
 	src *ui.ImageData
 }
 
-// fullPicture is every pixel of a file, for 100% of one the preview shrank.
-type fullPicture struct{ tiles []pictureTile }
+// fullPicture is a picture of size in tiles: every pixel of a file, or the file
+// reduced to what is drawn.
+type fullPicture struct {
+	size  image.Point
+	tiles []pictureTile
+}
 
 func decodeFull(data []byte) (*fullPicture, error) {
 	img, _, err := decodeBounded(data)
 	if err != nil {
 		return nil, err
 	}
+	return tilePicture(img), nil
+}
+
+func tilePicture(img image.Image) *fullPicture {
 	rgba, ok := img.(*image.RGBA)
 	if !ok {
 		rgba = image.NewRGBA(img.Bounds())
 		draw.Draw(rgba, rgba.Bounds(), img, img.Bounds().Min, draw.Src)
 	}
 	b := rgba.Bounds()
-	f := &fullPicture{}
+	f := &fullPicture{size: b.Size()}
 	for y := b.Min.Y; y < b.Max.Y; y += pictureTileEdge {
 		for x := b.Min.X; x < b.Max.X; x += pictureTileEdge {
 			r := image.Rect(x, y, x+pictureTileEdge, y+pictureTileEdge).Intersect(b)
 			f.tiles = append(f.tiles, pictureTile{at: r.Sub(b.Min), src: ui.NewImageData(rgba.SubImage(r))})
 		}
 	}
-	return f, nil
+	return f
 }
 
 // asPNG is the file's picture as the clipboard takes it from every OS.

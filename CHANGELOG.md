@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Zoom into a picture with Ctrl and the scroll wheel.** On the picture screen it zooms toward the pointer up to 800% (Command on macOS), and Ctrl with +, − and 0 does it from the keyboard. A click on the picture no longer jumps to 100%: the percentage does that.
 - **Open a pull request without leaving lich.** Once a branch is pushed, Create pull request takes the place of Push on the Changes screen, with a title, a description, the base and Draft, and nothing opens in the browser. On Claude Code, Codex, oh-my-pi and opencode the session's agent can write both from the branch's commits.
 - **A channel's Work panel keeps what it delivered.** The merged pull requests of the sessions its bots opened stay under Delivered after those sessions close, newest first. A click opens one in Pulls.
 - **The bell and the sidebar show what each agent said when it finished.** A finished turn's row in the bell, and its session's tooltip, preview the start of the agent's last message in two lines at most. Not for Cursor CLI in its terminal.
@@ -169,6 +170,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A provider installed on a server no longer goes back to looking missing.** A slower, older read of that server's providers could replace the newer one after the install. It happened when Settings was opened on the server shortly before.
 - **Settings saves a change where you asked for it, even if you move on before it finishes.** A binary picked, a Move in all or a confirmation left open while you switch project or server no longer lands on the one you switched to, and loosening one project's sandbox can no longer loosen every project's. If the project was closed or the server left, nothing is saved and a notice says so.
 - **A channel's messages shown short read without their markdown marks.** The last message on a channel's row in the sidebar, a reply's quote and the bell's row for a waiting bot show the text as it renders, not `**` and `##`.
 - **The desktop notification no longer shows the previous answer.** Claude Code in its terminal files a turn's last words just after the turn ends, and lich now waits for them.

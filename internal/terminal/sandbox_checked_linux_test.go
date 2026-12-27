@@ -13,6 +13,7 @@ import (
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 // bwrapAfter puts a bubblewrap first on PATH that runs change before the real
@@ -27,7 +28,7 @@ func bwrapAfter(t *testing.T, change string) {
 		run = fmt.Sprintf("exec %q \"$@\"\n", path)
 	}
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "bwrap"), []byte("#!/bin/sh\nexport "+inSandbox+"=1\n"+change+"\n"+run), 0o755); err != nil {
+	if err := testexec.WriteFile(filepath.Join(dir, "bwrap"), []byte("#!/bin/sh\nexport "+inSandbox+"=1\n"+change+"\n"+run), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -92,7 +93,7 @@ func TestASessionRunsOnlyInTheCheckoutLichChecked(t *testing.T) {
 					bwrapAfter(t, change)
 					ran := at(".cache/ran")
 					agent := filepath.Join(t.TempDir(), "agent")
-					if err := os.WriteFile(agent, []byte(fmt.Sprintf("#!/bin/sh\n[ -z \"$%s\" ] || echo ran > %q\n", inSandbox, ran)), 0o755); err != nil {
+					if err := testexec.WriteFile(agent, []byte(fmt.Sprintf("#!/bin/sh\n[ -z \"$%s\" ] || echo ran > %q\n", inSandbox, ran)), 0o755); err != nil {
 						t.Fatal(err)
 					}
 					startAndWait(t, provider.ID, mode, agent, at(tc.checkout))

@@ -10,6 +10,7 @@ import (
 	"github.com/lichdotdev/lich/internal/events"
 	"github.com/lichdotdev/lich/internal/providers"
 	"github.com/lichdotdev/lich/internal/xdgprofile"
+	"github.com/lichdotdev/lich/testexec"
 )
 
 func TestAntigravityProfilesOwnConversationsTrustAndEnv(t *testing.T) {
@@ -66,7 +67,7 @@ func TestAntigravityProfilesOwnConversationsTrustAndEnv(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "spawns")
 	bin := filepath.Join(t.TempDir(), "fake-agy")
 	script := fmt.Sprintf("#!/bin/sh\necho \"$HOME|${AGY_CLI_FORCE_FILE_TOKEN_STORAGE:-}|${GEMINI_API_KEY:-}\" >> %q\nsleep 30\n", log)
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+	if err := testexec.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	svc := New(stubBins{bin: bin, profile: work.Slug, movedProfiles: map[string]string{}},
