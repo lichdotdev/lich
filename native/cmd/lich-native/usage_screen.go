@@ -54,7 +54,10 @@ type usageScreen struct {
 	chartMemo, ringMemo              ui.Memo
 	dayClicks                        []ui.Clickable
 	dayTips                          []ui.Tooltip
-	cellTips                         map[string]*ui.Tooltip
+	// above is how much of the line of islands being laid out is scrolled off
+	// the top of the body.
+	above    int
+	cellTips map[string]*ui.Tooltip
 	// unwatch stops the plan readings the Plans column keeps current, by key.
 	unwatch map[string]func()
 
@@ -287,6 +290,7 @@ func (s *usageScreen) page(gtx C, th *ui.Theme, p usageParts) D {
 			if fill && i == len(lines)-1 {
 				minH = max(view-y, 0)
 			}
+			s.above = s.list.Position.Offset - y
 			at := op.Offset(image.Pt(0, y)).Push(gtx.Ops)
 			y += usageIslands(gtx, th, minH, line.widths, line.parts...).Size.Y
 			at.Pop()

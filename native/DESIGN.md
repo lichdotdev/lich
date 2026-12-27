@@ -1831,7 +1831,8 @@ By provider and Plans on one line (stacked under `usageHalfW` each), and the tab
 - **The chart** is a pair of bars a day, a week past 30 days (counted back from today, the oldest short), three
   steps of a round number and up to five dates that never meet. The segmented control at its head picks Cost,
   Tokens, Sessions or Hands-on, which By provider, the table's shares, order and strong column follow. The column
-  under the pointer is `Raised`, its card naming the day or week, its figure and the one before. Short of room the
+  under the pointer is `Raised`, its card naming the day or week, its figure and the one before, at the plot's top
+  beside that column (to its left, or to its right where the left has no room) and inside the island. Short of room the
   legend goes, then the control takes a line of its own.
 - **The table** is one segmented control, Project, Model, Bot, Provider, its column heads on the same line (under
   it where they do not fit). A row is `ui.RowHeight`, no fill: the name on the title's 16, the share's bar and

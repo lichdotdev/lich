@@ -51,18 +51,21 @@ func (s *usageScreen) chart(read usageRead) usagePart {
 			if read.weeks != nil {
 				title = "usage.perWeek"
 			}
+			head := 0
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
 					var legend layout.Widget
 					if slices.ContainsFunc(buckets, func(b usageBucket) bool { return b.compared }) {
 						legend = usageLegend(th, read.days())
 					}
-					return s.chartHead(gtx, th, i18n.T(title, i18n.Args{"metric": m.label()}), legend, choices, m)
+					d := s.chartHead(gtx, th, i18n.T(title, i18n.Args{"metric": m.label()}), legend, choices, m)
+					head = d.Size.Y
+					return d
 				}),
 				ui.VGap(4),
 				layout.Rigid(func(gtx C) D {
 					return layout.Inset{Left: ui.Space(4), Right: ui.Space(4), Bottom: ui.Space(3)}.Layout(gtx, func(gtx C) D {
-						return s.plot(gtx, th, buckets, m, read.days())
+						return s.plot(gtx, th, buckets, m, read.days(), head+gtx.Dp(ui.Space(4)))
 					})
 				}),
 			)
@@ -140,8 +143,9 @@ func usageLegend(th *ui.Theme, days int) layout.Widget {
 }
 
 // plot is the value axis, a column of bars per bucket, the one under the
-// pointer lit and naming its figures, and the dates.
-func (s *usageScreen) plot(gtx C, th *ui.Theme, buckets []usageBucket, m usageMetric, days int) D {
+// pointer lit and naming its figures, and the dates. under is how far down
+// its island the plot starts.
+func (s *usageScreen) plot(gtx C, th *ui.Theme, buckets []usageBucket, m usageMetric, days, under int) D {
 	n := len(buckets)
 	for len(s.dayClicks) < n {
 		s.dayClicks = append(s.dayClicks, ui.Clickable{})
@@ -188,8 +192,12 @@ func (s *usageScreen) plot(gtx C, th *ui.Theme, buckets []usageBucket, m usageMe
 		x, next := i*w/n, (i+1)*w/n
 		cell := gtx
 		cell.Constraints = layout.Exact(image.Pt(next-x, h))
-		tip := th.TooltipCard(s.root, &s.dayTips[i], usageBarTip(th, m, b, days))
+		tip := th.TooltipCard(s.root, &s.dayTips[i], usageBarTip(th, m, b, days)).AtStart()
 		tip.Side = ui.SideLeft
+		// The card stands at the plot's top beside its column, and never leaves
+		// the island, or what of it is scrolled into view.
+		column := gtx.Dp(ui.Space(4)) + left + x
+		tip.Within = image.Rect(-column, max(s.above-under-pad, -under-pad), w+left+2*gtx.Dp(ui.Space(4))-column, unboundedHeight)
 		hovered := s.dayClicks[i].Hovered()
 		at := op.Offset(image.Pt(left+x, pad)).Push(gtx.Ops)
 		tip.Layout(cell, func(gtx C) D {

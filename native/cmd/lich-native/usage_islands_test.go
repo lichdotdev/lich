@@ -309,8 +309,13 @@ func usageWindow(t *testing.T, s *usageScreen, size image.Point, read usageRead)
 
 func usageSampleRead(t *testing.T) usageRead {
 	t.Helper()
+	return usageSampleReadOf(t, usageDefaultPeriod)
+}
+
+func usageSampleReadOf(t *testing.T, days int) usageRead {
+	t.Helper()
 	s := newUsageScreen(new(ui.Root), context.Background(), usageSampleFetch("sample", time.Now()), func() {})
-	from, to := usageRange(time.Now(), usageDefaultPeriod)
+	from, to := usageRange(time.Now(), days)
 	return s.fetchRead(api.UsageReportOptions{From: from.Format(time.DateOnly), To: to.Format(time.DateOnly)}, from, to)
 }
 
@@ -389,5 +394,91 @@ func TestUsageWithNoPlans(t *testing.T) {
 		if r.shows("Plans") || !r.shows("By provider") || !r.shows("Project") {
 			t.Errorf("%d wide, no plans: %s", width, r.drawn())
 		}
+	}
+}
+
+// The card of a day or a week stands at the top of the plot, beside its own
+// column and inside the chart's island, at either end and in the middle.
+func TestTheUsageCardStandsAtThePlotsTopBesideItsDay(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		width, days  int
+		islandRightW int // what the side column takes from the island
+	}{
+		{"wide", 1400, 30, 318},
+		{"narrow", 600, 30, 0},
+		{"wide, by week", 1400, 90, 318},
+		{"narrow, by week", 600, 90, 0},
+	} {
+		s := newUsageScreen(nil, context.Background(), nil, func() {})
+		read := usageSampleReadOf(t, tt.days)
+		r := usageWindow(t, s, image.Pt(tt.width, 1400), read)
+		buckets := read.buckets()
+		first, last := r.glyph(t, usageDate(buckets[0].from)), r.glyph(t, usageDate(read.to))
+		title := "Cost per day"
+		if tt.days > usageDailyMost {
+			title = "Cost per week"
+		}
+		head := r.glyph(t, title)
+		island := image.Rect(head.X-18, head.Y-18, tt.width-tt.islandRightW, first.Y+30)
+		for place, x := range map[string]int{"first": first.X, "middle": (first.X + last.X) / 2, "last": last.X + 30} {
+			at := image.Pt(x, first.Y-60)
+			move := func(x int) {
+				r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(float32(x), float32(at.Y))})
+			}
+			move(at.X)
+			r.settle(t)
+			// A frame that takes input lays the chart out again, and its card.
+			move(at.X + 1)
+			r.frame()
+			cards := s.root.Popups()
+			column, ok := r.smallestClickAt(at)
+			if len(cards) != 1 || !ok {
+				t.Fatalf("%s, %s: %d cards over column %v", tt.name, place, len(cards), column)
+			}
+			card := cards[0].Box
+			if !card.In(island) {
+				t.Errorf("%s, %s: the card %v leaves the island %v", tt.name, place, card, island)
+			}
+			if card.Max.X > column.Min.X && card.Min.X < column.Max.X {
+				t.Errorf("%s, %s: the card %v covers the column %v", tt.name, place, card, column)
+			}
+			if card.Min.Y != column.Min.Y {
+				t.Errorf("%s, %s: the card starts at %d, the plot at %d", tt.name, place, card.Min.Y, column.Min.Y)
+			}
+			move(0)
+			r.settle(t)
+		}
+	}
+}
+
+// Scrolled, the card stays under the header with the part of the plot on
+// screen.
+func TestTheUsageCardOfAScrolledChartStaysInTheBody(t *testing.T) {
+	const scrolled = 250
+	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
+	s.pinned, s.read = true, usageSampleRead(t)
+	s.list.Position.Offset, s.list.Position.BeforeEnd = scrolled, true
+	in := usageInput{name: func(kind string) string { return kind }, look: func(string) string { return "" }}
+	r := newFrameRig(image.Pt(600, 500), func(gtx C, th *ui.Theme) {
+		s.root.Layout(gtx, func(gtx C) D {
+			s.layout(gtx, th, in)
+			return D{Size: gtx.Constraints.Max}
+		})
+	})
+	r.settle(t)
+	// The header's island and the gutter under it.
+	body := int(ui.ScreenHeaderHeight+2*ui.Space(2)) + int(gutter)
+	at := f32.Pt(300, float32(body+100))
+	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: at})
+	r.settle(t)
+	r.router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: at.Add(f32.Pt(1, 0))})
+	r.frame()
+	cards := s.root.Popups()
+	if len(cards) != 1 {
+		t.Fatalf("%d cards over a day scrolled %d", len(cards), s.list.Position.Offset)
+	}
+	if top := cards[0].Box.Min.Y; top < body {
+		t.Errorf("the card starts at %d, over the header that ends at %d", top, body)
 	}
 }
