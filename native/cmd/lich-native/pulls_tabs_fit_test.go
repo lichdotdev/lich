@@ -14,7 +14,7 @@ import (
 // one beside the list at pullsSingleWidth.
 const (
 	narrowPullsIsland  = 588
-	narrowestPullsPane = 539
+	narrowestPullsPane = 534
 )
 
 // The tabs neither shrink nor cut, whatever their counts, in the narrowest

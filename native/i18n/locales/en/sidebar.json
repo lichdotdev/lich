@@ -200,10 +200,14 @@
       "other": "{count} other sessions are open in this folder and close too:"
     },
     "files": {
-      "one": "{count} file was never committed and is deleted too:",
-      "other": "{count} files were never committed and are deleted too:"
+      "one": "Uncommitted changes in {count} file are lost too:",
+      "other": "Uncommitted changes in {count} files are lost too:"
     },
     "more": "and {count} more",
+    "closed": {
+      "one": "{count} closed conversation from this folder leaves the history too.",
+      "other": "{count} closed conversations from this folder leave the history too."
+    },
     "confirm": "Close and remove",
     "done": "Closed and removed {name}",
     "inUse": "something else is open in this worktree"

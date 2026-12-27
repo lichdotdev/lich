@@ -77,6 +77,10 @@ func (s *Service) ClosedSessions(_ context.Context, opts api.ClosedSessionsOptio
 		match.where += " AND s.project_id = ?"
 		match.args = append(match.args, opts.ProjectID)
 	}
+	if opts.Path != "" {
+		match.where += " AND s.path = ?"
+		match.args = append(match.args, opts.Path)
+	}
 
 	// Counted before the rows are asked for, never while they are being walked:
 	// the store holds a single connection, and a second query opened inside the

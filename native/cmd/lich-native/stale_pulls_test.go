@@ -438,8 +438,9 @@ func TestPullsFilesStillOfferTheSplitBesideTheList(t *testing.T) {
 // The tree starts hidden where it would leave the diff under 480, until the
 // person says otherwise about the pull request in view.
 func TestPullsFilesTreeStartsHiddenOnACrampedDiff(t *testing.T) {
-	// list 320 + rule 1 + tree 240 + rule 1 + diff 480
-	const fits = 1042
+	// list 320 + gutter 6 + tree 240 + rule 1 + diff 480 (contract changed:
+	// the list and the page are two islands, no longer split by a 1px rule)
+	const fits = 1047
 	for width, hidden := range map[int]bool{fits: false, fits - 1: true} {
 		u, _ := pullsFilesShown(t, width)
 		if got := u.pulls.view.tree.hidden; got != hidden {
@@ -471,8 +472,8 @@ func TestPullsFilesTreeStaysWhileDragged(t *testing.T) {
 	const width = 1100
 	u, r := pullsFilesShown(t, width)
 	tree := &u.pulls.view.tree
-	// past the list, its rule, the tree at 240 and its rule
-	from := f32.Pt(320+1+240+1+3, 500)
+	// past the list, the gutter, the tree at 240 and its rule
+	from := f32.Pt(320+6+240+1+3, 500)
 	drag := func(k pointer.Kind, b pointer.Buttons, dx float32) {
 		r.router.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: b, Position: from.Add(f32.Pt(dx, 0))})
 		r.frame()
@@ -494,7 +495,7 @@ func TestPullsFilesTreeStaysWhileDragged(t *testing.T) {
 // The screen lands on another pull request without openPR too: by the session's
 // branch and by another project.
 func TestPullsTreeChoiceEndsWhenTheScreenShowsAnotherPR(t *testing.T) {
-	u, r := pullsFilesShown(t, 1041)
+	u, r := pullsFilesShown(t, 1046)
 	tree, project := &u.pulls.view.tree, u.pulls.project
 	choose := func() {
 		u.pulls.openPR(7)

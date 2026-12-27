@@ -2701,6 +2701,7 @@ SearchTermOptions {
 ClosedSessionsOptions {
 	term string
 	projectId,omitempty string
+	path,omitempty string
 }
 
 ClosedHistory {

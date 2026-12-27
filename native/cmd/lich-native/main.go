@@ -967,6 +967,7 @@ func (u *window) body(gtx C, v stageView) (int, sidebarAction, error) {
 	var err error
 	u.toastFloor, u.toastRight = gtx.Dp(gutter), 0
 	u.footer.frame(gtx, v.in)
+	u.chats.sweepThumbs(gtx.Metric)
 	// Before the sidebar: Changes opening takes a full screen down.
 	u.actGit(gtx, v)
 	u.actPicture(gtx, v)

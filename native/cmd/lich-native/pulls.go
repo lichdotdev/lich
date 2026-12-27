@@ -54,8 +54,8 @@ const (
 	tabChecks
 )
 
-// Under pullsSingleWidth the island shows the list or the pull request, not
-// both.
+// Under pullsSingleWidth the screen is one island, the list or the pull
+// request, not both.
 var (
 	pullsSingleWidth = unit.Dp(860)
 	pullsListWidth   = unit.Dp(320)
@@ -75,7 +75,7 @@ type pullsScreen struct {
 	selected int // the PR in view, 0 for none
 	// lastRead is the pull request last in view, by project path.
 	lastRead map[string]int
-	// single is whether the island holds one of list and pull request only.
+	// single is whether one island holds list or pull request, never both.
 	single bool
 	// picked is whether the person opened one from the list since the screen
 	// showed, which the guided tour waits on.
@@ -243,7 +243,7 @@ func (p *pullsScreen) recheck(now time.Time) time.Time {
 	return now.Add(prRecheck)
 }
 
-// layout draws the island across gtx and answers what was asked of the
+// layout draws the screen across gtx and answers what was asked of the
 // window; th is on the window's canvas.
 func (p *pullsScreen) layout(gtx C, th *ui.Theme) pullsAction {
 	var act pullsAction
@@ -272,24 +272,31 @@ func (p *pullsScreen) layout(gtx C, th *ui.Theme) pullsAction {
 	if p.selected != 0 {
 		p.lastRead[p.project.Path] = p.selected
 	}
-	pullsIsland(gtx, th, th.Sidebar, func(gtx C, th *ui.Theme) D {
-		reading := func() D {
-			return p.panes(gtx, th, pullsRead[[]backend.PRSummary]{}, &act, func(gtx C) D { return p.view.loadingLayout(gtx, th, p) })
-		}
-		// The account is gh's: nothing asks for one before the forge is known.
-		if _, known := p.store.forges.of(p.project.Path); !known {
-			return reading()
-		}
-		account := p.store.account(p.project.Path)
-		if !account.loaded {
-			return reading()
-		}
-		if d, ok := p.accountGateLayout(gtx, th, account.val); ok {
-			return d
-		}
-		return p.panes(gtx, th, rows, &act, func(gtx C) D { return p.view.layout(gtx, th, p, &act) })
-	})
+	p.islands(gtx, th, rows, &act)
 	return act
+}
+
+// islands draws what the screen holds, by how far gh has answered.
+func (p *pullsScreen) islands(gtx C, th *ui.Theme, rows pullsRead[[]backend.PRSummary], act *pullsAction) D {
+	reading := func() D {
+		return p.panes(gtx, th, pullsRead[[]backend.PRSummary]{}, act, func(gtx C, th *ui.Theme) D { return p.view.loadingLayout(gtx, th, p) })
+	}
+	// The account is gh's: nothing asks for one before the forge is known.
+	if _, known := p.store.forges.of(p.project.Path); !known {
+		return reading()
+	}
+	account := p.store.account(p.project.Path)
+	if !account.loaded {
+		return reading()
+	}
+	// With no list to show, the gate has the whole screen.
+	if accountGateOf(account.val) != gateNone {
+		return pullsPane(gtx, th, func(gtx C, th *ui.Theme) D {
+			d, _ := p.accountGateLayout(gtx, th, account.val)
+			return d
+		})
+	}
+	return p.panes(gtx, th, rows, act, func(gtx C, th *ui.Theme) D { return p.view.layout(gtx, th, p, act) })
 }
 
 // readOn puts a pull request beside the list while both are in sight: the last
@@ -309,32 +316,6 @@ func (p *pullsScreen) readOn(list []backend.PRSummary) {
 			return
 		}
 	}
-}
-
-// panes is the list beside the pull request, or whichever of them a
-// narrow island has room for. page draws the pull request.
-func (p *pullsScreen) panes(gtx C, th *ui.Theme, rows pullsRead[[]backend.PRSummary], act *pullsAction, page layout.Widget) D {
-	list := func(gtx C) D { return p.indexLayout(gtx, th, rows, act) }
-	if p.single {
-		if p.selected == 0 {
-			return list(gtx)
-		}
-		return page(gtx)
-	}
-	return layout.Flex{}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(pullsListWidth), gtx.Dp(pullsListWidth)
-			return list(gtx)
-		}),
-		layout.Rigid(th.VerticalRule),
-		layout.Flexed(1, func(gtx C) D {
-			gtx.Constraints.Min = gtx.Constraints.Max
-			if p.selected == 0 {
-				return D{Size: gtx.Constraints.Max}
-			}
-			return page(gtx)
-		}),
-	)
 }
 
 // factsSplit is the width under which a pull request's facts stand over its
