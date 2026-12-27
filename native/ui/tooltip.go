@@ -90,11 +90,18 @@ type TooltipStyle struct {
 	// Offset is the room between the trigger and the bubble, 4 when 0: past a
 	// control that stands on that side of the trigger.
 	Offset unit.Dp
+	// Within, in the trigger's coordinates, keeps the bubble inside it as well
+	// as inside the window; empty is the window alone.
+	Within image.Rectangle
+	align  align
 	// Content is the bubble's body, at most max-w-xs wide inside the
 	// padding; nil draws the trigger bare, as Hint does for an empty label.
 	Content layout.Widget
 	theme   *Theme
 }
+
+// AtStart lines the bubble's start up with the trigger's, not their middles.
+func (t TooltipStyle) AtStart() TooltipStyle { t.align = alignStart; return t }
 
 // Tooltip is Hint: a few words on a popover bubble on top of the trigger.
 func (th *Theme) Tooltip(root *Root, state *Tooltip, label string) TooltipStyle {
@@ -155,7 +162,10 @@ func (t TooltipStyle) drawBubble(gtx C, triggerSize image.Point, progress float3
 
 	size := content.Size.Add(inset.Mul(2))
 	window := image.Rectangle{Max: t.Root.window}.Sub(t.State.origin)
-	place := popupPlace{side: t.Side, sideOffset: t.Offset}
+	if !t.Within.Empty() {
+		window = window.Intersect(t.Within)
+	}
+	place := popupPlace{side: t.Side, align: t.align, sideOffset: t.Offset}
 	box, side := place.box(gtx, image.Rectangle{Max: triggerSize}, size, window)
 	pl := m.anchor(side, box, triggerSize)
 	bg, border := t.colors()

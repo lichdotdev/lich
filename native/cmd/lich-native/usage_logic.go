@@ -108,15 +108,6 @@ func usageBotsRest(r api.UsageReport) string {
 	return ""
 }
 
-// usageShare is a row's weight as a whole percent of the total's, at least one
-// for any weight at all: the row's bar draws nothing for zero.
-func usageShare(weight, total float64) int {
-	if total <= 0 || weight <= 0 {
-		return 0
-	}
-	return max(int(math.Round(weight/total*100)), 1)
-}
-
 // usageMoney is a dollar figure in the interface language's way of writing
 // one.
 func usageMoney(usd float64) string {
@@ -140,3 +131,6 @@ func usageHandsOn(seconds int64) string {
 func usageDate(day time.Time) string {
 	return i18n.T("usage.date", i18n.Args{"month": shortMonth(day.Month()), "day": day.Day()})
 }
+
+// usageEpoch stands for any date where only its width is wanted.
+var usageEpoch = time.Date(2026, time.November, 30, 0, 0, 0, 0, time.UTC)

@@ -1145,6 +1145,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   project changes. The cost total names as unpriced the sessions of every provider that filed no dollars in the
   period (Kiro CLI, Cursor CLI, a terminal), counted by provider: a Claude Code session that ran while the readout
   was off, in a period where other Claude Code sessions were priced, is in neither the total nor that count.
+- **The Usage screen's change is against whatever the ledger holds** (`native/cmd/lich-native/usage_data.go`): it
+  shows once some project had a row on or before the first day of the period before, read by asking the report of
+  all history up to that day, an aggregate that grows with the ledger and runs on every open. A readout or a
+  token count that was off for part of the period before reads as a rise. A period past 30 days reads one report a
+  week, and one more for each week before, since daily rows cannot say how many sessions a week had. The reads are
+  separate transactions, so a turn counted between them is in one and not the other. A total's ten bars add the
+  days up, so a session of several days counts in each.
 - **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session its window alone**
   (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
   2.1.330) carries the conversation's whole cost (`total_cost_usd`, carried over a resume) and each model's

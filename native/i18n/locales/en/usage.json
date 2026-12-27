@@ -12,6 +12,18 @@
     "count": "Count cost",
     "failed": "Couldn't turn cost counting on: {error}"
   },
+  "perDay": "{metric} per day",
+  "perWeek": "{metric} per week",
+  "thisPeriod": "This period",
+  "daysBefore": {
+    "one": "{count} day before",
+    "other": "{count} days before"
+  },
+  "byProvider": "By provider",
+  "weekDays": "{month} {from} to {to}",
+  "weekMonths": "{from} to {to}",
+  "up": "Up {percent}%",
+  "down": "Down {percent}%",
   "plans": "Plans",
   "stat": {
     "cost": "Cost",

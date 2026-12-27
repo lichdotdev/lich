@@ -14,6 +14,20 @@
     "count": "Считать стоимость",
     "failed": "Не удалось включить подсчёт стоимости: {error}"
   },
+  "perDay": "{metric} по дням",
+  "perWeek": "{metric} по неделям",
+  "thisPeriod": "Этот период",
+  "daysBefore": {
+    "one": "{count} день до него",
+    "few": "{count} дня до него",
+    "many": "{count} дней до него",
+    "other": "{count} дня до него"
+  },
+  "byProvider": "По провайдерам",
+  "weekDays": "{from}–{to} {month}",
+  "weekMonths": "{from} – {to}",
+  "up": "Рост на {percent}%",
+  "down": "Спад на {percent}%",
   "plans": "Планы",
   "stat": {
     "cost": "Стоимость",
