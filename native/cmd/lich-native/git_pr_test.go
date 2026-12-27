@@ -219,6 +219,7 @@ func TestASecondClickCreatesNothing(t *testing.T) {
 		r.press(key.NameReturn)
 		r.frames(2)
 	}
+	r.b.asked(t, "project.SubmitPullRequest", &struct{}{})
 	time.Sleep(50 * time.Millisecond)
 	if n := r.b.called("project.SubmitPullRequest"); n != 1 {
 		t.Fatalf("submitted %d times", n)
@@ -370,6 +371,9 @@ func TestNoSparkleWithoutAPrintMode(t *testing.T) {
 		r.in.newKind = kind
 		d := r.open(t)
 		r.write(d)
+		// Draft is not drawn while the agent writes.
+		r.until(t, "the write to end", func() bool { return !d.view().writing })
+		r.settle(t)
 		if wrote := r.b.called("project.GitWritePullRequest") > 0; wrote != (kind != "crush") {
 			t.Fatalf("%s: asked to write %v", kind, wrote)
 		}
