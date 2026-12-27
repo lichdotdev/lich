@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"image"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
+	"github.com/lichdotdev/lich/native/i18n"
 )
 
 // A member works in a channel while its seat is busy on a turn that acted:
@@ -299,25 +302,72 @@ func TestChannelSaysWhoJoinedAndLeft(t *testing.T) {
 	writeShot(t, r, "channel-joined-left.png")
 }
 
-// A thread keeps a column for its scrollbar, bar or no bar: the person's
-// balloons, which end at the right, are never under it and stay where they
-// were when the talk outgrows the screen. Drawn for a look (LICH_SHOT_DIR).
+// spanOf is the first and last column, past the margin at each end, where the
+// few rows from the top of box are painted over the panel's ground.
+func spanOf(img *image.RGBA, box image.Rectangle) (left, right int) {
+	const margin, rows = 12, 12
+	left, right = img.Rect.Max.X, 0
+	for y := box.Min.Y; y < box.Min.Y+rows; y++ {
+		ground := img.RGBAAt(margin, y)
+		for x := margin; x < img.Rect.Max.X-margin; x++ {
+			if img.RGBAAt(x, y) != ground {
+				left, right = min(left, x), max(right, x+1)
+			}
+		}
+	}
+	return left, right
+}
+
+// The talk and the field under it are one column, with a few messages or with
+// enough to scroll, in a wide window and a narrow one. The line over the unread
+// spans the talk's column. Drawn for a look (LICH_SHOT_DIR).
+func TestAChannelsTalkAndItsFieldShareTheirEdges(t *testing.T) {
+	for _, width := range []int{rigWindow.X, 600} {
+		for _, n := range []int{1, 60} {
+			msgs := newsThread(101, n)
+			_, r, _ := newsFrames(t, 100, n, msgs...)
+			r.size.X = width
+			r.settle(t)
+			img := renderRig(t, r)
+			talkLeft, talkRight := spanOf(img, r.boundsOf(t, i18n.T("bots.channels.newSince")))
+			field := r.boundsOf(t, i18n.T("bots.channels.composer", i18n.Args{"name": "launch"}))
+			left, right := spanOf(img, field)
+			if talkLeft != left || talkRight != right {
+				t.Errorf("width %d, %d messages: talk %d..%d, field %d..%d", width, n, talkLeft, talkRight, left, right)
+			}
+			writeShot(t, r, "channel-edges-"+strconv.Itoa(width)+"-"+strconv.Itoa(n)+".png")
+		}
+	}
+}
+
+// The person's balloons, which end at the right, are never under a thread's
+// scrollbar, in a wide window or a narrow one, and stay where they were when
+// the talk outgrows the screen. Drawn for a look (LICH_SHOT_DIR).
 func TestChannelThreadBarLeavesTheBalloonsVisible(t *testing.T) {
 	at := time.Date(2026, 12, 9, 14, 23, 0, 0, time.Local).Unix()
-	edgeOf := func(n int) (int, *frameRig) {
-		t.Helper()
+	edgeOf := func(width, n int) int {
 		msgs := make([]api.ChannelMessage, n)
 		for i := range msgs {
-			msgs[i] = api.ChannelMessage{ID: int64(i + 1), Kind: api.MessagePost, Text: "Is the banner done?", At: at}
+			msgs[i] = api.ChannelMessage{ID: int64(i + 1), ChannelID: "c1", Kind: api.MessagePost, Text: "Is the banner done?", At: at}
 		}
-		_, r, _ := channelFrames(t, msgs...)
+		// looked for by its own words: the first of a long thread is off screen
+		msgs[n-1].Text = "And the last one?"
+		u, r, _ := channelFrames(t, msgs...)
+		r.size.X = width
 		r.settle(t)
-		return r.boundsOf(t, "Is the banner done?").Max.X, r
+		_, right := spanOf(renderRig(t, r), r.boundsOf(t, "And the last one?"))
+		p := u.channels.pane("c1")
+		// the frame is 1px to the dp
+		bar, margin := int(u.theme.ThinScrollbar(&p.list.Scrollbar).Width()), int(chatPadX)
+		if bar > margin || right > r.size.X-margin {
+			t.Errorf("width %d, %d messages: a balloon ends at %d, the %dpx margin the %dpx bar lies in starts at %d", width, n, right, margin, bar, r.size.X-margin)
+		}
+		writeShot(t, r, "channel-thread-bar-"+strconv.Itoa(width)+".png")
+		return right
 	}
-	short, _ := edgeOf(1)
-	long, r := edgeOf(60)
-	if long != short {
-		t.Fatalf("a long thread's balloons end at %d, want %d, where a short one's do", long, short)
+	for _, width := range []int{rigWindow.X, 600} {
+		if short, long := edgeOf(width, 1), edgeOf(width, 60); long != short {
+			t.Fatalf("width %d: the balloons end at %d in a long thread and at %d in a short one", width, long, short)
+		}
 	}
-	writeShot(t, r, "channel-thread-bar.png")
 }

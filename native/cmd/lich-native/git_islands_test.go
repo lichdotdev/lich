@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"image"
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
@@ -340,4 +342,53 @@ func TestALogRowsSubjectReachesAShortAuthor(t *testing.T) {
 	if gap < 0 || gap > 2*int(ui.Space(2)) {
 		t.Errorf("%dpx between the subject and its author:\n%s", gap, r.drawn())
 	}
+}
+
+// A header button folded to its icon still says what it does: its words show
+// on hover, over the reason it waits where it has one.
+func TestAHeaderButtonFoldedToItsIconIsNamedOnHover(t *testing.T) {
+	defer i18n.SetCurrent(i18n.Current())
+	i18n.SetCurrent(i18n.Locale("ru"))
+	const width = 420
+	named := func(t *testing.T, r *frameRig, label, tip string) {
+		t.Helper()
+		b := buttonOf(t, r, label)
+		if b.Dx() != int(ui.RowHeight) {
+			t.Fatalf("%q is %v, not folded to its icon", label, b)
+		}
+		before := r.count(tip)
+		r.hover(layout.FPt(b.Min.Add(b.Max).Div(2)))
+		r.now = r.now.Add(time.Second)
+		r.frames(2)
+		if got := r.count(tip); got != before+1 {
+			t.Errorf("no %q on hover over %q:\n%s", tip, label, r.drawn())
+		}
+	}
+	two := i18n.Args{"count": 2}
+	for name, c := range map[string]struct {
+		set        func(*gitPanelInput)
+		label, tip string
+	}{
+		"publish": {func(in *gitPanelInput) { in.cur.Upstream = "" }, i18n.T("git.sync.publish"), ""},
+		"push":    {func(in *gitPanelInput) { in.cur.Ahead, in.cur.Upstream = 2, "origin/main" }, i18n.T("git.sync.push", two), ""},
+		"pull":    {func(in *gitPanelInput) { in.cur.Behind, in.cur.Upstream = 2, "origin/main" }, i18n.T("git.sync.pull", two), ""},
+		"diverged push": {func(in *gitPanelInput) { in.cur.Ahead, in.cur.Behind, in.cur.Upstream = 2, 2, "origin/main" },
+			i18n.T("git.sync.push", two),
+			i18n.T("git.sync.push", two) + "\n" + i18n.T("git.sync.pullFirst", i18n.Args{"upstream": "origin/main", "count": 2})},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, _, in := changesRig(t, width)
+			in.back = longBackLabel
+			c.set(in)
+			r.settle(t)
+			named(t, r, c.label, cmp.Or(c.tip, c.label))
+		})
+	}
+	t.Run("create pull request", func(t *testing.T) {
+		r := newGitPRRig(t, image.Pt(width, 700))
+		r.in.back = longBackLabel
+		r.settle(t)
+		label := i18n.T("git.pr.create")
+		named(t, r.frameRig, label, label)
+	})
 }

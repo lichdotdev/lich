@@ -12,7 +12,6 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/widget"
-	"gioui.org/widget/material"
 
 	"github.com/lichdotdev/lich/api"
 	"github.com/lichdotdev/lich/native/backend"
@@ -175,11 +174,9 @@ func (u *window) channelsIsland(gtx C) error {
 			}
 			u.openAtNews(gtx, p, items, msgs)
 			p.runToEnd(gtx, len(items))
-			list := th.ScrollArea(&p.list)
-			// The bar's room is always kept: a message ends in its time at the
-			// right, which a bar over it would hide, and the talk must not move
-			// when the bar arrives.
-			list.AnchorStrategy = material.Occupy
+			// The bar lies in the column's margin: a lane kept for it would
+			// take the talk off the field's edges.
+			list := th.ThinScrollArea(&p.list)
 			clear(view.heights)
 			d := list.Layout(gtx, len(items), func(gtx C, i int) D {
 				row := chatColumn(gtx, u.chatWidth, 0, 0, 0, items[i])

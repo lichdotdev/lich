@@ -380,7 +380,8 @@ draws by the same rules: its `separator` and `railHairline` leave space, no rule
 - **A scrollbar** (`ui/scrollbar.go`) shows only while there is something to scroll. Its thumb is never shorter than
   `Space(6)`, or than three quarters of a track too short for that, and at least three times as long as it is wide,
   so it never reads as a dot.
-- **A channel's talk keeps the bar's room** whether or not it scrolls, so it does not move when the bar arrives.
+- **A channel's talk and its message field share their edges**, scrolling or not: its bar is the thin one, which lies
+  in the column's margin and takes no lane from it.
 
 ## Controls
 
@@ -1665,7 +1666,7 @@ header's left, and it closes when the person goes to another session or screen.
   than the session's whole name asks for (up to the button's 280; the wider column is not stored). Out of room the
   session's name is cut at the left and the branch at the right, never the tabs or the push. A header button whose
   words do not fit (Push, Pull, Publish, Create pull request) keeps its icon alone, 28 square, named by the words
-  in its tooltip.
+  in its tooltip, over the reason it waits where it has one.
 - **Push and pull** (`git_sync.go`) stand after the branch, and only the action the branch's
   standing against its upstream calls for: Push with the commits to send ("Push 2", Lucide `arrow-up`), Pull with
   the commits to bring ("Pull 1", `arrow-down`), or Publish (`cloud-upload`) for a branch with no upstream; even
