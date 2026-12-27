@@ -47,6 +47,9 @@ func glabFailure(args []string, report string, runErr, ctxErr error) error {
 	}
 	logToolFailure("glab", args, report, runErr)
 	message := glabMessage(report, runErr, ctxErr)
+	if message == glabForbiddenMessage {
+		return errGitLabForbidden
+	}
 	if message == glabUnknownFailure {
 		return toolRefusal{message: message, said: report}
 	}
@@ -58,15 +61,20 @@ var errCommitNotOnForge = errors.New("GitLab does not have this commit.")
 
 const glabSignedOut = "glab is not signed in to GitLab. Run `glab auth login` in a terminal."
 
+const glabForbiddenMessage = "The account glab is signed in as may not do that on this project."
+
+var errGitLabForbidden = errors.New(glabForbiddenMessage)
+
 // glabFailures maps what glab reports onto what the person reading the screen
 // can do about it. The merge refusals are glab's own checks (mrutils, glab
 // 1.131), made before it calls GitLab.
 var glabFailures = []toolFailure{
 	{"401 unauthorized", glabSignedOut},
 	{"glab auth login", glabSignedOut},
+	{"dial tcp", "lich could not reach GitLab. Check the connection."},
 	{"404 project not found", "GitLab does not show this project to the account glab is signed in as."},
 	{"404 not found", "GitLab has no merge request with that number, or does not show it to the account glab is signed in as."},
-	{"403 forbidden", "The account glab is signed in as may not do that on this project."},
+	{"403 forbidden", glabForbiddenMessage},
 	{"not a git repository", "This folder is not a git repository."},
 	{"still a draft", "This merge request is still a draft. Mark it ready on GitLab first."},
 	{"requires a passing pipeline", "GitLab requires the pipeline to pass before this merge request can merge."},

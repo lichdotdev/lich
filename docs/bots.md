@@ -234,7 +234,7 @@ wrote: the author of the pull request, issue, comment or review itself, and for 
 the fork it runs on. It is on in a new routine, except when a pull request or an issue opens. A bot account is not one
 of them. GitHub shows who can push only to an account that can push itself, so where yours cannot, a routine that starts
 to ask it, new or changed, by you or by the bot, is not saved and says so: use an account that can, or turn the box
-off. One that already asked is edited without asking again. When lich cannot tell at a later look, nothing wakes the
+off. A read that fails any other way (no connection, no login) refuses it too, with that reason, to try again. One that already asked is edited without asking again. When lich cannot tell at a later look, nothing wakes the
 bot, the look fails saying why and the item is not marked as seen. A GitLab pipeline names nobody, so `run_finished`
 has no such filter there.
 **Only failed runs** (`failed`) wakes it on a run that ended in `failure`, `timed_out` or `startup_failure`, or on a

@@ -25,6 +25,7 @@ func (s *Service) WritersSupported(path, event string) error {
 
 // Writers is the logins of the people who can push to path's repository, read
 // whole so that a stranger's news costs no call of its own.
+// ErrNoPush is the forge not showing them to the account.
 func (s *Service) Writers(path string) ([]string, error) {
 	return s.forgeOf(path).writers(path)
 }
@@ -64,6 +65,9 @@ func (g githubForge) writers(path string) ([]string, error) {
 // writers counts members inherited from the project's groups.
 func (g gitlabForge) writers(path string) ([]string, error) {
 	out, err := g.run(prReadTimeout, path, "api", "--paginate", "projects/:id/members/all?per_page=100")
+	if errors.Is(err, errGitLabForbidden) {
+		return nil, ErrNoPush
+	}
 	if err != nil {
 		return nil, err
 	}

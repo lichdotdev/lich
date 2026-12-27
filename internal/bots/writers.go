@@ -1,12 +1,14 @@
 package bots
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/project"
 	"github.com/lichdotdev/lich/internal/store"
 )
 
@@ -74,8 +76,11 @@ func (s *Service) forgeTakes(r, old api.Routine) error {
 		return err
 	}
 	s.forgetFailed(writersKey(path))
-	if _, err := s.writersOf(path, s.now()); err != nil {
+	switch _, err := s.writersOf(path, s.now()); {
+	case errors.Is(err, project.ErrNoPush):
 		return fmt.Errorf("lich cannot see who has write access here: use an account that can push to the repository, or turn off \"Only from people with write access\". %w", err)
+	case err != nil:
+		return fmt.Errorf("lich could not read who has write access here, so the routine was not saved. Try again once this is solved: %w", err)
 	}
 	return nil
 }

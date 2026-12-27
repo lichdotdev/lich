@@ -1,7 +1,9 @@
 package project
 
 import (
+	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,4 +110,34 @@ func ghFor(call string) func(string) forge {
 
 func glabFor(call string) func(string) forge {
 	return func(out string) forge { return gitlabForge{run: newFakeGLab().on(call, []byte(out)).run} }
+}
+
+// Only the forge's own refusal reads as an account that cannot push. The
+// reports are gh 2.102's and glab 1.131's, glab's broken lines included.
+func TestOnlyARefusalSaysTheAccountCannotPush(t *testing.T) {
+	t.Parallel()
+	gh := func(report string) error { return ghFailure(nil, report, errTest, nil) }
+	glab := func(report string) error { return glabFailure(nil, report, errTest, nil) }
+	for name, c := range map[string]struct {
+		fail   func(string) error
+		report string
+		want   string
+	}{
+		"github 403":     {gh, "gh: Must have push access to view repository collaborators. (HTTP 403)", noPushMessage},
+		"github offline": {gh, `Get "https://api.github.com/repos/o/r/collaborators": dial tcp 4.228.31.149:443: connect: network is unreachable`, "lich could not reach GitHub. Check the connection."},
+		"github login":   {gh, "gh: Bad credentials (HTTP 401)", "GitHub refused gh's login. Run `gh auth login` in a terminal."},
+		"github limit":   {gh, "gh: API rate limit exceeded for user ID 42. (HTTP 403)", "GitHub is rate-limiting this account. Try again in a few minutes."},
+		"gitlab 403":     {glab, "glab: 403 Forbidden (HTTP 403)", noPushMessage},
+		"gitlab offline": {glab, "ERROR\n  Get \"https://gitlab.com/api/v4/projects/1/members/all\": dial tcp 127.0.0.1:1: connect:   \n  connection refused.", "lich could not reach GitLab. Check the connection."},
+		"gitlab login":   {glab, "glab: 401 Unauthorized (HTTP 401)", glabSignedOut},
+	} {
+		run := func(time.Duration, string, ...string) ([]byte, error) { return nil, c.fail(c.report) }
+		var f forge = gitlabForge{run: run}
+		if strings.HasPrefix(name, "github") {
+			f = githubForge{s: &Service{runner: func(d time.Duration, dir, _ string, args ...string) ([]byte, error) { return run(d, dir, args...) }}}
+		}
+		if _, err := f.writers("/w"); err == nil || err.Error() != c.want || errors.Is(err, ErrNoPush) != (c.want == noPushMessage) {
+			t.Errorf("%s: %v, want %q", name, err, c.want)
+		}
+	}
 }

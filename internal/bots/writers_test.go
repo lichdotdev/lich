@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/lichdotdev/lich/api"
+	"github.com/lichdotdev/lich/internal/project"
 )
 
 func by(n api.ForgeNews, who string) api.ForgeNews {
@@ -210,7 +211,7 @@ func TestABotsEditKeepsWhoWakesIt(t *testing.T) {
 // A routine that asks who can push where lich cannot see it is refused as it
 // starts to ask, whoever saves it, and not when it already did.
 func TestARoutineThatCannotTellWhoWritesIsNotSaved(t *testing.T) {
-	denied := errors.New("Must have push access")
+	denied := project.ErrNoPush
 	open := api.Routine{SessionID: "ada", Name: "n", Prompt: "p", Event: api.EventPRComment, Every: 2}
 	asking := open
 	asking.Filter.Writers = true
