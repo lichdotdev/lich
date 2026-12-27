@@ -82,6 +82,11 @@ type footerSlot struct {
 func footerSlots(ids []string, in footerInput) []footerSlot {
 	var out []footerSlot
 	for _, id := range ids {
+		// With no session the start screen's line already names the checkout,
+		// and nothing takes a file: the changes stand alone at its foot.
+		if in.sessionID == "" && id != "changes" {
+			continue
+		}
 		if s, ok := footerSlotOf(id, in); ok {
 			out = append(out, s)
 		}

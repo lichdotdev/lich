@@ -121,13 +121,13 @@ func chatStartHero(gtx C, th *ui.Theme, session, project string) D {
 	return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(chatStartSlot),
 		layout.Rigid(layout.Spacer{Height: chatStartGap}.Layout),
-		layout.Rigid(func(gtx C) D {
+		layout.Rigid(clearedPadded(th, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 				layout.Rigid(th.Text(chatStartQuestionSize, before).Weight(font.SemiBold).Layout),
 				layout.Rigid(th.Text(chatStartQuestionSize, project).Mono().Weight(font.SemiBold).Layout),
 				layout.Rigid(th.Text(chatStartQuestionSize, after).Weight(font.SemiBold).Layout),
 			)
-		}),
+		})),
 		layout.Rigid(layout.Spacer{Height: chatStartLift}.Layout),
 	)
 }

@@ -969,6 +969,14 @@ func cleared(th *ui.Theme, w layout.Widget) layout.Widget {
 	}
 }
 
+// clearedPadded is cleared for centred text with no inset of its own: the
+// patch reaches past it at the sides, or a dot beside it reads as punctuation.
+func clearedPadded(th *ui.Theme, w layout.Widget) layout.Widget {
+	return cleared(th, func(gtx C) D {
+		return layout.Inset{Left: ui.Space(3), Right: ui.Space(3)}.Layout(gtx, w)
+	})
+}
+
 // composerFill is the composer's box: Raised, leaning to ToneWait in shell
 // mode, where the command runs with no permission check.
 func composerFill(th *ui.Theme, shell bool) color.NRGBA {

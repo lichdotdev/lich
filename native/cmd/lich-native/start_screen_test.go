@@ -418,3 +418,108 @@ func TestTheScreenReadsAgainWhenItComesBack(t *testing.T) {
 	u.start.frame()
 	waitDrawn(t, r, i18n.T("shell.emptySessions.newSession"))
 }
+
+// recentRig is a start screen listing one closed conversation, "Old talk".
+func recentRig(t *testing.T) (*window, *frameRig, *startBackend) {
+	t.Helper()
+	u, r, b := startRig(t)
+	b.mu.Lock()
+	b.recent = []api.ChatRecentConversation{{SessionID: "old", Label: "Old talk", Conversation: "c"}}
+	b.mu.Unlock()
+	u.start.frame()
+	u.start.frame()
+	waitDrawn(t, r, "Old talk")
+	return u, r, b
+}
+
+func TestAFailedReopenCanBeClickedAgain(t *testing.T) {
+	_, r, b := recentRig(t)
+	b.mu.Lock()
+	b.fail[api.StoreReopenSession.Name] = "the card is gone"
+	b.mu.Unlock()
+	for deadline := time.Now().Add(5 * time.Second); len(b.called(api.StoreReopenSession.Name)) < 2; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("reopened %d times, want a second try after the failure", len(b.called(api.StoreReopenSession.Name)))
+		}
+		r.clickLabel(t, "Old talk")
+	}
+}
+
+func TestTwoClicksReopenOneCard(t *testing.T) {
+	_, r, b := recentRig(t)
+	held := make(chan struct{})
+	b.mu.Lock()
+	b.block[api.StoreReopenSession.Name] = held
+	b.mu.Unlock()
+	defer close(held)
+	r.clickLabel(t, "Old talk")
+	b.waitCalls(t, api.StoreReopenSession.Name, 1)
+	r.clickLabel(t, "Old talk")
+	time.Sleep(50 * time.Millisecond)
+	if n := len(b.called(api.StoreReopenSession.Name)); n != 1 {
+		t.Errorf("reopened %d times", n)
+	}
+}
+
+// The line under the box or the button names the branch, and on the start
+// screen it is the click into Changes, the footer's branch item being gone.
+func TestTheStartLinesBranchOpensChanges(t *testing.T) {
+	screens := map[string]func(*window, *startBackend){
+		"box":    func(*window, *startBackend) {},
+		"button": func(u *window, _ *startBackend) { u.model.chat.kinds = []string{"codex"} },
+		"no agent": func(u *window, _ *startBackend) {
+			u.model.providers.machine = providersMachine{loaded: true}
+		},
+	}
+	for name, set := range screens {
+		t.Run(name, func(t *testing.T) {
+			u, r, b := startRig(t)
+			set(u, b)
+			u.model.git[b.projects[0].Path] = backend.DiffStats{Branch: "trunk"}
+			screen := r.draw
+			r.draw = func(gtx C, th *ui.Theme) {
+				u.footer.actGit(gtx)
+				screen(gtx, th)
+			}
+			r.clickLabel(t, "trunk")
+			if !u.git.open {
+				t.Fatalf("the click missed Changes:\n%s", r.drawn())
+			}
+		})
+	}
+}
+
+// topOf is the top of what is drawn as label.
+func topOf(t *testing.T, r *frameRig, label string) int {
+	t.Helper()
+	for _, n := range r.nodes() {
+		if n.Desc.Label == label {
+			return n.Desc.Bounds.Min.Y
+		}
+	}
+	t.Fatalf("nothing drawn as %q:\n%s", label, r.drawn())
+	return 0
+}
+
+// The recent card keeps one distance from the line above it, under the box as
+// under the button.
+func TestTheRecentCardKeepsItsDistanceFromTheLine(t *testing.T) {
+	gap := func(view string) int {
+		u, r, b := recentRig(t)
+		u.model.git[b.projects[0].Path] = backend.DiffStats{Branch: "trunk"}
+		b.mu.Lock()
+		b.settings["|"+sessionViewKey] = view
+		b.mu.Unlock()
+		u.start.frame()
+		u.start.frame()
+		if view == api.ViewTerminal {
+			waitDrawn(t, r, i18n.T("shell.emptySessions.newSession"))
+		}
+		waitDrawn(t, r, "Old talk")
+		r.settle(t)
+		return topOf(t, r, i18n.T("shell.home.recent")) - topOf(t, r, "trunk")
+	}
+	if box, button := gap(api.ViewChat), gap(api.ViewTerminal); box != button {
+		t.Errorf("the card stands %v under the line with the box, %v with the button", box, button)
+	}
+}

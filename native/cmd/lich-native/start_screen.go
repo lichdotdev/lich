@@ -115,15 +115,15 @@ func (u *window) startNoAgent(gtx C, th *ui.Theme, p backend.Project, server str
 		term.Variant, term.Icon = ui.VariantGhost, icSquareTerminal
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(set.Layout), ui.Gap(2),
-			layout.Rigid(func(gtx C) D { return u.spot(gtx, tourNewEmpty, term.Layout) }))
+			layout.Rigid(cleared(th, func(gtx C) D { return u.spot(gtx, tourNewEmpty, term.Layout) })))
 	}
 	hero := func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(chatStartSlot),
 			layout.Rigid(layout.Spacer{Height: chatStartGap}.Layout),
-			layout.Rigid(th.Text(chatStartQuestionSize, title).Weight(font.SemiBold).Centered().Layout),
+			layout.Rigid(clearedPadded(th, th.Text(chatStartQuestionSize, title).Weight(font.SemiBold).Centered().Layout)),
 			layout.Rigid(layout.Spacer{Height: ui.Space(2)}.Layout),
-			layout.Rigid(th.Text(ui.TextXS, description).Muted().Centered().Layout),
+			layout.Rigid(clearedPadded(th, th.Text(ui.TextXS, description).Muted().Centered().Layout)),
 			layout.Rigid(layout.Spacer{Height: ui.Space(4)}.Layout),
 			layout.Rigid(buttons),
 			layout.Rigid(layout.Spacer{Height: ui.Space(4)}.Layout),
@@ -160,12 +160,38 @@ func (u *window) startCrumbs(th *ui.Theme, p backend.Project) layout.Widget {
 		}
 		add(func(gtx C) D { return crumbText(gtx, &bright, icFolder, p.Name, chatStartCrumbSize) })
 		if git, ok := u.model.gitStatus(p.Path); ok && git.Branch != "" {
-			add(func(gtx C) D { return crumbText(gtx, &bright, icBranch, git.Branch, chatStartCrumbSize) })
+			add(func(gtx C) D { return u.startBranch(gtx, &bright, git.Branch) })
 		}
 		return layout.Inset{Left: ui.Space(3), Right: ui.Space(3), Top: ui.Space(2), Bottom: ui.Space(1)}.Layout(gtx, func(gtx C) D {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		})
 	}
+}
+
+// startBranch is the branch of the start line, the click into Changes there.
+// It shares the footer's branch clickable, which actGit reads before the stage
+// is laid out. The hover fill grows outward, so the line keeps its place.
+func (u *window) startBranch(gtx C, th *ui.Theme, branch string) D {
+	w := u.footer.w("checkout")
+	m := op.Record(gtx.Ops)
+	d := crumbText(gtx, th, icBranch, branch, chatStartCrumbSize)
+	text := m.Stop()
+	pad := image.Pt(gtx.Dp(chatChangesPadX), gtx.Dp(chatChangesPadY))
+	return u.footer.tour.Anchor(gtx, worktreesBranch, func(gtx C) D {
+		defer op.Offset(image.Pt(-pad.X, -pad.Y)).Push(gtx.Ops).Pop()
+		w.click.Layout(gtx, func(gtx C) D {
+			size := d.Size.Add(pad.Mul(2))
+			if w.click.Hovered() {
+				fill := gtx
+				fill.Constraints = layout.Exact(size)
+				ui.Fill(fill, th.Over(ui.Alpha(th.Accent, ui.GhostHoverFill)), ui.RadiusLG)
+			}
+			defer op.Offset(pad).Push(gtx.Ops).Pop()
+			text.Add(gtx.Ops)
+			return D{Size: size}
+		})
+		return d
+	})
 }
 
 // startShows is what a start screen draws for the agent it would run.
@@ -222,7 +248,11 @@ func (u *window) startAgent(gtx C, th *ui.Theme, p backend.Project, d *startDraf
 	}
 	top, height := u.standStart(gtx, hero, body)
 	pane.start.top, pane.start.composerH = top, height
-	u.startRecent(gtx, th, p, d, pane, v, top+height-gtx.Dp(chatComposerPad))
+	under := top + height
+	if v.box {
+		under -= gtx.Dp(chatComposerPad) // the column's foot, under the line
+	}
+	u.startRecent(gtx, th, p, d, pane, v, under)
 }
 
 // startButtons is New session where the session is drawn as its terminal,
@@ -239,9 +269,9 @@ func (u *window) startButtons(gtx C, th *ui.Theme, p backend.Project, d *startDr
 					if v.chat {
 						return D{}
 					}
-					return layout.Inset{Left: ui.Space(2)}.Layout(gtx, func(gtx C) D {
+					return layout.Inset{Left: ui.Space(2)}.Layout(gtx, cleared(th, func(gtx C) D {
 						return u.startAgentChip(gtx, th, p, d, pane, v.kind)
-					})
+					}))
 				}),
 			)
 		}),
@@ -388,18 +418,30 @@ func (u *window) startRecent(gtx C, th *ui.Theme, p backend.Project, d *startDra
 	list = list[:min(len(list), chatRecentShown)]
 	for i, r := range list {
 		if pane.recent.clicks[i].Clicked(gtx) && d.claimResume() {
-			go u.resumeParked(backend.ClosedSession{ID: r.SessionID, ProjectID: p.ID, ProjectName: p.Name, ProjectPath: p.Path, Label: r.Label})
+			closed := backend.ClosedSession{ID: r.SessionID, ProjectID: p.ID, ProjectName: p.Name, ProjectPath: p.Path, Label: r.Label}
+			go func() {
+				if !u.resumeParked(closed) {
+					d.releaseResume()
+				}
+			}()
 		}
 	}
 	u.start.mark.block = u.placeRecent(gtx, th, pane, list, at)
 }
 
-// claimResume is whether no conversation of d's list was clicked since it was
-// read: a second click must not open a second card.
+// claimResume is whether no reopen of d's list is under way or done since it
+// was read: a second click must not open a second card.
 func (d *startDraft) claimResume() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	taken := d.resuming
 	d.resuming = true
 	return !taken
+}
+
+// releaseResume lets the list be clicked again after a reopen that failed.
+func (d *startDraft) releaseResume() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.resuming = false
 }

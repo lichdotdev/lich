@@ -829,7 +829,9 @@ under another pane's composer is inert the same way.
 A plain terminal (a `shell` session), a service's console and Home carry no footer and no band: the terminal
 takes the island's full height. A session drawn as a chat carries none either: its footer stands in the
 composer (see The chat view), and the chat takes the band back. Settings, Pulls and an
-extension's screen cover the stage and carry none either. A project with no session keeps them, since its branch is the click into Changes.
+extension's screen cover the stage and carry none either. A project with no session keeps
+the changes item alone, on a patch of the island's fill: no attach and no branch, whatever the saved layout
+holds, since the start screen's line names the branch and takes the click into Changes.
 
 The footer's items are the readings of the session under it and the ways into the screens it opens: by
 default attach and the changes on the left, the branch and the context on the right (the branch followed by what
@@ -2048,8 +2050,11 @@ goes on once one opens.
 The stage with no session on it (`start_screen.go`), in the Sessions list with every session in a layout too: a new
 conversation's screen before any session exists. The same field, mark and question, over the chat's composer at
 the same place, so the first message only runs it down. Nothing reaches the backend until Send, which opens the
-session and sends the message. No dock change and no footer: the line under the box names the server, the project
-and the branch.
+session and sends the message. No dock change, and of the footer only the changes item: the line under the box
+names the server, the project and the branch, the branch a click into Changes under the kit's ghost hover fill,
+grown outward so the line keeps its place. No text lies on the field's dots: the question (here and on a new
+chat's start screen), the no-agent title and line, New terminal and the agent beside New session each stand on a
+patch of the island's own fill, with no edge, as the line does.
 
 - **The box** holds "+", the agent, the model and effort, and Send. The agent is picked only here, since a session
   never changes it: the ones New offers, "Default" muted by the default, then "Set up agents…". Model and effort
