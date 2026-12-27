@@ -773,6 +773,8 @@ RoutineRun {
 SaveOwnRoutineOptions {
 	from string
 	routine Routine
+	writers,omitempty *bool
+	failed,omitempty *bool
 }
 
 SaveRoutineOptions {
@@ -3612,6 +3614,8 @@ RoutineFilter {
 	base string
 	label string
 	drafts bool
+	writers bool
+	failed bool
 }
 
 BrowserInteractive {
