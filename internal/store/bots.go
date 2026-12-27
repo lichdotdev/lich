@@ -378,7 +378,12 @@ func (s *Service) RoutineSeatOf(seat string) (bot string, ok bool, err error) {
 // old session's provider, so they are forgotten; so are its routines' model
 // and effort when keepModels is false, since they name the old provider's.
 func (s *Service) MoveBot(from, to string, keepModels bool) error {
+	var movedDeliveries bool
 	err := s.tx(func(tx *sql.Tx) error {
+		var moveErr error
+		if movedDeliveries, moveErr = moveDeliveries(tx, from, to); moveErr != nil {
+			return moveErr
+		}
 		if _, err := moveBotRows(tx, from, to); err != nil {
 			return err
 		}
@@ -400,6 +405,9 @@ func (s *Service) MoveBot(from, to string, keepModels bool) error {
 		}
 		return nil
 	})
+	if err == nil && movedDeliveries && s.deliveriesMoved != nil {
+		s.deliveriesMoved()
+	}
 	if err == nil && s.botMoved != nil {
 		s.botMoved(from, to)
 	}

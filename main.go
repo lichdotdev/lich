@@ -350,6 +350,9 @@ func registerServices(db *store.Service, term *terminal.Service, chats *chat.Ser
 	// push across restarts, since the push comes whenever the agent gets there.
 	proj.SetThreadFixes(db)
 	proj.SetSessionPullRequests(db)
+	proj.SetDeliveries(db)
+	db.SetSessionsShut(proj.FollowClosedSessions)
+	db.SetDeliveriesMoved(proj.EmitDeliveries)
 	go proj.RunThreadFixWatch()
 	// Parking a session records the branch its checkout was on, so the history
 	// search can match a branch the row is showing (store.SetBranchOf), and a

@@ -480,6 +480,8 @@ type PullRequest struct {
 	IsDraft     bool   `json:"isDraft"`
 	HeadRefName string `json:"headRefName"`
 	BaseRefName string `json:"baseRefName"`
+	// MergedAt is RFC 3339, empty while unmerged.
+	MergedAt string `json:"mergedAt,omitempty"`
 	// Checks is the head commit's CI from the same read. All zero where the
 	// read carries none (GitLab, no CI), which is not a pass.
 	Checks ChecksRollup `json:"checks"`

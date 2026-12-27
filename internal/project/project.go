@@ -80,6 +80,9 @@ type Service struct {
 	// links keeps the pull requests linked to a session by hand
 	// (sessionpr.go); nil keeps nothing.
 	links sessionPRStore
+	// deliveries keeps the channels' merged pull requests (delivered.go); nil
+	// keeps nothing.
+	deliveries deliveryStore
 	// prs is the pull request watch's last reads (branchpr.go). Zero value
 	// ready.
 	prs branchPRs

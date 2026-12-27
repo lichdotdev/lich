@@ -252,6 +252,10 @@ type Service struct {
 	// botMoved, when set, is told every bot whose rows moved to another
 	// session, once they did. See SetBotMoved.
 	botMoved func(from, to string)
+	// sessionsShut and deliveriesMoved tell the channels' deliveries
+	// (deliveries.go).
+	sessionsShut    func(ids []string)
+	deliveriesMoved func()
 	// branchOf, when set, names the git branch of a checkout. See SetBranchOf.
 	branchOf func(path string) string
 	// transcriptOf, when set, reads a conversation as searchable prose and says

@@ -61,6 +61,7 @@ type glabMR struct {
 	DetailedMergeStatus string        `json:"detailed_merge_status"`
 	HasConflicts        bool          `json:"has_conflicts"`
 	UpdatedAt           string        `json:"updated_at"`
+	MergedAt            string        `json:"merged_at"`
 	HeadPipeline        *glabPipeline `json:"head_pipeline"`
 	Reviewers           []glabUser    `json:"reviewers"`
 }
@@ -156,7 +157,8 @@ func glabMergeState(mr glabMR) string {
 
 func (mr glabMR) pullRequest() *PullRequest {
 	return &PullRequest{Number: mr.IID, URL: mr.WebURL, Title: mr.Title, State: glabStates[mr.State],
-		IsDraft: mr.Draft, HeadRefName: mr.SourceBranch, BaseRefName: mr.TargetBranch}
+		IsDraft: mr.Draft, HeadRefName: mr.SourceBranch, BaseRefName: mr.TargetBranch,
+		MergedAt: mr.MergedAt}
 }
 
 func (mr glabMR) crossRepo() bool { return mr.SourceProjectID != mr.TargetProjectID }

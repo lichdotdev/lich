@@ -191,6 +191,10 @@
     "addMember": "멤버 추가",
     "work": "작업",
     "noWork": "이 채널에서 연 세션이 없습니다",
+    "delivered": "반영됨",
+    "showMore": {
+      "other": "{count}개 더 보기"
+    },
     "openConversation": "대화 열기",
     "answersFirst": "가장 먼저 답합니다. 끌어서 순서를 바꾸세요.",
     "dragOrder": "끌어서 순서를 바꾸세요.",

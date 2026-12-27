@@ -198,6 +198,11 @@
     "addMember": "Add member",
     "work": "Work",
     "noWork": "No sessions opened from this channel",
+    "delivered": "Delivered",
+    "showMore": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    },
     "openConversation": "Open conversation",
     "answersFirst": "Answers first. Drag to change the order.",
     "dragOrder": "Drag to change the order.",
