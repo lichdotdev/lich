@@ -59,14 +59,12 @@ func (s *Service) Channels() ([]api.Channel, error) {
 	return out, nil
 }
 
-// lastTextRunes is more than a sidebar row ever shows of a channel's last
-// message, so no row carries the whole of one.
-const lastTextRunes = 160
-
-// quoteRunes is where a reply's quote is cut. The window draws two lines of it
-// and ends them with its own ellipsis, so the cut has to fall well past two
-// lines of its widest column, or a quote would stop short with no mark.
-const quoteRunes = 400
+// previewRunes is where the text of a channel's short previews, a row's last
+// message and a reply's quote, is cut. The window renders it as markdown and
+// cuts again to fit, so this has to fall far past what two lines of its widest
+// column show, a long link's address included, so a mark the cut leaves open
+// stays out of sight. Agents read the quote too, which keeps it short.
+const previewRunes = 1000
 
 // QuoteAnswered is text without the passages it quotes and the rules between
 // its parts when it opens with a quote, or those passages when it says nothing
@@ -90,14 +88,14 @@ func QuoteAnswered(text string) string {
 	return strings.Join(said, "\n")
 }
 
-// lastLine is a message as the sidebar's one short line, files its column.
+// lastLine is a message as the sidebar's one short line reads it, files its column.
 func lastLine(text, files string) string {
-	return oneLine(text, filesIn(files), lastTextRunes)
+	return preview(text, filesIn(files))
 }
 
 // QuoteText is a message as a reply quotes it.
 func QuoteText(text string, paths []string) string {
-	return oneLine(text, paths, quoteRunes)
+	return preview(text, paths)
 }
 
 // filesIn is the paths in a files column, none for a row that has none.
@@ -109,17 +107,17 @@ func filesIn(column string) []string {
 	return paths
 }
 
-// oneLine is a message as one line of at most limit runes: its text, else its
-// first file's name.
-func oneLine(text string, paths []string, limit int) string {
-	line := strings.Join(strings.Fields(QuoteAnswered(text)), " ")
-	if line == "" && len(paths) > 0 {
-		line = filepath.Base(paths[0])
+// preview is the markdown of a message's start: its text with the lines apart,
+// else its first file's name, as code so no part of it reads as a mark.
+func preview(text string, paths []string) string {
+	said := strings.TrimSpace(QuoteAnswered(text))
+	if said == "" && len(paths) > 0 {
+		said = "`" + filepath.Base(paths[0]) + "`"
 	}
-	if runes := []rune(line); len(runes) > limit {
-		return string(runes[:limit])
+	if runes := []rune(said); len(runes) > previewRunes {
+		return string(runes[:previewRunes])
 	}
-	return line
+	return said
 }
 
 func (s *Service) channelMembers(channelID string) ([]api.ChannelMember, error) {

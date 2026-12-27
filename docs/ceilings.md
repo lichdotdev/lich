@@ -1885,11 +1885,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   0.99.0 there. Antigravity, oh-my-pi, Kiro CLI and Cursor CLI in a terminal report no wait, so they never reach
   the bell, and a report with nothing to say leaves the project alone. A reason is one line cut at 120 runes, so
   the tooltip has no more than that; a chat's ends in "…" when cut or when lines are left out, a hook's does
-  not. A post's row is its first line and its tooltip the post
-  up to 280, both with `**` and backticks taken out and the rest of its markdown left as written, on every
-  provider, `waiting_on` being lich's own tool; a post with no text shows the project alone, and a server older than this names no post, so
+  not. A post's row is its first line as it reads rendered and its
+  tooltip the post up to 280 with `**` and backticks taken out and the rest of its markdown left as written, on
+  every provider, `waiting_on` being lich's own tool; a post with no text shows the project alone, and a server older than this names no post, so
   its row opens the channel at the newest message. The × lives in the window: a restart brings a post's row back.
   What waits in the channel open in the window is left out even while a dialog or Settings covers it.
+- **A channel's row and a reply's quote read the first 1000 characters of a message** (`internal/store/channels.go`
+  `previewRunes`, `native/cmd/lich-native/bots_store.go` `plainPreview`), on every provider. A link whose address
+  runs past that shows as written, a message that is only a table shows its first cell, and a heading is left out
+  where there is text to read. A window older than its server draws the row's first line alone, marks and all; a
+  newer one gets the older cut, so a long quote can end with no ellipsis.
 - **A member at work in a channel shows its seat's step and the sessions the seat opened, and nothing else of its
   turn** (`native/cmd/lich-native/channel_live.go`). The step is the tool its seat's status reports, from the
   provider's `PreToolUse` hook in a terminal and from the chat's own report in a chat, so a seat whose provider

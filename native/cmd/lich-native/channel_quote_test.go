@@ -38,7 +38,7 @@ func TestAReplyQuotesTheMessageItAnswers(t *testing.T) {
 		bubbleReply(3, "Done.", bubbleAt(11, 4), api.ChannelQuote{ID: 90, AuthorLabel: "", Text: long}),
 	)
 	r.settle(t)
-	short, cut := r.boundsOf(t, "Forge: Can you look?"), r.boundsOf(t, i18n.T("chat.copy.you")+": "+long)
+	short, cut := r.boundsOf(t, "Forge: Can you look?"), r.boundsOf(t, i18n.T("chat.copy.you")+": "+strings.TrimSpace(long))
 	if answer := r.boundsOf(t, "Give it 24 px."); short.Max.Y > answer.Min.Y {
 		t.Errorf("the quote %v is not over the answer %v", short, answer)
 	}

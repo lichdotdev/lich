@@ -55,8 +55,8 @@ const (
 // addresses, "" for a channel with no member. Unread counts what the person
 // has not seen: the ones past PersonRead, the id of the last message they
 // have. LastAt is its newest line, else when it was made. LastText is
-// its newest post or handoff, cut to one short line, and LastAuthor who wrote
-// it, "" for the person.
+// the markdown of its newest post or handoff, cut past what a row shows of it,
+// and LastAuthor who wrote it, "" for the person.
 type Channel struct {
 	ID         string          `json:"id"`
 	ProjectID  string          `json:"projectId"`
@@ -143,8 +143,8 @@ type ChannelDiff struct {
 
 // ChannelQuote is the message of the same channel a reply answers, read from
 // the stored original: its Author ("" the person), the name it had then and its
-// Text as one line, cut past what a window draws of it, its first file's name
-// when it has no text.
+// Text's markdown, cut past what a window draws of it, its first file's name
+// as code when it has no text.
 type ChannelQuote struct {
 	ID          int64  `json:"id"`
 	Author      string `json:"author"`
