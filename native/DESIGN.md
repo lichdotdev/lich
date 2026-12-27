@@ -567,7 +567,7 @@ goes away).
   scaled up by the smallest whole factor that reaches it, nearest pixel.
 - **Zoom** (`picture_zoom.go`): the wheel with Ctrl (Command on macOS) zooms any picture from fitted to 800% (or
   fitted, where that is more), the point under the pointer standing still; off the picture, its nearest point does.
-  1.25 a notch, a small delta a small step, stopping at fitted and at 100% when it would cross them. Mod with +
+  1.25 a notch, a small delta a small step, stopping at fitted and at 100% when it would cross them or come within 2% of them. Mod with +
   (or =) and − zooms around the centre, Mod+0 fits. Up to 200% pixels are drawn smoothed, past it nearest, and a
   tiny picture that opens enlarged is nearest as it opens. A click on the picture
   does nothing. The percentage goes back to fitted, and from fitted to 100% where that is another size; else it is

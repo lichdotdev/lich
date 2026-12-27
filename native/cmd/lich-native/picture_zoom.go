@@ -24,6 +24,9 @@ const (
 	// pictureScrollMost claims all of the wheel: whether it pans or zooms is
 	// only known from the event.
 	pictureScrollMost = 1 << 20
+	// pictureStopReach is how close to a stop an arriving step lands on it:
+	// short of it by less, the next one would be spent on nothing to see.
+	pictureStopReach = 0.02
 )
 
 type pictureView struct {
@@ -52,13 +55,16 @@ func (v *pictureView) reset() {
 }
 
 // nextScale is s after notches, in ones positive. It stops at fitted and at
-// 100% where it would cross them, and never goes out past fitted.
+// 100% where it would cross or all but reach them, and never goes out past
+// fitted.
 func nextScale(s, fit, notches float32) float32 {
 	next := s * float32(math.Pow(pictureZoomStep, float64(notches)))
 	for _, stop := range [...]float32{fit, 1} {
-		near := stop * 1e-5
-		crossed := s < stop-near && next > stop || s > stop+near && next < stop
-		if crossed || max(next-stop, stop-next) < near {
+		reach := stop * pictureStopReach
+		crossed := s < stop && next > stop || s > stop && next < stop
+		// Only on arrival: a touchpad's small steps must get away from a stop.
+		arrived := max(s-stop, stop-s) > reach && max(next-stop, stop-next) < reach
+		if crossed || arrived {
 			next = stop
 		}
 	}
