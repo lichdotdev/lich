@@ -55,8 +55,10 @@ type botTab struct {
 	looks      func(api.Channel) []string
 	thread     func(channelID string) ([]api.ChannelMessage, bool)
 	readThread func(channelID string)
-	seatOf     func(id string) (api.Channel, api.ChannelMember, bool)
-	open       func(projectID, id string)
+	// gitLab is whether session id's repository is on GitLab.
+	gitLab func(id string) bool
+	seatOf func(id string) (api.Channel, api.ChannelMember, bool)
+	open   func(projectID, id string)
 	// newBot opens New bot, and nextLook is the look a bot made now would take.
 	newBot   func()
 	nextLook func() string
@@ -245,6 +247,7 @@ func (t *botTab) layout(gtx C, th *ui.Theme, root *ui.Root, id string) D {
 	switch {
 	case t.form.open:
 		sv, _ := t.session(id)
+		t.form.gitLab = t.gitLab(id)
 		t.form.chip = func(gtx C) D { return t.routineChip(gtx, th, root, sv) }
 		return t.inset(gtx, func(gtx C) D { return t.routinePage(gtx, th, root, id, bot) })
 	case t.settings.open:

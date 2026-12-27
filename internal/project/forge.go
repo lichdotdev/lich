@@ -53,6 +53,9 @@ type forge interface {
 	// failedJobs is the jobs that did not succeed in the run a run_finished
 	// news keys.
 	failedJobs(path, key string) ([]failedJob, error)
+	// writers is the logins with write access to path's repository.
+	writers(path string) ([]string, error)
+	defaultBranch(path string) (string, error)
 }
 
 // Forge answers which forge opts.Path's remote points at.

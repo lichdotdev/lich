@@ -95,7 +95,8 @@ func secretsRigAt(t *testing.T, be *envBackend, size image.Point) (*botTab, *fra
 	bots := new(botsStore)
 	bots.set("", []api.Bot{{SessionID: "s1", Role: "Team lead", DailyLimit: 48}, {SessionID: "s2", Role: "Scout", DailyLimit: 48}})
 	tab := &botTab{
-		bots: bots, artifacts: newArtifactsTab(new(artifactStore)), providers: newProviderBook(nil, func() {}),
+		gitLab: func(string) bool { return false },
+		bots:   bots, artifacts: newArtifactsTab(new(artifactStore)), providers: newProviderBook(nil, func() {}),
 		client: func(string) *backend.Client { return c }, ctx: t.Context(), fail: func(err error) { t.Error(err) },
 		session: func(id string) (sessionView, bool) {
 			return sessionView{ID: id, Label: "Atlas", Kind: "claude", projectID: "p1"}, true

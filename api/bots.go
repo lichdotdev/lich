@@ -340,11 +340,27 @@ const EventEveryMin = 1
 // RoutineFilter narrows an event routine. Base and Label match exactly, ""
 // for any: on a pull request its target branch and a label, on a finished run
 // the run's own branch (a tag run's tag) and its workflow's name or file.
-// Drafts lets a draft pull request wake it.
+// Base may be BranchDefault instead of a name. Drafts lets a draft pull request
+// wake it. Writers keeps what somebody without write access to the repository
+// wrote from waking it, and Failed, on a finished run, every run that did not fail.
 type RoutineFilter struct {
-	Base   string `json:"base"`
-	Label  string `json:"label"`
-	Drafts bool   `json:"drafts"`
+	Base    string `json:"base"`
+	Label   string `json:"label"`
+	Drafts  bool   `json:"drafts"`
+	Writers bool   `json:"writers"`
+	Failed  bool   `json:"failed"`
+}
+
+// BranchDefault is a RoutineFilter's Base meaning the repository's default
+// branch, whatever its name. git refuses a colon in a branch or tag name
+// (git-check-ref-format), so it is never one's own.
+const BranchDefault = ":default"
+
+// WritersByDefault is whether a new routine on event starts with
+// RoutineFilter.Writers: strangers opening something is what the two events
+// left out are for.
+func WritersByDefault(event string) bool {
+	return event != "" && event != EventPROpened && event != EventIssueOpened
 }
 
 // ForgeNews is one thing an event routine found on the forge. Key tells it
@@ -367,6 +383,11 @@ type ForgeNews struct {
 	Conclusion string `json:"conclusion"`
 	HeadBranch string `json:"headBranch"`
 	HeadSHA    string `json:"headSha"`
+	// Starter is who a run answers to: who started it, or the owner of the fork
+	// its code comes from. "" for anything but a run and where the forge does not
+	// say. Fork is whether HeadBranch is a fork's.
+	Starter string `json:"starter"`
+	Fork    bool   `json:"fork"`
 }
 
 // RoutineRun is one time a routine came due.
@@ -539,6 +560,11 @@ type SetOwnRoleOptions struct {
 type SaveOwnRoutineOptions struct {
 	From    string  `json:"from"`
 	Routine Routine `json:"routine"`
+	// Writers and Failed are Routine.Filter's, read here alone: nil leaves an
+	// existing routine's as it is, so an edit that does not name them never
+	// widens who wakes the bot, and gives a new one its default.
+	Writers *bool `json:"writers,omitempty"`
+	Failed  *bool `json:"failed,omitempty"`
 }
 
 // OwnRoutineIDOptions names one of the agent's own routines.

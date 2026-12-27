@@ -16,7 +16,7 @@ func TestOpenAddsTheDeliveriesToAnOlderDatabase(t *testing.T) {
 	if err := svc.Close(); err != nil {
 		t.Fatal(err)
 	}
-	seedDB(t, path, `DROP TABLE channel_deliveries; PRAGMA user_version = `+strconv.Itoa(len(migrations)-1))
+	seedDB(t, path, `DROP TABLE channel_deliveries; PRAGMA user_version = `+strconv.Itoa(versionBefore(t, addChannelDeliveries)))
 	if svc, err = open(path); err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,8 @@ func ghFailure(args []string, stderr string, runErr, ctxErr error) error {
 		return errRepoHidden
 	case tokenScopeMessage:
 		return errTokenScope
+	case noPushMessage:
+		return ErrNoPush
 	}
 	if message == ghUnknownFailure {
 		return toolRefusal{message: message, said: stderr}
@@ -39,6 +41,12 @@ const tokenScopeMessage = "GitHub does not let this token read that. Check the t
 
 // errTokenScope is that failure, for the badge's read to leave the checks out.
 var errTokenScope = errors.New(tokenScopeMessage)
+
+const noPushMessage = "The account lich is using here cannot push to this repository."
+
+// ErrNoPush is the forge refusing to say who can push, for Writers' caller to
+// tell from a call that never got an answer.
+var ErrNoPush = errors.New(noPushMessage)
 
 // errUnreadableAnswer covers gh answering with something this build cannot
 // decode — a field it renamed, a broken pipe mid-JSON. The decoder's own text
@@ -102,6 +110,9 @@ var ghFailures = []toolFailure{
 	{"gh auth login", "gh is not signed in to GitHub. Run `gh auth login` in a terminal."},
 	{"not logged into", "gh is not signed in to GitHub. Run `gh auth login` in a terminal."},
 	{"resource not accessible by", tokenScopeMessage},
+	{"must have push access to view", noPushMessage},
+	{"bad credentials", "GitHub refused gh's login. Run `gh auth login` in a terminal."},
+	{"dial tcp", "lich could not reach GitHub. Check the connection."},
 	{"api rate limit exceeded", "GitHub is rate-limiting this account. Try again in a few minutes."},
 	{"no git remotes found", "This checkout has no git remote to look up on GitHub."},
 	{"not a git repository", "This folder is not a git repository."},

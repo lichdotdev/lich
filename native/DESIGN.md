@@ -2786,8 +2786,10 @@ as wide as the longest: Days, the seven `Toggle`s, Monday first; Hours, on Every
 09:00 to 18:00 on a new routine; and "Only when a command exits 0" behind a chevron, open when the routine has one:
 a mono field one line tall that grows to four (`checkRows`) with what each exit status does under it. On an event drops
 Days, Hours and the command for When, a chip over a 320dp panel of the eight events, each over its muted detail; Only,
-what narrows it (base and label with Skip drafts for a pull request, label alone for an issue, branch and workflow for a
-run); and Look every in minutes, with the note that lich looks without AI. An event left without a name takes the
+what narrows it (base and label for a pull request, label alone for an issue, branch and workflow for a run, the
+repository's default branch in words); its boxes under them, 8 apart, each on the first line of a label that wraps:
+Skip drafts for a pull request, Only failed runs for a run, and Only from people with write access, on in a new routine
+but for a pull request or an issue that opens, and absent for a GitLab run, which names nobody; and Look every in minutes, with the note that lich looks without AI. An event left without a name takes the
 event's, its field's placeholder. In a card narrower than `narrowBelow` the interval takes a row of its own, the days
 are 28dp squares (less where the labels leave no room, never cut) and Only's two filters stack, the label on the first.
 

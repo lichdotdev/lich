@@ -91,6 +91,29 @@ func TestMCPEditChannelSendsOnlyWhatItChanges(t *testing.T) {
 	}
 }
 
+// What a routine's save leaves out, or spells as no boolean, is sent as not
+// said, so the backend keeps who wakes the bot.
+func TestMCPScheduleRoutineSaysOnlyWhatWasGiven(t *testing.T) {
+	t.Parallel()
+	yes, no := true, false
+	for args, want := range map[string]api.SaveOwnRoutineOptions{
+		``:                                 {},
+		`,"writers":null,"failed":"maybe"`: {},
+		`,"writers":false,"failed":"true"`: {Writers: &no, Failed: &yes},
+	} {
+		f := newFakeLich(t, `{}`)
+		replies := speak(t, f, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":
+			{"name":"schedule_routine","arguments":{"name":"CI","prompt":"look","event":"run_finished","every_minutes":2,"base":":default"`+args+`}}}`)
+		if text, failed := textOf(t, replies[0]); failed {
+			t.Fatalf("tool reported a failure: %s", text)
+		}
+		got := optionsOf[api.SaveOwnRoutineOptions](t, f.only(t))
+		if !reflect.DeepEqual(got.Writers, want.Writers) || !reflect.DeepEqual(got.Failed, want.Failed) || got.Routine.Filter.Base != api.BranchDefault {
+			t.Errorf("%s: sent %+v", args, got)
+		}
+	}
+}
+
 func TestMCPArgsList(t *testing.T) {
 	cases := []struct {
 		raw  any
