@@ -11,7 +11,6 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
 	"gioui.org/widget"
 
 	"github.com/lichdotdev/lich/api"
@@ -27,8 +26,6 @@ const (
 )
 
 var (
-	// A look is drawn at a whole multiple of its frame inside this box.
-	marketLookSize = unit.Dp(48)
 	// marketRoutinesW is the column of a template's routines, beside its
 	// instructions.
 	marketRoutinesW = ui.Space(86)
@@ -154,9 +151,14 @@ func (s *settingsScreen) botSearch(th *ui.Theme) layout.Widget {
 	}
 }
 
+// botPicture is a look centred on a cover, at New bot's size: its frame is
+// taller than the cover, the transparent margin hanging out of it.
 func botPicture(look string) layout.Widget {
 	return func(gtx C) D {
-		return layout.Center.Layout(gtx, lookWidget(look, botPose{name: poseIdle, still: true}, marketLookSize))
+		size, box := gtx.Constraints.Max, gtx.Dp(lookLarge)
+		defer op.Offset(size.Sub(image.Pt(box, box)).Div(2)).Push(gtx.Ops).Pop()
+		drawLook(gtx, look, botPose{name: poseIdle, still: true}, lookLarge)
+		return D{Size: size}
 	}
 }
 

@@ -2492,7 +2492,8 @@ installed, so the page is the catalog's own headings in its order, and no dot.
 
 #### Bots
 
-- **A row is a template**: its look standing on the row with no well, its name, what it does, then "role · what
+- **A row is a template**: its look at New bot's `lookLarge` standing on the row with no well (the frame's clear margin hangs past the
+  cover, so the row keeps its height), its name, what it does, then "role · what
   wakes its first routine", and Use.
 - **Its page** is the head, then the whole instructions in a `Background` box, one paragraph a line, with the
   routines in a `Space(86)` column beside it (under it below 880px). A routine says its schedule or everything that
