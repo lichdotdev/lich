@@ -39,6 +39,8 @@ func (th *Theme) TrailingIconLink(gtx C, click *Clickable, label string, ic *ico
 // and what places it.
 type TwoLinesStyle struct {
 	Top, Under string
+	// UnderLines is how many lines Under may wrap onto before "…", 0 for one.
+	UnderLines int
 	theme      *Theme
 }
 
@@ -49,7 +51,11 @@ func (th *Theme) TwoLines(top, under string) TwoLinesStyle {
 func (t TwoLinesStyle) Layout(gtx C) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(t.theme.Text(TextSM, t.Top).Layout),
-		layout.Rigid(t.theme.Text(TextXS, t.Under).Muted().Layout),
+		layout.Rigid(func(gtx C) D {
+			under := t.theme.Text(TextXS, t.Under).Muted()
+			under.MaxLines = max(1, t.UnderLines)
+			return under.Layout(gtx)
+		}),
 	)
 }
 

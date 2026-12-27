@@ -12,6 +12,18 @@
     "count": "コストを計上",
     "failed": "コストの計上をオンにできませんでした: {error}"
   },
+  "perDay": "{metric}（日ごと）",
+  "perWeek": "{metric}（週ごと）",
+  "thisPeriod": "今の期間",
+  "daysBefore": {
+    "one": "その前の {count} 日間",
+    "other": "その前の {count} 日間"
+  },
+  "byProvider": "プロバイダー別",
+  "weekDays": "{month}{from}日～{to}日",
+  "weekMonths": "{from}～{to}",
+  "up": "{percent}% 増",
+  "down": "{percent}% 減",
   "plans": "プラン",
   "stat": {
     "cost": "コスト",

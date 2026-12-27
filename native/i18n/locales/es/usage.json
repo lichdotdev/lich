@@ -12,6 +12,18 @@
     "count": "Contar costo",
     "failed": "No se pudo activar el conteo de costo: {error}"
   },
+  "perDay": "{metric} por día",
+  "perWeek": "{metric} por semana",
+  "thisPeriod": "Este periodo",
+  "daysBefore": {
+    "one": "{count} día anterior",
+    "other": "{count} días anteriores"
+  },
+  "byProvider": "Por proveedor",
+  "weekDays": "{from} al {to} de {month}",
+  "weekMonths": "{from} al {to}",
+  "up": "Subió {percent} %",
+  "down": "Bajó {percent} %",
   "plans": "Planes",
   "stat": {
     "cost": "Costo",

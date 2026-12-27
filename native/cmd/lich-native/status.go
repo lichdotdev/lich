@@ -81,6 +81,10 @@ type statusEntry struct {
 	// stream is the truth, and a snapshot taken before it is older.
 	heard bool
 	tool  *sessionTool
+	// words is nil until a screen or a notification needs the finished turn's.
+	words *turnWords
+	// program is that the last report came from the session's own program.
+	program bool
 	// acted is that the turn ran a step that is not reading (reads), from
 	// that step until the turn ends: a channel's thread shows a seat's turn
 	// only once it acted.
@@ -137,6 +141,7 @@ func (e *statusEntry) applyState(p statusEvent, now time.Time) bool {
 	}
 	first := !e.reported
 	e.reported = true
+	e.program = p.Program
 	if next == statusDone || next == statusNone {
 		e.acted = false
 	}
@@ -146,6 +151,7 @@ func (e *statusEntry) applyState(p statusEvent, now time.Time) bool {
 		return first
 	}
 	if e.status != next {
+		e.words = nil
 		e.since = now
 		// Busy and compacting draw the same ring.
 		if !(spins(e.status) && spins(next)) {
@@ -330,6 +336,7 @@ func (s *statusStore) hydrate(states []backend.TurnState) {
 			continue
 		}
 		e.status = next
+		e.words = nil
 		e.reason = ""
 		if next == statusWaiting {
 			e.reason = ts.Reason

@@ -682,8 +682,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   clipboard, so one that fails later than that says nothing. A picture that is not a PNG is copied as one, a GIF as
   its first frame. Linux only is tested; the macOS and Windows commands are compiled and never run.
 - **The picture screen reads a whole file for 100%, up to 40 megapixels** (`picture_load.go`): cut into 2048 px
-  textures, about 200 MB of GPU memory at that bound, held until the screen moves on. A small picture strip of a
-  message with many pictures holds each one's 2048 px preview.
+  textures, about 200 MB of GPU memory at that bound, held until the screen moves on.
+- **The cards' pictures hold 64 MB together, and one let go is read again when it comes back**
+  (`native/cmd/lich-native/picture_held.go`): a card keeps a picture at the size it is drawn, half a MB for a
+  screenshot at 1x, and the picture screen reads its own copy at 2048 px while it is up. Past the bound the one longest
+  out of sight goes, never one on screen. Until it is read again its box holds a 48 px copy, stretched, which is also
+  what stays when the file is gone or its server is out of reach; that read is tried again the next time the card comes
+  into sight. A file written over since shows its new picture then, at its new size.
 - **A pasted image becomes a card only where the window can read it off the clipboard, and never beside text**
   (`native/cmd/lich-native/chat_paste.go`, `clipboard_image*.go`): Ctrl+V (Cmd+V on macOS) in a chat's composer
   pastes text through the editor as before, and beside it asks the OS for an image, since the Gio fork reads
@@ -1072,6 +1077,16 @@ work when nobody knows it and that the call site never shows. The mechanism and 
 
 ## Transcripts, cost and plan usage
 
+- **The words the bell, the sidebar's tooltip and the desktop notification preview come from two places**
+  (`terminal.LastTurnSaid`). A chat answers from memory with its last turn's final message. A session in a terminal,
+  and a chat that ended no turn since lich started, are read off the conversation on record, `turnEndFlushLag` after
+  the turn's `done`: an agent slower than that to file its last line previews the turn before, and the window reads a
+  turn once. After a restart, a chat turn that ended with no answer previews the last one on file. Cursor CLI in a
+  terminal previews nothing, having no conversation lich can read (docs/providers/cursor.md). Crush's database is
+  found through the folder of its live process, so a terminal whose process ended before the first read previews
+  nothing. A failed read is not retried, and a turn read before a restart of lich comes back with no status, so no
+  words either.
+
 - **The cost readout bills per `(session, transcript)`** (`internal/pricing`, `internal/terminal/usage_cost.go`):
   each sub-agent's own transcript is counted in, so one unreadable or unpriceable sub-agent withholds the whole
   session's number. A conversation branched inside the PTY bills each response once by the provider's id for it
@@ -1140,6 +1155,13 @@ work when nobody knows it and that the call site never shows. The mechanism and 
   project changes. The cost total names as unpriced the sessions of every provider that filed no dollars in the
   period (Kiro CLI, Cursor CLI, a terminal), counted by provider: a Claude Code session that ran while the readout
   was off, in a period where other Claude Code sessions were priced, is in neither the total nor that count.
+- **The Usage screen's change is against whatever the ledger holds** (`native/cmd/lich-native/usage_data.go`): it
+  shows once some project had a row on or before the first day of the period before, read by asking the report of
+  all history up to that day, an aggregate that grows with the ledger and runs on every open. A readout or a
+  token count that was off for part of the period before reads as a rise. A period past 30 days reads one report a
+  week, and one more for each week before, since daily rows cannot say how many sessions a week had. The reads are
+  separate transactions, so a turn counted between them is in one and not the other. A total's ten bars add the
+  days up, so a session of several days counts in each.
 - **A Claude Code chat reports its own cost and window only at a turn's end, and a terminal session its window alone**
   (`internal/chat/claude_usage.go`, `internal/terminal/chatusage.go`): Claude Code's stream-json (measured on
   2.1.330) carries the conversation's whole cost (`total_cost_usd`, carried over a resume) and each model's

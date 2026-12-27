@@ -12,6 +12,18 @@
     "count": "비용 집계",
     "failed": "비용 집계를 켜지 못했습니다: {error}"
   },
+  "perDay": "일별 {metric}",
+  "perWeek": "주별 {metric}",
+  "thisPeriod": "이번 기간",
+  "daysBefore": {
+    "one": "이전 {count}일",
+    "other": "이전 {count}일"
+  },
+  "byProvider": "프로바이더별",
+  "weekDays": "{month} {from}일~{to}일",
+  "weekMonths": "{from}~{to}",
+  "up": "{percent}% 증가",
+  "down": "{percent}% 감소",
   "plans": "플랜",
   "stat": {
     "cost": "비용",

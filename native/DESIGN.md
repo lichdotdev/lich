@@ -23,7 +23,8 @@ Elements are defined by space, hover and islands, not by enclosure.
   stage, all of its width (`ui.ResizeHandle.LayoutGap`), which shows only the resize cursor and paints nothing. An island has no outline: its fill on
   `Canvas` is its edge, at `RadiusXL`; a theme whose island and canvas are too close to tell apart gets a 1px line instead (`th.IslandEdge`). The rail's entry swaps the stage for a screen.
   Pulls, Settings, the Marketplace and Services stand as two islands, list and content, a gutter apart and with no
-  header across both; any other screen is one island (see Full screens). A layout's
+  header across both; Usage is an island a block (see Usage), and any other screen is one island (see Full
+  screens). A layout's
   panes, and a panel beside the stage (the browser, the dock, a channel's rail and Work panel), are islands of their own. A layout has no stage island: each of its panes is an island of its
   own on `Canvas`, a gutter apart, running to the stage's edges (`layoutPanes`). The top bar and the app rail sit on the
   canvas itself, unboxed: a project tab is a pill a gutter clear of the islands, `Card` when active (with a
@@ -1823,43 +1824,35 @@ stands for the whole list (loading failed, nothing there, `gh` signed out) start
 
 ### Usage
 
-The app rail's `activity` button opens Usage over the stage like Pulls, on the island (`usage_screen.go`,
-`usage_draw.go`). The screen header is the title, then the project and period pickers as ghost `SizeSM` buttons
-with a chevron after the label, with no ×: Esc, Sessions and Bots leave it. Under it the figures run in one scrolling column, `Space(4)`
-from the island's edges, with the Plans column, 280dp, `Space(6)` to its right. A body narrower than
-`usageSplitW` puts the plans under the table instead, so the names never give their room away. The scroll bar
-takes the `Space(4)` at the figures' right, so on a narrow body it stands on the island's edge, clear of them.
+The app rail's `activity` button opens Usage over the stage (`usage_screen.go`). It is islands, `gutter` apart,
+and no outer one: the header (title, then the project and period pickers as ghost `SizeSM` buttons, no ×), four
+totals, the chart, By provider (312), the table and Plans (312). The header stays; the rest is one scroll, and the
+table's line takes what is left of the window. A body narrower than `usageSplitW` puts the totals two by two,
+By provider and Plans on one line (stacked under `usageHalfW` each), and the table last, as tall as its rows.
 
-- **Gray and the providers' marks; color only for state.** The day bars are the gauges' track (`th.Border`),
-  the hovered one `Foreground`, rounded 2 at every corner, with its date, cost, tokens and sessions in a
-  `TooltipCard`. A table row's share of the total is a `GaugeBar` in `Foreground`; any share above zero fills at least a dot.
-  The plans stand at one height with figures or without. Only the plan gauges take a
-  tone, the context bar's (`contextBarColor`), and a locked window `Destructive`.
-- **Four stats, each with the line that says what it leaves out**, `Text2XS` in `th.Dim` under the 22sp figure:
-  a cost total that leaves unpriced sessions out says so, because it is a floor, and tokens name the provider
-  they miss (a count past one). Nothing under it when nothing is left out. The stats stand `Space(14)` apart
-  and `Space(7)` over the chart, the mockup's, and break into two lines where the four do not fit.
-- **One table, four tabs**, the segmented control: Provider, Project, Model, Bot, costliest first. A row is
-  `ui.RowHeight` with no fill and no side inset, its mark on the title's 16: the mark (a provider's, a bot's
-  look, whose column a bot with none keeps), the name, the share, then sessions, tokens and cost in `TextXS`
-  mono, right-aligned in 90dp columns under `SectionHeading`s. A figure the provider never reports is a
-  `th.Dim` "—" whose tooltip says why; on Bot a muted line under the rows says what the others spent.
-- **Plans** is a `SectionHeading` and a card per signed-in account, `Space(2)` apart: `th.Card`, `RadiusXL`,
-  `Space(3)` of padding and between its lines. The mark, the name, the plan muted, then a `ui.GaugeRowStyle`
-  per window, its reading and time left in `Text2XS` mono. The window names share one column on every card,
-  as wide as the widest of them, from `Space(20)` to `Space(24)`. It reads the window's quota store; there is no
-  history to chart.
-- **The cost readout off** is the same screen without the cost (`usageWeight`): the Cost stat is a muted "—"
-  with Count cost as a `HoverLink` where a stat's note goes, the bars, the shares and the order follow the
-  tokens, and the day's card and the table have no cost. **Nothing priced** with the readout on
-  (`usageCostShown`) is drawn the same, with how many sessions are unpriced under the "—" and no link: a
-  "$0.00" would read as free.
-- **The other states.** While the first read is out, its skeleton (`usage_skeleton.go`), stacked on a narrow
-  body as the table is, three rows over the plans. The totals wear their real labels and bars the width of a
-  usual value and note, each in that text's own line, so they break into lines where the loaded ones do and
-  what is under them stays put in every script. A read that failed is
-  one muted line where the figures would start. A period with nothing counted is an `EmptyState` with no
-  button, centred in the island: the body leaves under it what the header takes over it.
+- **Gray, but for the providers' marks and a plan's state.** This period is `Foreground`, the period before
+  `usageBeforeInk`; the ring and its list wear the marks' colors (`th.Soft` for a mark with none), its slices cut
+  square and 2 apart.
+- **A total** is its label, the figure (22sp) with the change in a gray chip, never green or red, what it leaves
+  out (`Text2XS`, `th.Dim`), and the period in ten bars at the right, which give way before a figure is cut. A
+  change, the gray bars and the legend need lich to have been recording on the first day of the period before;
+  short of that the chart is one bar a day.
+- **The chart** is a pair of bars a day, a week past 30 days (counted back from today, the oldest short), three
+  steps of a round number and up to five dates that never meet. The segmented control at its head picks Cost,
+  Tokens, Sessions or Hands-on, which By provider, the table's shares, order and strong column follow. The column
+  under the pointer is `Raised`, its card naming the day or week, its figure and the one before, at the plot's top
+  beside that column (to its left, or to its right where the left has no room) and inside the island. Short of room the
+  legend goes, then the control takes a line of its own.
+- **The table** is one segmented control, Project, Model, Bot, Provider, its column heads on the same line (under
+  it where they do not fit). A row is `ui.RowHeight`, no fill: the name on the title's 16, the share's bar and
+  percent, then the columns, each as wide as its widest. Model has no hands-on column. A figure the provider never
+  reports is a `th.Dim` "—" whose tooltip says why, never a zero.
+- **Plans** is every signed-in account in one island, 12 apart: mark, name, plan, then a `ui.GaugeRowStyle` per
+  window. The pickers never change it.
+- **No cost** (readout off, or nothing priced): the Cost total holds Count cost, or a "—" over how many sessions
+  are unpriced, and Cost leaves the control and the table. The chart opens on Tokens.
+- **The other states.** The first read is the same islands with bars in place of figures. A failed read is one
+  muted line in an island; a period with nothing counted is an `EmptyState` in one. Plans stay beside or under it.
 
 ### The editor
 
@@ -2027,6 +2020,12 @@ else changes: a remote project has no color, badge or border of its own.
 - **The bell** opens beside the rail, 320 wide. What waits comes first, then what finished. A row is a 24 column,
   the name and, muted `TextXS`, the project and what it asks in one line (" · "), whole in a tooltip at the right:
   a post with all its lines, cut with "…", without the `**` and backticks it was written with.
+  A finished turn says in place of an ask what the agent said last, after the " · ", its Markdown off, on two
+  lines at most and cut with "…"; with nothing said the row is the project alone. The preview starts at the first
+  paragraph or list item and leaves headings and tables out; a message with neither paragraph nor list shows its
+  first heading, else its code, and one that is only tables shows nothing. The column, the host and the
+  × stay centered on the name and the first line under it. The sidebar's session tooltip shows the same words
+  between its title and where the session works, `TextXS` in `Soft`, two lines, only while the turn is done.
   The column holds a waiting bot's face in its waiting pose, still, else the status glyph at 16. A bot seated in a
   channel is "<name> in <channel>". Past the window's height the rows scroll and the title stays.
 - **The bell** marks a server's session with the same host, muted mono, before the dismiss button. A local item

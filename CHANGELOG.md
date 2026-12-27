@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Open a pull request without leaving lich.** Once a branch is pushed, Create pull request takes the place of Push on the Changes screen, with a title, a description, the base and Draft, and nothing opens in the browser. On Claude Code, Codex, oh-my-pi and opencode the session's agent can write both from the branch's commits.
+- **The bell and the sidebar show what each agent said when it finished.** A finished turn's row in the bell, and its session's tooltip, preview the start of the agent's last message in two lines at most. Not for Cursor CLI in its terminal.
 - **Close a session together with its worktree once its pull request is merged.** A line over the message box says so, whoever merged it, and Close and remove worktree is there and in the session's menu. It always asks first and lists what else would go, and the branch stays.
 - **Crush sessions can be a chat too.** With Crush 1.2.0 or newer a new session opens as a chat, and one you already have switches with GUI | TUI in its header, on the same conversation. An older Crush stays in its terminal; after updating it, open lich again.
 - **The bell lists every bot waiting for you, with what it asks.** A click opens its channel with the request over the message field, or at the message that asks you. Waiting on you now survives a restart.
@@ -76,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Usage is now a dashboard that compares your period with the one before.** See the change in cost, tokens, sessions and hands-on time, chart any of the four by day or week, and see each provider's share. The comparison appears once lich has recorded the whole period before.
 - **Changes stands in two islands, like the rest of the window.** The files and the commit are at the left, the diff with the branch and Push at the right, and History splits the same way once a commit is open.
 - **Scrolling is smoother on integrated graphics and slower cards.** The window has far less to paint for its rounded panels and for the dots behind a conversation, which look the same. Nothing to turn on.
 - **lich uses less of your machine while an agent works.** The backdrop now moves on frames the window already draws for its other animations. Nothing to turn on.
@@ -166,6 +168,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The desktop notification no longer shows the previous answer.** Claude Code in its terminal files a turn's last words just after the turn ends, and lich now waits for them.
+- **Pictures in a chat no longer fill the memory.** Every screenshot and attachment a conversation had shown stayed in memory at close to full size until lich was closed. Now a card keeps a small copy, the large one is read when you open the picture, and the ones you left behind are let go.
 - **Resizing the window on Linux can no longer trip the NVIDIA driver.** Under X11 or XWayland, a frame drawn in the middle of a resize could be larger than the surface under it, which the driver answers with an error.
 - **The window gives memory back after a busy moment.** It kept the drawing data of the largest screen it had shown for as long as it stayed open.
 - **A Crush bot gets the MCP servers you turned on for it, on Crush older than 1.2 too.** They were left out without a word. Start the bot again to pick them up.

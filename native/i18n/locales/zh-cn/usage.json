@@ -12,6 +12,18 @@
     "count": "计算费用",
     "failed": "无法开启费用计算：{error}"
   },
+  "perDay": "每日{metric}",
+  "perWeek": "每周{metric}",
+  "thisPeriod": "本期",
+  "daysBefore": {
+    "one": "前 {count} 天",
+    "other": "前 {count} 天"
+  },
+  "byProvider": "按提供方",
+  "weekDays": "{month}{from}日至{to}日",
+  "weekMonths": "{from}至{to}",
+  "up": "上升 {percent}%",
+  "down": "下降 {percent}%",
   "plans": "套餐",
   "stat": {
     "cost": "费用",

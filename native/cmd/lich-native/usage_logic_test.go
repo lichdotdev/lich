@@ -52,10 +52,10 @@ func TestUsageGapsNameWhatTheTotalsLeaveOut(t *testing.T) {
 }
 
 func TestUsageShareOfNothingIsZero(t *testing.T) {
-	if got := usageShare(1, 0); got != 0 {
+	if got := usageShares([]float64{1}, 0)[0]; got != 0 {
 		t.Errorf("share of a zero total = %d, want 0", got)
 	}
-	if got := usageShare(1, 4); got != 25 {
+	if got := usageShares([]float64{1}, 4)[0]; got != 25 {
 		t.Errorf("share = %d, want 25", got)
 	}
 }
@@ -95,10 +95,10 @@ func TestUsageDaysCrossAMidnightClockChange(t *testing.T) {
 
 // A share too small to round to one percent still gets its dot.
 func TestUsageShareAboveZeroIsNeverZero(t *testing.T) {
-	if got := usageShare(1, 1000); got != 1 {
+	if got := usageShares([]float64{1}, 1000)[0]; got != 1 {
 		t.Errorf("share of 1 in 1000 = %d, want 1", got)
 	}
-	if got := usageShare(0, 1000); got != 0 {
+	if got := usageShares([]float64{0}, 1000)[0]; got != 0 {
 		t.Errorf("share of nothing = %d, want 0", got)
 	}
 }

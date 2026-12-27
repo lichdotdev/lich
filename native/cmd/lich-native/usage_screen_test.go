@@ -18,10 +18,13 @@ import (
 	"github.com/lichdotdev/lich/native/ui"
 )
 
-// usageScreenWith is a screen whose reads land on got.
+// usageScreenWith is a screen whose reads of the period picked, the ones that
+// end today, land on got: what it is compared with is read besides.
 func usageScreenWith(got chan api.UsageReportOptions) *usageScreen {
 	fetch := func(_ context.Context, o api.UsageReportOptions) (api.UsageReport, error) {
-		got <- o
+		if o.From != "" && o.To == time.Now().Format(time.DateOnly) {
+			got <- o
+		}
 		return api.UsageReport{}, nil
 	}
 	return newUsageScreen(new(ui.Root), context.Background(), fetch, func() {})
@@ -202,21 +205,27 @@ func TestCostOffShowsTheReportByItsTokens(t *testing.T) {
 	}
 }
 
+// usageCard is the card of a day under the chart's opening choice.
+func usageCard(t *testing.T, r api.UsageReport) *frameRig {
+	t.Helper()
+	day := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	b := usageBucket{from: day, to: day, now: api.UsageFigures{CostUSD: 3, InputTokens: 10, Sessions: 2}}
+	m := new(usageScreen).metricFor(r)
+	rig := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) { usageBarTip(th, m, b, 30)(gtx) })
+	rig.settle(t)
+	return rig
+}
+
 // TestCostOffTipsSpeakOfTokensAlone covers the day's card and each provider's
 // reason for its "—".
 func TestCostOffTipsSpeakOfTokensAlone(t *testing.T) {
 	day := func(readout bool) *frameRig {
-		return newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-			usageDayTip(th, api.UsageReport{Readout: readout, Total: api.UsageFigures{CostUSD: 3}}, api.UsageGroup{Key: "2026-12-09", CostUSD: 3, InputTokens: 10, Sessions: 2})(gtx)
-		})
+		return usageCard(t, api.UsageReport{Readout: readout, Total: api.UsageFigures{CostUSD: 3}})
 	}
-	off, on := day(false), day(true)
-	off.settle(t)
-	on.settle(t)
-	if off.shows("Cost") || !off.shows("Tokens") || !off.shows("Sessions") {
+	if off := day(false); off.shows("Cost") || !off.shows("Tokens") {
 		t.Errorf("the day's card with the cost off:\n%s", off.drawn())
 	}
-	if !on.shows("Cost") {
+	if on := day(true); !on.shows("Cost") || !on.shows("$3.00") {
 		t.Errorf("the day's card with the cost on lacks it:\n%s", on.drawn())
 	}
 	for _, tt := range []struct {
@@ -327,14 +336,11 @@ func TestNothingPricedTips(t *testing.T) {
 	if weight != 10 {
 		t.Errorf("weight = %v, want the tokens", weight)
 	}
-	card := newFrameRig(image.Pt(400, 300), func(gtx C, th *ui.Theme) {
-		usageDayTip(th, report, api.UsageGroup{Key: "2026-12-09", InputTokens: 10, Sessions: 2})(gtx)
-	})
-	card.settle(t)
-	if card.shows("Cost") || !card.shows("Tokens") || !card.shows("Sessions") {
+	if card := usageCard(t, report); card.shows("Cost") || !card.shows("Tokens") {
 		t.Errorf("the day's card with nothing priced:\n%s", card.drawn())
 	}
 	s := new(usageScreen)
+	s.tabs.Selected = usageByProvider
 	for key, why := range map[string]string{
 		"opencode":    "Only its hands-on time is counted.",
 		"crush":       "Only its hands-on time is counted.",
@@ -368,7 +374,7 @@ func TestTheUsageSkeletonsRowsAreAsTallAsTheLoadedOnes(t *testing.T) {
 // while it is out, and no empty screen claims there is nothing.
 func TestTheFirstReadShowsItsSkeleton(t *testing.T) {
 	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
-	r := newFrameRig(image.Pt(1000, 700), func(gtx C, th *ui.Theme) { s.figures(gtx, th, usageRead{}, usageInput{}) })
+	r := newFrameRig(image.Pt(1000, 700), func(gtx C, th *ui.Theme) { s.body(gtx, th, usageRead{}, usageInput{}) })
 	r.frame()
 	writeShot(t, r, "usage-loading.png")
 	if !r.shows(i18n.T("usage.tab.provider")) || r.shows(i18n.T("usage.empty")) {
@@ -392,8 +398,9 @@ func TestANarrowUsageKeepsNamesAndPlans(t *testing.T) {
 	if !r.shows("claude") || !r.shows("Plans") {
 		t.Fatalf("a narrow body drew %s", r.drawn())
 	}
-	if plans, row := r.glyph(t, "Plans"), r.glyph(t, "claude"); plans.Y <= row.Y {
-		t.Errorf("the plans at %v are not under the table's first row at %v", plans, row)
+	plans, ring := r.glyph(t, "Plans"), r.glyph(t, "By provider")
+	if tabs := r.glyph(t, "Provider"); plans.Y != ring.Y || plans.X <= ring.X || plans.Y >= tabs.Y {
+		t.Errorf("the plans at %v do not share By provider's line at %v over the table at %v", plans, ring, tabs)
 	}
 }
 
@@ -418,8 +425,8 @@ func TestAPlansWindowNameIsNotCut(t *testing.T) {
 	})
 }
 
-// A narrow body stacks the plans from the first frame, so they do not move from
-// beside the skeleton to under the table when the report lands.
+// A narrow body stacks the plans from the first frame, so they do not move when
+// the report lands.
 func TestANarrowUsageStacksThePlansWhileItReads(t *testing.T) {
 	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
 	in := usageInput{plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}}}
@@ -427,8 +434,8 @@ func TestANarrowUsageStacksThePlansWhileItReads(t *testing.T) {
 	r.frame()
 	writeShot(t, r, "usage-loading-narrow.png")
 	plans, tabs := r.glyph(t, "Plans"), r.glyph(t, i18n.T("usage.tab.provider"))
-	if plans.Y <= tabs.Y || plans.X > tabs.X {
-		t.Errorf("the plans at %v are not under the tabs at %v", plans, tabs)
+	if plans.Y >= tabs.Y || plans.Y != r.glyph(t, "By provider").Y {
+		t.Errorf("the plans at %v are not on By provider's line over the tabs at %v", plans, tabs)
 	}
 }
 
@@ -438,7 +445,11 @@ func TestTheUsageTotalsAreAllShownWhenNarrow(t *testing.T) {
 	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
 	report := usageSample()
 	report.Readout = true
-	r := newFrameRig(image.Pt(width, 300), func(gtx C, th *ui.Theme) { s.stats(gtx, th, report) })
+	read := usageRead{report: report, loaded: true}
+	read.from, read.to = usageRange(time.Now(), s.period)
+	r := newFrameRig(image.Pt(width, 600), func(gtx C, th *ui.Theme) {
+		s.body(gtx, th, read, usageInput{name: func(kind string) string { return kind }})
+	})
 	r.frame()
 	for _, label := range []string{"usage.stat.cost", "usage.stat.tokens", "usage.stat.sessions", "usage.stat.handsOn"} {
 		want := i18n.T(label)
@@ -466,7 +477,7 @@ func TestTheStackedPlansAreNotSqueezedWhileLoading(t *testing.T) {
 }
 
 // The plans stand at one height with figures or without, their heading on the
-// cards' edge.
+// gauges' column.
 func TestThePlansStayPutOnAnEmptyPeriod(t *testing.T) {
 	s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
 	in := usageInput{plans: []usageAccount{{plan: shotUsagePlan(claudeKind)}}}
@@ -477,32 +488,33 @@ func TestThePlansStayPutOnAnEmptyPeriod(t *testing.T) {
 		return r.glyph(t, "Plans"), r.glyph(t, "Session · 5h")
 	}
 	counted, gauge := at(1)
-	if empty, _ := at(0); empty != counted {
+	if empty, _ := at(0); empty.X != counted.X {
 		t.Errorf("the plans stand at %v on an empty period, %v with figures", empty, counted)
 	}
-	if edge := gauge.X - int(ui.Space(3)); counted.X != edge {
-		t.Errorf("the heading starts at %d, the card at %d", counted.X, edge)
+	if counted.X != gauge.X {
+		t.Errorf("the heading starts at %d, the gauges at %d", counted.X, gauge.X)
 	}
 }
 
-// The skeleton's totals break into lines where the loaded ones do, so the tabs
-// stay put when the report lands.
+// The skeleton's totals break into lines where the loaded ones do, so what is
+// under them stays put when the report lands.
 func TestTheSkeletonsTotalsBreakWhereTheLoadedOnesDo(t *testing.T) {
 	eachLanguage(t, func(t *testing.T, th *ui.Theme) {
 		s := newUsageScreen(new(ui.Root), context.Background(), nil, func() {})
 		in := usageInput{name: func(kind string) string { return kind }, look: func(string) string { return "" }}
-		tabs := func(width int, read usageRead) int {
+		// By provider stands right under the totals and the chart.
+		under := func(width int, read usageRead) int {
 			r := newFrameRig(image.Pt(width, 900), func(gtx C, rig *ui.Theme) { s.body(gtx, rig, read, in) })
 			r.theme.Shaper, r.theme.Sans = th.Shaper, th.Sans
 			r.frame()
-			return r.glyph(t, i18n.T("usage.tab.provider")).Y
+			return r.glyph(t, i18n.T("usage.byProvider")).Y
 		}
 		report := usageSample()
 		report.Readout = true
 		for _, width := range []int{420, 572, 800, 1100} {
-			loading, loaded := tabs(width, usageRead{}), tabs(width, usageRead{loaded: true, report: report})
+			loading, loaded := under(width, usageRead{}), under(width, usageRead{loaded: true, report: report})
 			if loading != loaded {
-				t.Errorf("%s at %d: the tabs are at %d while loading, %d loaded", i18n.Current(), width, loading, loaded)
+				t.Errorf("%s at %d: By provider is at %d while loading, %d loaded", i18n.Current(), width, loading, loaded)
 			}
 		}
 	})
