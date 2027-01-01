@@ -292,10 +292,10 @@
     "output": 0.00018
   },
   "gpt-5.6": {
-    "input": 0.000004,
-    "output": 0.00002,
-    "cacheRead": 4e-7,
-    "cacheWrite": 0.000005
+    "input": 0.000005,
+    "output": 0.00003,
+    "cacheRead": 5e-7,
+    "cacheWrite": 0.00000625
   },
   "gpt-5.6-cyber": {
     "input": 0.0000125,
@@ -310,10 +310,10 @@
     "cacheWrite": 2.5e-7
   },
   "gpt-5.6-sol": {
-    "input": 0.000004,
-    "output": 0.00002,
-    "cacheRead": 4e-7,
-    "cacheWrite": 0.000005
+    "input": 0.000005,
+    "output": 0.00003,
+    "cacheRead": 5e-7,
+    "cacheWrite": 0.00000625
   },
   "gpt-5.6-terra": {
     "input": 0.000002,
